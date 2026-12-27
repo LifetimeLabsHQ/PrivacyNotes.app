@@ -560,7 +560,21 @@
       "q": "Posso pagar o acesso de outra pessoa ao Pro e reutilizar o lugar?",
       "a": [
         "Sim. Se tens o Pro, podes comprar um lugar reutilizável para alguém que esteja no plano gratuito, pelo [preço habitual da licença vitalícia](/pt/help/pro-price). Com esse lugar, a pessoa passa a ter o Pro com 1 GB de armazenamento na sua conta e pode aderir a [Espaços partilhados](/pt/help/shared-spaces). Pagar o lugar não te dá acesso às notas privadas dessa pessoa.",
-        "Abre Definições > Conta e sincronização > Plano e faturação para comprares um lugar. Ao convidares alguém, escolhe **Incluir 1 lugar Pro livre** ou envia um link ou código QR de utilização única para esse lugar, válido por sete dias. Escolhe **Recuperar lugar** para o atribuíres a outra pessoa. Quem tinha o lugar mantém a conta e qualquer licença que tenha comprado por conta própria."
+        "Abre Definições > Conta e sincronização > Plano e faturação para comprares um lugar. Ao convidares alguém, escolhe **Incluir 1 lugar Pro livre** ou envia um link ou código QR de utilização única para esse lugar, válido por sete dias. Escolhe **Recuperar lugar** para o atribuíres a outra pessoa. Quem tinha o lugar mantém a conta e qualquer [licença Pro pessoal](/pt/help/convert-pro-license) que tenha comprado por conta própria."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Posso usar uma licença Pro que já tenho como lugar reutilizável para os Espaços partilhados?",
+      "a": [
+        "Todas as licenças Pro já incluem os [Espaços partilhados](/pt/help/shared-spaces) sem custos adicionais. A diferença está em usares o Pro na tua conta ou dares a outra pessoa acesso ao Pro na conta dela.",
+        "**Licença Pro pessoal**",
+        "Uma licença Pro pessoal fica associada à conta que usaste para a comprar. Com essa conta, podes criar Espaços partilhados e aderir a outros. Se todos os participantes já tiverem o Pro, ninguém precisa de comprar mais lugares.",
+        "**Lugar Pro reutilizável**",
+        "Com um [lugar Pro reutilizável](/pt/help/shared-space-seats), podes dar a alguém acesso total ao Pro na própria conta gratuita, com 1 GB de armazenamento incluído. Podes recuperar o lugar a qualquer momento e atribuí-lo a outra pessoa. Quem tinha o lugar mantém a conta e as notas privadas.",
+        "Os lugares reutilizáveis compram-se à parte. Cada lugar é pago uma única vez e custa [o mesmo que uma licença Pro pessoal vitalícia](/pt/help/pro-price).",
+        "**E se já tiver uma licença Pro que não uso?**",
+        "Podes iniciar sessão na conta associada a essa licença e usá-la para criar Espaços partilhados ou aderir a outros sem custos adicionais. Não podes converter a licença num lugar reutilizável nem atribuí-la temporariamente à conta de outra pessoa.",
+        "Com duas licenças Pro pessoais, tens duas contas Pro. Com uma licença Pro pessoal e um lugar reutilizável, tens a tua própria conta Pro e um lugar que podes emprestar a diferentes pessoas ao longo do tempo."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Como faço um quadro Kanban?",
+      "q": "Como crio um quadro Kanban ou uma matriz de Eisenhower?",
       "a": [
-        "Escolhe Kanban no menu Novo para criares um quadro independente ou escreve `/kanban` numa nota para lhe adicionares um quadro. Cada quadro começa com as colunas Por fazer, Em curso e Concluído. Cada cartão é uma linha de tarefa, por isso também aparece em [Tarefas](/pt/help/tasks). Arrasta um cartão pela pega para outra coluna ou toca na pega e escolhe uma coluna em Mover para. Clica no nome de uma coluna para lhe mudares o nome.",
-        "No menu \"...\" do quadro podes alternar entre 3 colunas e 4 colunas e ativar Caixas de verificação. Se ativares Mover os marcados para Concluído, cada cartão que marcares passa para a coluna Concluído. No menu \"...\" de cada coluna podes escolher **Cor e ícone**, mover a coluna para a esquerda ou para a direita ou eliminá-la. Se a eliminares, os cartões passam para a coluna ao lado. A opção Remover quadro volta a transformar o quadro em linhas simples sem perder nenhum cartão. Os quadros com 3 ou 4 colunas são gratuitos. A opção Adicionar coluna, até ao limite de 6 colunas, faz parte do Pro."
+        "No menu Novo, escolhe Kanban ou Matriz de Eisenhower para criares um quadro independente. Para o adicionares a qualquer nota ou lista de tarefas, escreve `/kanban` ou `/matrix`. O quadro Kanban começa com as colunas Por fazer, Em curso e Concluído. A matriz de Eisenhower começa com quatro quadrantes de prioridade numa grelha de 2 × 2, com as caixas de verificação ativas. Cada cartão é uma linha de tarefa, por isso também aparece em [Tarefas](/pt/help/tasks). Podes arrastar uma caixa de verificação normal de uma lista acima diretamente para uma coluna ou um quadrante. Para moveres um cartão, arrasta-o pela pega para outra célula ou toca na pega e escolhe Mover para. Clica no nome de uma coluna ou de um quadrante para lhe mudares o nome.",
+        "No menu \"...\" do quadro podes alternar entre 3 e 4 colunas no Kanban, personalizar as cores e os ícones e ativar ou desativar Caixas de verificação e Mover os marcados para Concluído. Por predefinição, esta última opção está ativa nos quadros Kanban e desativada nas matrizes de Eisenhower. No menu \"...\" de cada coluna podes escolher **Cor e ícone**, mover a coluna para a esquerda ou para a direita ou eliminá-la. Se a eliminares, os cartões passam para a coluna ao lado. Com Remover quadro ou Remover matriz, os cartões voltam a ser linhas simples sem se perder nenhum. Os quadros normais e as matrizes de 4 quadrantes são gratuitos. A opção Adicionar coluna faz parte do Pro e permite ter até 6 células."
       ]
     },
     "find-in-note": {

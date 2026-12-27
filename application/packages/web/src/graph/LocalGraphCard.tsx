@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowsOutSimple, PushPin } from '../icons';
 import type { LookColor } from '../itemStyles';
 import { Badge, CanvasControlBar, IconButton, SettingsSegmented } from '../ui';
@@ -6,6 +6,7 @@ import {
   resolveGraphCanvasFonts,
   resolveGraphThemePalette,
   resolveNodeColor,
+  subscribeGraphPixelRatio,
   truncateGraphLabel,
   type CanvasNodeKind,
 } from './GraphCanvas';
@@ -315,18 +316,19 @@ export function LocalGraphCard({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ width: 260, height: 156 });
+  const dpr = useSyncExternalStore(subscribeGraphPixelRatio, () => window.devicePixelRatio || 1);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isRtl, setIsRtl] = useState(false);
 
-  // Track container dimensions + RTL direction
+  // The card's border is outside the canvas and must not count toward its bitmap.
   useEffect(() => {
-    const el = containerRef.current;
+    const el = canvasRef.current;
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
         setSize((prev) =>
-          Math.abs(prev.width - r.width) < 0.5 && Math.abs(prev.height - r.height) < 0.5
+          prev.width === r.width && prev.height === r.height
             ? prev
             : { width: r.width, height: r.height },
         );
@@ -372,7 +374,6 @@ export function LocalGraphCard({
     paletteRef.current = palette;
     const fonts = fontsRef.current ?? resolveGraphCanvasFonts(container);
     fontsRef.current = fonts;
-    const dpr = window.devicePixelRatio || 1;
     const { width, height } = size;
     const targetW = Math.round(width * dpr);
     const targetH = Math.round(height * dpr);
@@ -552,7 +553,7 @@ export function LocalGraphCard({
       ctx.fillText(text, lx, ly);
       ctx.restore();
     }
-  }, [placed, placedById, edges, centerId, activeNoteId, hoveredId, size, dark, pinned]);
+  }, [placed, placedById, edges, centerId, activeNoteId, hoveredId, size, dpr, dark, pinned]);
 
   const hitAt = useCallback((sx: number, sy: number): PlacedMiniNode | null => {
     for (let i = placed.length - 1; i >= 0; i--) {

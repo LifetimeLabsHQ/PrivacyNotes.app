@@ -31,6 +31,23 @@ function measure(family: string, sample: string): number {
   return ctx.measureText(sample).width;
 }
 
+const bundledFonts = new Set<string>();
+
+/** Register bundled @font-face families that are drawable without OS installation. */
+export function registerBundledLocalFonts(names: readonly string[]): void {
+  for (const name of names) {
+    const key = name.trim().toLowerCase();
+    if (key) bundledFonts.add(key);
+  }
+  installed.clear();
+}
+
+/** Remove previously registered bundled families (e.g. if a runtime workaround stands down). */
+export function clearBundledLocalFonts(names: readonly string[]): void {
+  for (const name of names) bundledFonts.delete(name.trim().toLowerCase());
+  installed.clear();
+}
+
 /**
  * Whether the browser draws this family. A missing family falls through to
  * the generic behind it, so the width matches that generic; an installed one
@@ -39,6 +56,7 @@ function measure(family: string, sample: string): number {
  */
 export function fontInstalled(name: string): boolean {
   if (!name) return false;
+  if (bundledFonts.has(name.trim().toLowerCase())) return true;
   return SAMPLES.some((sample) =>
     BASES.some((base) => measure(`"${name}", ${base}`, sample) !== measure(base, sample)),
   );

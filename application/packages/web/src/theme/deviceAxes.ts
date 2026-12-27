@@ -1,6 +1,7 @@
 import { BODY_PX, FONT_FAMILIES } from '../editorColors';
 import { credentialKey } from '../demo';
 import { readFlag, readStringList } from '../localStore';
+import { notifyFontUse } from '../noteFont';
 import { emitThemeChange } from './store';
 
 // ------------------------------------------------------------------
@@ -195,6 +196,7 @@ function paintCustomFont(): void {
     if (activeCustomFonts[font]) {
       root.style.setProperty(`--pn-font-${font}`, noteFontStack(font));
       root.dataset[attr] = '';
+      notifyFontUse(activeCustomFonts[font]);
     } else {
       root.style.removeProperty(`--pn-font-${font}`);
       delete root.dataset[attr];

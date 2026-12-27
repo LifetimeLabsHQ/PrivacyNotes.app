@@ -135,40 +135,12 @@ export async function generateCollabDevice(): Promise<CollabDeviceIdentity> {
   };
 }
 
-/**
- * Derive 4 human-comparable verification words (44 bits from BIP39_WORDS)
- * binding the Space, both devices' signing & encryption keys, and the invite
- * challenge. Both sides compute the same 4 words independently; substituting
- * any key changes the words.
- */
-export function collabVerificationWords(input: {
-  spaceId: string;
-  inviterDeviceId: string;
-  inviterBoxHex: string;
-  inviteeDeviceId: string;
-  inviteeBoxHex: string;
-  inviteNonce: string;
-}): [string, string, string, string] {
-  const { spaceId, inviterDeviceId, inviterBoxHex, inviteeDeviceId, inviteeBoxHex, inviteNonce } = input;
-  if (
-    !spaceId ||
-    !inviteNonce ||
-    ![inviterDeviceId, inviterBoxHex, inviteeDeviceId, inviteeBoxHex].every((k) => HEX32_KEY.test(k))
-  ) {
-    throw new Error('collab verification input malformed');
-  }
-  const digest = sha256(
-    packStrings([
-      'privacynotes-collab-sas:v1',
-      spaceId,
-      inviterDeviceId,
-      inviterBoxHex,
-      inviteeDeviceId,
-      inviteeBoxHex,
-      inviteNonce,
-    ]),
-  );
-  // Extract four 11-bit indices (0..2047) into BIP39_WORDS.
+/** Generate a fresh 256-bit random hex nonce for commit-reveal SAS verification. */
+export function generateCollabSasNonce(): string {
+  return bytesToHex(randomBytes(KEY_BYTES));
+}
+
+function extractFourWords(digest: Uint8Array): [string, string, string, string] {
   const words: string[] = [];
   let bitPos = 0;
   for (let i = 0; i < 4; i++) {
@@ -185,23 +157,147 @@ export function collabVerificationWords(input: {
 }
 
 /**
- * Derive 4 symmetric verification words for new-phone or lost-device approval.
- * Both requester and approver compute identical words bound to the new device keys.
+ * Commit an inviter's device keys and secret 256-bit nonce before the invitee
+ * chooses their challenge nonce. Embedded in the invite `#` fragment and stored
+ * on the invite row so the server cannot substitute keys or split nonces.
+ */
+export function collabInviteCommit(input: {
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviterNonce: string;
+}): string {
+  const { spaceId, inviterDeviceId, inviterBoxHex, inviterNonce } = input;
+  if (!spaceId || ![inviterDeviceId, inviterBoxHex, inviterNonce].every((k) => HEX32_KEY.test(k))) {
+    throw new Error('collab invite commit input malformed');
+  }
+  return bytesToHex(
+    sha256(
+      packStrings([
+        'privacynotes-collab-invite-commit:v2',
+        spaceId,
+        inviterDeviceId,
+        inviterBoxHex,
+        inviterNonce,
+      ]),
+    ),
+  );
+}
+
+/**
+ * Derive 4 human-comparable verification words (44 bits from BIP39_WORDS)
+ * binding the Space, both devices' signing & encryption keys, and both devices'
+ * committed 256-bit nonces. Requires commit-reveal so a compromised server gets
+ * a single 2^-44 guess with zero offline grinding.
+ */
+export function collabVerificationWords(input: {
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviteeDeviceId: string;
+  inviteeBoxHex: string;
+  inviterNonce: string;
+  inviteeNonce: string;
+}): [string, string, string, string] {
+  const { spaceId, inviterDeviceId, inviterBoxHex, inviteeDeviceId, inviteeBoxHex, inviterNonce, inviteeNonce } = input;
+  if (
+    !spaceId ||
+    ![inviterDeviceId, inviterBoxHex, inviteeDeviceId, inviteeBoxHex, inviterNonce, inviteeNonce].every((k) =>
+      HEX32_KEY.test(k),
+    )
+  ) {
+    throw new Error('collab verification input malformed');
+  }
+  const digest = sha256(
+    packStrings([
+      'privacynotes-collab-sas:v2',
+      spaceId,
+      inviterDeviceId,
+      inviterBoxHex,
+      inviteeDeviceId,
+      inviteeBoxHex,
+      inviterNonce,
+      inviteeNonce,
+    ]),
+  );
+  return extractFourWords(digest);
+}
+
+/**
+ * Commit a requesting device's keys and secret 256-bit nonce before any
+ * approving device sends its challenge nonce.
+ */
+export function collabDeviceApprovalCommit(input: {
+  spaceId: string;
+  requesterDeviceId: string;
+  requesterBoxHex: string;
+  requesterNonce: string;
+}): string {
+  const { spaceId, requesterDeviceId, requesterBoxHex, requesterNonce } = input;
+  if (!spaceId || ![requesterDeviceId, requesterBoxHex, requesterNonce].every((k) => HEX32_KEY.test(k))) {
+    throw new Error('collab device approval commit input malformed');
+  }
+  return bytesToHex(
+    sha256(
+      packStrings([
+        'privacynotes-collab-approval-commit:v2',
+        spaceId,
+        requesterDeviceId,
+        requesterBoxHex,
+        requesterNonce,
+      ]),
+    ),
+  );
+}
+
+/**
+ * Derive 4 verification words for new-phone or lost-device approval, binding
+ * the Space, both requester and approver keys, and both devices' 256-bit nonces.
  */
 export function collabDeviceApprovalWords(input: {
   spaceId: string;
   requesterDeviceId: string;
   requesterBoxHex: string;
-  approvalNonce: string;
+  approverDeviceId: string;
+  approverBoxHex: string;
+  requesterNonce: string;
+  approverNonce: string;
 }): [string, string, string, string] {
-  return collabVerificationWords({
-    spaceId: input.spaceId,
-    inviterDeviceId: input.requesterDeviceId,
-    inviterBoxHex: input.requesterBoxHex,
-    inviteeDeviceId: input.requesterDeviceId,
-    inviteeBoxHex: input.requesterBoxHex,
-    inviteNonce: `device-approval:${input.approvalNonce}`,
-  });
+  const {
+    spaceId,
+    requesterDeviceId,
+    requesterBoxHex,
+    approverDeviceId,
+    approverBoxHex,
+    requesterNonce,
+    approverNonce,
+  } = input;
+  if (
+    !spaceId ||
+    ![
+      requesterDeviceId,
+      requesterBoxHex,
+      approverDeviceId,
+      approverBoxHex,
+      requesterNonce,
+      approverNonce,
+    ].every((k) => HEX32_KEY.test(k))
+  ) {
+    throw new Error('collab device approval verification input malformed');
+  }
+  const digest = sha256(
+    packStrings([
+      'privacynotes-collab-device-approval-sas:v2',
+      spaceId,
+      requesterDeviceId,
+      requesterBoxHex,
+      approverDeviceId,
+      approverBoxHex,
+      requesterNonce,
+      approverNonce,
+    ]),
+  );
+  return extractFourWords(digest);
 }
 
 function wrapAad(

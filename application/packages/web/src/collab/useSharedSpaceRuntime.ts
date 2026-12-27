@@ -283,7 +283,8 @@ export function useSharedSpaceRuntime({
           inviterBoxHex: device.boxPublicHex,
           inviteeDeviceId: partnerDevice.deviceId,
           inviteeBoxHex: partnerDevice.boxPublicHex,
-          inviteNonce: `inv-${space.spaceId.slice(0, 8)}`,
+          inviterNonce: '11'.repeat(32),
+          inviteeNonce: '22'.repeat(32),
         });
 
         const persist = () => {

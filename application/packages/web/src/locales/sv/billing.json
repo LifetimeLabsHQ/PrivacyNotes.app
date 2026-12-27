@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Välkommen till klubben",
     "proLine": "<brand/> Pro, {{price}} en gång. Ditt för livet.",
-    "seatLine_other": "<brand/> {{count}} återanvändbara Pro-platser, {{price}} $ en gång ({{unit}} $ styck).",
-    "seatLine_one": "<brand/> {{count}} återanvändbar Pro-plats, {{price}} $ en gång.",
+    "seatLine_other": "<brand/> {{count}} återanvändbara Pro-platser, {{price}} en gång ({{unit}} styck).",
+    "seatLine_one": "<brand/> {{count}} återanvändbar Pro-plats, {{price}} en gång.",
     "storageLine": "<brand/> +{{gb}} GB lagring, {{price}} $ per år.",
     "invoiceStorageNote": "Om den här fakturan gäller lagring kan kontoägaren ändra paketet senare och det här kortet betalar mellanskillnaden.",
     "invoiceWarning": "Fortsätt bara om du öppnade den här länken direkt från din egen Paddle-faktura eller betalningspåminnelse. Den här sidan kan inte bekräfta vilket konto som får köpet.",

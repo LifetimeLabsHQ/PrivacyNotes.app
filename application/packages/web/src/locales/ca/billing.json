@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Benvingut al club",
     "proLine": "<brand/> Pro, {{price}} un sol cop. Teu per sempre.",
-    "seatLine_other": "<brand/> {{count}} places Pro reutilitzables, {{price}} $ un sol cop ({{unit}} $ cadascuna).",
-    "seatLine_one": "<brand/> {{count}} plaça Pro reutilitzable, {{price}} $ un sol cop.",
+    "seatLine_other": "<brand/> {{count}} places Pro reutilitzables, {{price}} un sol cop ({{unit}} cadascuna).",
+    "seatLine_one": "<brand/> {{count}} plaça Pro reutilitzable, {{price}} un sol cop.",
     "storageLine": "<brand/> +{{gb}} GB d’emmagatzematge, {{price}} $ l’any.",
     "invoiceStorageNote": "Si aquesta factura és per a emmagatzematge, el titular del compte pot canviar el paquet més endavant i aquesta targeta paga la diferència.",
     "invoiceWarning": "Continua només si has obert aquest enllaç directament des de la teva factura de Paddle o d'un recordatori de pagament. Aquesta pàgina no pot confirmar quin compte rebrà la compra.",

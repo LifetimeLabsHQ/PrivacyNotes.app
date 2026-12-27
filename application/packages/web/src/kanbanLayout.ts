@@ -61,6 +61,30 @@ export function startLayout(t: Translate): {
   };
 }
 
+/** The default four quadrants of an Eisenhower matrix, in reading order
+ *  (top-left, top-right, bottom-left, bottom-right). */
+const MATRIX_COLORS: readonly string[] = ['red', 'blue', 'orange', 'gray'];
+const MATRIX_SLOTS = ['do', 'schedule', 'delegate', 'eliminate'] as const;
+const MATRIX_ICONS: readonly string[] = ['fire', 'calendar', 'users', 'prohibit'];
+
+/** A new Eisenhower matrix: four labeled quadrants with checkboxes on and
+ *  Done-column sync off so ticking a task keeps it in its quadrant. */
+export function matrixStartLayout(t: Translate): {
+  names: string[];
+  colors: string[];
+  icons: string[];
+  checkboxes: boolean;
+  syncDone: boolean;
+} {
+  return {
+    names: MATRIX_SLOTS.map((slot) => t(`editor:matrix.${slot}`)),
+    colors: [...MATRIX_COLORS],
+    icons: [...MATRIX_ICONS],
+    checkboxes: true,
+    syncDone: false,
+  };
+}
+
 /** The body a new Kanban task starts with, in the form the editor saves an
  *  untouched board, so the draft check below can tell it from content. */
 export function kanbanEmptyBody(t: Translate): string {
@@ -71,10 +95,20 @@ export function kanbanEmptyBody(t: Translate): string {
   return `${header}\n${columns}\n\n&nbsp;`;
 }
 
-const UNTOUCHED_KANBAN = /^> \[!kanban(?:\|[\w-]+)?\]\+\n(?:> > \[!column(?:\|[\w-]+)?\]\+[^\n]*\n> > - \[ \] &nbsp;(?:\n>\n|\n\n))+&nbsp;$/;
+/** The body a new Eisenhower matrix task starts with, in the untouched form
+ *  `isUntouchedKanbanBody` recognizes as an empty draft. */
+export function matrixEmptyBody(t: Translate): string {
+  const { names, colors, icons, checkboxes, syncDone } = matrixStartLayout(t);
+  const meta = formatKanbanMeta({ checkboxes, syncDone }, null, 'matrix');
+  const header = meta ? `> [!matrix|${meta}]+` : '> [!matrix]+';
+  const quadrants = names.map((name, i) => `> > [!column|${colors[i]}]+ :icon[${icons[i]}] ${name}\n> > - [ ] &nbsp;`).join('\n>\n');
+  return `${header}\n${quadrants}\n\n&nbsp;`;
+}
 
-/** A board with only its column titles and one empty card line each: the
- *  body of a Kanban task nobody wrote in yet. */
+const UNTOUCHED_KANBAN = /^> \[!(?:kanban|matrix)(?:\|[\w-]+)?\]\+\n(?:> > \[!column(?:\|[\w-]+)?\]\+[^\n]*\n> > - \[ \] &nbsp;(?:\n>\n|\n\n))+&nbsp;$/;
+
+/** A board or matrix with only its quadrant/column titles and one empty card
+ *  line each: the body of a board task nobody wrote in yet. */
 export function isUntouchedKanbanBody(body: string): boolean {
   return UNTOUCHED_KANBAN.test(body);
 }

@@ -125,6 +125,7 @@
       "steps": "步骤",
       "place": "地点",
       "kanban": "看板",
+      "matrix": "艾森豪威尔矩阵",
       "column": "分栏"
     }
   },
@@ -471,6 +472,13 @@
     "doneColumn": "“已完成”列",
     "removeBoard": "移除看板",
     "moveTo": "移到"
+  },
+  "matrix": {
+    "do": "紧急且重要",
+    "schedule": "重要但不紧急",
+    "delegate": "紧急但不重要",
+    "eliminate": "不紧急也不重要",
+    "removeMatrix": "移除矩阵"
   },
   "columns": {
     "narrowWide": "窄栏和宽栏",

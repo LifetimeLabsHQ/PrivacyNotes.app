@@ -44,12 +44,25 @@ export interface ServerSharedInviteRow {
   space_id: string;
   inviter_device_id: string;
   inviter_box_hex?: string | null;
-  invite_nonce: string;
+  inviter_commit: string | null;
   invitee_device_id: string | null;
   invitee_box_hex: string | null;
   invitee_label: string;
+  invitee_nonce: string | null;
+  inviter_nonce_reveal: string | null;
   seat_id?: string | null;
   status: 'pending' | 'accepted';
+  expires_at: string;
+}
+
+export interface ServerPendingJoinRow {
+  id: string;
+  space_id: string;
+  inviter_device_id: string;
+  invitee_device_id: string | null;
+  inviter_commit: string | null;
+  invitee_nonce: string | null;
+  inviter_nonce_reveal: string | null;
   expires_at: string;
 }
 
@@ -60,7 +73,11 @@ export interface ServerDeviceApprovalRow {
   requester_device_id: string;
   requester_box_hex: string;
   requester_label: string;
-  approval_nonce: string;
+  requester_commit: string | null;
+  approver_device_id?: string | null;
+  approver_box_hex?: string | null;
+  approver_nonce?: string | null;
+  requester_nonce_reveal?: string | null;
   status: 'pending';
   expires_at: string;
   prior_role?: CollabRole | null;
@@ -88,6 +105,7 @@ export interface ServerSharedSpacesSnapshot {
   spaces: ServerSharedSpaceRow[];
   memberships: ServerSharedMembershipRow[];
   invites: ServerSharedInviteRow[];
+  pendingJoins?: ServerPendingJoinRow[];
   deviceApprovals: ServerDeviceApprovalRow[];
   departedMembers?: ServerDepartedMemberRow[];
   memberDeviceGroups?: Array<{ space_id: string; device_ids: string[]; is_self: boolean }>;
@@ -136,15 +154,31 @@ export const collabServerClient = {
     return invoke<{ ok: true; spaceId: string }>(cfg, { action: 'create-space', ...params });
   },
 
-  createInvite(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; seatId?: string }) {
+  createInvite(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    deviceId: string;
+    inviterCommit: string;
+    seatId?: string;
+  }) {
     return invoke<{
       inviteId: string;
       inviteToken: string;
-      inviteNonce: string;
       expiresAt: string;
       seatId?: string | null;
     }>(cfg, {
       action: 'create-invite',
+      ...params,
+    });
+  },
+
+  revealInvite(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    inviteId: string;
+    deviceId: string;
+    inviterNonce: string;
+  }) {
+    return invoke<{ ok: true }>(cfg, {
+      action: 'reveal-invite',
       ...params,
     });
   },
@@ -157,6 +191,7 @@ export const collabServerClient = {
     inviteToken: string;
     deviceId: string;
     boxPublicHex: string;
+    inviteeNonce: string;
     label: string;
   }) {
     return invoke<{
@@ -165,7 +200,7 @@ export const collabServerClient = {
       spaceId: string;
       inviterDeviceId: string;
       inviterBoxHex: string;
-      inviteNonce: string;
+      inviterCommit: string;
       includesSeat?: boolean;
     }>(cfg, { action: 'accept-invite', ...params });
   },
@@ -217,11 +252,36 @@ export const collabServerClient = {
   requestDeviceApproval(cfg: CollabEdgeConfig, params: {
     deviceId: string;
     boxPublicHex: string;
+    requesterCommit: string;
     label: string;
-    spaceId?: string;
+    spaceId: string;
   }) {
-    return invoke<{ approvalId: string; approvalNonce: string; expiresAt: string }>(cfg, {
+    return invoke<{ approvalId: string; expiresAt: string }>(cfg, {
       action: 'request-device-approval',
+      ...params,
+    });
+  },
+
+  challengeDeviceApproval(cfg: CollabEdgeConfig, params: {
+    approvalId: string;
+    spaceId: string;
+    deviceId: string;
+    boxPublicHex: string;
+    approverNonce: string;
+  }) {
+    return invoke<{ ok: true }>(cfg, {
+      action: 'challenge-device-approval',
+      ...params,
+    });
+  },
+
+  revealDeviceApproval(cfg: CollabEdgeConfig, params: {
+    approvalId: string;
+    deviceId: string;
+    requesterNonce: string;
+  }) {
+    return invoke<{ ok: true }>(cfg, {
+      action: 'reveal-device-approval',
       ...params,
     });
   },

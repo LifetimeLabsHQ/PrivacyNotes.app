@@ -203,7 +203,7 @@ export function SharedSpaceListPane({
   onOpenSettings: () => void;
   onOpenInvite: () => void;
   onOpenGenerator: (mode?: GeneratorTab) => void;
-  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban', customPreset?: CustomPresetId) => void;
+  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => void;
   onCreateEvent: () => void;
   onAddQuickTask: (text: string) => void;
   onToggleTask: (task: TaskItem, checked: boolean) => void;
@@ -612,7 +612,7 @@ export function SharedSpaceListPane({
   }, [onSelectView]);
 
   const handleNewAction = useCallback(
-    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban', customPreset?: CustomPresetId) => {
+    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => {
       if (!vaultType && (overrideView === 'files' || (!overrideView && view === 'files'))) {
         onPickFiles();
         return;
@@ -705,6 +705,7 @@ export function SharedSpaceListPane({
                     }}
                     onNew={() => { if (!readOnly) onNew(undefined, 'tasks'); }}
                     onNewKanban={() => { if (!readOnly) onNew(undefined, 'tasks', 'kanban'); }}
+                    onNewMatrix={() => { if (!readOnly) onNew(undefined, 'tasks', 'matrix'); }}
                     onSelectNote={onSelectNote}
                     buildNoteMenu={buildNoteMenu}
                   />

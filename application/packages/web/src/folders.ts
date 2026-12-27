@@ -219,6 +219,80 @@ function pathLabels(folders: FolderDef[], rootId: string | null): Map<string, st
   return labels;
 }
 
+/** One folder's place in the Group by Folder hierarchy. */
+interface FolderGroupNode {
+  id: string;
+  /** Leaf folder name, drawn on indented list headers. */
+  name: string;
+  /** Full or branch-relative path, drawn on grid headers and hover tooltips. */
+  pathLabel: string;
+  /** Parent folder id within this tree, or null at the top level. */
+  parentId: string | null;
+  /** 0-based nesting depth within the displayed tree. */
+  depth: number;
+  /** DFS pre-order position matching sidebar sibling order. */
+  rank: number;
+}
+
+export interface FolderGroupTree {
+  nodes: ReadonlyMap<string, FolderGroupNode>;
+  /** Open branch root when a folder is selected with Subfolders on, else null. */
+  openBranchId: string | null;
+}
+
+export const EMPTY_FOLDER_GROUP_TREE: FolderGroupTree = {
+  nodes: new Map(),
+  openBranchId: null,
+};
+
+/**
+ * DFS pre-order tree descriptor for Group by Folder, following the sidebar's
+ * sibling sort so parent folders always precede their subfolders and every
+ * list pane can indent headers and fold branches consistently.
+ */
+export function buildFolderGroupTree(
+  folders: FolderDef[],
+  openBranchId: string | null = null,
+  sortSiblings?: (list: FolderDef[]) => FolderDef[],
+): FolderGroupTree {
+  if (folders.length === 0) return EMPTY_FOLDER_GROUP_TREE;
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const labels = folderPathLabels(folders, openBranchId);
+  const root = openBranchId ? byId.get(openBranchId) ?? null : null;
+  if (root) labels.set(root.id, root.name);
+  const nodes = new Map<string, FolderGroupNode>();
+  const visited = new Set<string>();
+  const orderList = (list: FolderDef[]) => (sortSiblings ? sortSiblings(list) : list);
+  let rank = 0;
+
+  const visit = (folder: FolderDef, parentId: string | null, depth: number) => {
+    if (visited.has(folder.id)) return;
+    visited.add(folder.id);
+    nodes.set(folder.id, {
+      id: folder.id,
+      name: folder.name,
+      pathLabel: labels.get(folder.id) ?? folder.name,
+      parentId,
+      depth,
+      rank: rank++,
+    });
+    const kids = orderList(childrenOf(folders, folder.id));
+    for (const child of kids) visit(child, folder.id, depth + 1);
+  };
+
+  if (root) {
+    visit(root, null, 0);
+    return { nodes, openBranchId: root.id };
+  }
+  // Start with true roots in stored order, plus any folders whose parentId is missing.
+  const trueRoots = childrenOf(folders, null);
+  const orphans = folders
+    .filter((f) => f.parentId !== null && !byId.has(f.parentId))
+    .sort((a, b) => a.order - b.order);
+  for (const r of orderList([...trueRoots, ...orphans])) visit(r, null, 0);
+  return { nodes, openBranchId: null };
+}
+
 /** Can a new subfolder be created under `parentId`? (null = root, always ok) */
 export function canCreateChild(folders: FolderDef[], parentId: string | null): boolean {
   if (parentId === null) return true;

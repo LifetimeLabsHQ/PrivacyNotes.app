@@ -81,6 +81,7 @@ export const MAKERS = [
   // The Ninja box only: its note mode, with the text as the title line.
   { id: 'writeNote', glyph: PencilSimple, tone: 'note', takes: 'name' },
   { id: 'kanban', glyph: NEW_GLYPHS.kanban, tone: 'task', takes: 'name' },
+  { id: 'matrix', glyph: NEW_GLYPHS.matrix, tone: 'task', takes: 'name' },
   { id: 'mindmap', glyph: NEW_GLYPHS.mindmap, tone: 'canvas', takes: 'name' },
   { id: 'board', glyph: NEW_GLYPHS.board, tone: 'canvas', takes: 'name' },
   { id: 'drawing', glyph: NEW_GLYPHS.drawing, tone: 'drawing', takes: 'name' },

@@ -17,7 +17,7 @@ export const NUMBER_GAP_FOLDS = 30;
 
 const FENCE = /^\s*(?:`{3,}|~{3,})/;
 const IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
-const KANBAN_CALLOUT = /^\s*(?:>\s*)*\[!kanban(?:\|[^\]]*)?\][+-]?(?:\s|$)/i;
+const KANBAN_CALLOUT = /^\s*(?:>\s*)*\[!(?:kanban|matrix)(?:\|[^\]]*)?\][+-]?(?:\s|$)/i;
 const COLUMNS_CALLOUT = /^\s*(?:>\s*)*\[!columns(?:\|[^\]]*)?\][+-]?(?:\s|$)/i;
 const HORIZONTAL_BLOCK = '.pn-callout-kanban, .pn-columns';
 

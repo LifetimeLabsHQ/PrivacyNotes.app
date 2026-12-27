@@ -1,6 +1,6 @@
 {
   "name": "extension",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "build:chrome": "node scripts/gen-locales.mjs && wxt build -b chrome",
     "build:firefox": "node scripts/gen-locales.mjs && wxt build -b firefox --mv3",
     "build:edge": "node scripts/gen-locales.mjs && wxt build -b edge",
+    "check:manifests": "node scripts/check-manifests.mjs",
     "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {

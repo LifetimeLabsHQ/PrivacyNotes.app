@@ -145,6 +145,8 @@ export interface SwipeRowProps {
   foregroundClassName: string;
   /** Optional inline background style (e.g. tinted note row) kept opaque while sliding. */
   foregroundStyle?: CSSProperties;
+  /** Folder tree nesting depth in list view under Group by Folder (0 = flush). */
+  treeDepth?: number;
   /** Underlying row click and touch handlers. */
   onRowClick?: (e: React.MouseEvent<HTMLElement>) => void;
   onRowTouchStart?: (e: React.TouchEvent<HTMLElement>) => void;
@@ -167,6 +169,7 @@ export function SwipeRow({
   outerClassName = '',
   foregroundClassName,
   foregroundStyle,
+  treeDepth = 0,
   onRowClick,
   onRowTouchStart,
   onRowTouchMove,
@@ -332,6 +335,7 @@ export function SwipeRow({
       )}
       <div
         data-swipe-foreground=""
+        data-tree-depth={treeDepth > 0 ? treeDepth : undefined}
         onClick={onClick}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
@@ -339,6 +343,7 @@ export function SwipeRow({
         onTouchCancel={(e) => finishTouch(e, true)}
         style={{
           ...(revealed ? foregroundStyle : undefined),
+          ...(treeDepth > 0 ? ({ '--pn-tree-depth': treeDepth } as CSSProperties) : undefined),
           transform: activeOffset ? `translate3d(${dir * activeOffset}px, 0, 0)` : undefined,
         }}
         className={`relative touch-pan-y ${revealed ? 'bg-surface-1 ' : ''}${

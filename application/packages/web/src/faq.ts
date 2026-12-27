@@ -285,6 +285,7 @@ export const FAQ_STRUCTURE: ReadonlyArray<{ id: string; group: FaqGroupKey }> = 
   { id: 'free-vs-pro', group: 'pricingPro' },
   { id: 'pro-price', group: 'pricingPro' },
   { id: 'shared-space-seats', group: 'pricingPro' },
+  { id: 'convert-pro-license', group: 'pricingPro' },
   { id: 'one-time-pricing', group: 'pricingPro' },
   { id: 'discounts', group: 'pricingPro' },
   { id: 'refunds', group: 'pricingPro' },

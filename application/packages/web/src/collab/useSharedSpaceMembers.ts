@@ -3,9 +3,9 @@
  * and encrypted shared-blob upload/download handlers for `SharedSpaceWorkspace`.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { collabDeviceApprovalWords, type CollabRole, type CollabRosterMember } from '@notes/shared/collab';
+import type { CollabRole, CollabRosterMember } from '@notes/shared/collab';
 import {
   collabServerClient,
   type ServerDepartedMemberRow,
@@ -13,7 +13,26 @@ import {
   type ServerSharedInviteRow,
 } from './collabClient';
 import { MAX_SHARED_MEMBERS } from './collabConfig';
-import { deleteSharedBlob, deleteStoredSharedSpace, saveSpaceTrustAnchor } from './collabStore';
+import {
+  challengeDeviceApprovalSas,
+  persistCreatedInviteSas,
+  persistRequestedApprovalSas,
+  prepareDeviceApprovalCommitment,
+  prepareInviteCommitment,
+  processAcceptedInviteSas,
+  processRequesterApprovalSas,
+  verifyApproverApprovalSas,
+  type VerifiedApprovalSas,
+  type VerifiedInviteSas,
+} from './collabSas';
+import {
+  deleteCollabSas,
+  deleteSharedBlob,
+  deleteStoredSharedSpace,
+  loadLatestCollabSasForSpace,
+  saveSpaceTrustAnchor,
+  type StoredApprovalRequesterSas,
+} from './collabStore';
 import type { ActiveInviteLink } from './SharedSpaceModals';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
 import type { WorkspaceRuntime } from './useSharedSpaceRuntime';
@@ -45,53 +64,160 @@ export function useSharedSpaceMembers({
   const [partnerAdmitted, setPartnerAdmitted] = useState(false);
   const [activeInvite, setActiveInvite] = useState<ActiveInviteLink | null>(null);
   const [pendingInvites, setPendingInvites] = useState<ServerSharedInviteRow[]>([]);
+  const [verifiedInvites, setVerifiedInvites] = useState<Record<string, VerifiedInviteSas>>({});
   const [availableSeatIds, setAvailableSeatIds] = useState<string[]>([]);
   const [deviceApprovals, setDeviceApprovals] = useState<ServerDeviceApprovalRow[]>([]);
+  const [verifiedApprovals, setVerifiedApprovals] = useState<Record<string, VerifiedApprovalSas>>({});
   const [departedMembers, setDepartedMembers] = useState<ServerDepartedMemberRow[]>([]);
-  const [approvalReq, setApprovalReq] = useState<{ approvalId: string; words: [string, string, string, string] } | null>(null);
+  const [approvalReq, setApprovalReq] = useState<{ approvalId: string; words: [string, string, string, string] | null } | null>(null);
   const [approvalError, setApprovalError] = useState<string | null>(null);
+  const autoChallengedRef = useRef<Set<string>>(new Set());
 
   const refreshServerMeta = useCallback(async () => {
     if (!liveMode || !edgeCfg) return;
     try {
       const snap = await collabServerClient.list(edgeCfg);
-      setPendingInvites(snap.invites.filter((i) => i.space_id === space.spaceId));
+      const spaceInvites = snap.invites.filter((i) => i.space_id === space.spaceId);
+      const spaceApprovals = snap.deviceApprovals.filter((a) => !a.space_id || a.space_id === space.spaceId);
+      setPendingInvites(spaceInvites);
       setAvailableSeatIds(snap.seats.filter((s) => !s.assigned_pubkey).map((s) => s.id));
-      setDeviceApprovals(snap.deviceApprovals.filter((a) => !a.space_id || a.space_id === space.spaceId));
+      setDeviceApprovals(spaceApprovals);
       setDepartedMembers((snap.departedMembers ?? []).filter((d) => d.space_id === space.spaceId));
 
-      if (runtime.needsDeviceApproval && approvalReq) {
-        const found = snap.memberships.find(
-          (m) => m.space_id === space.spaceId && m.device_id === session.device.deviceId,
-        );
-        if (found) {
-          const serverSpace = snap.spaces.find((s) => s.id === space.spaceId);
-          const grant = found.device_grant;
-          const approvers = grant
-            ? [grant.payload.sponsorDeviceId, ...grant.payload.trustedAdminIds]
-            : [found.wrapped_key.senderDeviceId, ...(serverSpace?.owner_device_id ? [serverSpace.owner_device_id] : [])];
-          await saveSpaceTrustAnchor({
+      const nextInvites: Record<string, VerifiedInviteSas> = {};
+      for (const inv of spaceInvites) {
+        if (inv.status !== 'accepted') continue;
+        try {
+          nextInvites[inv.id] = await processAcceptedInviteSas({
             spaceId: space.spaceId,
-            pinnedApprovers: approvers,
-            wrapSender: { deviceId: found.wrapped_key.senderDeviceId, keyVersion: found.key_version },
-            minRevision: 1,
-            minKeyVersion: 1,
+            selfDevice: session.device,
+            invite: inv,
+            onReveal: async (inviterNonce) => {
+              await collabServerClient.revealInvite(edgeCfg, {
+                spaceId: space.spaceId,
+                inviteId: inv.id,
+                deviceId: session.device.deviceId,
+                inviterNonce,
+              });
+            },
           });
-          onReloadRuntime();
+        } catch {
+          nextInvites[inv.id] = { status: 'verifying' };
+        }
+      }
+      setVerifiedInvites(nextInvites);
+
+      if (!runtime.needsDeviceApproval) {
+        const nextApprovals: Record<string, VerifiedApprovalSas> = {};
+        for (const req of spaceApprovals) {
+          if (
+            selfPubkey &&
+            req.pubkey === selfPubkey &&
+            !req.approver_nonce &&
+            req.requester_device_id !== session.device.deviceId &&
+            !autoChallengedRef.current.has(req.id)
+          ) {
+            autoChallengedRef.current.add(req.id);
+            try {
+              await challengeDeviceApprovalSas({
+                spaceId: space.spaceId,
+                selfDevice: session.device,
+                row: req,
+                onChallenge: async (approverNonce) => {
+                  await collabServerClient.challengeDeviceApproval(edgeCfg, {
+                    approvalId: req.id,
+                    spaceId: space.spaceId,
+                    deviceId: session.device.deviceId,
+                    boxPublicHex: session.device.boxPublicHex,
+                    approverNonce,
+                  });
+                },
+              });
+            } catch {
+              autoChallengedRef.current.delete(req.id);
+            }
+          }
+          nextApprovals[req.id] = await verifyApproverApprovalSas({
+            spaceId: space.spaceId,
+            selfDevice: session.device,
+            row: req,
+          });
+        }
+        setVerifiedApprovals(nextApprovals);
+      }
+
+      if (runtime.needsDeviceApproval && approvalReq) {
+        const ownRow = spaceApprovals.find((a) => a.id === approvalReq.approvalId);
+        const reqState = await processRequesterApprovalSas({
+          spaceId: space.spaceId,
+          selfDevice: session.device,
+          approvalId: approvalReq.approvalId,
+          row: ownRow,
+          onReveal: async (requesterNonce) => {
+            await collabServerClient.revealDeviceApproval(edgeCfg, {
+              approvalId: approvalReq.approvalId,
+              deviceId: session.device.deviceId,
+              requesterNonce,
+            });
+          },
+        });
+        if (reqState?.status === 'tampered') {
+          await deleteCollabSas('approval-req', approvalReq.approvalId);
+          setApprovalReq(null);
+          setApprovalError(t('errors.approvalVerificationFailed'));
+          return;
+        }
+        if (reqState?.status === 'ready') {
+          setApprovalReq({ approvalId: reqState.approvalId, words: reqState.words });
+          const found = snap.memberships.find(
+            (m) => m.space_id === space.spaceId && m.device_id === session.device.deviceId,
+          );
+          if (found) {
+            const grant = found.device_grant;
+            if (
+              found.wrapped_key.senderDeviceId !== reqState.approverDeviceId ||
+              (grant && grant.payload.sponsorDeviceId !== reqState.approverDeviceId)
+            ) {
+              await deleteCollabSas('approval-req', approvalReq.approvalId);
+              setApprovalReq(null);
+              setApprovalError(t('errors.approvalVerificationFailed'));
+              return;
+            }
+            // Pin strictly to the SAS-verified approver; initFromServer verifies any self device_grant from it.
+            await saveSpaceTrustAnchor({
+              spaceId: space.spaceId,
+              pinnedApprovers: [reqState.approverDeviceId],
+              wrapSender: { deviceId: reqState.approverDeviceId, keyVersion: found.key_version },
+              minRevision: 1,
+              minKeyVersion: 1,
+            });
+            await deleteCollabSas('approval-req', approvalReq.approvalId);
+            onReloadRuntime();
+          }
         }
       }
     } catch {
       /* ignore transient refresh failure */
     }
-  }, [liveMode, edgeCfg, space.spaceId, runtime.needsDeviceApproval, approvalReq, session.device.deviceId, onReloadRuntime]);
+  }, [liveMode, edgeCfg, space.spaceId, runtime.needsDeviceApproval, approvalReq, session.device, selfPubkey, onReloadRuntime, t]);
 
   const shouldPoll = liveMode && (pollActive || (runtime.needsDeviceApproval && Boolean(approvalReq)));
   useEffect(() => {
-    if (!shouldPoll) return;
+    let active = true;
+    if (runtime.needsDeviceApproval && liveMode && !approvalReq) {
+      void loadLatestCollabSasForSpace<StoredApprovalRequesterSas>('approval-req', space.spaceId).then((stored) => {
+        if (!active || !stored || stored.requesterDeviceId !== session.device.deviceId) return;
+        setApprovalReq((prev) => prev ?? { approvalId: stored.approvalId, words: null });
+      });
+    }
+    if (!shouldPoll) return () => { active = false; };
     void refreshServerMeta();
     const timer = window.setInterval(() => void refreshServerMeta(), 3000);
-    return () => window.clearInterval(timer);
-  }, [shouldPoll, refreshServerMeta]);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [shouldPoll, refreshServerMeta, runtime.needsDeviceApproval, liveMode, approvalReq, space.spaceId, session.device.deviceId]);
 
   const activeDeparted = useMemo(
     () => departedMembers.filter((d) => members.some((m) => m.deviceId === d.device_id)),
@@ -100,19 +226,34 @@ export function useSharedSpaceMembers({
 
   const handleCreateInvite = async (seatId?: string) => {
     if (!liveMode || !edgeCfg) return;
-    setActiveInvite(await collabServerClient.createInvite(edgeCfg, {
+    const { inviterNonce, inviterCommit } = prepareInviteCommitment(space.spaceId, session.device);
+    const created = await collabServerClient.createInvite(edgeCfg, {
       spaceId: space.spaceId,
       deviceId: session.device.deviceId,
+      inviterCommit,
       ...(seatId ? { seatId } : {}),
-    }));
+    });
+    await persistCreatedInviteSas({
+      inviteId: created.inviteId,
+      spaceId: space.spaceId,
+      selfDevice: session.device,
+      inviterNonce,
+      inviterCommit,
+      expiresAt: created.expiresAt,
+    });
+    setActiveInvite({ ...created, inviterCommit });
     await refreshServerMeta();
   };
 
   const handleAdmitServerInvite = async (invite: ServerSharedInviteRow, role: 'member' | 'backup') => {
-    if (!liveMode || !edgeCfg || !invite.invitee_device_id || !invite.invitee_box_hex || members.length >= MAX_SHARED_MEMBERS) return;
+    if (!liveMode || !edgeCfg || members.length >= MAX_SHARED_MEMBERS) return;
+    const verified = verifiedInvites[invite.id];
+    if (!verified || verified.status !== 'ready') {
+      throw new Error(t('errors.inviteVerificationFailed'));
+    }
     const prepared = await session.prepareAdmitMember({
-      deviceId: invite.invitee_device_id,
-      boxPublicHex: invite.invitee_box_hex,
+      deviceId: verified.inviteeDeviceId,
+      boxPublicHex: verified.inviteeBoxHex,
       label: invite.invitee_label || t('defaults.collaborator'),
       role,
     });
@@ -126,6 +267,7 @@ export function useSharedSpaceMembers({
       keyVersion: prepared.artifact.keyVersion,
       role,
     });
+    await deleteCollabSas('invite', invite.id);
     await prepared.apply();
     await refreshServerMeta();
   };
@@ -137,6 +279,7 @@ export function useSharedSpaceMembers({
       deviceId: session.device.deviceId,
       inviteId,
     });
+    await deleteCollabSas('invite', inviteId);
     await refreshServerMeta();
   };
 
@@ -196,11 +339,45 @@ export function useSharedSpaceMembers({
     if (targetDeviceId === partnerDevice.deviceId) setPartnerAdmitted(false);
   };
 
+  const handleChallengeDeviceApproval = async (approval: ServerDeviceApprovalRow) => {
+    if (!liveMode || !edgeCfg) return;
+    await challengeDeviceApprovalSas({
+      spaceId: space.spaceId,
+      selfDevice: session.device,
+      row: approval,
+      onChallenge: async (approverNonce) => {
+        await collabServerClient.challengeDeviceApproval(edgeCfg, {
+          approvalId: approval.id,
+          spaceId: space.spaceId,
+          deviceId: session.device.deviceId,
+          boxPublicHex: session.device.boxPublicHex,
+          approverNonce,
+        });
+      },
+    });
+    await refreshServerMeta();
+  };
+
   const handleApproveDevice = async (approval: ServerDeviceApprovalRow, rotateKey: boolean) => {
+    let targetDeviceId = approval.requester_device_id;
+    let targetBoxHex = approval.requester_box_hex;
+    if (liveMode) {
+      const checked = await verifyApproverApprovalSas({
+        spaceId: space.spaceId,
+        selfDevice: session.device,
+        row: approval,
+      });
+      if (checked.status !== 'ready') {
+        throw new Error(t('errors.approvalVerificationFailed'));
+      }
+      targetDeviceId = checked.requesterDeviceId;
+      targetBoxHex = checked.requesterBoxHex;
+    }
+
     if (selfRole === 'member') {
       const prepared = await session.prepareApproveOwnDevice({
-        deviceId: approval.requester_device_id,
-        boxPublicHex: approval.requester_box_hex,
+        deviceId: targetDeviceId,
+        boxPublicHex: targetBoxHex,
         label: approval.requester_label || t('defaults.myDevice'),
       });
       if (liveMode && edgeCfg) {
@@ -215,6 +392,7 @@ export function useSharedSpaceMembers({
           }],
         });
       }
+      await deleteCollabSas('approval-app', approval.id);
       await prepared.apply();
       if (liveMode) await refreshServerMeta();
       return;
@@ -226,8 +404,8 @@ export function useSharedSpaceMembers({
     const revokeOldDeviceId = rotateKey ? approval.prior_device_id ?? (isOwnerRecovery && ownerDeviceId ? ownerDeviceId : undefined) : undefined;
     const snap = rotateKey && liveMode && edgeCfg ? await collabServerClient.list(edgeCfg) : null;
     const prepared = await session.prepareApproveReplacementDevice({
-      deviceId: approval.requester_device_id,
-      boxPublicHex: approval.requester_box_hex,
+      deviceId: targetDeviceId,
+      boxPublicHex: targetBoxHex,
       label: approval.requester_label || t('workspace.replacementDevice'),
       role: targetRole,
       rotateKey,
@@ -252,6 +430,7 @@ export function useSharedSpaceMembers({
         }],
       });
     }
+    await deleteCollabSas('approval-app', approval.id);
     await prepared.apply();
     if (liveMode) await refreshServerMeta();
   };
@@ -259,6 +438,7 @@ export function useSharedSpaceMembers({
   const handleDenyDevice = async (approvalId: string) => {
     if (!liveMode || !edgeCfg) return;
     await collabServerClient.denyDeviceApproval(edgeCfg, { approvalId, deviceId: session.device.deviceId });
+    await deleteCollabSas('approval-app', approvalId);
     await refreshServerMeta();
   };
 
@@ -310,19 +490,23 @@ export function useSharedSpaceMembers({
     if (!liveMode || !edgeCfg) return;
     setApprovalError(null);
     try {
+      const { requesterNonce, requesterCommit } = prepareDeviceApprovalCommitment(space.spaceId, session.device);
       const res = await collabServerClient.requestDeviceApproval(edgeCfg, {
         deviceId: session.device.deviceId,
         boxPublicHex: session.device.boxPublicHex,
+        requesterCommit,
         label: t('security:custody.rowDevice'),
         spaceId: space.spaceId,
       });
-      const words = collabDeviceApprovalWords({
+      await persistRequestedApprovalSas({
+        approvalId: res.approvalId,
         spaceId: space.spaceId,
-        requesterDeviceId: session.device.deviceId,
-        requesterBoxHex: session.device.boxPublicHex,
-        approvalNonce: res.approvalNonce,
+        selfDevice: session.device,
+        requesterNonce,
+        requesterCommit,
+        expiresAt: res.expiresAt,
       });
-      setApprovalReq({ approvalId: res.approvalId, words });
+      setApprovalReq({ approvalId: res.approvalId, words: null });
     } catch (err) {
       setApprovalError(err instanceof Error ? err.message : t('workspace.errorRequestApproval'));
     }
@@ -332,8 +516,10 @@ export function useSharedSpaceMembers({
     partnerAdmitted,
     activeInvite,
     pendingInvites,
+    verifiedInvites,
     availableSeatIds,
     deviceApprovals,
+    verifiedApprovals,
     activeDeparted,
     approvalReq,
     approvalError,
@@ -343,6 +529,7 @@ export function useSharedSpaceMembers({
     handleAdmitDemoPartner,
     handleSetRole,
     handleRemoveMember,
+    handleChallengeDeviceApproval,
     handleApproveDevice,
     handleDenyDevice,
     handleUploadBlob,

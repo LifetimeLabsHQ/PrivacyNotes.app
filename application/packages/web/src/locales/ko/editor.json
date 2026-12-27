@@ -125,6 +125,7 @@
       "steps": "단계",
       "place": "장소",
       "kanban": "칸반 보드",
+      "matrix": "아이젠하워 매트릭스",
       "column": "열"
     }
   },
@@ -471,6 +472,13 @@
     "doneColumn": "완료 열",
     "removeBoard": "보드 제거",
     "moveTo": "이동할 열"
+  },
+  "matrix": {
+    "do": "긴급하고 중요함",
+    "schedule": "중요하지만 급하지 않음",
+    "delegate": "급하지만 중요하지 않음",
+    "eliminate": "급하지도 중요하지도 않음",
+    "removeMatrix": "매트릭스 제거"
   },
   "columns": {
     "narrowWide": "좁은 열과 넓은 열",

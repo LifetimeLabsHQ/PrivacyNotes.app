@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
-import { type FolderDef, branchPathLabels, folderSearchPaths, folderPathLabels, UNFILED_ID } from '../folders';
+import { type FolderDef, branchPathLabels, buildFolderGroupTree, folderCounts, folderPathLabels, folderSearchPaths, folderSiblingSorter, UNFILED_ID } from '../folders';
 import { hasAdvancedQuerySyntax, positiveSearchText, requestSearchFuzzy, searchFuzzyModule, isSearchPending, searchQueryModule, useLazySearchVersion } from '../search/lazySearch';
 import type { FuzzyCorrection } from '../searchFuzzy';
 import { useMeaningMerge } from '../search/searchMode';
 import { useAttachmentMerge } from '../search/attachmentSearch';
 import { onSessionWipe } from '../localKey';
-import { setFolderGroupLabels } from '../folderNames';
+import { setFolderGroupLabels, setFolderGroupTree } from '../folderNames';
 import { textTermsMatcher } from '../textMatch';
 import { noteSpace, type SpaceId } from '../spaces';
 import { isStandaloneType } from '../tasks/standaloneType';
@@ -138,25 +138,34 @@ export function useDisplayNotes(args: {
     }
     return names;
   }, [folders, selectedFolder, userSettings.includeSubfolders]);
-  // Full parent paths for Group by Folder headers ("Prose / Arabic", "Short / Arabic")
-  // so sibling subtrees sharing leaf names never render duplicate headers.
+  // Full parent paths and DFS tree metadata for Group by Folder so headers
+  // follow the sidebar tree order, indent by depth in list view, and keep full
+  // paths on grid headers and tooltips.
+  const openBranch =
+    selectedFolder && selectedFolder !== UNFILED_ID && userSettings.includeSubfolders ? selectedFolder : null;
   const folderGroupLabels = useMemo(() => {
-    const openBranch =
-      selectedFolder && selectedFolder !== UNFILED_ID && userSettings.includeSubfolders ? selectedFolder : null;
     const labels = folderPathLabels(folders, openBranch);
     if (openBranch) {
       const root = folders.find((f) => f.id === openBranch);
       if (root) labels.set(root.id, root.name);
     }
     return labels;
-  }, [folders, selectedFolder, userSettings.includeSubfolders]);
+  }, [folders, openBranch]);
+  const folderGroupTree = useMemo(() => {
+    const counts = userSettings.folderSort.field === 'entries' ? folderCounts(listedNotes) : new Map<string, number>();
+    const sortSiblings = folderSiblingSorter(userSettings.folderSort.field, userSettings.folderSort.dir, counts);
+    return buildFolderGroupTree(folders, openBranch, sortSiblings);
+  }, [folders, openBranch, userSettings.folderSort.field, userSettings.folderSort.dir, listedNotes]);
   useLayoutEffect(() => onSessionWipe(() => {
     session.abort();
     vaultLogins.release();
     folderNames.clear();
     folderGroupLabels.clear();
   }), [session, vaultLogins, folderNames, folderGroupLabels]);
-  if (!session.signal.aborted) setFolderGroupLabels(folderGroupLabels);
+  if (!session.signal.aborted) {
+    setFolderGroupLabels(folderGroupLabels);
+    setFolderGroupTree(folderGroupTree);
+  }
   // Each folder's whole path of names ("Work/Projects"), for the folder: filter.
   const folderPaths = useMemo(
     () => folderSearchPaths(folders),
@@ -254,8 +263,9 @@ export function useDisplayNotes(args: {
       isGated: (n) => shut.has(n.id),
       viewOrder: userSettings.viewOrder,
       folderNames: folderGroupLabels,
+      folderTree: folderGroupTree,
     });
-  }, [scopedList, gatedIdsKey, listPrefs, view, listToday, userSettings.viewOrder, folderGroupLabels]);
+  }, [scopedList, gatedIdsKey, listPrefs, view, listToday, userSettings.viewOrder, folderGroupLabels, folderGroupTree]);
 
   // The list the view shows, and while searched, the scoped pool the search read.
   const listed = useMemo((): { notes: LocalNote[]; pool: readonly LocalNote[] } => {
@@ -406,11 +416,11 @@ export function useDisplayNotes(args: {
     // gatedIdsKey: the lock predicate is a fresh function each render, and
     // this is the value that changes when its answer does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [taskBrowser, scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, listToday]
+    [taskBrowser, scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, folderGroupTree, listToday]
   );
   const reusedLogins = vaultLogins.matches;
   return {
-    reusedLogins, hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, displayNotes, otherSpaceLine, scopedAllTasks,
+    reusedLogins, hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, folderGroupTree, displayNotes, otherSpaceLine, scopedAllTasks,
     scopedActiveNotes, markdownBridge, scopedFileItems, taskContainingNotes, taskBrowser, fuzzyCorrections, searchHighlight, searchPending,
   };
 }

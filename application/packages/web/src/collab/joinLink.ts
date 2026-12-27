@@ -7,12 +7,14 @@
 import { isUuid } from '../uuid';
 
 const TOKEN_RE = /^[0-9a-f]{16,128}$/i;
+const COMMIT_RE = /^[0-9a-f]{64}$/i;
 const PENDING_COLLAB_KEY = 'privacynotes.collab.pendingLink';
 const PENDING_COLLAB_TTL_MS = 30 * 60 * 1000;
 
 export interface ParsedJoinLink {
   spaceId: string;
   inviteToken: string;
+  inviterCommit: string;
 }
 
 interface ParsedSeatLink {
@@ -23,15 +25,19 @@ export type ParsedCollabLink =
   | ({ kind: 'space' } & ParsedJoinLink)
   | ({ kind: 'seat' } & ParsedSeatLink);
 
-export function buildSharedSpaceInviteUrl(spaceId: string, inviteToken: string): string {
-  return `https://use.privacynotes.app/#join-space=${encodeURIComponent(spaceId)}&t=${encodeURIComponent(inviteToken)}`;
+export function buildSharedSpaceInviteUrl(
+  spaceId: string,
+  inviteToken: string,
+  inviterCommit: string,
+): string {
+  return `https://use.privacynotes.app/#join-space=${encodeURIComponent(spaceId)}&t=${encodeURIComponent(inviteToken)}&c=${encodeURIComponent(inviterCommit)}`;
 }
 
 export function buildSeatClaimUrl(seatToken: string): string {
   return `https://use.privacynotes.app/#seat=${encodeURIComponent(seatToken)}`;
 }
 
-/** Parse either a full sharing URL, a fragment `#join-space=...`, or raw `spaceId:token`. */
+/** Parse either a full sharing URL, a fragment `#join-space=...`, or raw `spaceId:token:commit`. */
 export function parseSharedSpaceInviteInput(input: string): ParsedJoinLink | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
@@ -43,17 +49,19 @@ export function parseSharedSpaceInviteInput(input: string): ParsedJoinLink | nul
     const params = new URLSearchParams(fragment);
     const spaceId = (params.get('join-space') ?? '').trim();
     const inviteToken = (params.get('t') ?? '').trim();
-    if (isUuid(spaceId) && TOKEN_RE.test(inviteToken)) {
-      return { spaceId, inviteToken };
+    const inviterCommit = (params.get('c') ?? '').trim().toLowerCase();
+    if (isUuid(spaceId) && TOKEN_RE.test(inviteToken) && COMMIT_RE.test(inviterCommit)) {
+      return { spaceId, inviteToken, inviterCommit };
     }
   }
 
-  const colonIdx = trimmed.indexOf(':');
-  if (colonIdx > 0) {
-    const spaceId = trimmed.slice(0, colonIdx).trim();
-    const inviteToken = trimmed.slice(colonIdx + 1).trim();
-    if (isUuid(spaceId) && TOKEN_RE.test(inviteToken)) {
-      return { spaceId, inviteToken };
+  const parts = trimmed.split(':');
+  if (parts.length === 3) {
+    const spaceId = parts[0]!.trim();
+    const inviteToken = parts[1]!.trim();
+    const inviterCommit = parts[2]!.trim().toLowerCase();
+    if (isUuid(spaceId) && TOKEN_RE.test(inviteToken) && COMMIT_RE.test(inviterCommit)) {
+      return { spaceId, inviteToken, inviterCommit };
     }
   }
 
@@ -84,7 +92,7 @@ export function parseCollabLinkInput(input: string): ParsedCollabLink | null {
 
 export function formatCollabLinkUrl(link: ParsedCollabLink): string {
   return link.kind === 'space'
-    ? buildSharedSpaceInviteUrl(link.spaceId, link.inviteToken)
+    ? buildSharedSpaceInviteUrl(link.spaceId, link.inviteToken, link.inviterCommit)
     : buildSeatClaimUrl(link.seatToken);
 }
 
@@ -132,9 +140,15 @@ export function takePendingCollabLink(): ParsedCollabLink | null {
     if (typeof parsed.at !== 'number' || Date.now() - parsed.at > PENDING_COLLAB_TTL_MS) return null;
     if (!parsed.link || typeof parsed.link !== 'object') return null;
     const rec = parsed.link as Record<string, unknown>;
-    if (rec.kind === 'space' && typeof rec.spaceId === 'string' && typeof rec.inviteToken === 'string') {
-      return isUuid(rec.spaceId) && TOKEN_RE.test(rec.inviteToken)
-        ? { kind: 'space', spaceId: rec.spaceId, inviteToken: rec.inviteToken }
+    if (
+      rec.kind === 'space' &&
+      typeof rec.spaceId === 'string' &&
+      typeof rec.inviteToken === 'string' &&
+      typeof rec.inviterCommit === 'string'
+    ) {
+      const inviterCommit = rec.inviterCommit.toLowerCase();
+      return isUuid(rec.spaceId) && TOKEN_RE.test(rec.inviteToken) && COMMIT_RE.test(inviterCommit)
+        ? { kind: 'space', spaceId: rec.spaceId, inviteToken: rec.inviteToken, inviterCommit }
         : null;
     }
     if (rec.kind === 'seat' && typeof rec.seatToken === 'string' && TOKEN_RE.test(rec.seatToken)) {

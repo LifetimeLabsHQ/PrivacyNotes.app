@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Benvenuto nel club",
     "proLine": "<brand/> Pro, {{price}} una volta sola. Tuo per sempre.",
-    "seatLine_other": "<brand/> {{count}} posti Pro riutilizzabili, {{price}} $ una volta sola ({{unit}} $ l'uno).",
-    "seatLine_one": "<brand/> {{count}} posto Pro riutilizzabile, {{price}} $ una volta sola.",
+    "seatLine_other": "<brand/> {{count}} posti Pro riutilizzabili, {{price}} una volta sola ({{unit}} l'uno).",
+    "seatLine_one": "<brand/> {{count}} posto Pro riutilizzabile, {{price}} una volta sola.",
     "storageLine": "<brand/> +{{gb}} GB di spazio, {{price}} $ all’anno.",
     "invoiceStorageNote": "Se questa fattura riguarda lo spazio di archiviazione, il titolare dell'account può cambiare il pacchetto in seguito e questa carta paga la differenza.",
     "invoiceWarning": "Continua solo se hai aperto questo link direttamente dalla tua fattura Paddle o da un promemoria di pagamento. Questa pagina non può confermare quale account riceverà l'acquisto.",

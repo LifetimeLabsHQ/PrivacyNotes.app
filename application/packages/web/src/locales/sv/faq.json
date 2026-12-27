@@ -560,7 +560,21 @@
       "q": "Kan jag betala för Pro åt någon annan och återanvända platsen?",
       "a": [
         "Ja. Om du har Pro kan du köpa en återanvändbar plats åt någon med gratisplanen till ordinarie [pris för en livstidslicens](/sv/help/pro-price). Platsen uppgraderar personens gratiskonto till Pro med 1 GB lagring så att personen kan gå med i [Delade utrymmen](/sv/help/shared-spaces). Att du betalar för en plats ger dig ingen åtkomst till personens privata anteckningar.",
-        "Öppna Inställningar > Konto och synk > Plan och betalning för att köpa en plats. Välj **Inkludera 1 ledig Pro-plats** när du bjuder in någon eller skicka en länk eller QR-kod till platsen. Båda kan bara användas en gång och går ut efter sju dagar. Välj **Ta tillbaka platsen** för att tilldela den till någon annan. Den tidigare innehavaren behåller sitt konto och eventuella licenser som personen själv har köpt."
+        "Öppna Inställningar > Konto och synk > Plan och betalning för att köpa en plats. Välj **Inkludera 1 ledig Pro-plats** när du bjuder in någon eller skicka en länk eller QR-kod till platsen. Båda kan bara användas en gång och går ut efter sju dagar. Välj **Ta tillbaka platsen** för att tilldela den till någon annan. Den tidigare innehavaren behåller sitt konto och eventuella [personliga Pro-licenser](/sv/help/convert-pro-license) som personen själv har köpt."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Kan jag använda en befintlig Pro-licens som en återanvändbar plats för Delade utrymmen?",
+      "a": [
+        "[Delade utrymmen](/sv/help/shared-spaces) ingår redan i alla Pro-licenser utan extra kostnad. Skillnaden är vem som använder Pro. Med en licens använder du Pro själv. Med en plats kan någon annan använda Pro på sitt eget konto.",
+        "**Personlig Pro-licens**",
+        "En personlig Pro-licens är knuten till det konto som användes vid köpet. Med det kontot kan du skapa Delade utrymmen och gå med i dem. Om alla deltagare redan har Pro behöver ingen köpa extra platser.",
+        "**Återanvändbar Pro-plats**",
+        "Med en [återanvändbar Pro-plats](/sv/help/shared-space-seats) kan du ge någon full tillgång till Pro med 1 GB lagring på personens eget gratiskonto. Du kan när som helst ta tillbaka platsen och tilldela den till någon annan. Den som hade platsen behåller sitt konto och sina privata anteckningar.",
+        "Varje återanvändbar plats är ett separat engångsköp till [samma pris som en personlig livstidslicens för Pro](/sv/help/pro-price).",
+        "**Vad händer om jag redan har en oanvänd Pro-licens?**",
+        "Du kan logga in på kontot som licensen är knuten till och använda det för att skapa Delade utrymmen eller gå med i dem utan extra kostnad. Du kan inte göra om licensen till en återanvändbar plats eller tillfälligt tilldela den till någon annans konto.",
+        "Med två personliga Pro-licenser har du två Pro-konton. Med en personlig Pro-licens och en återanvändbar plats har du ditt eget Pro-konto plus en plats som du kan låna ut till olika personer vid olika tillfällen."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Hur gör jag en Kanban-tavla?",
+      "q": "Hur skapar jag en kanbantavla eller en Eisenhowermatris?",
       "a": [
-        "Välj Kanban i menyn Ny för att skapa en fristående tavla eller skriv `/kanban` i en anteckning för att lägga till en tavla där. Från början har tavlan kolumnerna Att göra, Pågår och Klart. Varje kort är en uppgiftsrad och visas därför även i [Uppgifter](/sv/help/tasks). Dra kortet i greppet till en annan kolumn eller tryck på greppet och välj en kolumn under Flytta till. Klicka på ett kolumnnamn för att byta namn på kolumnen.",
-        "I tavlans ”...”-meny kan du växla mellan 3 och 4 kolumner och slå på Kryssrutor. Om Flytta avbockade till Klart är på flyttas kort du bockar av till kolumnen Klart. I varje kolumns ”...”-meny kan du välja **Färg och ikon**, flytta kolumnen åt vänster eller höger eller radera den. Då flyttas korten till kolumnen bredvid. Ta bort tavla gör om tavlan till vanliga rader utan att något kort går förlorat. Tavlor med 3 eller 4 kolumner är gratis. Med Pro kan du använda Lägg till kolumn för att få upp till 6 kolumner."
+        "Välj Kanban eller Eisenhowermatris i menyn Ny för att skapa en fristående tavla eller matris. Du kan också skriva `/kanban` eller `/matrix` i en anteckning eller uppgiftslista för att lägga till en där. En kanbantavla börjar med kolumnerna Att göra, Pågår och Klart. En Eisenhowermatris börjar med fyra prioritetsfält i ett rutnät på 2 × 2 med kryssrutor aktiverade. Varje kort är en uppgiftsrad och visas därför även i [Uppgifter](/sv/help/tasks). Dra en vanlig kryssruta från en lista ovanför direkt till en kolumn eller ett fält. Dra kort i handtaget för att flytta dem mellan kolumner eller fält, eller tryck på handtaget och välj Flytta till. Klicka på namnet på en kolumn eller ett fält för att ändra det.",
+        "I tavlans ”...”-meny kan du växla mellan 3 och 4 kolumner på en kanbantavla, anpassa färger och ikoner samt slå på eller av Kryssrutor och Flytta avbockade till Klart. Det senare är på som standard för Kanban och av för Eisenhowermatriser. I varje kolumns ”...”-meny kan du välja **Färg och ikon**, flytta kolumnen åt vänster eller höger eller radera den. Om du raderar kolumnen flyttas korten till kolumnen bredvid. Välj Ta bort tavla eller Ta bort matris för att få tillbaka vanliga rader utan att förlora något kort. Standardtavlor och matriser med 4 fält är gratis. Med Pro kan du välja Lägg till kolumn för att få upp till 6 kolumner eller fält."
       ]
     },
     "find-in-note": {

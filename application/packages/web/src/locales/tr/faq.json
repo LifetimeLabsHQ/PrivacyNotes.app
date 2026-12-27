@@ -560,7 +560,21 @@
       "q": "Başkası için Pro alıp kontenjanı yeniden kullanabilir miyim?",
       "a": [
         "Evet. Pro kullanıyorsanız Ücretsiz plandaki biri için standart [ömür boyu lisans fiyatına](/tr/help/pro-price) yeniden kullanılabilir bir kontenjan satın alabilirsiniz. Kontenjan, o kişinin ücretsiz hesabını 1 GB depolamayla Pro'ya yükseltir. Böylece [Paylaşılan alanlara](/tr/help/shared-spaces) katılabilir. Kontenjanın ücretini ödemeniz o kişinin özel notlarına erişmenizi sağlamaz.",
-        "Kontenjan satın almak için Ayarlar > Hesap ve eşitleme > Plan ve faturalandırma bölümünü açın. Birini davet ederken **1 boş Pro kontenjanı ekle** seçeneğini kullanın veya yedi gün geçerli, tek kullanımlık bir kontenjan bağlantısı ya da QR kodu gönderin. Kontenjanı başka birine atamak için **Kontenjanı geri al** seçeneğini kullanın. Önceki kullanıcı hesabını ve kendi satın aldığı lisansları korur."
+        "Kontenjan satın almak için Ayarlar > Hesap ve eşitleme > Plan ve faturalandırma bölümünü açın. Birini davet ederken **1 boş Pro kontenjanı ekle** seçeneğini kullanın veya yedi gün geçerli, tek kullanımlık bir kontenjan bağlantısı ya da QR kodu gönderin. Kontenjanı başka birine atamak için **Kontenjanı geri al** seçeneğini kullanın. Önceki kullanıcı hesabını ve kendisinin satın aldığı [kişisel Pro lisanslarını](/tr/help/convert-pro-license) korur."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Mevcut Pro lisansımı Paylaşılan alanlar için yeniden kullanılabilir bir kontenjan olarak kullanabilir miyim?",
+      "a": [
+        "[Paylaşılan alanlar](/tr/help/shared-spaces) her Pro lisansına ek ücret olmadan dahildir. Aradaki fark, Pro'yu kendiniz kullanmanız ya da başka birinin kendi hesabında Pro'yu kullanmasını sağlamanızdır.",
+        "**Kişisel Pro lisansı**",
+        "Kişisel Pro lisansı, satın alındığı hesaba bağlıdır. Bu hesapla Paylaşılan alanlar oluşturabilir ve mevcut alanlara katılabilirsiniz. Katılımcıların hepsinde zaten Pro varsa kimsenin ek kontenjan satın alması gerekmez.",
+        "**Yeniden kullanılabilir Pro kontenjanı**",
+        "[Yeniden kullanılabilir bir Pro kontenjanıyla](/tr/help/shared-space-seats) başka birinin kendi ücretsiz hesabında 1 GB depolama dahil tüm Pro özelliklerini kullanmasını sağlayabilirsiniz. Kontenjanı istediğiniz zaman geri alıp başka birine atayabilirsiniz. Önceki kullanıcı hesabını ve özel notlarını korur.",
+        "Yeniden kullanılabilir kontenjanları ayrı olarak, tek seferlik ödemeyle [ömür boyu geçerli kişisel Pro lisansıyla aynı fiyata](/tr/help/pro-price) satın alabilirsiniz.",
+        "**Kullanmadığım bir Pro lisansım varsa ne yapabilirim?**",
+        "Lisansın bağlı olduğu hesaba giriş yaparak ek ücret ödemeden Paylaşılan alanlar oluşturabilir veya mevcut alanlara katılabilirsiniz. Lisansı yeniden kullanılabilir bir kontenjana dönüştüremez veya geçici olarak başka birinin hesabına atayamazsınız.",
+        "İki kişisel Pro lisansınız varsa iki Pro hesabınız olur. Bir kişisel Pro lisansınız ve bir yeniden kullanılabilir kontenjanınız varsa kendi Pro hesabınızın yanı sıra farklı zamanlarda farklı kişilere ödünç verebileceğiniz bir kontenjanınız olur."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Kanban panosunu nasıl yaparım?",
+      "q": "Kanban panosu veya Eisenhower matrisi nasıl oluşturulur?",
       "a": [
-        "Ayrı bir pano oluşturmak için Yeni menüsünde Kanban'ı seçin veya bir nota pano eklemek için o nota `/kanban` yazın. Panoda başlangıçta Yapılacak, Devam ediyor ve Tamamlandı sütunları bulunur. Her kart bir görev satırı olduğundan [Görevler](/tr/help/tasks) bölümünde de görünür. Kartı tutamacından başka bir sütuna sürükleyin veya tutamaca dokunup Şuraya taşı altından bir sütun seçin. Sütunu yeniden adlandırmak için adına tıklayın.",
-        "Panonun \"...\" menüsünden 3 veya 4 sütun seçebilir ve Onay kutuları seçeneğini açabilirsiniz. İşaretlileri Tamamlandı'ya taşı açıkken işaretlediğiniz kart Tamamlandı sütununa taşınır. Her sütunun \"...\" menüsünde **Renk ve simge** seçeneği bulunur. Buradan sütunu sola veya sağa taşıyabilir ya da silebilirsiniz. Sildiğiniz sütunun kartları yan sütuna taşınır. Panoyu kaldır seçeneği hiçbir kartı kaybetmeden panoyu düz satırlara dönüştürür. 3 veya 4 sütunlu panolar ücretsizdir. Pro ile Sütun ekle seçeneğini kullanarak sütun sayısını 6'ya çıkarabilirsiniz."
+        "Ayrı bir pano veya matris oluşturmak için Yeni menüsünde “Kanban” veya “Eisenhower matrisi” seçeneğine dokunun. Herhangi bir nota veya görev listesine eklemek için de `/kanban` veya `/matrix` yazın. Kanban panosunda başlangıçta Yapılacak, Devam ediyor ve Tamamlandı sütunları bulunur. Eisenhower matrisi ise 2 × 2 düzende dört öncelik bölmesiyle başlar ve onay kutuları açıktır. Her kart bir görev satırı olduğundan [Görevler](/tr/help/tasks) bölümünde de görünür. Yukarıdaki bir listeden normal bir onay kutusunu doğrudan bir sütuna veya bölmeye sürükleyin. Kartları tutamaçlarından sürükleyerek sütunlar veya bölmeler arasında taşıyın ya da tutamaca dokunup “Şuraya taşı” seçeneğini kullanın. Bir sütunu veya bölmeyi yeniden adlandırmak için adına tıklayın.",
+        "Panonun \"...\" menüsünden Kanban panosu için 3 veya 4 sütun seçebilir, renkleri ve simgeleri özelleştirebilir, “Onay kutuları” ve “İşaretlileri Tamamlandı'ya taşı” seçeneklerini açıp kapatabilirsiniz. İkinci seçenek varsayılan olarak Kanban panolarında açık, Eisenhower matrislerinde kapalıdır. Her sütunun \"...\" menüsünde **Renk ve simge** seçeneği bulunur. Buradan sütunu sola veya sağa taşıyabilir ya da silebilirsiniz. Sildiğiniz sütunun kartları yan sütuna taşınır. “Panoyu kaldır” veya “Matrisi kaldır” ile hiçbir kartı kaybetmeden düz satırlara dönebilirsiniz. Standart panolar ve 4 bölmeli matrisler ücretsizdir. Pro ile “Sütun ekle” seçeneğini kullanarak sütun veya bölme sayısını 6'ya çıkarabilirsiniz."
       ]
     },
     "find-in-note": {

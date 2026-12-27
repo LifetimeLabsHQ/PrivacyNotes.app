@@ -560,7 +560,21 @@
       "q": "Kan ik Pro voor iemand anders betalen en de plek opnieuw gebruiken?",
       "a": [
         "Ja. Als je Pro hebt, kun je voor iemand met een gratis account een herbruikbare plek kopen voor de normale [prijs van een levenslange licentie](/nl/help/pro-price). Met die plek krijgt de ander Pro met 1 GB opslag en toegang tot [Gedeelde ruimtes](/nl/help/shared-spaces). Door voor een plek te betalen krijg je geen toegang tot de privénotities van de ander.",
-        "Open Instellingen > Account & synchronisatie > Plan & facturering om een plek te kopen. Kies **1 vrije Pro-plek meesturen** als je iemand uitnodigt of stuur een eenmalige link of QR-code voor de plek. De link of code verloopt na zeven dagen. Kies **Plek terugnemen** om de plek aan iemand anders toe te wijzen. De vorige gebruiker behoudt het eigen account en een eventueel zelf gekochte licentie."
+        "Open Instellingen > Account & synchronisatie > Plan & facturering om een plek te kopen. Kies **1 vrije Pro-plek meesturen** als je iemand uitnodigt of stuur een eenmalige link of QR-code voor de plek. De link of code verloopt na zeven dagen. Kies **Plek terugnemen** om de plek aan iemand anders toe te wijzen. De vorige gebruiker behoudt het eigen account en een eventueel zelf gekochte [persoonlijke Pro-licentie](/nl/help/convert-pro-license)."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Kan ik een bestaande Pro-licentie gebruiken als herbruikbare plek voor Gedeelde ruimtes?",
+      "a": [
+        "[Gedeelde ruimtes](/nl/help/shared-spaces) zijn zonder extra kosten inbegrepen bij elke Pro-licentie. Het verschil zit in wie Pro gebruikt. Met een licentie gebruik je Pro zelf. Met een plek kan iemand anders Pro op het eigen account gebruiken.",
+        "**Persoonlijke Pro-licentie**",
+        "Een persoonlijke Pro-licentie is gekoppeld aan het account waarmee de licentie is gekocht. Met dat account kun je Gedeelde ruimtes maken en eraan deelnemen. Als alle deelnemers al Pro hebben, hoeft niemand extra plekken te kopen.",
+        "**Herbruikbare Pro-plek**",
+        "Met een [herbruikbare Pro-plek](/nl/help/shared-space-seats) geef je iemand volledige toegang tot Pro, inclusief 1 GB opslag. Die persoon gebruikt daarvoor het eigen gratis account. Je kunt de plek op elk moment terugnemen en aan iemand anders toewijzen. De vorige gebruiker behoudt het eigen account en alle privénotities.",
+        "Herbruikbare plekken koop je apart. Per plek betaal je eenmalig [evenveel als voor een persoonlijke, levenslange Pro-licentie](/nl/help/pro-price).",
+        "**Wat als ik al een ongebruikte Pro-licentie heb?**",
+        "Je kunt je aanmelden met het account waaraan de licentie is gekoppeld. Daarmee kun je zonder extra kosten Gedeelde ruimtes maken of eraan deelnemen. Je kunt de licentie niet omzetten in een herbruikbare plek of tijdelijk toewijzen aan het account van iemand anders.",
+        "Met twee persoonlijke Pro-licenties heb je twee Pro-accounts. Met één persoonlijke Pro-licentie en één herbruikbare plek heb je je eigen Pro-account plus een plek die je achtereenvolgens aan verschillende mensen kunt uitlenen."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Hoe maak ik een Kanbanbord?",
+      "q": "Hoe maak ik een kanbanbord of een Eisenhowermatrix?",
       "a": [
-        "Kies Kanban in het menu Nieuw voor een apart bord of typ `/kanban` in een notitie om daar een bord toe te voegen. Elk bord begint met de kolommen Te doen, Bezig en Klaar. Elke kaart is een taakregel en verschijnt dus ook in [Taken](/nl/help/tasks). Sleep de kaart aan de greep naar een andere kolom of tik op de greep en kies een kolom onder Verplaatsen naar. Klik op de kolomnaam om die te wijzigen.",
-        "Via het menu \"...\" van het bord wissel je tussen 3 kolommen en 4 kolommen en zet je Selectievakjes aan. Staat Afgevinkte naar Klaar verplaatsen aan, dan gaat elke kaart die je afvinkt naar de kolom Klaar. In het menu \"...\" van elke kolom vind je **Kleur en icoon**. Je kunt de kolom ook naar links of rechts verplaatsen of verwijderen. Bij verwijderen gaan de kaarten naar de kolom ernaast. Met Bord verwijderen maak je er weer gewone regels van zonder kaarten kwijt te raken. Borden met 3 of 4 kolommen zijn gratis. Met Pro kun je via Kolom toevoegen uitbreiden tot 6 kolommen."
+        "Kies in het menu Nieuw voor Kanban of Eisenhowermatrix om een apart bord te maken. Typ `/kanban` of `/matrix` in een notitie of takenlijst om daar een bord toe te voegen. Een kanbanbord begint met de kolommen Te doen, Bezig en Klaar. Een Eisenhowermatrix begint met vier kwadranten voor verschillende prioriteiten in een raster van 2 bij 2. De selectievakjes staan dan aan. Elke kaart is een taakregel en verschijnt dus ook in [Taken](/nl/help/tasks). Sleep een gewoon selectievakje uit een lijst erboven rechtstreeks naar een kolom of kwadrant. Sleep een kaart aan de greep naar een ander vak of tik op de greep en kies Verplaatsen naar. Klik op de naam van een kolom of kwadrant om die te wijzigen.",
+        "Via het menu \"...\" van het bord wissel je bij een kanbanbord tussen 3 en 4 kolommen, pas je kleuren en iconen aan en zet je Selectievakjes aan of uit. Hier vind je ook Afgevinkte naar Klaar verplaatsen. Die optie staat standaard aan bij kanbanborden en uit bij Eisenhowermatrices. In het menu \"...\" van elke kolom vind je **Kleur en icoon**. Je kunt de kolom ook naar links of rechts verplaatsen of verwijderen. Bij verwijderen gaan de kaarten naar de kolom ernaast. Met Bord verwijderen of Matrix verwijderen maak je er weer gewone regels van zonder kaarten kwijt te raken. Standaardborden en matrices met 4 kwadranten zijn gratis. Met Pro kun je via Kolom toevoegen uitbreiden tot 6 vakken."
       ]
     },
     "find-in-note": {

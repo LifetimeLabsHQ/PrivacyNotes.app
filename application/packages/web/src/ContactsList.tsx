@@ -9,7 +9,7 @@ import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './Wind
 import { ListNav } from './notesView/ListNav';
 import { ListSearchInput } from './ListSearchInput';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { useListGroups } from './ListGroupHeader';
+import { ListRowDepth, useListGroups } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { SelectionToolbar } from './SelectionToolbar';
@@ -318,7 +318,7 @@ export function ContactsList({
                     e.kind === 'header'
                       ? grouping.header(e, viewMode === 'grid')
                       : e.kind === 'note'
-                        ? renderContact(e.note)
+                        ? <ListRowDepth key={e.note.id} depth={viewMode === 'grid' ? 0 : e.depth}>{renderContact(e.note)}</ListRowDepth>
                         : null,
                   )
                 : contacts.slice(0, list.reveal.visible).map(renderContact);

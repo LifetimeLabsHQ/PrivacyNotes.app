@@ -125,6 +125,7 @@
       "steps": "手順",
       "place": "場所",
       "kanban": "カンバンボード",
+      "matrix": "アイゼンハワーマトリクス",
       "column": "列"
     }
   },
@@ -471,6 +472,13 @@
     "doneColumn": "完了の列",
     "removeBoard": "ボードを削除",
     "moveTo": "移動先"
+  },
+  "matrix": {
+    "do": "緊急かつ重要",
+    "schedule": "重要だが緊急ではない",
+    "delegate": "緊急だが重要ではない",
+    "eliminate": "緊急でも重要でもない",
+    "removeMatrix": "マトリクスを削除"
   },
   "columns": {
     "narrowWide": "狭めと広め",

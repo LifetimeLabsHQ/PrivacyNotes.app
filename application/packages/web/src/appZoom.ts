@@ -76,11 +76,119 @@ export function getStoredAppZoom(): AppZoom {
 /** Currently applied level, for the React snapshot. */
 let activeAppZoom: AppZoom = DEFAULT_APP_ZOOM;
 
+type DprHost = { devicePixelRatio: number };
+
+function findDescriptor(obj: object | null, prop: string): PropertyDescriptor | undefined {
+  let cur = obj;
+  while (cur) {
+    const d = Object.getOwnPropertyDescriptor(cur, prop);
+    if (d) return d;
+    cur = Object.getPrototypeOf(cur);
+  }
+  return undefined;
+}
+
+/**
+ * Aligns `window.devicePixelRatio` with webview zoom when `setZoom` leaves it
+ * unscaled (Linux WebKitGTK); stays a no-op where the engine scales it.
+ */
+export function createZoomDprSync(
+  target: DprHost | undefined = typeof window !== 'undefined' ? window : undefined,
+) {
+  let nativeGet: (() => number) | null = null;
+  let installed = false;
+  let appliedZoom = 1;
+  let multiplier = 1;
+  let engineScalesDpr: boolean | null = null;
+
+  const readNative = (): number => {
+    if (!target) return 1;
+    if (installed && nativeGet) return nativeGet() || 1;
+    return target.devicePixelRatio || 1;
+  };
+
+  const install = (): boolean => {
+    if (installed || !target) return installed;
+    const own = Object.getOwnPropertyDescriptor(target, 'devicePixelRatio');
+    if (own && !own.configurable) return false;
+    const desc = own ?? findDescriptor(Object.getPrototypeOf(target), 'devicePixelRatio');
+    if (desc?.get) {
+      const getter = desc.get;
+      nativeGet = () => Number(getter.call(target)) || 1;
+    } else {
+      const fixed = Number(target.devicePixelRatio) || 1;
+      nativeGet = () => fixed;
+    }
+    try {
+      Object.defineProperty(target, 'devicePixelRatio', {
+        configurable: true,
+        enumerable: desc?.enumerable ?? true,
+        get: () => readNative() * multiplier,
+      });
+      installed = true;
+      return true;
+    } catch {
+      nativeGet = null;
+      return false;
+    }
+  };
+
+  return {
+    nativeDpr: readNative,
+    async apply(level: number, applyZoom: (z: number) => Promise<void>): Promise<boolean> {
+      const effectiveBefore = target ? target.devicePixelRatio || 1 : 1;
+      const dprBefore = readNative();
+      const prevZoom = appliedZoom;
+      await applyZoom(level);
+      const dprAfter = readNative();
+      appliedZoom = level;
+      if (level !== prevZoom && dprBefore > 0 && engineScalesDpr === null) {
+        const expectedRatio = level / prevZoom;
+        if (Math.abs(dprAfter / dprBefore - expectedRatio) <= 0.05) {
+          engineScalesDpr = true;
+        } else if (Math.abs(dprAfter - dprBefore) <= 0.01) {
+          engineScalesDpr = false;
+        }
+      }
+      if (engineScalesDpr === false) {
+        if (level === 1) multiplier = 1;
+        else if (install()) multiplier = level;
+      } else {
+        multiplier = 1;
+      }
+      const effectiveAfter = target ? target.devicePixelRatio || 1 : 1;
+      return Math.abs(effectiveAfter - effectiveBefore) > 1e-4;
+    },
+  };
+}
+
+const dprSync = __PN_BUILD_PLATFORM__ === 'linux' ? createZoomDprSync() : null;
+let pushChain: Promise<void> = Promise.resolve();
+
+/** The display's unzoomed pixel ratio for `matchMedia('(resolution: ...dppx)')`,
+ *  which WebKitGTK keeps at the monitor scale while zoomed. */
+export function nativeDevicePixelRatio(): number {
+  if (dprSync) return dprSync.nativeDpr();
+  return typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+}
+
 /** Hand a level to the webview. Rejects when the build is not a desktop one,
  *  which the callers all gate on, so a rejection is swallowed. */
-async function pushToWebview(level: AppZoom): Promise<void> {
-  const { getCurrentWebview } = await import('@tauri-apps/api/webview');
-  await getCurrentWebview().setZoom(level);
+function pushToWebview(level: AppZoom): Promise<void> {
+  const run = async () => {
+    const { getCurrentWebview } = await import('@tauri-apps/api/webview');
+    const set = (z: number) => getCurrentWebview().setZoom(z);
+    if (dprSync) {
+      if (await dprSync.apply(level, set)) notify();
+      return;
+    }
+    const before = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    await set(level);
+    const after = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    if (Math.abs(after - before) > 1e-4) notify();
+  };
+  pushChain = pushChain.then(run, run);
+  return pushChain;
 }
 
 /** The viewport tag index.html ships, kept so level 1 restores it exactly. */
@@ -104,6 +212,9 @@ function pushToViewport(level: AppZoom): void {
 }
 
 const { subscribe, notify } = createListeners();
+
+/** Subscribe to app-zoom changes (including effective DPR updates after IPC). */
+export const subscribeAppZoom = subscribe;
 
 function snapshot(): AppZoom {
   return activeAppZoom;

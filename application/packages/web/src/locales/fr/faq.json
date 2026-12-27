@@ -560,7 +560,21 @@
       "q": "Puis-je payer l'accès Pro d'une autre personne et réutiliser la licence ?",
       "a": [
         "Oui. Si tu as Pro, tu peux acheter une licence réutilisable au [tarif à vie](/fr/help/pro-price) habituel pour une personne qui utilise le forfait gratuit. Son compte passe à Pro avec 1 Go de stockage et elle peut rejoindre des [Espaces partagés](/fr/help/shared-spaces). Payer sa licence ne te donne aucun accès à ses notes privées.",
-        "Ouvre Paramètres > Compte et synchro > Forfait et facturation pour acheter une licence. Choisis **Inclure 1 licence Pro disponible** quand tu invites quelqu'un, ou envoie un lien ou un QR code d'activation à usage unique valable sept jours. Choisis **Récupérer la licence** pour l'attribuer à quelqu'un d'autre. La personne qui l'utilisait conserve son compte et toute licence qu'elle a achetée elle-même."
+        "Ouvre Paramètres > Compte et synchro > Forfait et facturation pour acheter une licence. Choisis **Inclure 1 licence Pro disponible** quand tu invites quelqu'un, ou envoie un lien ou un QR code d'activation à usage unique valable sept jours. Choisis **Récupérer la licence** pour l'attribuer à quelqu'un d'autre. La personne qui l'utilisait conserve son compte et toute [licence Pro personnelle](/fr/help/convert-pro-license) qu'elle a achetée elle-même."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Puis-je utiliser une licence Pro que j'ai déjà comme licence réutilisable pour les Espaces partagés ?",
+      "a": [
+        "Chaque licence Pro inclut déjà les [Espaces partagés](/fr/help/shared-spaces) sans frais supplémentaires. Avec une licence personnelle, tu utilises Pro sur ton propre compte. Avec une licence réutilisable, tu donnes accès à Pro à quelqu'un d'autre sur le sien.",
+        "**Licence Pro personnelle**",
+        "Une licence Pro personnelle est liée au compte utilisé pour l'acheter. Avec ce compte, tu peux créer et rejoindre des Espaces partagés. Si tout le monde a déjà Pro, personne n'a besoin d'acheter de licence réutilisable supplémentaire.",
+        "**Licence Pro réutilisable**",
+        "Avec une [licence Pro réutilisable](/fr/help/shared-space-seats), tu peux donner à quelqu'un accès à toutes les fonctionnalités Pro sur son propre compte gratuit, avec 1 Go de stockage. Tu peux récupérer la licence à tout moment et l'attribuer à quelqu'un d'autre. La personne qui l'utilisait conserve son compte et ses notes privées.",
+        "Une licence réutilisable s'achète séparément, en un seul paiement, [au même prix qu'une licence Pro personnelle à vie](/fr/help/pro-price).",
+        "**Et si j'ai déjà une licence Pro que je n'utilise pas ?**",
+        "Tu peux te connecter au compte auquel cette licence est liée pour créer ou rejoindre des Espaces partagés sans frais supplémentaires. Tu ne peux ni transformer cette licence en licence réutilisable ni l'attribuer temporairement au compte de quelqu'un d'autre.",
+        "Avec deux licences Pro personnelles, tu as deux comptes Pro. Avec une licence Pro personnelle et une licence réutilisable, tu as ton propre compte Pro et une licence que tu peux prêter à différentes personnes à tour de rôle."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Comment créer un tableau Kanban ?",
+      "q": "Comment créer un tableau Kanban ou une matrice d’Eisenhower ?",
       "a": [
-        "Choisis Kanban dans le menu Nouveau pour créer un tableau indépendant ou tape `/kanban` dans une note pour y ajouter un tableau. Au départ, le tableau contient les colonnes À faire, En cours et Terminé. Chaque carte correspond à une ligne de tâche et apparaît donc aussi dans [Tâches](/fr/help/tasks). Fais glisser une carte par sa poignée vers une autre colonne ou touche la poignée et choisis une colonne sous Déplacer vers. Clique sur le nom d'une colonne pour la renommer.",
-        "Le menu « ... » du tableau permet de choisir entre 3 colonnes et 4 colonnes et d'activer Cases à cocher. Si tu actives Déplacer les cartes cochées vers Terminé, chaque carte que tu coches passe dans la colonne Terminé. Le menu « ... » de chaque colonne propose **Couleur et icône** et permet de déplacer la colonne à gauche ou à droite ou de la supprimer. En cas de suppression, ses cartes rejoignent la colonne voisine. Retirer le tableau le transforme en lignes de texte sans perdre une seule carte. Les tableaux de 3 ou 4 colonnes sont gratuits. Avec Pro, tu peux utiliser Ajouter une colonne pour aller jusqu'à 6 colonnes."
+        "Choisis « Kanban » ou « Matrice d’Eisenhower » dans le menu « Nouveau » pour créer un tableau indépendant. Pour l’ajouter à une note ou à une liste de tâches, tape `/kanban` ou `/matrix`. Au départ, le tableau Kanban contient les colonnes À faire, En cours et Terminé. La matrice d’Eisenhower présente quatre quadrants de priorité sur une grille de 2 × 2, avec les cases à cocher activées. Chaque carte correspond à une ligne de tâche et apparaît donc aussi dans [Tâches](/fr/help/tasks). Fais glisser une case à cocher ordinaire depuis une liste située au-dessus directement dans une colonne ou un quadrant. Pour déplacer une carte d’un bloc à l’autre, fais-la glisser par sa poignée ou touche la poignée et choisis « Déplacer vers ». Clique sur le nom d’une colonne ou d’un quadrant pour le modifier.",
+        "Dans le menu « ... » du tableau, tu peux choisir entre 3 et 4 colonnes pour Kanban, personnaliser les couleurs et les icônes et activer ou désactiver « Cases à cocher » et « Déplacer les cartes cochées vers Terminé ». Par défaut, cette dernière option est activée pour Kanban et désactivée pour les matrices d’Eisenhower. Le menu « ... » de chaque colonne propose **Couleur et icône** et permet de déplacer la colonne à gauche ou à droite ou de la supprimer. En cas de suppression, ses cartes rejoignent la colonne voisine. Avec « Retirer le tableau » ou « Retirer la matrice », tu retrouves de simples lignes de texte sans perdre une seule carte. Les tableaux standard et les matrices à 4 quadrants sont gratuits. Avec Pro, tu peux utiliser « Ajouter une colonne » pour aller jusqu’à 6 blocs."
       ]
     },
     "find-in-note": {

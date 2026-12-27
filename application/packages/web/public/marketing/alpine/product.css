@@ -7,8 +7,8 @@
 .cli-hero .btn { padding-inline: 17px; font-size: .96rem; }
 .dl-group, .brand-kit section, .install, .command-line .sec, .phase, .gallery { margin-top: var(--space); }
 .dl-group > h2 + p, .phase h2 + p, .brand-kit .press p { color: var(--ink-2); margin-top: 10px; max-width: 72ch; }
-.dl-rows { margin-top: 26px; }
-.dl { display: grid; grid-template-columns: 38px 1fr 1.65fr minmax(200px, auto); align-items: center; gap: 18px; padding: 24px 12px; border-top: 1px solid var(--rule); }
+.dl-rows { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1.65fr) minmax(212px, auto); column-gap: 18px; margin-top: 26px; }
+.dl { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; gap: 18px; padding: 24px 12px; border-top: 1px solid var(--rule); }
 .dl > :is(img, svg) { max-width: 34px; max-height: 36px; }
 .dl .to, .dl p, .install-tip { color: var(--ink-3); font-size: .925rem; }
 .dl .dl-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
@@ -23,16 +23,18 @@
 .cmd { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 15px; background: var(--paper); border-radius: 10px; font-size: .96rem; }
 .cmd code { flex: 1; }
 .cmd .copybtn { color: var(--tint-ink); }
-#extension .dl { grid-template-columns: 38px 1fr auto; }
+[aria-labelledby="d-pkg"] .dl-rows { grid-template-columns: 50px minmax(150px, .7fr) minmax(0, 1.3fr) minmax(212px, auto); }
+[aria-labelledby="d-pkg"] .cmd { width: 100%; }
+#extension .dl { grid-column: auto; grid-template-columns: 38px 1fr auto; }
 #extension .dl-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 #extension > details { margin-top: 8px; }
 .ext-shortcuts { margin-top: 22px; padding: 20px 24px; background: var(--paper); border-radius: 12px; }
 .ext-shortcuts h3 { font-size: .95rem; font-weight: 650; color: var(--ink); }
-.ext-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.ext-keys { display: grid; grid-template-columns: repeat(3, minmax(0, max-content)); justify-content: space-between; gap: 12px 24px; margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
 .ext-keys > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .ext-keys kbd { padding: 3px 9px; border-radius: 6px; font-size: .84rem; white-space: nowrap; }
 .ext-keys dd { font-size: .925rem; color: var(--ink-2); }
-.ext-shortcuts > p { margin-top: 14px; font-size: .875rem; color: var(--ink-3); max-width: 72ch; }
+.ext-shortcuts > p { margin-top: 14px; font-size: .875rem; color: var(--ink-3); }
 
 .alpine-bar { display: flex; gap: 6px; border-top: 1px solid var(--rule); padding: 8px; }
 .alpine-bar label { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 44px; gap: 7px; font-size: .915rem; color: var(--ink-2); font-weight: 600; border-radius: 8px; cursor: pointer; }
@@ -146,11 +148,12 @@
 .command-line .rules-list li { font-size: 1rem; color: var(--ink-2); }
 @media (max-width: 1110px) {
   .theme-grid { gap: 16px; }
-  .dl { grid-template-columns: 36px 1fr 1.35fr; gap: 10px 15px; }
+  .dl-rows { display: block; }
+  .dl { grid-column: auto; grid-template-columns: 36px 1fr 1.35fr; gap: 10px 15px; }
   .dl p { grid-column: 2; }
   .dl .btns { grid-column: 3; grid-row: 1 / 3; }
   #extension .dl .btns { grid-row: 1; }
-  #extension .dl-rows { grid-template-columns: 1fr; }
+  #extension .dl-rows { display: grid; grid-template-columns: 1fr; }
   .assets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 940px) {

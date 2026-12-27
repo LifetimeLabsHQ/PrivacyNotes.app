@@ -1,4 +1,5 @@
 import { escapeHtml } from './escapeHtml';
+import { notifyFontStack } from './noteFont';
 import { getStyleProperty, isValidCSSStyleValue } from '@tiptap/core';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 
@@ -136,7 +137,9 @@ function styleAttribute(key: keyof TextStyleAttrs, property: string) {
     },
     renderHTML(attrs: TextStyleAttrs) {
       const value = attrs[key];
-      return value && safeTextStyleValue(value) ? { style: `${property}: ${value}` } : {};
+      if (!value || !safeTextStyleValue(value)) return {};
+      if (key === 'fontFamily') notifyFontStack(value);
+      return { style: `${property}: ${value}` };
     },
   };
 }

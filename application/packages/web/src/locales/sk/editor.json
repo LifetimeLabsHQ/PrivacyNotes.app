@@ -125,6 +125,7 @@
       "steps": "Kroky",
       "place": "Miesto",
       "kanban": "Kanbanová tabuľa",
+      "matrix": "Eisenhowerova matica",
       "column": "Stĺpec"
     }
   },
@@ -499,6 +500,13 @@
     "doneColumn": "Stĺpec Hotovo",
     "removeBoard": "Odstrániť tabuľu",
     "moveTo": "Presunúť do"
+  },
+  "matrix": {
+    "do": "Naliehavé a dôležité",
+    "schedule": "Dôležité, nie naliehavé",
+    "delegate": "Naliehavé, nie dôležité",
+    "eliminate": "Ani naliehavé, ani dôležité",
+    "removeMatrix": "Odstrániť maticu"
   },
   "columns": {
     "narrowWide": "Úzky a široký",

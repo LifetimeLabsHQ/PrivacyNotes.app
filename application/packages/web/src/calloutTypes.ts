@@ -34,6 +34,7 @@ import {
   ListNumbers,
   MapPin,
   Kanban,
+  SquaresFour,
   Columns,
 } from './icons';
 import { CALLOUT_COLORS, type CalloutColor, type CalloutType } from './calloutKeywords';
@@ -74,6 +75,7 @@ const ICONS: Record<CalloutType, Icon> = {
   definition: BookOpen,
   seealso: Link,
   kanban: Kanban,
+  matrix: SquaresFour,
   column: Columns,
 };
 
@@ -84,9 +86,11 @@ const CALLOUT_TYPES: CalloutTypeDef[] = (Object.keys(CALLOUT_COLORS) as CalloutT
   icon: ICONS[type],
 }));
 
-/** The types the callout picker offers. A Kanban board and its columns come
- *  from the + menu and the board's own menus instead. */
-export const CALLOUT_PICKER_TYPES = CALLOUT_TYPES.filter((c) => c.type !== 'kanban' && c.type !== 'column');
+/** The types the callout picker offers. Kanban boards, Eisenhower matrices
+ *  and their columns come from the + menu and the board's own menus instead. */
+export const CALLOUT_PICKER_TYPES = CALLOUT_TYPES.filter(
+  (c) => c.type !== 'kanban' && c.type !== 'matrix' && c.type !== 'column',
+);
 
 export const CALLOUT_BY_TYPE: Record<CalloutType, CalloutTypeDef> = Object.fromEntries(
   CALLOUT_TYPES.map((c) => [c.type, c]),

@@ -61,7 +61,8 @@ async function createProtoRig(): Promise<ProtoRig> {
     inviterBoxHex: aliceDev.boxPublicHex,
     inviteeDeviceId: bobDev.deviceId,
     inviteeBoxHex: bobDev.boxPublicHex,
-    inviteNonce: 'proto-invite-1',
+    inviterNonce: 'aa'.repeat(32),
+    inviteeNonce: 'bb'.repeat(32),
   });
 
   return { relay, alice, bob, charlieDevice: charlieDev, sasWords };

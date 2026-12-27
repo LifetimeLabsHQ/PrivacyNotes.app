@@ -5,14 +5,24 @@ allowBuilds:
   # Pulled in by onnxruntime-web (Settings > Plugins); its install script only
   # prints a notice, and nothing in the app needs what it would build.
   protobufjs: false
-# Supply-chain gate (pnpm 10.16+/11 feature): refuse to install packages published
-# less than 24h ago. Written out explicitly so the policy is versioned rather than
-# an invisible pnpm default; CI runs the pnpm that `packageManager` in the root
-# package.json names, so it reads these keys too. A version the gate
-# refuses can be unblocked with a per-version `minimumReleaseAgeExclude` entry;
-# each entry pins one exact version and is deleted once that version leaves the
-# lockfile, so the list is empty in steady state.
+# Supply-chain gate (pnpm 10.16+/11+ feature): refuse to install packages
+# published less than 24h ago, and refuse packages whose npm provenance or
+# trusted-publisher level downgraded from an earlier release. Written out
+# explicitly so the policy is versioned rather than an invisible pnpm default;
+# CI runs the pnpm that `packageManager` in the root package.json names, so it
+# reads these keys too. A version the gate refuses can be unblocked with a
+# per-version `minimumReleaseAgeExclude` or `trustPolicyExclude` entry; each
+# entry pins one exact version and is deleted once that version leaves the
+# lockfile, so both lists are empty in steady state.
 minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+# Exact-version exceptions only; delete each entry once it leaves pnpm-lock.yaml.
+# - langium@3.3.1: pulled only by @mermaid-js/parser <- @excalidraw/mermaid-to-excalidraw
+#   (stubbed out in packages/web/vite.config.ts, never shipped). langium@3.0.0 had
+#   provenance, 3.1.0-4.1.3 were published by maintainer msujew without provenance,
+#   and 4.2.0+ restored GitHub Trusted Publishers.
+trustPolicyExclude:
+  - 'langium@3.3.1'
 # Security floors for transitive copies a parent pins below the advisory fix
 # (Dependabot alerts 18, 35-44, 46). Each entry is deleted once every parent
 # accepts the fixed version on its own. CI and local pnpm both run the version
@@ -22,3 +32,5 @@ overrides:
   'nanoid@>=4.0.0 <5.1.16': ^5.1.16
   'lodash-es@<4.18.0': ^4.18.1
   'postcss-selector-parser@<6.1.5': ^6.1.5
+  'katex@<0.18.2': ^0.19.1
+  'domutils@<4.1.0': ^4.1.0

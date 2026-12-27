@@ -125,6 +125,7 @@
       "steps": "Steps",
       "place": "Place",
       "kanban": "Kanban board",
+      "matrix": "Eisenhower matrix",
       "column": "Column"
     }
   },
@@ -482,6 +483,13 @@
     "doneColumn": "Done column",
     "removeBoard": "Remove board",
     "moveTo": "Move to"
+  },
+  "matrix": {
+    "do": "Urgent & important",
+    "schedule": "Important, not urgent",
+    "delegate": "Urgent, not important",
+    "eliminate": "Not urgent or important",
+    "removeMatrix": "Remove matrix"
   },
   "columns": {
     "narrowWide": "Narrow and wide",

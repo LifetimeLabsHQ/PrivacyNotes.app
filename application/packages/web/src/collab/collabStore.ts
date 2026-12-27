@@ -69,6 +69,63 @@ export interface StoredPendingOfflineState {
   lastKnownMemberIds: string[];
 }
 
+export interface StoredInviteSas {
+  kind: 'invite';
+  inviteId: string;
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviterNonce: string;
+  inviterCommit: string;
+  lockedInvitee?: {
+    inviteeDeviceId: string;
+    inviteeBoxHex: string;
+    inviteeNonce: string;
+  };
+  expiresAt: number;
+}
+
+export interface StoredApprovalRequesterSas {
+  kind: 'approval-req';
+  approvalId: string;
+  spaceId: string;
+  requesterDeviceId: string;
+  requesterBoxHex: string;
+  requesterNonce: string;
+  requesterCommit: string;
+  lockedApprover?: {
+    approverDeviceId: string;
+    approverBoxHex: string;
+    approverNonce: string;
+  };
+  expiresAt: number;
+}
+
+export interface StoredApprovalApproverSas {
+  kind: 'approval-app';
+  approvalId: string;
+  spaceId: string;
+  requesterDeviceId: string;
+  requesterBoxHex: string;
+  requesterCommit: string;
+  approverDeviceId: string;
+  approverBoxHex: string;
+  approverNonce: string;
+  expiresAt: number;
+}
+
+export type StoredCollabSasRecord =
+  | StoredInviteSas
+  | StoredApprovalRequesterSas
+  | StoredApprovalApproverSas;
+
+interface StoredSasRow {
+  id: string;
+  spaceId: string;
+  sealed: Uint8Array;
+  expiresAt: number;
+}
+
 class CollabDatabase extends Dexie {
   keys!: Table<StoredWrapKey, 'wrap'>;
   device!: Table<StoredCollabDevice, 'self'>;
@@ -76,6 +133,7 @@ class CollabDatabase extends Dexie {
   blobs!: Table<StoredSharedBlob, string>;
   trust!: Table<SpaceTrustAnchor, string>;
   pending!: Table<StoredPendingRow, string>;
+  sas!: Table<StoredSasRow, string>;
 
   constructor(name: string) {
     super(name);
@@ -92,6 +150,15 @@ class CollabDatabase extends Dexie {
       trust: 'spaceId',
       pending: 'spaceId',
     });
+    this.version(3).stores({
+      keys: 'id',
+      device: 'id',
+      docs: 'spaceId, updatedAt',
+      blobs: 'blobId, spaceId',
+      trust: 'spaceId',
+      pending: 'spaceId',
+      sas: 'id, spaceId, expiresAt',
+    });
   }
 }
 
@@ -100,6 +167,7 @@ let cachedWrapKey: CryptoKey | null = null;
 let wrapKeyPromise: Promise<CryptoKey> | null = null;
 let deviceLoadPromise: Promise<CollabDeviceIdentity> | null = null;
 const enc = new TextEncoder();
+const dec = new TextDecoder();
 
 function collabDbName(): string {
   return isDemoMode() ? 'privacynotes-collab-demo-v1' : 'privacynotes-collab-v1';
@@ -237,12 +305,13 @@ async function loadOrCreateCollabDeviceImpl(): Promise<CollabDeviceIdentity> {
 export async function deleteStoredSharedSpace(spaceId: string): Promise<void> {
   await collabDb().transaction(
     'rw',
-    [collabDb().docs, collabDb().blobs, collabDb().trust, collabDb().pending],
+    [collabDb().docs, collabDb().blobs, collabDb().trust, collabDb().pending, collabDb().sas],
     async () => {
       await collabDb().docs.delete(spaceId);
       await collabDb().blobs.where('spaceId').equals(spaceId).delete();
       await collabDb().trust.delete(spaceId);
       await collabDb().pending.delete(spaceId);
+      await collabDb().sas.where('spaceId').equals(spaceId).delete();
     },
   );
 }
@@ -337,7 +406,71 @@ export async function deleteSharedBlob(blobId: string): Promise<void> {
   await collabDb().blobs.delete(blobId);
 }
 
-/** Wipe all local sharing keys, cached Y.Docs, trust anchors, pending edits, and shared blobs. */
+function collabSasKey(
+  kind: StoredCollabSasRecord['kind'],
+  id: string,
+): string {
+  return `${kind}:${id}`;
+}
+
+export async function saveCollabSas(record: StoredCollabSasRecord): Promise<void> {
+  const id = collabSasKey(record.kind, record.kind === 'invite' ? record.inviteId : record.approvalId);
+  const sealed = await sealAtRest(`sas:${id}`, enc.encode(JSON.stringify(record)));
+  await collabDb().sas.put({ id, spaceId: record.spaceId, sealed, expiresAt: record.expiresAt });
+}
+
+export async function loadCollabSas<T extends StoredCollabSasRecord>(
+  kind: T['kind'],
+  entityId: string,
+): Promise<T | null> {
+  const id = collabSasKey(kind, entityId);
+  const row = await collabDb().sas.get(id);
+  if (!row) return null;
+  if (row.expiresAt <= Date.now()) {
+    await collabDb().sas.delete(id);
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(dec.decode(await openAtRest(`sas:${id}`, row.sealed))) as T;
+    return parsed?.kind === kind ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadLatestCollabSasForSpace<T extends StoredCollabSasRecord>(
+  kind: T['kind'],
+  spaceId: string,
+): Promise<T | null> {
+  const rows = await collabDb().sas.where('spaceId').equals(spaceId).toArray();
+  const now = Date.now();
+  let best: T | null = null;
+  for (const row of rows) {
+    if (!row.id.startsWith(`${kind}:`)) continue;
+    if (row.expiresAt <= now) {
+      await collabDb().sas.delete(row.id);
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(dec.decode(await openAtRest(`sas:${row.id}`, row.sealed))) as T;
+      if (parsed?.kind === kind && (!best || parsed.expiresAt > best.expiresAt)) {
+        best = parsed;
+      }
+    } catch {
+      /* ignore unreadable sas record */
+    }
+  }
+  return best;
+}
+
+export async function deleteCollabSas(
+  kind: StoredCollabSasRecord['kind'],
+  entityId: string,
+): Promise<void> {
+  await collabDb().sas.delete(collabSasKey(kind, entityId));
+}
+
+/** Wipe all local sharing keys, cached Y.Docs, trust anchors, pending edits, SAS state, and shared blobs. */
 export async function clearCollabStore(): Promise<void> {
   cachedWrapKey = null;
   wrapKeyPromise = null;
@@ -345,7 +478,7 @@ export async function clearCollabStore(): Promise<void> {
   const db = collabDb();
   await db.transaction(
     'rw',
-    [db.keys, db.device, db.docs, db.blobs, db.trust, db.pending],
+    [db.keys, db.device, db.docs, db.blobs, db.trust, db.pending, db.sas],
     async () => {
       await db.keys.clear();
       await db.device.clear();
@@ -353,6 +486,7 @@ export async function clearCollabStore(): Promise<void> {
       await db.blobs.clear();
       await db.trust.clear();
       await db.pending.clear();
+      await db.sas.clear();
     },
   );
   db.close();

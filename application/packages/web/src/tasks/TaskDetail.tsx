@@ -4,8 +4,8 @@ import { lazyModal } from '../chunkLoad';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
-import { Archive, ArrowCounterClockwise, ClockCounterClockwise, iconOpenInTab, ListChecks, Lock, LockOpen, PencilSimpleSlash,
-  PILLAR_GLYPHS, Shield, Trash, WarningCircle } from '../icons';
+import { Archive, ArrowCounterClockwise, ClockCounterClockwise, iconOpenInTab, Kanban, ListChecks, Lock, LockOpen, NotePencil, PencilSimpleSlash,
+  PILLAR_GLYPHS, Shield, Trash, Tray, WarningCircle } from '../icons';
 import { Button, ButtonRow, CloseButton, Modal, ModalFooter, SETTINGS_EYEBROW, TaskCheckbox, TextField } from '../ui';
 import { TITLE_MAX_LENGTH } from '../itemLimits';
 import { startPinKeepAlive } from '../pinKeepAlive';
@@ -166,6 +166,8 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
     else void apply({ kind: checked ? 'reopen' : 'complete' });
   }
   const sourceLabel = row ? sourceName(row) : value?.groupId && groups.get(value.groupId)?.title || t('standalone.inbox');
+  const SourceIcon = row?.category === 'inbox' || (!row && !value?.groupId) ? Tray :
+    row?.task.board ? Kanban : (row?.task.standalone ?? !!value) ? ListChecks : NotePencil;
   const editable = edit ? update : undefined;
   const detailTitle = decoded?.kind === 'group' ? t('standalone.list') : t('standalone.detail');
   const openTab = onOpenTab && row && canOpenTaskTab(row) && !dirty && !busy && !revisionChanged && (
@@ -183,8 +185,8 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
           </Button>
         )}
         <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            {value && <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-2 ' + TOUCH_TARGET} checked={checked} disabled={!edit || dirty}
+          <div className="flex items-start gap-2.5">
+            {value && <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-2 [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET} checked={checked} disabled={!edit || dirty}
               aria-label={[t(checked ? 'tasksList.markIncomplete' : 'tasksList.markComplete'), title].join(', ')} onChange={toggle} />}
             {edit ? (
               <TextField value={title} data-tasks-edit-title="" className="flex-1 font-semibold" maxLength={TITLE_MAX_LENGTH}
@@ -193,8 +195,8 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
           </div>
           {fields && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex min-w-0 items-center gap-1 text-small text-pn-muted">
-                <ListChecks aria-hidden="true" /><span className="truncate" dir="auto">{sourceLabel}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-small text-pn-muted">
+                <SourceIcon className="shrink-0" aria-hidden="true" /><span className="truncate" dir="auto">{sourceLabel}</span>
               </span>
               <TaskFields always={!!(edit || source)} port={port} today={today} checked={checked} priority={priority}
                 reminder={reminder} onChange={source && available ? onChange : editable} />
@@ -213,7 +215,7 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
                 {openTab}
               </ButtonRow>
             </>
-          ) : openTab}
+          ) : !port.writable ? openTab : null}
           {decoded && decoded.kind !== 'group' && !value && <p role="alert">{t('standalone.invalid')}</p>}
         </div>
         {value && (
@@ -234,9 +236,10 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
           </>
         )}
         {port.writable && !past && !source && !dirty && !revisionChanged && (
-          <section className="space-y-2">
+          <section className="space-y-2.5 border-t border-divider pt-4">
             <h3 className={SETTINGS_EYEBROW}>{t('standalone.moreOptions')}</h3>
-            <div className="flex flex-wrap items-center gap-2">
+            <ButtonRow>
+              {openTab}
               {owner.trashed ? (
                 <Button action="restore" disabled={busy} onClick={() => void apply({ kind: 'restore' })}>{t('contextMenu.restore')}</Button>
               ) : owner.archived ? (
@@ -270,9 +273,9 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
                 </>
               )}
               {!owner.trashed && available && value && (
-                <Button icon={<Trash />} onClick={() => setPrompt('trash')}>{t('standalone.trash')}</Button>
+                <Button variant="danger" icon={<Trash />} onClick={() => setPrompt('trash')}>{t('standalone.trash')}</Button>
               )}
-            </div>
+            </ButtonRow>
           </section>
         )}
         {(revisionChanged || error) && <p role="alert" className="text-small text-danger">{error || t('standalone.changed')}</p>}

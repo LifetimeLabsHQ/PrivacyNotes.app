@@ -1,12 +1,12 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.17",
   "scope": "Live source scan of all 679 non-marketing app .tsx files (11 marketing files excluded).",
   "summary": {
     "totalAppFiles": 679,
     "excludedMarketingFiles": 11,
     "totalSettingsRoutes": 282,
-    "filesWithLint": 16,
-    "totalLintFindings": 19,
+    "filesWithLint": 26,
+    "totalLintFindings": 37,
     "filesWithFixedColors": 29,
     "modalFilesUsingModal": 111,
     "modalFilesUsingDockable": 5,
@@ -49,8 +49,8 @@
     {
       "name": "Lists, Cards & Menus",
       "files": 29,
-      "filesWithLint": 2,
-      "lintFindings": 2,
+      "filesWithLint": 4,
+      "lintFindings": 4,
       "filesWithFixedColors": 5,
       "handRolledOverlays": 1,
       "handRolledBanners": 0
@@ -58,8 +58,8 @@
     {
       "name": "Editor, Drawing & Media",
       "files": 76,
-      "filesWithLint": 1,
-      "lintFindings": 1,
+      "filesWithLint": 3,
+      "lintFindings": 4,
       "filesWithFixedColors": 4,
       "handRolledOverlays": 2,
       "handRolledBanners": 1
@@ -76,8 +76,8 @@
     {
       "name": "Calendar, Home & Graph",
       "files": 39,
-      "filesWithLint": 1,
-      "lintFindings": 1,
+      "filesWithLint": 2,
+      "lintFindings": 3,
       "filesWithFixedColors": 0,
       "handRolledOverlays": 0,
       "handRolledBanners": 0
@@ -85,8 +85,8 @@
     {
       "name": "Journals, Trackers & Stats",
       "files": 48,
-      "filesWithLint": 0,
-      "lintFindings": 0,
+      "filesWithLint": 2,
+      "lintFindings": 2,
       "filesWithFixedColors": 2,
       "handRolledOverlays": 0,
       "handRolledBanners": 0
@@ -94,8 +94,8 @@
     {
       "name": "Settings, Themes & Plugins",
       "files": 65,
-      "filesWithLint": 3,
-      "lintFindings": 3,
+      "filesWithLint": 4,
+      "lintFindings": 8,
       "filesWithFixedColors": 0,
       "handRolledOverlays": 0,
       "handRolledBanners": 0
@@ -103,8 +103,8 @@
     {
       "name": "Auth, Security & Sync",
       "files": 206,
-      "filesWithLint": 4,
-      "lintFindings": 6,
+      "filesWithLint": 6,
+      "lintFindings": 10,
       "filesWithFixedColors": 6,
       "handRolledOverlays": 2,
       "handRolledBanners": 0
@@ -545,6 +545,7 @@
       "syncOptions/DevicesSection.tsx",
       "syncOptions/StoragePanel.tsx",
       "tasks/TaskRows.tsx",
+      "tasks/TaskWorkspace.tsx",
       "templates/TemplatesModal.tsx",
       "trackers/MedicationPill.tsx"
     ],
@@ -3483,6 +3484,7 @@
     "Kanban": [
       "KanbanBoard.tsx",
       "formatBarItems.tsx",
+      "tasks/TaskDetail.tsx",
       "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx"
     ],
@@ -4295,6 +4297,7 @@
       "looks/NoteColorExample.tsx",
       "quickSwitcher/rowRenderer.tsx",
       "stats/OverviewTab.tsx",
+      "tasks/TaskDetail.tsx",
       "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx"
     ],
@@ -5836,6 +5839,7 @@
     ],
     "SquaresFour": [
       "CheckboxEffectsPicker.tsx",
+      "KanbanBoard.tsx",
       "LandingShowcase.tsx",
       "NoteRow.tsx",
       "StatsModal.tsx",
@@ -5851,6 +5855,7 @@
       "dashboard/Dashboard.tsx",
       "dashboard/WidgetCatalog.tsx",
       "dashboard/widgetGlyphs.tsx",
+      "formatBarItems.tsx",
       "notesView/contextMenus.tsx",
       "rateLinks.tsx",
       "stats/OverviewTab.tsx"
@@ -6471,6 +6476,7 @@
     "Tray": [
       "SystemPane.tsx",
       "tasks/TaskComposer.tsx",
+      "tasks/TaskDetail.tsx",
       "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx"
     ],
@@ -7732,14 +7738,21 @@
         "X (icons)",
         "closedMenuJustNow (ContextMenu)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 574
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "CheckboxEffectsPicker.tsx",
@@ -9104,14 +9117,21 @@
         "iconPin (icons)",
         "iconTrash (icons)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 968
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "FindBar.tsx",
@@ -9769,6 +9789,7 @@
         "Palette (icons)",
         "Plus (icons)",
         "Shapes (icons)",
+        "SquaresFour (icons)",
         "ToggleItem (OptionsMenu)",
         "Trash (icons)",
         "XSquare (icons)",
@@ -10860,14 +10881,21 @@
         "ConfirmModal (ConfirmModal)",
         "LocalOnlyNotice (LocalOnlyNotice)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 611
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": "Modal",
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "NoteLink.tsx",
@@ -12198,14 +12226,25 @@
         "TimeInput (TimeInput)",
         "X (icons)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 2,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 546
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 639
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 2
     },
     {
       "file": "SeasonalEffectOverlay.tsx",
@@ -12968,9 +13007,16 @@
         "Warning (icons)",
         "WifiSlash (icons)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 926
+        }
+      ],
       "fixedColorCount": 8,
       "fixedColors": [
         "border-emerald-600/40",
@@ -12984,7 +13030,7 @@
       ],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "SyncStatus.tsx",
@@ -14112,14 +14158,29 @@
         "WifiHigh (icons)",
         "useWeekStart (MonthGrid)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 3,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 450
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 459
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 467
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": "Modal",
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 3
     },
     {
       "file": "WindowedNoteItem.tsx",
@@ -16327,6 +16388,7 @@
         "Shapes (icons)",
         "Sigma (icons)",
         "SquareSplitHorizontal (icons)",
+        "SquaresFour (icons)",
         "TextAUnderline (icons)",
         "TextAlignLeft (icons)",
         "TextB (icons)",
@@ -19939,14 +20001,37 @@
         "Translate (icons)",
         "Waveform (icons)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 5,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 170
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 174
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 349
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 446
+        },
+        {
+          "rule": "nowrap-button",
+          "line": 450
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": "Modal",
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 5
     },
     {
       "file": "plugins/SuggestChips.tsx",
@@ -20278,14 +20363,25 @@
         "Switch (Switch)",
         "TextT (icons)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 2,
+      "lintRules": [
+        "fixed-button-row"
+      ],
+      "lintSamples": [
+        {
+          "rule": "fixed-button-row",
+          "line": 110
+        },
+        {
+          "rule": "fixed-button-row",
+          "line": 306
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": "Modal",
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 2
     },
     {
       "file": "search/AttachmentSearchSetting.tsx",
@@ -21602,14 +21698,21 @@
       "kind": "list-card",
       "uiImports": [],
       "directImports": [],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "fixed-width-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "fixed-width-button",
+          "line": 314
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "syncOptions/DeviceRows.tsx",
@@ -21791,13 +21894,16 @@
         "ArrowCounterClockwise (icons)",
         "ClockCounterClockwise (icons)",
         "IconUpgrade (proMark)",
+        "Kanban (icons)",
         "ListChecks (icons)",
         "Lock (icons)",
         "LockOpen (icons)",
+        "NotePencil (icons)",
         "PILLAR_GLYPHS (icons)",
         "PencilSimpleSlash (icons)",
         "Shield (icons)",
         "Trash (icons)",
+        "Tray (icons)",
         "WarningCircle (icons)",
         "iconOpenInTab (icons)"
       ],
@@ -22052,6 +22158,7 @@
       "domain": "Auth, Security & Sync",
       "kind": "component",
       "uiImports": [
+        "Badge",
         "Button",
         "EmptyState",
         "IconButton",
@@ -22461,14 +22568,21 @@
         "settingsSegClass (settingsUI)",
         "useWeekStart (MonthGrid)"
       ],
-      "lintCount": 0,
-      "lintRules": [],
-      "lintSamples": [],
+      "lintCount": 1,
+      "lintRules": [
+        "nowrap-button"
+      ],
+      "lintSamples": [
+        {
+          "rule": "nowrap-button",
+          "line": 169
+        }
+      ],
       "fixedColorCount": 0,
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
-      "driftCount": 0
+      "driftCount": 1
     },
     {
       "file": "trackers/MedicationPill.tsx",

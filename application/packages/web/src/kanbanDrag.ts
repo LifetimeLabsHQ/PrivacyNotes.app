@@ -1,6 +1,7 @@
 import type { Editor as TipTapEditor } from '@tiptap/react';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import i18n from './i18n';
-import { CARD_MENU_EVENT, cardPlace, moveCard, type CardMenuDetail } from './kanban';
+import { CARD_MENU_EVENT, cardPlace, isBoard, moveCard, moveTaskIntoBoard, type CardMenuDetail } from './kanban';
 import { loadLocalSettings } from './userSettings';
 
 /**
@@ -17,7 +18,7 @@ export function kanbanCardOf(item: HTMLElement): { board: HTMLElement; column: H
   // A sub-task sits in a list inside another task: not a card.
   if (list.parentElement?.closest('li, .pn-callout') !== column) return null;
   const board = column.parentElement?.closest('.pn-callout');
-  if (!(board instanceof HTMLElement) || board.dataset.type !== 'kanban') return null;
+  if (!(board instanceof HTMLElement) || (board.dataset.type !== 'kanban' && board.dataset.type !== 'matrix')) return null;
   return { board, column };
 }
 
@@ -33,6 +34,107 @@ function cardListOf(column: HTMLElement): HTMLElement | null {
     if (list.parentElement?.closest('li, .pn-callout') === column) return list;
   }
   return null;
+}
+
+interface BoardDropHit {
+  boardPos: number;
+  column: number;
+  index: number | undefined;
+  colDom: HTMLElement;
+  line: { top: number; left: number; width: number };
+}
+
+function findBoardColumnDrop(
+  boards: readonly { boardPos: number; dom: HTMLElement }[],
+  x: number,
+  y: number,
+): BoardDropHit | null {
+  for (const { boardPos, dom } of boards) {
+    const boardEl = dom.matches('.pn-callout') ? dom : dom.querySelector<HTMLElement>(':scope > .pn-callout') ?? dom;
+    const cols = columnsOf(boardEl);
+    for (let i = 0; i < cols.length; i++) {
+      const col = cols[i]!;
+      const r = col.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      const list = cardListOf(col);
+      const siblings = list ? [...list.children].filter((el): el is HTMLElement => el instanceof HTMLElement) : [];
+      let index = siblings.findIndex((el) => {
+        const sr = el.getBoundingClientRect();
+        return sr.top + sr.height / 2 > y;
+      });
+      if (index < 0) index = siblings.length;
+      const box = (list ?? col).getBoundingClientRect();
+      const edge = siblings.length === 0
+        ? (list ? box.top : box.bottom - 6)
+        : index < siblings.length
+          ? siblings[index]!.getBoundingClientRect().top
+          : siblings[siblings.length - 1]!.getBoundingClientRect().bottom;
+      return {
+        boardPos,
+        column: i,
+        index: list ? index : undefined,
+        colDom: col,
+        line: { top: edge - 1, left: box.left, width: box.width },
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Stateful drop controller for dragging a regular checklist item straight into
+ * any visible Kanban or Eisenhower matrix column inside the same container.
+ */
+export function createBoardDropController(
+  container: PMNode,
+  containerStart: number,
+  editor: TipTapEditor,
+) {
+  const boards: { boardPos: number; dom: HTMLElement }[] = [];
+  let pos = containerStart;
+  for (let i = 0; i < container.childCount; i++) {
+    const child = container.child(i);
+    if (isBoard(child)) {
+      const dom = editor.view.nodeDOM(pos);
+      if (dom instanceof HTMLElement && dom.getBoundingClientRect().height > 0) {
+        boards.push({ boardPos: pos, dom });
+      }
+    }
+    pos += child.nodeSize;
+  }
+  let chosen: BoardDropHit | null = null;
+  let highlighted: HTMLElement | null = null;
+  const clear = () => {
+    highlighted?.classList.remove('pn-kanban-drop-target');
+    highlighted = null;
+  };
+  return {
+    hasBoards: boards.length > 0,
+    clear,
+    place(x: number, y: number, marker: HTMLElement): boolean {
+      clear();
+      if (boards.length === 0) return false;
+      const hit = findBoardColumnDrop(boards, x, y);
+      chosen = hit;
+      if (!hit) return false;
+      highlighted = hit.colDom;
+      highlighted.classList.add('pn-kanban-drop-target');
+      marker.style.display = 'block';
+      marker.style.top = `${hit.line.top}px`;
+      marker.style.left = `${hit.line.left}px`;
+      marker.style.width = `${hit.line.width}px`;
+      return true;
+    },
+    commit(taskPos: number): boolean {
+      if (!chosen) return false;
+      const tr = editor.state.tr;
+      if (moveTaskIntoBoard(tr, taskPos, chosen.boardPos, chosen.column, chosen.index, { stampDone: loadLocalSettings().taskDoneStamp })) {
+        editor.view.dispatch(tr);
+      }
+      return true;
+    },
+  };
 }
 
 /**

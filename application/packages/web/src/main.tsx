@@ -7,7 +7,7 @@ import { initTheme, useIconWeight } from './theme';
 import { initAppZoom } from './appZoom';
 import { initMacTitlebar } from './macTitlebar';
 import { initSystemTextSize } from './systemTextSize';
-import { canonicalizeDemoUrl, clearFreshDemoCredentials, isDemoMode } from './demo';
+import { canonicalizeDemoUrl, clearFreshDemoCredentials, injectSyncPreconnect, isDemoMode } from './demo';
 import { cryptoCheckoutReleased } from './cryptoRelease';
 import { dropDoorsLeftBySignOut } from './biometric';
 import { logAuthEvent } from './authDiag';
@@ -48,7 +48,7 @@ initTheme();
 initAppZoom();
 initMacTitlebar();
 initSystemTextSize();
-if (isLinuxNative()) void import('./linuxArabic');
+if (isLinuxNative()) void import('./linuxArabic').then((m) => m.installLinuxArabic());
 
 // Windows omits country flag glyphs from Segoe UI Emoji; load the bundled
 // flag-only WOFF2 fallback on Windows only so every other OS pays zero bytes.
@@ -96,6 +96,7 @@ if (isLinuxNative()) document.documentElement.dataset.classicScrollbars = 'on';
 // before React mounts (App.tsx reads the lock state synchronously).
 clearFreshDemoCredentials();
 canonicalizeDemoUrl();
+injectSyncPreconnect();
 // A sign-out from a tab on an older bundle can leave a wrapped door this
 // bundle knows and that one did not. It goes before App.tsx reads the lock
 // state, on proof that this browser is signed out (dropDoorsLeftBySignOut).

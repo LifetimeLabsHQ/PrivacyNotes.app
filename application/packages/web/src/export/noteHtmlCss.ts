@@ -600,6 +600,12 @@ ${checkedTaskReminderCss()}  /* Location map card. */
     text-decoration: none !important;
     opacity: 1 !important;
   }
+  @media (max-width: 520px) {
+    .content .pn-matrix-body {
+      grid-template-columns: minmax(0, 1fr) !important;
+      align-items: start !important;
+    }
+  }
   .content .pn-columns-col > :first-child { margin-top: 0 }
   .content .pn-columns-col > :last-child { margin-bottom: 0 }
   .content .pn-columns[data-border-style="divider"] > .pn-columns-col { position: relative }

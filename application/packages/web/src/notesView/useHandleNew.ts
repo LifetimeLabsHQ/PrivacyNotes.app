@@ -8,7 +8,7 @@ import type { LocalNote } from '../db';
 import { emptyDoodleBody } from '../doodle/doodleBody';
 import { emptyDrawingBody } from '../drawing/scene';
 import i18n from '../i18n';
-import { kanbanEmptyBody } from '../kanbanLayout';
+import { kanbanEmptyBody, matrixEmptyBody } from '../kanbanLayout';
 import { activeLocale } from '../languages';
 import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newJournalTitle } from '../newItem';
 import { getNote, updateNote } from '../notesRepo';
@@ -94,7 +94,7 @@ export function useHandleNew(args: {
   } = shell;
   const { shutViews, userSettings } = settingsBag;
   const { focusBody, pendingFocus } = paneState;
-  async function handleNew(vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse = false, skipDefaultTemplate = false, canvasKind?: CanvasItemKind,
+  async function handleNew(vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse = false, skipDefaultTemplate = false, canvasKind?: CanvasItemKind,
     options: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId } = {}) {
     const { listDocument, onCreated, customPreset } = options;
     // overrideView: when the context menu "New X" fires from a different
@@ -126,7 +126,7 @@ export function useHandleNew(args: {
     // explicit override for the same stale-closure reason as overrideView.
     const inheritFolderId = overrideFolderId ?? inheritedFolderId();
     if (inheritFolderId === false) return;
-    const defaultTemplateTarget = !skipDefaultTemplate && template !== 'kanban' && (
+    const defaultTemplateTarget = !skipDefaultTemplate && template !== 'kanban' && template !== 'matrix' && (
       targetItemType === 'note' || targetItemType === 'task' || targetItemType === 'journal' || targetItemType === 'event'
     )
       ? targetItemType
@@ -196,14 +196,17 @@ export function useHandleNew(args: {
     // long date so the two pillars stay recognisably related.
     const today = new Date();
     const locale = activeLocale();
-    // A Kanban task starts as a board, named after it.
+    // A Kanban or Eisenhower matrix task starts as a board, named after it.
     const kanban = isTasks && template === 'kanban';
+    const matrix = isTasks && template === 'matrix';
     // A name typed in the quick add wins over every default title, and a
     // board keeps its name. Date titles (#1262) come next; a type they leave
     // out keeps the title it always had.
     const inheritTitle = titleOverride?.trim() ? titleOverride.trim()
       : kanban
       ? t('newMenu.kanban')
+      : matrix
+      ? t('editor:callout.types.matrix')
       : isJournal
       ? newJournalTitle(today, userSettings, locale)
       : newDateTitle(targetItemType, today, userSettings, locale)
@@ -219,6 +222,7 @@ export function useHandleNew(args: {
       : effectiveVaultType
       ? (VAULT_EMPTY_BODIES[effectiveVaultType] ?? '')
       : kanban ? kanbanEmptyBody((key) => i18n.t(key))
+      : matrix ? matrixEmptyBody((key) => i18n.t(key))
       : effectiveCanvasKind === 'drawing' ? emptyDrawingBody()
       : effectiveCanvasKind === 'doodle' ? emptyDoodleBody()
       : effectiveCanvasKind ? serializeCanvas(createCanvasPreset(effectiveCanvasKind, (key) => i18n.t(key)))
@@ -289,7 +293,7 @@ export function useHandleNew(args: {
     const note = await makeNewItem(
       { title: inheritTitle, body: inheritBody, tags: inheritTags, starred: inheritStarred, type: targetItemType, folderId: inheritFolderId },
       dated ? { patch: { trackers: dated.trackers }, mark: 'draft' }
-        : kanban && titleOverride?.trim() ? { patch: { title: inheritTitle }, mark: 'asked-quiet' } : undefined,
+        : (kanban || matrix) && titleOverride?.trim() ? { patch: { title: inheritTitle }, mark: 'asked-quiet' } : undefined,
     );
     if (dated?.addedAlerts) askForRemindersOnce();
     // PIN-protect is always off on creation. Users toggle per-item
@@ -336,7 +340,10 @@ export function useHandleNew(args: {
     // A minimized upload can finish after editing has resumed.
     if (!requestLeaveVaultEdit(open, leaving => leaving === current && leaving !== id)) open();
   }
-  const newTaskDocument = (board = false) => void handleNew(undefined, 'tasks', undefined, undefined, board ? 'kanban' : undefined,
-    undefined, undefined, false, false, undefined, { listDocument: true });
+  const newTaskDocument = (board?: boolean | 'kanban' | 'matrix') => void handleNew(
+    undefined, 'tasks', undefined, undefined,
+    board === 'matrix' ? 'matrix' : board ? 'kanban' : undefined,
+    undefined, undefined, false, false, undefined, { listDocument: true },
+  );
   return { handleNew, openCreatedTab, newTaskDocument };
 }

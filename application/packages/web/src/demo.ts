@@ -16,9 +16,10 @@
  * isDemoMode() at construction time without a circular import.
  */
 
-import { APP_ORIGIN, isBetaHost } from './hosts.ts';
+import { APP_ORIGIN, isBetaHost, isOfficialSyncUrl } from './hosts.ts';
 
 const DEMO_HOSTNAME = 'try.privacynotes.app';
+const SYNC_PRECONNECT_ORIGIN = 'https://sync.privacynotes.app';
 
 /**
  * Separate IndexedDB so demo data never shares a database with a real
@@ -182,6 +183,22 @@ export function demoSessionIsFresh(): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * Warm up DNS and TLS to the sync host at startup outside demo mode so
+ * try.privacynotes.app and `?demo=1` never connect before user action.
+ */
+export function injectSyncPreconnect(): void {
+  if (isDemoMode() || typeof document === 'undefined' || !document.head) return;
+  const configured = import.meta.env.VITE_SUPABASE_URL;
+  if (configured && !isOfficialSyncUrl(configured)) return;
+  if (document.head.querySelector(`link[rel="preconnect"][href="${SYNC_PRECONNECT_ORIGIN}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = SYNC_PRECONNECT_ORIGIN;
+  link.crossOrigin = 'anonymous';
+  document.head.appendChild(link);
 }
 
 /** Interrupted setup must retry the entire reset on the next boot. */

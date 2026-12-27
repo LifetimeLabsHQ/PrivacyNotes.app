@@ -49,9 +49,9 @@
   "checkout": {
     "title": "Vítej v klubu",
     "proLine": "<brand/> Pro, jednorázově {{price}}. Tvoje navždy.",
-    "seatLine_other": "<brand/> {{count}} přenosných licencí Pro, jednorázově {{price}} $ ({{unit}} $ za každou).",
-    "seatLine_one": "<brand/> {{count}} přenosná licence Pro, jednorázově {{price}} $.",
-    "seatLine_few": "<brand/> {{count}} přenosné licence Pro, jednorázově {{price}} $ ({{unit}} $ za každou).",
+    "seatLine_other": "<brand/> {{count}} přenosných licencí Pro, jednorázově {{price}} ({{unit}} za každou).",
+    "seatLine_one": "<brand/> {{count}} přenosná licence Pro, jednorázově {{price}}.",
+    "seatLine_few": "<brand/> {{count}} přenosné licence Pro, jednorázově {{price}} ({{unit}} za každou).",
     "storageLine": "<brand/> +{{gb}} GB úložiště, {{price}} $ ročně.",
     "invoiceStorageNote": "Pokud je tato faktura za úložiště, vlastník účtu může balíček později změnit a rozdíl zaplatí tato karta.",
     "invoiceWarning": "Pokračuj jen v případě, že tento odkaz pochází přímo z tvé vlastní faktury nebo upomínky od Paddle. Tato stránka nedokáže potvrdit, který účet nákup obdrží.",

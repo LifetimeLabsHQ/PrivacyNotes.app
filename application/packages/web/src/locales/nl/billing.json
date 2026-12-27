@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Welkom bij de club",
     "proLine": "<brand/> Pro, eenmalig {{price}}. Voor altijd van jou.",
-    "seatLine_other": "<brand/> {{count}} herbruikbare Pro-plekken, eenmalig ${{price}} (${{unit}} per stuk).",
-    "seatLine_one": "<brand/> {{count}} herbruikbare Pro-plek, eenmalig ${{price}}.",
+    "seatLine_other": "<brand/> {{count}} herbruikbare Pro-plekken, eenmalig {{price}} ({{unit}} per stuk).",
+    "seatLine_one": "<brand/> {{count}} herbruikbare Pro-plek, eenmalig {{price}}.",
     "storageLine": "<brand/> +{{gb}} GB opslag, {{price}} $ per jaar.",
     "invoiceStorageNote": "Als deze factuur voor opslag is, kan de accounteigenaar het pakket later wijzigen en betaalt deze kaart het verschil.",
     "invoiceWarning": "Ga alleen door als je deze link rechtstreeks vanuit je eigen Paddle-factuur of betalingsherinnering hebt geopend. Deze pagina kan niet bevestigen welk account de aankoop ontvangt.",

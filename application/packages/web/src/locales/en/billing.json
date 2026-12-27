@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Welcome to the club",
     "proLine": "<brand/> Pro, {{price}} once. Yours for life.",
-    "seatLine_one": "<brand/> {{count}} reusable Pro seat, ${{price}} once.",
-    "seatLine_other": "<brand/> {{count}} reusable Pro seats, ${{price}} once (${{unit}} each).",
+    "seatLine_one": "<brand/> {{count}} reusable Pro seat, {{price}} once.",
+    "seatLine_other": "<brand/> {{count}} reusable Pro seats, {{price}} once ({{unit}} each).",
     "storageLine": "<brand/> +{{gb}} GB storage, ${{price}} a year.",
     "invoiceStorageNote": "If this invoice is for storage, the account owner can change the package later and this card pays the difference.",
     "invoiceWarning": "Continue only if you opened this link directly from your own Paddle invoice or payment reminder. This page cannot confirm which account will receive the purchase.",

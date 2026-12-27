@@ -96,7 +96,7 @@ export function useNotesListPane(args: {
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean; }) => ContextMenuItem[];
   beginLongPress: (id: string) => void;
   cancelLongPress: () => void;
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind, options?: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId }) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind, options?: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId }) => Promise<string | undefined>;
   calendar: ReturnType<typeof useCalendarData>['calendar'];
   buildPillarTemplateOptions: (targetType: TemplateTargetType) => NewMenuOption[];
   tShell: TFunction<"translation", undefined>;

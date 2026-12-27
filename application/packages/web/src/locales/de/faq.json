@@ -560,7 +560,21 @@
       "q": "Kann ich für jemand anderen Pro bezahlen und den Platz wiederverwenden?",
       "a": [
         "Ja. Wenn du Pro hast, kannst du für jemanden im kostenlosen Tarif einen wiederverwendbaren Platz zum regulären [Preis für eine lebenslange Lizenz](/de/help/pro-price) kaufen. Damit erhält die Person für ihr kostenloses Konto Pro mit 1 GB Speicher und kann [Geteilten Bereichen](/de/help/shared-spaces) beitreten. Der Kauf gibt dir keinen Zugriff auf ihre privaten Notizen.",
-        "Öffne Einstellungen > Konto & Sync > Tarif & Abrechnung, um einen Platz zu kaufen. Wähle beim Einladen **1 freien Pro-Platz mitgeben** oder sende einen einmal verwendbaren Pro-Platz-Link oder QR-Code. Beide sind sieben Tage gültig. Wähle **Platz zurückholen**, um den Platz neu zu vergeben. Wer den Platz bisher hatte, behält das eigene Konto und alle selbst gekauften Lizenzen."
+        "Öffne Einstellungen > Konto & Sync > Tarif & Abrechnung, um einen Platz zu kaufen. Wähle beim Einladen **1 freien Pro-Platz mitgeben** oder sende einen einmal verwendbaren Pro-Platz-Link oder QR-Code. Beide sind sieben Tage gültig. Wähle **Platz zurückholen**, um den Platz neu zu vergeben. Wer den Platz bisher hatte, behält das eigene Konto und alle selbst gekauften [persönlichen Pro-Lizenzen](/de/help/convert-pro-license)."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Kann ich eine bestehende Pro-Lizenz als wiederverwendbaren Platz für Geteilte Bereiche nutzen?",
+      "a": [
+        "[Geteilte Bereiche](/de/help/shared-spaces) sind in jeder Pro-Lizenz ohne Zusatzkosten enthalten. Der Unterschied liegt darin, wer Pro nutzt. Mit einer Lizenz nutzt du Pro selbst. Mit einem Platz kann jemand anderes Pro auf dem eigenen Konto nutzen.",
+        "**Persönliche Pro-Lizenz**",
+        "Eine persönliche Pro-Lizenz ist an das Konto gebunden, über das sie gekauft wurde. Mit diesem Konto kannst du Geteilte Bereiche erstellen und ihnen beitreten. Wenn alle Beteiligten schon Pro haben, muss niemand zusätzliche Plätze kaufen.",
+        "**Wiederverwendbarer Pro-Platz**",
+        "Mit einem [wiederverwendbaren Pro-Platz](/de/help/shared-space-seats) gibst du jemandem vollen Zugriff auf Pro inklusive 1 GB Speicher. Die Person nutzt dafür ihr eigenes kostenloses Konto. Du kannst den Platz jederzeit zurückholen und an jemand anderen vergeben. Wer den Platz bisher hatte, behält das eigene Konto und alle privaten Notizen.",
+        "Wiederverwendbare Plätze kaufst du separat. Für jeden Platz zahlst du einmalig den [gleichen Preis wie für eine persönliche lebenslange Pro-Lizenz](/de/help/pro-price).",
+        "**Was ist, wenn ich schon eine ungenutzte Pro-Lizenz habe?**",
+        "Du kannst dich bei dem Konto anmelden, zu dem die Lizenz gehört, und damit ohne Zusatzkosten Geteilte Bereiche erstellen oder ihnen beitreten. Du kannst die Lizenz weder in einen wiederverwendbaren Platz umwandeln noch vorübergehend dem Konto einer anderen Person zuweisen.",
+        "Mit zwei persönlichen Pro-Lizenzen hast du zwei Pro-Konten. Mit einer persönlichen Pro-Lizenz und einem wiederverwendbaren Platz hast du dein eigenes Pro-Konto und einen Platz, den du nacheinander an verschiedene Personen verleihen kannst."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Wie erstelle ich ein Kanban-Board?",
+      "q": "Wie erstelle ich ein Kanban-Board oder eine Eisenhower-Matrix?",
       "a": [
-        "Wähle im Menü „Neu“ den Eintrag „Kanban“ für ein eigenes Board oder tippe `/kanban` in eine beliebige Notiz, um dort ein Board einzufügen. Es beginnt mit den Spalten „Zu erledigen“, „In Arbeit“ und „Erledigt“. Jede Karte ist eine Aufgabenzeile und erscheint deshalb auch unter [Aufgaben](/de/help/tasks). Ziehe eine Karte am Griff in eine andere Spalte oder tippe auf den Griff und wähle unter „Verschieben nach“ eine Spalte. Klicke auf einen Spaltennamen, um ihn zu ändern.",
-        "Im „...“-Menü des Boards wechselst du zwischen 3 und 4 Spalten und schaltest „Checkboxen“ ein. Ist „Abgehakte nach Erledigt verschieben“ aktiv, wandert jede abgehakte Karte in die Spalte „Erledigt“. Im „...“-Menü jeder Spalte findest du **Farbe & Symbol**. Du kannst die Spalte dort nach links oder rechts verschieben oder löschen. Beim Löschen wandern ihre Karten in die Nachbarspalte. „Board entfernen“ verwandelt das Board wieder in einfache Zeilen, ohne dass eine Karte verloren geht. Boards mit 3 oder 4 Spalten sind kostenlos. Mit „Spalte hinzufügen“ kannst du mit Pro auf bis zu 6 Spalten erweitern."
+        "Wähle im Menü „Neu“ den Eintrag „Kanban“ oder „Eisenhower-Matrix“ für ein eigenes Board. Du kannst auch `/kanban` oder `/matrix` in eine beliebige Notiz oder Aufgabenliste tippen, um dort ein Board einzufügen. Ein Kanban-Board beginnt mit den Spalten „Zu erledigen“, „In Arbeit“ und „Erledigt“. Eine Eisenhower-Matrix hat anfangs vier nach Priorität geordnete Quadranten in einem 2×2-Raster. Die Checkboxen sind aktiviert. Jede Karte ist eine Aufgabenzeile und erscheint deshalb auch unter [Aufgaben](/de/help/tasks). Zieh eine normale Checkbox aus einer Liste weiter oben direkt in eine Spalte oder einen Quadranten. Zieh eine Karte am Griff in ein anderes Feld oder tippe auf den Griff und wähle „Verschieben nach“. Klicke auf den Namen einer Spalte oder eines Quadranten, um ihn zu ändern.",
+        "Im „...“-Menü des Boards wechselst du bei Kanban zwischen 3 und 4 Spalten, passt Farben und Symbole an und schaltest „Checkboxen“ und „Abgehakte nach Erledigt verschieben“ ein oder aus. Die zweite Option ist bei Kanban-Boards standardmäßig aktiviert und bei Eisenhower-Matrizen deaktiviert. Im „...“-Menü jeder Spalte findest du **Farbe & Symbol**. Du kannst die Spalte dort nach links oder rechts verschieben oder löschen. Beim Löschen wandern ihre Karten in die Nachbarspalte. Mit „Board entfernen“ oder „Matrix entfernen“ erhältst du wieder einfache Zeilen, ohne dass eine Karte verloren geht. Standardboards und Matrizen mit 4 Quadranten sind kostenlos. Mit Pro kannst du über „Spalte hinzufügen“ auf bis zu 6 Felder erweitern."
       ]
     },
     "find-in-note": {

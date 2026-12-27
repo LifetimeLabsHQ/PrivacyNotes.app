@@ -7,11 +7,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  collabDeviceApprovalWords,
-  collabVerificationWords,
-  type CollabDeviceIdentity,
-  type CollabRosterMember,
+import type {
+  CollabDeviceIdentity,
+  CollabRosterMember,
 } from '@notes/shared/collab';
 import {
   ArrowLeft,
@@ -42,15 +40,18 @@ import type {
   ServerDeviceApprovalRow,
   ServerSharedInviteRow,
 } from './collabClient';
+import type { VerifiedApprovalSas, VerifiedInviteSas } from './collabSas';
 import { buildSharedSpaceInviteUrl } from './joinLink';
 
 export interface ActiveInviteLink {
   inviteId: string;
   inviteToken: string;
-  inviteNonce: string;
+  inviterCommit: string;
   expiresAt: string;
   seatId?: string | null;
 }
+
+const DEMO_INVITE_COMMIT = '11'.repeat(32);
 
 export function SharedSpaceInviteModal({
   spaceName,
@@ -59,6 +60,7 @@ export function SharedSpaceInviteModal({
   liveMode,
   activeInvite,
   pendingInvites,
+  verifiedInvites = {},
   availableSeatIds = [],
   sasWords,
   partnerAdmitted,
@@ -74,6 +76,7 @@ export function SharedSpaceInviteModal({
   liveMode: boolean;
   activeInvite: ActiveInviteLink | null;
   pendingInvites: readonly ServerSharedInviteRow[];
+  verifiedInvites?: Readonly<Record<string, VerifiedInviteSas>>;
   availableSeatIds?: readonly string[];
   sasWords: [string, string, string, string];
   partnerAdmitted: boolean;
@@ -90,9 +93,9 @@ export function SharedSpaceInviteModal({
   const spareSeatId = availableSeatIds[0];
   const createWithSeat = () => onCreateInvite(includeSeat && spareSeatId ? spareSeatId : undefined);
   const inviteLink = activeInvite
-    ? buildSharedSpaceInviteUrl(spaceId, activeInvite.inviteToken)
+    ? buildSharedSpaceInviteUrl(spaceId, activeInvite.inviteToken, activeInvite.inviterCommit)
     : !liveMode
-      ? buildSharedSpaceInviteUrl(spaceId, 'demo-one-use-token-000000000000')
+      ? buildSharedSpaceInviteUrl(spaceId, 'demo-one-use-token-000000000000', DEMO_INVITE_COMMIT)
       : null;
 
   const acceptedInvites = pendingInvites.filter(
@@ -184,17 +187,12 @@ export function SharedSpaceInviteModal({
             </p>
           ) : (
             acceptedInvites.map((inv) => {
-              const hasInviterKey = Boolean(inv.inviter_box_hex);
-              const words = hasInviterKey
-                ? collabVerificationWords({
-                    spaceId,
-                    inviterDeviceId: inv.inviter_device_id,
-                    inviterBoxHex: inv.inviter_box_hex!,
-                    inviteeDeviceId: inv.invitee_device_id!,
-                    inviteeBoxHex: inv.invitee_box_hex!,
-                    inviteNonce: inv.invite_nonce,
-                  })
-                : null;
+              const verified = verifiedInvites[inv.id] ?? (
+                inv.inviter_device_id !== selfDeviceId
+                  ? { status: 'other-device' as const }
+                  : { status: 'verifying' as const }
+              );
+              const words = verified.status === 'ready' ? verified.words : null;
               return (
                 <div key={inv.id} className="space-y-2 rounded-lg border border-divider bg-surface-0 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -212,13 +210,19 @@ export function SharedSpaceInviteModal({
                         </div>
                       ))}
                     </div>
-                  ) : (
+                  ) : verified.status === 'tampered' ? (
+                    <Callout tone="danger">
+                      {t('invite.verificationTampered')}
+                    </Callout>
+                  ) : verified.status === 'missing-local' ? (
                     <Callout tone="warning">
                       {t('invite.inviterKeyMissing')}
                     </Callout>
-                  )}
+                  ) : verified.status === 'verifying' ? (
+                    <p className="text-help text-pn-muted">{t('invite.verifyingWords')}</p>
+                  ) : null}
                   <div className="flex flex-wrap items-center justify-end gap-2">
-                    {inv.inviter_device_id !== selfDeviceId && (
+                    {verified.status === 'other-device' && (
                       <span className="me-auto text-meta text-pn-muted">
                         {t('invite.otherDeviceHint')}
                       </span>
@@ -234,7 +238,7 @@ export function SharedSpaceInviteModal({
                     <Button
                       variant="primary"
                       icon={<Check aria-hidden="true" />}
-                      disabled={busyId === inv.id || !words || inv.inviter_device_id !== selfDeviceId}
+                      disabled={busyId === inv.id || verified.status !== 'ready'}
                       onClick={() => void runAction(inv.id, () => onAdmitServerInvite(inv, 'member'))}
                     >
                       {inv.seat_id ? t('invite.admitWithSeat') : t('invite.admit')}
@@ -293,7 +297,6 @@ export type SharedSpaceModalTab = 'members' | 'settings';
 export function SharedSpacePeopleModal({
   spaceName,
   spaceIcon = null,
-  spaceId,
   initialTab = 'members',
   selfDevice,
   selfPubkey,
@@ -301,6 +304,7 @@ export function SharedSpacePeopleModal({
   keyVersion,
   members,
   deviceApprovals,
+  verifiedApprovals = {},
   departedMembers,
   hiddenSections = [],
   defaultView = 'home',
@@ -310,6 +314,7 @@ export function SharedSpacePeopleModal({
   onChangeDefaultView,
   onSetRole,
   onRemoveMember,
+  onChallengeDevice,
   onApproveDevice,
   onDenyDevice,
   onInvite,
@@ -320,7 +325,6 @@ export function SharedSpacePeopleModal({
 }: {
   spaceName: string;
   spaceIcon?: string | null;
-  spaceId: string;
   initialTab?: SharedSpaceModalTab;
   selfDevice: CollabDeviceIdentity;
   selfPubkey: string | null;
@@ -328,6 +332,7 @@ export function SharedSpacePeopleModal({
   keyVersion: number;
   members: readonly CollabRosterMember[];
   deviceApprovals: readonly ServerDeviceApprovalRow[];
+  verifiedApprovals?: Readonly<Record<string, VerifiedApprovalSas>>;
   departedMembers: readonly ServerDepartedMemberRow[];
   hiddenSections?: readonly SpaceSection[];
   defaultView?: SharedLandingView;
@@ -337,6 +342,7 @@ export function SharedSpacePeopleModal({
   onChangeDefaultView?: (view: SharedLandingView) => void;
   onSetRole: (deviceId: string, role: 'backup' | 'member') => Promise<void>;
   onRemoveMember: (deviceId: string) => Promise<void>;
+  onChallengeDevice: (approval: ServerDeviceApprovalRow) => Promise<void>;
   onApproveDevice: (approval: ServerDeviceApprovalRow, rotateKey: boolean) => Promise<void>;
   onDenyDevice: (approvalId: string) => Promise<void>;
   onInvite?: () => void;
@@ -485,12 +491,8 @@ export function SharedSpacePeopleModal({
                 <div className="space-y-2">
                   <SectionEyebrow icon={Shield}>{t('people.pendingApprovals', { n: visibleApprovals.length })}</SectionEyebrow>
                   {visibleApprovals.map((req) => {
-                    const words = collabDeviceApprovalWords({
-                      spaceId,
-                      requesterDeviceId: req.requester_device_id,
-                      requesterBoxHex: req.requester_box_hex,
-                      approvalNonce: req.approval_nonce,
-                    });
+                    const verified = verifiedApprovals[req.id] ?? { status: 'needs-challenge' as const };
+                    const words = verified.status === 'ready' ? verified.words : null;
                     const isSelfNewDevice = Boolean(selfPubkey && req.pubkey === selfPubkey);
                     return (
                       <div key={req.id} className="space-y-2 rounded-lg border border-divider bg-surface-0 p-3">
@@ -500,13 +502,21 @@ export function SharedSpacePeopleModal({
                             {isSelfNewDevice ? t('people.yourNewDevice') : t('people.memberDeviceRequest')}
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                          {words.map((w) => (
-                            <div key={w} className="rounded bg-surface-2 px-2 py-1 text-center font-mono text-compact font-semibold text-pn">
-                              {w}
-                            </div>
-                          ))}
-                        </div>
+                        {words ? (
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                            {words.map((w) => (
+                              <div key={w} className="rounded bg-surface-2 px-2 py-1 text-center font-mono text-compact font-semibold text-pn">
+                                {w}
+                              </div>
+                            ))}
+                          </div>
+                        ) : verified.status === 'tampered' || verified.status === 'missing-local' ? (
+                          <Callout tone="danger">{t('people.approvalTampered')}</Callout>
+                        ) : verified.status === 'other-device' ? (
+                          <p className="text-help text-pn-muted">{t('people.approvalOtherDevice')}</p>
+                        ) : verified.status === 'waiting-reveal' ? (
+                          <p className="text-help text-pn-muted">{t('people.waitingDeviceWords')}</p>
+                        ) : null}
                         <div className="flex flex-wrap justify-end gap-2">
                           <Button
                             variant="secondary"
@@ -516,11 +526,20 @@ export function SharedSpacePeopleModal({
                           >
                             {t('security:releaseApproval.deny')}
                           </Button>
-                          {isSelfNewDevice ? (
+                          {verified.status === 'needs-challenge' ? (
+                            <Button
+                              variant="primary"
+                              icon={<Shield aria-hidden="true" />}
+                              disabled={busyId === req.id}
+                              onClick={() => void runAction(req.id, () => onChallengeDevice(req))}
+                            >
+                              {t('people.startVerification')}
+                            </Button>
+                          ) : isSelfNewDevice ? (
                             <Button
                               variant="primary"
                               icon={<Check aria-hidden="true" />}
-                              disabled={busyId === req.id}
+                              disabled={busyId === req.id || verified.status !== 'ready'}
                               onClick={() => void runAction(req.id, () => onApproveDevice(req, false))}
                             >
                               {t('people.approveDevice')}
@@ -530,7 +549,7 @@ export function SharedSpacePeopleModal({
                               <Button
                                 variant="secondary"
                                 icon={<Check aria-hidden="true" />}
-                                disabled={busyId === req.id}
+                                disabled={busyId === req.id || verified.status !== 'ready'}
                                 onClick={() => void runAction(req.id, () => onApproveDevice(req, false))}
                               >
                                 {t('people.addDevice')}
@@ -538,7 +557,7 @@ export function SharedSpacePeopleModal({
                               <Button
                                 variant="primary"
                                 icon={<Key aria-hidden="true" />}
-                                disabled={busyId === req.id}
+                                disabled={busyId === req.id || verified.status !== 'ready'}
                                 onClick={() => void runAction(req.id, () => onApproveDevice(req, true))}
                               >
                                 {t('people.lostDeviceRotate')}
@@ -735,12 +754,14 @@ export function SharedSpacePeopleModal({
 export function DeviceApprovalGate({
   spaceName,
   approvalError,
+  approvalPending,
   approvalWords,
   onRequestApproval,
   onExit,
 }: {
   spaceName: string;
   approvalError: string | null;
+  approvalPending: boolean;
   approvalWords: [string, string, string, string] | null;
   onRequestApproval: () => Promise<void>;
   onExit: () => void;
@@ -769,6 +790,10 @@ export function DeviceApprovalGate({
             </div>
             <p className="text-meta text-pn-muted">{t('approval.waitingHint')}</p>
           </div>
+        ) : approvalPending ? (
+          <Callout tone="info">
+            {t('approval.waitingApproverHint')}
+          </Callout>
         ) : (
           <Button variant="primary" icon={<Shield aria-hidden="true" />} onClick={() => void onRequestApproval()}>
             {t('approval.requestButton')}

@@ -560,7 +560,21 @@
       "q": "Can I pay for someone else's Pro access and reuse the seat?",
       "a": [
         "Yes. If you have Pro, you can buy a reusable seat at the regular [lifetime price](/help/pro-price) for someone on Free. The seat upgrades their free account to Pro with 1 GB of storage so they can join [Shared Spaces](/help/shared-spaces). Paying for a seat gives you no access to their private notes.",
-        "Open Settings > Account & sync > Plan & billing to buy a seat. Choose **Include 1 spare Pro seat** when inviting someone, or send a one-use seat link or QR code that expires in seven days. Choose **Reclaim seat** to assign it to someone else. The previous holder keeps their account and any license they bought themselves."
+        "Open Settings > Account & sync > Plan & billing to buy a seat. Choose **Include 1 spare Pro seat** when inviting someone, or send a one-use seat link or QR code that expires in seven days. Choose **Reclaim seat** to assign it to someone else. The previous holder keeps their account and any [personal Pro license](/help/convert-pro-license) they bought themselves."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Can I use an existing Pro license as a reusable seat for Shared Spaces?",
+      "a": [
+        "Every Pro license already includes [Shared Spaces](/help/shared-spaces) at no extra cost. The difference is whether you're using Pro yourself or giving someone else Pro access on their own account.",
+        "**Personal Pro license**",
+        "A personal Pro license is tied to the account that purchased it. That account can create and join Shared Spaces. If everyone participating already has Pro, nobody needs to buy additional seats.",
+        "**Reusable Pro seat**",
+        "A [reusable Pro seat](/help/shared-space-seats) lets you give someone full Pro access, including 1 GB of storage, on their own free account. You can reclaim the seat at any time and assign it to someone else. The previous holder keeps their account and private notes.",
+        "Reusable seats are a separate, one-time purchase at the [same price as a personal lifetime Pro license](/help/pro-price).",
+        "**What if I already have an unused Pro license?**",
+        "You can sign in to the account that owns that license and use it to create or join Shared Spaces at no extra cost. You can't convert the license into a reusable seat or temporarily assign it to someone else's account.",
+        "With two personal Pro licenses, you have two Pro accounts. With one personal Pro license and one reusable seat, you have your own Pro account plus a seat you can lend to different people over time."
       ]
     },
     "one-time-pricing": {
@@ -1787,10 +1801,10 @@
       ]
     },
     "kanban": {
-      "q": "How do I make a Kanban board?",
+      "q": "How do I make a Kanban board or Eisenhower matrix?",
       "a": [
-        "Pick Kanban in the New menu for a board of its own, or type `/kanban` in any note to add one there. A board starts with To do, In progress and Done columns, and every card is a task line, so it also shows in [Tasks](/help/tasks). Drag a card by its grip into another column, or tap the grip and pick a column under Move to. Click a column name to rename it.",
-        "The board's \"...\" menu switches between 3 columns and 4 columns and turns on Checkboxes; with Move checked to Done on, a card you check moves to the Done column. Each column's \"...\" menu offers **Color & icon**, moves it left or right, or deletes it, and its cards join the column beside it. Remove board turns it back into plain lines without losing a card. Boards with 3 or 4 columns are free; Add column, up to 6 columns, is part of Pro."
+        "Pick Kanban or Eisenhower matrix in the New menu for a board of its own, or type `/kanban` or `/matrix` in any note or task list to add one there. A Kanban board starts with To do, In progress and Done columns, and an Eisenhower matrix starts with four priority quadrants in a 2x2 grid with checkboxes on. Every card is a task line, so it also shows in [Tasks](/help/tasks). Drag a regular checkbox from a list above straight into a column or quadrant, drag cards between boxes by their grip, or tap the grip and pick Move to. Click a column or quadrant name to rename it.",
+        "The board's \"...\" menu switches a Kanban board between 3 and 4 columns, customizes colors and icons, toggles Checkboxes, and controls Move checked to Done (on by default for Kanban, off by default for Eisenhower matrices). Each column's \"...\" menu offers **Color & icon**, moves it left or right, or deletes it, and its cards join the column beside it. Remove board or Remove matrix turns it back into plain lines without losing a card. Standard boards and 4-quadrant matrices are free; Add column, up to 6 boxes, is part of Pro."
       ]
     },
     "find-in-note": {

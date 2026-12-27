@@ -18,7 +18,7 @@ import type { TaskPort } from '../notesView/useStandalone';
 import type { TaskToggle } from './noteWrites';
 import type { TaskRow, TaskView } from './taskViews';
 import { generalItem, sameTaskRevision, standaloneOf } from './standaloneProjection';
-import { TaskFields, type FieldChange } from './TaskFields';
+import { TaskFields, TaskQuickActions, type FieldChange } from './TaskFields';
 
 function readOnly(row: TaskRow, port: TaskPort) {
   return !!(row.owner.locked || row.task.standalone?.history ||
@@ -65,7 +65,7 @@ export function taskLayout(rows: TaskRow[], view: TaskView, touch: boolean) {
       if (!sections.has(id)) height += 46;
       sections.set(id, (sections.get(id) ?? 0) + 1);
     }
-    // A one-line task includes 20px padding, a divider and a 32px or 44px control.
+    // A compact task row includes padding, a divider and 1-2 lines of text/chips.
     height += touch ? 65 : 53;
   });
   for (let i = 0; i < heights.length; i++) heights[i] = height - heights[i]!;
@@ -142,10 +142,10 @@ export function TaskRows({ port, rows, layout: { section, sections }, limit, tod
         return (
           <li key={key}>
             {heading && group && (
-              <h3 data-tasks-section={group} className={'mt-6 mb-1 flex min-w-0 gap-1 ' + SETTINGS_EYEBROW +
+              <h3 data-tasks-section={group} className={'mt-5 mb-1 flex min-w-0 items-center justify-between gap-2 border-b border-divider/60 pb-1 ' + SETTINGS_EYEBROW +
                 (period === 'overdue' && !checked && view !== 'completed' ? ' !text-danger' : ' !text-pn-muted')}>
                 <span className="truncate" dir="auto">{heading === task.noteTitle ? <ResultText text={heading} /> : heading}</span>
-                <span className="tabular-nums">{sections.get(group)}</span>
+                <span className="shrink-0 tabular-nums opacity-80">{sections.get(group)}</span>
               </h3>
             )}
             <Entry row={row} checked={checked} view={view} today={today} port={port} events={events} />
@@ -179,33 +179,55 @@ const Entry = memo(function Entry({ row, checked, today, view, port, events }: {
   const steps = stepCount(row);
   const inspect = (mode?: 'tab') => { events.current.flushPending(task.noteId); events.current.open(row, mode); };
   const onOpenTab = canOpenTaskTab(row) && !(task.standalone && checked) ? () => inspect('tab') : undefined;
+  const fieldChange = locked || checked ? undefined : (field: FieldChange) => events.current.change(row, field);
+  const showDone = !!(task.checked && task.done && (view === 'completed' || !task.standalone));
+  const hasMeta = !!(task.priority || task.reminder || steps || task.files || task.pictures || task.links?.length || showDone);
+  const sourceBtn = (alignEnd: boolean) => (
+    <button type="button" {...tabGestures(() => onOpenTab)} onClick={() => inspect()} data-tasks-source="" aria-label={source}
+      className={'inline-flex min-w-0 max-w-full items-center gap-1 text-start text-meta text-pn-muted transition hover:text-accent ' +
+        (alignEnd ? 'md:ms-auto md:max-w-[40%]' : 'self-start md:ms-auto md:max-w-[40%] md:self-center')}>
+      <Icon aria-hidden="true" className="shrink-0" />
+      <span className="truncate" dir="auto"><ResultText text={source} /></span>
+    </button>
+  );
   return (
-    <div className="group/task flex min-w-0 items-start gap-2.5 border-b border-divider py-2.5" data-tasks-row={key}
-      data-tasks-owner={task.noteId} data-tasks-kind={row.owner.type}>
-      <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-0.5 ' + TOUCH_TARGET} checked={checked} disabled={locked}
+    <div className="group/task -mx-2 flex min-w-0 cursor-pointer items-start gap-2.5 rounded-md border-b border-divider/70 px-2 py-2.5 transition hover:bg-pn/[0.035] [@media(hover:none)]:gap-1.5"
+      data-tasks-row={key} data-tasks-owner={task.noteId} data-tasks-kind={row.owner.type}
+      onClick={e => { if ((e.target as Element).closest('button, a, input, label')) return; inspect(); }}>
+      <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-0.5 [@media(hover:none)]:-my-1.5 [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET}
+        checked={checked} disabled={locked}
         onChange={e => events.current.handleToggle(task, e.target.checked)}
         aria-label={[t(checked ? 'tasksList.markIncomplete' : 'tasksList.markComplete'), title, source].filter(Boolean).join(', ')} />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
-        <ClampedTaskText inspect text={task.text} plainText={title} checked={checked} onClick={() => inspect()} onOpenTab={onOpenTab} />
-        <TaskFields port={port} today={today} priority={task.priority} reminder={task.reminder} checked={checked}
-          onChange={locked || checked ? undefined : field => events.current.change(row, field)} />
-        {steps && <Badge icon={<ListChecks aria-hidden="true" />}><span data-tasks-progress="">{steps}</span></Badge>}
-        <ItemCounts counts={{ files: task.files, pictures: task.pictures }} muted={checked} onClick={() => inspect()} onOpenTab={onOpenTab} />
-        {task.links?.map(({ target, label }) => (
-          <button type="button" data-tasks-link="" key={target} onClick={() => events.current.link(target, row)}
-            className="inline-flex min-w-0 max-w-full items-center gap-1 text-meta text-accent-strong hover:underline">
-            <NotePencil className="shrink-0" aria-hidden="true" /><span className="truncate" dir="auto">{label || noteLinkDisplayText(target)}</span>
-          </button>
-        ))}
-        {task.checked && task.done && (view === 'completed' || !task.standalone) && (
-          <Badge icon={<CheckCircle aria-hidden="true" />}>{taskDoneFullLabel(task.done)}</Badge>
-        )}
-        <button type="button" {...tabGestures(() => onOpenTab)} onClick={() => inspect()} data-tasks-source="" aria-label={source}
-          className={'ms-auto flex min-w-0 max-w-full items-center gap-1 text-start text-meta text-pn-muted hover:text-accent md:max-w-[40%] ' + TOUCH_TARGET}>
-          <Icon aria-hidden="true" className="shrink-0" />
-          <span className="truncate" dir="auto"><ResultText text={source} /></span>
-        </button>
-      </div>
+      {hasMeta ? (
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-start gap-2">
+            <ClampedTaskText inspect text={task.text} plainText={title} checked={checked} onClick={() => inspect()} onOpenTab={onOpenTab} />
+            <TaskQuickActions port={port} priority={task.priority} reminder={task.reminder} onChange={fieldChange} />
+          </div>
+          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+            <TaskFields hideQuickActions port={port} today={today} priority={task.priority} reminder={task.reminder} checked={checked}
+              onChange={fieldChange} />
+            {steps && <Badge icon={<ListChecks aria-hidden="true" />}><span data-tasks-progress="">{steps}</span></Badge>}
+            <ItemCounts counts={{ files: task.files, pictures: task.pictures }} muted={checked} onClick={() => inspect()} onOpenTab={onOpenTab} />
+            {task.links?.map(({ target, label }) => (
+              <button type="button" data-tasks-link="" key={target} onClick={() => events.current.link(target, row)}
+                className="inline-flex min-w-0 max-w-full items-center gap-1 text-meta text-accent-strong hover:underline">
+                <NotePencil className="shrink-0" aria-hidden="true" /><span className="truncate" dir="auto">{label || noteLinkDisplayText(target)}</span>
+              </button>
+            ))}
+            {showDone && (
+              <Badge icon={<CheckCircle aria-hidden="true" />}>{taskDoneFullLabel(task.done!)}</Badge>
+            )}
+            {sourceBtn(true)}
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-3">
+          <ClampedTaskText inspect text={task.text} plainText={title} checked={checked} onClick={() => inspect()} onOpenTab={onOpenTab} />
+          <TaskQuickActions port={port} priority={task.priority} reminder={task.reminder} onChange={fieldChange} />
+          {sourceBtn(false)}
+        </div>
+      )}
     </div>
   );
 });

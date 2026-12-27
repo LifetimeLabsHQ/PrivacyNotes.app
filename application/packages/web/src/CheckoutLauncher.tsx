@@ -26,9 +26,9 @@ import {
   isBetaPricing,
   isSeatPaddleConfigured,
 } from './paddle';
-import { futureQuote, webOffer, offerRegion } from './proOffer';
+import { futureQuote, offerMoney, offerRegion, offerTotal, webOffer } from './proOffer';
 import { useOfferClock } from './useProOffer';
-import { EARLY_PRICE_ENDS_AT, PRO_PRICE } from './pricing';
+import { EARLY_PRICE_ENDS_AT } from './pricing';
 import { raceBounded } from './raceBounded';
 
 const REPRICE_DELAY_MS = 650;
@@ -70,7 +70,7 @@ export function scrubbedCheckoutUrl(href: string): string | null {
 /** What the link asks to buy, once the URL has been read and checked. */
 type Purchase =
   | { kind: 'pro'; pubkey: string; current: string; amount: number; currency: string; future: string | null }
-  | { kind: 'seat'; pubkey: string; qty: number; unitPrice: number; totalPrice: number }
+  | { kind: 'seat'; pubkey: string; qty: number; current: string; unitCurrent: string; amount: number; currency: string; future: string | null }
   | { kind: 'storage'; pubkey: string; gb: number; price: number; priceId: string };
 
 export default function CheckoutLauncher() {
@@ -81,7 +81,7 @@ export default function CheckoutLauncher() {
   const [reviewing, setReviewing] = useState(false);
   const repriceReadyAtRef = useRef(0);
   const previousTotal = useRef<string | null>(null);
-  const total = purchase?.kind === 'pro' ? `${purchase.currency} ${purchase.amount}` : null;
+  const total = purchase?.kind === 'pro' || purchase?.kind === 'seat' ? `${purchase.currency} ${purchase.amount}` : null;
 
   const january = useOfferClock() >= EARLY_PRICE_ENDS_AT;
   const onDone = () => setState('done');
@@ -136,9 +136,26 @@ export default function CheckoutLauncher() {
         setState('error');
         return;
       }
-      setPurchase({ kind: 'seat', pubkey, qty, unitPrice: PRO_PRICE, totalPrice: qty * PRO_PRICE });
-      setState('confirm');
-      return;
+      let active = true;
+      const update = (country: string) => {
+        if (!active || started.current) return;
+        const unit = webOffer(country, isBetaPricing());
+        const sum = offerTotal(unit, qty);
+        setPurchase({
+          kind: 'seat',
+          pubkey,
+          qty,
+          current: sum.formatted,
+          unitCurrent: unit.current,
+          amount: sum.amount,
+          currency: sum.currency,
+          future: unit.future,
+        });
+        setState('confirm');
+      };
+      if (january) void offerRegion().then(update);
+      else update('');
+      return () => { active = false; };
     }
 
     const gb = Number(params.get('gb'));
@@ -173,7 +190,7 @@ export default function CheckoutLauncher() {
   }, [total]);
 
   function start(event: MouseEvent<HTMLButtonElement>): void {
-    if (purchase?.kind === 'pro' && (event.detail > 1 || Date.now() < repriceReadyAtRef.current)) return;
+    if ((purchase?.kind === 'pro' || purchase?.kind === 'seat') && (event.detail > 1 || Date.now() < repriceReadyAtRef.current)) return;
     started.current = true;
     if (state === 'invoice') {
       setState('opening');
@@ -190,7 +207,15 @@ export default function CheckoutLauncher() {
           setState('confirm');
         })
         : purchase.kind === 'seat'
-          ? openSeatCheckout(purchase.pubkey, purchase.qty, onDone)
+          ? openSeatCheckout(purchase.pubkey, purchase.qty, onDone, purchase, (quote) => {
+            const precision = new Intl.NumberFormat('en', { style: 'currency', currency: quote.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+            const scale = 10 ** precision;
+            const unitAmount = Math.round((quote.amount / purchase.qty) * scale) / scale;
+            const unitCurrent = offerMoney(quote.currency, unitAmount);
+            const future = futureQuote('paddle', { currency: quote.currency, amount: unitAmount, formatted: unitCurrent });
+            setPurchase({ ...purchase, ...quote, unitCurrent, future });
+            setState('confirm');
+          })
           : openStorageCheckout(purchase.pubkey, purchase.priceId, onDone);
     opened.catch(() => setState('error'));
   }
@@ -229,7 +254,7 @@ export default function CheckoutLauncher() {
                   purchase.kind === 'pro'
                     ? { price: purchase.current }
                     : purchase.kind === 'seat'
-                      ? { count: purchase.qty, price: purchase.totalPrice, unit: purchase.unitPrice }
+                      ? { count: purchase.qty, price: purchase.current, unit: purchase.unitCurrent }
                       : { gb: purchase.gb, price: purchase.price.toFixed(2) }
                 }
                 components={{ brand: <Brand /> }}

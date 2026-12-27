@@ -67,7 +67,7 @@ export function renderQuickSwitcher(args: {
   setMarkdownFile: Dispatch<SetStateAction<OpenedMarkdownFile | null>>;
   t: TFunction<"notes", undefined>;
   setPendingFileScroll: Dispatch<SetStateAction<{ noteId: string; uuid: string; rename?: boolean; } | null>>;
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
   handleNewCanvas: (kind: CanvasItemKind, titleOverride?: string) => void;
   filesUploadRef: RefObject<HTMLInputElement | null>;
   handleNewContact: (name?: string) => void;
@@ -244,6 +244,10 @@ export function renderQuickSwitcher(args: {
             kanban: (name) => {
               void handleSelectView('tasks');
               void handleNew(undefined, 'tasks', undefined, undefined, 'kanban', name);
+            },
+            matrix: (name) => {
+              void handleSelectView('tasks');
+              void handleNew(undefined, 'tasks', undefined, undefined, 'matrix', name);
             },
             mindmap: (name) => handleNewCanvas('mindmap', name),
             board: (name) => handleNewCanvas('board', name),

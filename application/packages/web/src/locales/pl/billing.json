@@ -49,9 +49,9 @@
   "checkout": {
     "title": "Witaj w klubie",
     "proLine": "<brand/> Pro, {{price}} jednorazowo. Twoje na zawsze.",
-    "seatLine_many": "<brand/> {{count}} przenośnych stanowisk Pro, {{price}} $ jednorazowo (po {{unit}} $ za stanowisko).",
-    "seatLine_one": "<brand/> {{count}} przenośne stanowisko Pro, {{price}} $ jednorazowo.",
-    "seatLine_few": "<brand/> {{count}} przenośne stanowiska Pro, {{price}} $ jednorazowo (po {{unit}} $ za stanowisko).",
+    "seatLine_many": "<brand/> {{count}} przenośnych stanowisk Pro, {{price}} jednorazowo (po {{unit}} za stanowisko).",
+    "seatLine_one": "<brand/> {{count}} przenośne stanowisko Pro, {{price}} jednorazowo.",
+    "seatLine_few": "<brand/> {{count}} przenośne stanowiska Pro, {{price}} jednorazowo (po {{unit}} za stanowisko).",
     "storageLine": "<brand/> +{{gb}} GB pamięci, {{price}} $ rocznie.",
     "invoiceStorageNote": "Jeśli ta faktura dotyczy pamięci, właściciel konta może później zmienić pakiet, a ta karta pokryje różnicę.",
     "invoiceWarning": "Kontynuuj tylko wtedy, gdy ten link pochodzi bezpośrednio z Twojej własnej faktury Paddle lub przypomnienia o płatności. Ta strona nie może potwierdzić, na które konto trafi zakup.",

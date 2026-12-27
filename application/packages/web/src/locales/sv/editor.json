@@ -125,6 +125,7 @@
       "steps": "Steg",
       "place": "Plats",
       "kanban": "Kanbantavla",
+      "matrix": "Eisenhowermatris",
       "column": "Kolumn"
     }
   },
@@ -482,6 +483,13 @@
     "doneColumn": "Kolumnen Klart",
     "removeBoard": "Ta bort tavla",
     "moveTo": "Flytta till"
+  },
+  "matrix": {
+    "do": "Bråttom och viktigt",
+    "schedule": "Viktigt, inte bråttom",
+    "delegate": "Bråttom, inte viktigt",
+    "eliminate": "Varken bråttom eller viktigt",
+    "removeMatrix": "Ta bort matris"
   },
   "columns": {
     "narrowWide": "Smal och bred",

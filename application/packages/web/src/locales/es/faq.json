@@ -560,7 +560,21 @@
       "q": "¿Puedo pagar el acceso Pro de otra persona y reutilizar la plaza?",
       "a": [
         "Sí. Si tienes Pro, puedes comprar una plaza reutilizable para alguien que use el plan gratuito. Cuesta lo mismo que una [licencia de por vida](/es/help/pro-price). Con la plaza, su cuenta pasa a Pro con 1 GB de almacenamiento y puede unirse a [Espacios compartidos](/es/help/shared-spaces). Pagar la plaza no te da acceso a sus notas privadas.",
-        "Abre Ajustes > Cuenta y sincronización > Plan y facturación para comprar una plaza. Al invitar a alguien, elige **Incluir 1 plaza Pro libre**. También puedes enviar un enlace o un código QR de un solo uso para aceptar la plaza. Ambos caducan a los siete días. Elige **Recuperar plaza** para asignársela a otra persona. Quien tenía la plaza conserva su cuenta y cualquier licencia que haya comprado personalmente."
+        "Abre Ajustes > Cuenta y sincronización > Plan y facturación para comprar una plaza. Al invitar a alguien, elige **Incluir 1 plaza Pro libre**. También puedes enviar un enlace o un código QR de un solo uso para aceptar la plaza. Ambos caducan a los siete días. Elige **Recuperar plaza** para asignársela a otra persona. Quien tenía la plaza conserva su cuenta y cualquier [licencia Pro personal](/es/help/convert-pro-license) que haya comprado para sí."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "¿Puedo usar una licencia Pro que ya tengo como plaza reutilizable para los Espacios compartidos?",
+      "a": [
+        "Todas las licencias Pro ya incluyen los [Espacios compartidos](/es/help/shared-spaces) sin coste adicional. La diferencia está en si usas Pro en tu cuenta o le das a otra persona acceso a Pro en la suya.",
+        "**Licencia Pro personal**",
+        "Una licencia Pro personal queda vinculada a la cuenta con la que la compraste. Con esa cuenta puedes crear Espacios compartidos y unirte a otros. Si todos los participantes ya tienen Pro, nadie necesita comprar más plazas.",
+        "**Plaza Pro reutilizable**",
+        "Con una [plaza Pro reutilizable](/es/help/shared-space-seats) puedes darle a alguien acceso completo a Pro en su propia cuenta gratuita, con 1 GB de almacenamiento incluido. Puedes recuperar la plaza en cualquier momento y asignársela a otra persona. Quien tenía la plaza conserva su cuenta y sus notas privadas.",
+        "Las plazas reutilizables se compran por separado. Cada una se paga una sola vez y cuesta [lo mismo que una licencia Pro personal de por vida](/es/help/pro-price).",
+        "**¿Y si ya tengo una licencia Pro que no uso?**",
+        "Puedes iniciar sesión en la cuenta vinculada a esa licencia y usarla para crear Espacios compartidos o unirte a otros sin coste adicional. No puedes convertir la licencia en una plaza reutilizable ni asignarla temporalmente a la cuenta de otra persona.",
+        "Con dos licencias Pro personales tienes dos cuentas Pro. Con una licencia Pro personal y una plaza reutilizable tienes tu propia cuenta Pro y una plaza que puedes prestar primero a una persona y luego a otra."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "¿Cómo hago un tablero Kanban?",
+      "q": "¿Cómo creo un tablero Kanban o una matriz de Eisenhower?",
       "a": [
-        "Elige Kanban en el menú «Nueva» para crear un tablero independiente o escribe `/kanban` en cualquier nota para añadirlo allí. El tablero empieza con las columnas Por hacer, En curso y Hecho. Cada tarjeta es una línea de tarea, así que también aparece en [Tareas](/es/help/tasks). Arrastra una tarjeta por el asa hasta otra columna o toca el asa y elige una columna en Mover a. Haz clic en el nombre de una columna para renombrarla.",
-        "El menú \"...\" del tablero permite elegir entre 3 y 4 columnas y activar Casillas. Si activas Mover las marcadas a Hecho, cada tarjeta que marques pasará a la columna Hecho. El menú \"...\" de cada columna incluye **Color e icono** y permite moverla a la izquierda o a la derecha o eliminarla. Si la eliminas, sus tarjetas pasan a la columna de al lado. Quitar tablero vuelve a convertirlo en líneas de texto sin perder ninguna tarjeta. Los tableros de 3 o 4 columnas son gratis. Con Pro puedes usar Añadir columna hasta tener 6 columnas."
+        "Elige «Kanban» o «Matriz de Eisenhower» en el menú «Nueva» para crear un tablero independiente. Para añadirlo a cualquier nota o lista de tareas, escribe `/kanban` o `/matrix`. El tablero Kanban empieza con las columnas Por hacer, En curso y Hecho. La matriz de Eisenhower empieza con cuatro cuadrantes de prioridad en una cuadrícula de 2 × 2 y las casillas activadas. Cada tarjeta es una línea de tarea, así que también aparece en [Tareas](/es/help/tasks). Arrastra una casilla normal de una lista situada encima directamente a una columna o un cuadrante. Para mover una tarjeta de un recuadro a otro, arrástrala por el asa o toca el asa y elige «Mover a». Haz clic en el nombre de una columna o un cuadrante para cambiarlo.",
+        "En el menú «...» del tablero puedes elegir entre 3 y 4 columnas para Kanban, personalizar colores e iconos y activar o desactivar «Casillas» y «Mover las marcadas a Hecho». Esta última opción está activada por defecto en Kanban y desactivada en las matrices de Eisenhower. El menú «...» de cada columna incluye **Color e icono** y permite moverla a la izquierda o a la derecha o eliminarla. Si la eliminas, sus tarjetas pasan a la columna de al lado. Con «Quitar tablero» o «Quitar matriz» vuelves a tener líneas de texto sin perder ninguna tarjeta. Los tableros estándar y las matrices de 4 cuadrantes son gratis. Con Pro puedes usar «Añadir columna» hasta tener 6 recuadros."
       ]
     },
     "find-in-note": {

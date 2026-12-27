@@ -292,19 +292,104 @@ export const ensureOwnStorageLoaded = () => ensureNamespaceLoaded('ownStorage', 
 export const ensureCollabLoaded = () => ensureNamespaceLoaded('collab', collabModules, collabLoaded);
 export const ensureImportLogLoaded = () => ensureNamespaceLoaded('importLog', importLogModules, importLogLoaded);
 
+let pseudoEnabled = false;
+let pseudoRegistered = false;
+
+/** Dev/demo-only gate so pseudolocalization never runs on production accounts. */
+function isPseudoAllowed(): boolean {
+  if (import.meta.env.DEV) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    const { hostname, pathname, search } = window.location;
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === 'try.privacynotes.app' ||
+      pathname.replace(/\/+$/, '') === '/demo' ||
+      new URLSearchParams(search).get('demo') === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isPseudoLocale(): boolean {
+  return pseudoEnabled;
+}
+
+/**
+ * Toggle dev/demo pseudolocalization at runtime. Dynamically imports the
+ * post-processor on first use so production boot pays zero bytes, then
+ * notifies React listeners to re-render with stretched UI strings.
+ */
+export async function setPseudoLocale(enabled: boolean): Promise<void> {
+  if (enabled && !isPseudoAllowed()) return;
+  if (enabled && !pseudoRegistered) {
+    const { pseudoPostProcessor } = await import('./i18n/pseudoLocale');
+    i18n.use(pseudoPostProcessor);
+    pseudoRegistered = true;
+  }
+  pseudoEnabled = enabled;
+  i18n.options.postProcess = enabled ? ['pseudo'] : false;
+  if (typeof document !== 'undefined') {
+    if (enabled) document.documentElement.dataset.pnPseudo = '1';
+    else delete document.documentElement.dataset.pnPseudo;
+  }
+  i18n.emit('languageChanged', i18n.language || 'en');
+}
+
+declare global {
+  interface Window {
+    __pnPseudo?: {
+      set: (enabled: boolean) => Promise<void>;
+      active: () => boolean;
+      setLocale: (lng: string) => Promise<void>;
+    };
+  }
+}
+
+if (typeof window !== 'undefined' && isPseudoAllowed()) {
+  window.__pnPseudo = {
+    set: setPseudoLocale,
+    active: isPseudoLocale,
+    setLocale: async (lng: string) => {
+      await ensureLocaleLoaded(lng);
+      await i18n.changeLanguage(lng);
+    },
+  };
+}
+
 /**
  * Resolves once the boot locale is loaded and applied; main.tsx gates the
  * first render on it. Never rejects: if the fetch fails (offline, CDN hiccup)
  * we boot in English, a complete catalog.
  */
 export const i18nReady: Promise<void> = (async () => {
+  const wantPseudo =
+    isPseudoAllowed() &&
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return new URLSearchParams(window.location.search).get('pseudo') === '1';
+      } catch {
+        return false;
+      }
+    })();
   const target = normalizeLocale(initialLanguage ?? navigator.language);
-  if (target === 'en') return;
-  try {
-    await ensureLocaleLoaded(target);
-    await i18n.changeLanguage(target);
-  } catch {
-    /* stay on English */
+  if (target !== 'en') {
+    try {
+      await ensureLocaleLoaded(target);
+      await i18n.changeLanguage(target);
+    } catch {
+      /* stay on English */
+    }
+  }
+  if (wantPseudo) {
+    try {
+      await setPseudoLocale(true);
+    } catch {
+      /* stay without pseudo */
+    }
   }
 })();
 

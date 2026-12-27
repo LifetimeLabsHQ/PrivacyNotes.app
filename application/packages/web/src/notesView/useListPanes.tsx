@@ -68,7 +68,7 @@ export function useTaskFilePanes(args: {
   setTaskDraft: Dispatch<SetStateAction<string>>;
   auth: Authed;
   navigateToNoteByTitle: (target: string, sourceNoteId?: string) => Promise<void>;
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
   buildPillarTemplateOptions: (targetType: TemplateTargetType) => NewMenuOption[];
   openRowMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean; }) => ContextMenuItem[];
@@ -207,6 +207,7 @@ export function useTaskFilePanes(args: {
         }}
         onNew={() => void handleNew()}
         onNewKanban={() => void handleNew(undefined, 'tasks', undefined, undefined, 'kanban')}
+        onNewMatrix={() => void handleNew(undefined, 'tasks', undefined, undefined, 'matrix')}
         templateOptions={buildPillarTemplateOptions('task')}
         onOpenImport={() => setImportExportModal({ open: true, tab: 'import' })}
         onSelectNote={(id) => {

@@ -150,7 +150,7 @@ function convertColumnsToTables(doc: Document): void {
   }
 }
 
-/** Convert `.pn-kanban-body` CSS grids into side-by-side lane tables. */
+/** Convert `.pn-kanban-body` CSS grids into side-by-side lane tables (2x2 rows for matrices). */
 function convertKanbanToTables(doc: Document): void {
   const boards = Array.from(doc.querySelectorAll('.pn-kanban-body'));
   for (const board of boards) {
@@ -159,34 +159,41 @@ function convertKanbanToTables(doc: Document): void {
     );
     if (lanes.length === 0) continue;
 
+    const isMatrix = board.classList.contains('pn-matrix-body');
+    const colsPerRow = isMatrix ? Math.min(2, lanes.length) : lanes.length;
     const table = doc.createElement('table');
     table.className = 'pn-docx-layout';
-    table.setAttribute('style', 'width:100%;border-collapse:separate;border-spacing:6px 0;border:none;margin:6px 0');
+    table.setAttribute(
+      'style',
+      `width:100%;border-collapse:separate;border-spacing:6px ${isMatrix ? '6px' : '0'};border:none;margin:6px 0`,
+    );
 
-    const tr = doc.createElement('tr');
-    const colWidth = Math.round((100 / lanes.length) * 10) / 10;
-    for (const lane of lanes) {
-      const laneStyle = lane.getAttribute('style') ?? '';
-      const border = /(?:^|;)\s*border\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim() || '1px solid #d4d4d4';
-      const borderTop = /(?:^|;)\s*border-top\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim();
-      const background = /(?:^|;)\s*background\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim();
+    const colWidth = Math.round((100 / colsPerRow) * 10) / 10;
+    for (let start = 0; start < lanes.length; start += colsPerRow) {
+      const tr = doc.createElement('tr');
+      for (const lane of lanes.slice(start, start + colsPerRow)) {
+        const laneStyle = lane.getAttribute('style') ?? '';
+        const border = /(?:^|;)\s*border\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim() || '1px solid #d4d4d4';
+        const borderTop = /(?:^|;)\s*border-top\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim();
+        const background = /(?:^|;)\s*background\s*:\s*([^;]+)/.exec(laneStyle)?.[1]?.trim();
 
-      const td = doc.createElement('td');
-      const dir = lane.getAttribute('dir');
-      if (dir) td.setAttribute('dir', dir);
-      const cellStyles = [
-        `width:${colWidth}%`,
-        'vertical-align:top',
-        'padding:6px 8px',
-        `border:${border}`,
-        borderTop ? `border-top:${borderTop}` : '',
-        background ? `background:${background}` : '',
-      ].filter(Boolean);
-      td.setAttribute('style', cellStyles.join(';'));
-      while (lane.firstChild) td.appendChild(lane.firstChild);
-      tr.appendChild(td);
+        const td = doc.createElement('td');
+        const dir = lane.getAttribute('dir');
+        if (dir) td.setAttribute('dir', dir);
+        const cellStyles = [
+          `width:${colWidth}%`,
+          'vertical-align:top',
+          'padding:6px 8px',
+          `border:${border}`,
+          borderTop ? `border-top:${borderTop}` : '',
+          background ? `background:${background}` : '',
+        ].filter(Boolean);
+        td.setAttribute('style', cellStyles.join(';'));
+        while (lane.firstChild) td.appendChild(lane.firstChild);
+        tr.appendChild(td);
+      }
+      table.appendChild(tr);
     }
-    table.appendChild(tr);
     board.replaceWith(table);
   }
 }

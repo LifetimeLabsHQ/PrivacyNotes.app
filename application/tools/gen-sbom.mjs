@@ -14,10 +14,14 @@
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const webRequire = createRequire(path.join(ROOT, 'packages/web/package.json'));
+const yaml = createRequire(webRequire.resolve('vite/package.json'))('yaml');
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // Workspace packages whose runtime dependencies ship in PrivacyNotes products
 // (web, desktop, mobile, browser extension, CLI). Internal-only workspaces
@@ -94,112 +98,85 @@ export function readAppVersion(versionSource) {
 }
 
 /**
- * Parse a pnpm v9 lockfile (including pnpm v12 multi-document lockfiles) and
- * collect every runtime npm dependency reachable from `importers`.
+ * Parse a pnpm v9 lockfile (including pnpm v12 multi-document lockfiles)
+ * structurally with YAML and collect every runtime npm dependency reachable
+ * from `shippedImporters`, optionally reconciling against `package.json` manifests.
  */
-export function parsePnpmLock(lockText, shippedImporters = SHIPPED_IMPORTERS) {
-  const docs = lockText.split(/^---\s*$/m).filter((d) => d.trim());
-  const wsDoc = docs.find((d) => /^  packages\/web:/m.test(d)) ?? docs.at(-1) ?? '';
+export function parsePnpmLock(lockText, shippedImporters = SHIPPED_IMPORTERS, { manifests } = {}) {
+  const rawDocs = yaml.parseAllDocuments(lockText, { merge: true, uniqueKeys: true });
+  if (rawDocs.length === 0) throw new Error('pnpm-lock.yaml contains no YAML documents');
+  const parsedDocs = [];
+  for (let i = 0; i < rawDocs.length; i++) {
+    const doc = rawDocs[i];
+    if (doc.errors.length > 0) {
+      throw new Error(`pnpm-lock.yaml document ${i + 1} failed to parse: ${doc.errors[0].message}`);
+    }
+    const js = doc.toJS();
+    if (js != null) {
+      if (!isPlainObject(js)) {
+        throw new Error(`pnpm-lock.yaml document ${i + 1} must be a YAML mapping`);
+      }
+      parsedDocs.push(js);
+    }
+  }
+  const wsDoc =
+    parsedDocs.find(
+      (d) => isPlainObject(d.importers) && shippedImporters.some((imp) => Object.hasOwn(d.importers, imp)),
+    ) ?? parsedDocs.findLast((d) => isPlainObject(d.importers));
+  if (!wsDoc || !isPlainObject(wsDoc.importers) || !isPlainObject(wsDoc.packages) || !isPlainObject(wsDoc.snapshots)) {
+    throw new Error('pnpm-lock.yaml is missing required importers, packages, or snapshots mappings');
+  }
 
-  const lines = wsDoc.split(/\r?\n/);
-  let section = null;
-
-  // importers[importerPath] = { deps: Array<{ name, version, optional }> }
+  // importers[importerPath] = Array<{ name, version, optional }>
   const importers = new Map();
-  let curImporter = null;
-  let curDepKind = null;
-  let curDepName = null;
+  for (const [impName, impData] of Object.entries(wsDoc.importers)) {
+    const list = [];
+    if (isPlainObject(impData)) {
+      for (const [kind, optional] of [['dependencies', false], ['optionalDependencies', true]]) {
+        const block = impData[kind];
+        if (!isPlainObject(block)) continue;
+        for (const [depName, entry] of Object.entries(block)) {
+          const ver = typeof entry === 'string' ? entry : isPlainObject(entry) ? entry.version : null;
+          if (typeof ver !== 'string' || !ver) {
+            throw new Error(`pnpm-lock.yaml importer "${impName}" ${kind}."${depName}" has no version`);
+          }
+          if (!ver.startsWith('link:') && !ver.startsWith('file:')) {
+            list.push({ name: depName, version: ver, optional });
+          }
+        }
+      }
+    }
+    importers.set(impName, list);
+  }
 
   // packages[`name@version`] = { hash }
   const packages = new Map();
-  let curPkgKey = null;
+  for (const [rawKey, entry] of Object.entries(wsDoc.packages)) {
+    const parsed = parsePackageKey(rawKey);
+    if (!parsed) continue;
+    const pkgKey = `${parsed.name}@${parsed.version}`;
+    const integrity = isPlainObject(entry) && isPlainObject(entry.resolution) ? entry.resolution.integrity : null;
+    const hash = typeof integrity === 'string' ? parseSriHash(integrity) : null;
+    packages.set(pkgKey, { hash });
+  }
 
   // snapshots[snapshotKey] = Array<{ name, version, optional }>
   const snapshots = new Map();
-  let curSnapKey = null;
-  let curSnapKind = null;
-
-  for (const line of lines) {
-    if (!line || line.trimStart().startsWith('#')) continue;
-    const indent = line.length - line.trimStart().length;
-    const trimmed = line.trim();
-
-    if (indent === 0) {
-      if (trimmed === 'importers:') section = 'importers';
-      else if (trimmed === 'packages:') section = 'packages';
-      else if (trimmed === 'snapshots:') section = 'snapshots';
-      else section = null;
-      curImporter = null;
-      curDepKind = null;
-      curDepName = null;
-      curPkgKey = null;
-      curSnapKey = null;
-      curSnapKind = null;
-      continue;
-    }
-
-    if (section === 'importers') {
-      if (indent === 2 && trimmed.endsWith(':')) {
-        curImporter = unquote(trimmed.slice(0, -1));
-        curDepKind = null;
-        curDepName = null;
-        if (!importers.has(curImporter)) importers.set(curImporter, []);
-      } else if (indent === 4 && curImporter && trimmed.endsWith(':')) {
-        const kind = trimmed.slice(0, -1);
-        curDepKind = kind === 'dependencies' || kind === 'optionalDependencies' ? kind : null;
-        curDepName = null;
-      } else if (indent === 6 && curImporter && curDepKind && trimmed.endsWith(':')) {
-        curDepName = unquote(trimmed.slice(0, -1));
-      } else if (indent === 8 && curImporter && curDepKind && curDepName && trimmed.startsWith('version:')) {
-        const ver = unquote(trimmed.slice('version:'.length));
-        if (!ver.startsWith('link:') && !ver.startsWith('file:')) {
-          importers.get(curImporter).push({
-            name: curDepName,
-            version: ver,
-            optional: curDepKind === 'optionalDependencies',
-          });
-        }
-      }
-      continue;
-    }
-
-    if (section === 'packages') {
-      if (indent === 2 && trimmed.endsWith(':')) {
-        const parsed = parsePackageKey(trimmed.slice(0, -1));
-        curPkgKey = parsed ? `${parsed.name}@${parsed.version}` : null;
-        if (curPkgKey && !packages.has(curPkgKey)) packages.set(curPkgKey, { hash: null });
-      } else if (indent === 4 && curPkgKey && trimmed.startsWith('resolution:')) {
-        const m = /integrity:\s*([^\s,}]+)/.exec(trimmed);
-        if (m) {
-          const hash = parseSriHash(unquote(m[1]));
-          if (hash) packages.get(curPkgKey).hash = hash;
-        }
-      }
-      continue;
-    }
-
-    if (section === 'snapshots') {
-      if (indent === 2 && (trimmed.endsWith(':') || trimmed.endsWith(': {}'))) {
-        const keyRaw = trimmed.endsWith(': {}') ? trimmed.slice(0, -4) : trimmed.slice(0, -1);
-        curSnapKey = unquote(keyRaw);
-        curSnapKind = null;
-        if (!snapshots.has(curSnapKey)) snapshots.set(curSnapKey, []);
-      } else if (indent === 4 && curSnapKey && trimmed.endsWith(':')) {
-        const kind = trimmed.slice(0, -1);
-        curSnapKind = kind === 'dependencies' || kind === 'optionalDependencies' ? kind : null;
-      } else if (indent === 6 && curSnapKey && curSnapKind) {
-        const sep = trimmed.indexOf(': ');
-        if (sep > 0) {
-          const depName = unquote(trimmed.slice(0, sep));
-          const depVer = unquote(trimmed.slice(sep + 2));
-          snapshots.get(curSnapKey).push({
-            name: depName,
-            version: depVer,
-            optional: curSnapKind === 'optionalDependencies',
-          });
+  for (const [rawSnapKey, entry] of Object.entries(wsDoc.snapshots)) {
+    const snapKey = unquote(rawSnapKey);
+    const list = [];
+    if (isPlainObject(entry)) {
+      for (const [kind, optional] of [['dependencies', false], ['optionalDependencies', true]]) {
+        const block = entry[kind];
+        if (!isPlainObject(block)) continue;
+        for (const [depName, depVer] of Object.entries(block)) {
+          if (typeof depVer === 'string' && depVer) {
+            list.push({ name: depName, version: depVer, optional });
+          }
         }
       }
     }
+    snapshots.set(snapKey, list);
   }
 
   // Resolve a dependency entry (which may be a normal version or an npm alias
@@ -246,8 +223,30 @@ export function parsePnpmLock(lockText, shippedImporters = SHIPPED_IMPORTERS) {
   };
 
   for (const imp of shippedImporters) {
-    for (const dep of importers.get(imp) ?? []) {
-      enqueue(toSnapshotKey(dep.name, dep.version), !dep.optional, true);
+    const manifest = manifests && Object.hasOwn(manifests, imp) ? manifests[imp] : null;
+    if (manifest && !importers.has(imp)) {
+      throw new Error(`pnpm-lock.yaml is missing shipped importer "${imp}"`);
+    }
+    const deps = importers.get(imp) ?? [];
+    const seenByKind = { dependencies: new Set(), optionalDependencies: new Set() };
+    for (const dep of deps) {
+      const purl = enqueue(toSnapshotKey(dep.name, dep.version), !dep.optional, true);
+      if (!purl) {
+        throw new Error(`pnpm-lock.yaml importer "${imp}" dependency "${dep.name}@${dep.version}" could not be resolved`);
+      }
+      seenByKind[dep.optional ? 'optionalDependencies' : 'dependencies'].add(dep.name);
+    }
+    if (manifest) {
+      for (const kind of ['dependencies', 'optionalDependencies']) {
+        for (const [depName, spec] of Object.entries(manifest[kind] ?? {})) {
+          if (typeof spec === 'string' && /^(?:workspace:|link:|file:)/.test(spec)) continue;
+          if (!seenByKind[kind].has(depName)) {
+            throw new Error(
+              `pnpm-lock.yaml importer "${imp}" is missing ${kind} entry "${depName}" declared in ${imp}/package.json`,
+            );
+          }
+        }
+      }
     }
   }
 
@@ -331,10 +330,13 @@ export function parseCargoLock(cargoLockText) {
   return { components, directRefs, edges };
 }
 
-/** Build a complete, deterministic CycloneDX 1.5 SBOM object from repository sources. */
-export function buildSbom({ versionSource, pnpmLockText, cargoLockText }) {
+/**
+ * Build a complete, deterministic CycloneDX 1.5 SBOM object from repository sources.
+ * @param {{ versionSource: string, pnpmLockText: string, cargoLockText: string, manifests?: Record<string, any> }} opts
+ */
+export function buildSbom({ versionSource, pnpmLockText, cargoLockText, manifests = undefined }) {
   const version = readAppVersion(versionSource);
-  const npm = parsePnpmLock(pnpmLockText);
+  const npm = parsePnpmLock(pnpmLockText, SHIPPED_IMPORTERS, { manifests });
   const cargo = parseCargoLock(cargoLockText);
 
   const rootRef = `pkg:github/LifetimeLabsHQ/PrivacyNotes.app@${version}`;
@@ -462,10 +464,14 @@ export function validateSbom(sbom) {
 
 /** Generate the SBOM from the repository on disk. */
 export function generateRepoSbom(repoRoot = ROOT) {
+  const manifests = Object.fromEntries(
+    SHIPPED_IMPORTERS.map((imp) => [imp, JSON.parse(readFileSync(path.join(repoRoot, imp, 'package.json'), 'utf8'))]),
+  );
   return buildSbom({
     versionSource: readFileSync(path.join(repoRoot, 'packages/web/src/version.ts'), 'utf8'),
     pnpmLockText: readFileSync(path.join(repoRoot, 'pnpm-lock.yaml'), 'utf8'),
     cargoLockText: readFileSync(path.join(repoRoot, 'packages/desktop/src-tauri/Cargo.lock'), 'utf8'),
+    manifests,
   });
 }
 

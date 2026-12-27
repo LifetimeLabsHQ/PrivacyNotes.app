@@ -6,10 +6,18 @@ import { APEX_ORIGIN } from './hosts';
 type Pair = [currency: string, current: number, future: number];
 const web = prices.paddle as [...Pair, markets: string, usd: number][];
 
-function offerMoney(currency: string, amount: number) {
+export function offerMoney(currency: string, amount: number) {
   return new Intl.NumberFormat(typeof document === 'undefined' ? 'en-US' : document.documentElement.lang || undefined, {
     style: 'currency', currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : undefined,
   }).format(amount);
+}
+
+/** Multiply a single-unit offer by quantity, keeping currency minor-unit precision. */
+export function offerTotal(offer: { currency: string; amount: number }, quantity: number) {
+  const precision = new Intl.NumberFormat('en', { style: 'currency', currency: offer.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const scale = 10 ** precision;
+  const amount = Math.round(offer.amount * quantity * scale) / scale;
+  return { currency: offer.currency, amount, formatted: offerMoney(offer.currency, amount) };
 }
 
 export function webOffer(country: string, early: boolean, now = Date.now()) {

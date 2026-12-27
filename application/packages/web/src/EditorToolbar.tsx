@@ -61,7 +61,7 @@ import { bindingKeyText, keyText } from './shortcutMatch';
 import { insertDateText, insertPlainText, registerEditorActions, registerEditorTextInserter, type LiveEditorAction } from './editorCommands';
 import { typeCalloutTrigger } from './CalloutSuggestion';
 import type { SlashAction } from './SlashSuggestion';
-import { insertKanbanBoard } from './KanbanBoard';
+import { insertKanbanBoard, insertMatrixBoard } from './KanbanBoard';
 import { insertColumnsBlock } from './columns';
 import { LocationPanel } from './notesView/NoteLocationChip';
 import { Popover, Snackbar } from './ui';
@@ -887,6 +887,7 @@ function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteF
       run: () => toggleCodeBlockSmart(editor, COPY_BOX_LANGUAGE),
     },
     kanban: { hint: null, active: false, run: () => insertKanbanBoard(editor, t) },
+    matrix: { hint: null, active: false, run: () => insertMatrixBoard(editor, t) },
     columns: { hint: null, active: isActive('columnsBlock'), run: () => insertColumnsBlock(editor) },
     inlinecode: { hint: FORMAT_BAR_HINT.inlinecode, active: isActive('code'), run: () => toolbarChain(editor).toggleCode().run() },
     // The selected text becomes the formula. The insert commands do not

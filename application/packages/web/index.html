@@ -8,9 +8,6 @@
     <script src="/theme-boot.js"></script>
     <!-- CSP is set via response header in worker.ts (not a meta tag)
          so Cloudflare can modify it to allow its own injected scripts. -->
-    <!-- Warm up DNS + TLS to the sync backend while the JS bundle is
-         still parsing, so the first API call skips connection setup. -->
-    <link rel="preconnect" href="https://sync.privacynotes.app" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />

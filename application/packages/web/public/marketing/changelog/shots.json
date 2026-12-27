@@ -2578,5 +2578,27 @@
       "bytes": 75930,
       "sha256": "478089c11482c6c028c2a5bdc1a17638c5087a0386461150a363394048e8673a"
     }
+  },
+  "1.0.17": {
+    "eisenhower-matrix": {
+      "w": 1776,
+      "h": 1166,
+      "bytes": 66000,
+      "sha256": "0599bc13c02a440c9612f892714a796de436085f879d8169e1107c2a5e1e3c43"
+    }
+  },
+  "1.0.17-folders-fixes": {
+    "folder-groups": {
+      "w": 1080,
+      "h": 1640,
+      "bytes": 59158,
+      "sha256": "423884f57f65e5348d34196a8414fd3967ce7fdf78c73a3e2d50c5d5c8e2a5ff"
+    },
+    "tasks-layout": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 91914,
+      "sha256": "dfa4ec6060e8adce92ca39e1b6ae64107f3c70b15149f68fcb78a0724e9e7ff0"
+    }
   }
 }

@@ -560,7 +560,21 @@
       "q": "Puc pagar l'accés a Pro d'una altra persona i reutilitzar la plaça?",
       "a": [
         "Sí. Si tens Pro, pots comprar una plaça reutilitzable per a algú que tingui el pla gratuït al [preu habitual de la llicència de per vida](/ca/help/pro-price). Amb la plaça, l'altra persona passa del pla gratuït a Pro amb 1 GB d'emmagatzematge i pot unir-se als [Espais compartits](/ca/help/shared-spaces). Pagar una plaça no et dona accés a les notes privades de l'altra persona.",
-        "Obre Configuració > Compte i sincronització > Pla i facturació per comprar una plaça. Quan convidis algú, tria **Inclou 1 plaça Pro lliure** o envia-li un enllaç o un codi QR d'un sol ús per ocupar la plaça. Tots dos caduquen al cap de set dies. Tria **Recupera la plaça** per assignar-la a algú altre. Qui l'ocupava conserva el compte i qualsevol llicència que hagi comprat personalment."
+        "Obre Configuració > Compte i sincronització > Pla i facturació per comprar una plaça. Quan convidis algú, tria **Inclou 1 plaça Pro lliure** o envia-li un enllaç o un codi QR d'un sol ús per ocupar la plaça. Tots dos caduquen al cap de set dies. Tria **Recupera la plaça** per assignar-la a algú altre. Qui l'ocupava conserva el compte i qualsevol [llicència Pro personal](/ca/help/convert-pro-license) que s'hagi comprat."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Puc fer servir una llicència Pro que ja tinc com a plaça reutilitzable per als Espais compartits?",
+      "a": [
+        "Totes les llicències Pro ja inclouen els [Espais compartits](/ca/help/shared-spaces) sense cap cost addicional. La diferència és si fas servir Pro al teu compte o si dones accés a Pro a una altra persona al seu propi compte.",
+        "**Llicència Pro personal**",
+        "Una llicència Pro personal queda vinculada al compte amb què l'has comprada. Amb aquest compte pots crear Espais compartits i unir-te als que ja existeixen. Si tothom qui hi participa ja té Pro, ningú no ha de comprar més places.",
+        "**Plaça Pro reutilitzable**",
+        "Amb una [plaça Pro reutilitzable](/ca/help/shared-space-seats) pots donar a algú accés complet a Pro al seu propi compte gratuït, amb 1 GB d'emmagatzematge inclòs. Pots recuperar la plaça en qualsevol moment i assignar-la a algú altre. Qui l'ocupava conserva el compte i les notes privades.",
+        "Les places reutilitzables es compren per separat. Cada plaça es paga un sol cop i costa [el mateix que una llicència Pro personal de per vida](/ca/help/pro-price).",
+        "**I si ja tinc una llicència Pro que no faig servir?**",
+        "Pots iniciar la sessió al compte vinculat a la llicència i fer-lo servir per crear Espais compartits o unir-te als que ja existeixen sense cap cost addicional. No pots convertir la llicència en una plaça reutilitzable ni assignar-la temporalment al compte d'una altra persona.",
+        "Amb dues llicències Pro personals tens dos comptes Pro. Amb una llicència Pro personal i una plaça reutilitzable tens el teu propi compte Pro i una plaça que pots deixar primer a una persona i després a una altra."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Com faig un tauler Kanban?",
+      "q": "Com puc crear un tauler Kanban o una matriu d'Eisenhower?",
       "a": [
-        "Tria Kanban al menú «Nova» per crear un tauler independent o escriu `/kanban` en qualsevol nota per afegir-n'hi un. Els taulers comencen amb les columnes Per fer, En curs i Fet. Cada targeta és una línia de tasca i també apareix a [Tasques](/ca/help/tasks). Arrossega una targeta per la nansa a una altra columna o toca la nansa i tria una columna a Mou a. Fes clic al nom d'una columna per canviar-lo.",
-        "Al menú «...» del tauler pots triar entre 3 columnes i 4 columnes i activar Caselles. Si actives «Mou les marcades a Fet», quan marquis una targeta passarà a la columna Fet. Al menú «...» de cada columna pots triar **Color i icona**, moure la columna a l'esquerra o a la dreta o suprimir-la. Si la suprimeixes, les targetes passen a la columna del costat. «Elimina el tauler» el torna a convertir en línies de text sense perdre cap targeta. Els taulers de 3 o 4 columnes són gratuïts. Amb Pro pots fer servir «Afegeix una columna» fins a tenir-ne 6."
+        "Tria «Kanban» o «Matriu d'Eisenhower» al menú «Nova» per crear un tauler independent, o escriu `/kanban` o `/matrix` en qualsevol nota o llista de tasques per afegir-n'hi un. El tauler Kanban comença amb les columnes «Per fer», «En curs» i «Fet». La matriu d'Eisenhower comença amb quatre quadrants de prioritat en una quadrícula de 2 × 2, amb les caselles activades. Cada targeta és una línia de tasca i també apareix a [Tasques](/ca/help/tasks). Arrossega una casella normal d'una llista de més amunt directament a una columna o un quadrant. Per moure una targeta entre requadres, arrossega-la per la nansa o toca la nansa i tria «Mou a». Fes clic al nom d'una columna o d'un quadrant per canviar-lo.",
+        "Al menú «...» del tauler pots triar entre 3 i 4 columnes per al tauler Kanban, personalitzar els colors i les icones i activar o desactivar «Caselles» i «Mou les marcades a Fet». Per defecte, aquesta última opció està activada als taulers Kanban i desactivada a les matrius d'Eisenhower. Al menú «...» de cada columna pots triar **Color i icona**, moure la columna a l'esquerra o a la dreta o suprimir-la. Si la suprimeixes, les targetes passen a la columna del costat. Amb «Elimina el tauler» o «Elimina la matriu» tornes a tenir línies de text sense perdre cap targeta. Els taulers estàndard i les matrius de 4 quadrants són gratuïts. Amb Pro pots fer servir «Afegeix una columna» fins a tenir 6 requadres."
       ]
     },
     "find-in-note": {

@@ -125,6 +125,7 @@
       "steps": "Кроки",
       "place": "Місце",
       "kanban": "Канбан-дошка",
+      "matrix": "Матриця Ейзенхауера",
       "column": "Колонка"
     }
   },
@@ -501,6 +502,13 @@
     "columnCount_few": "{{count}} колонки",
     "columnCount_many": "{{count}} колонок",
     "columnCount_other": "{{count}} колонки"
+  },
+  "matrix": {
+    "do": "Терміново й важливо",
+    "schedule": "Важливо, не терміново",
+    "delegate": "Терміново, не важливо",
+    "eliminate": "Не терміново й не важливо",
+    "removeMatrix": "Прибрати матрицю"
   },
   "columns": {
     "narrowWide": "Вузька й широка",

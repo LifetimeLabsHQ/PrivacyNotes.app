@@ -30,17 +30,18 @@ import {
   Palette,
   Plus,
   Shapes,
+  SquaresFour,
   Trash,
   XSquare,
 } from './icons';
 import { PathGlyph } from './looks/LookGlyph';
-import { useLookPaths } from './looks/lookIconsLoader';
-import { columnColorOf } from './calloutKeywords';
+import { emojiChar, useLookPaths } from './looks/lookIconsLoader';
+import { columnColorOf, type BoardType } from './calloutKeywords';
 import { BlockGrip } from './BlockGrip';
 import { activeColumnsAt } from './columns';
 import { shouldFocusEditorOnAction } from './softKeyboard';
 import { readKanbanPref, writeKanbanPref } from './editorPrefs';
-import { DEFAULT_COLORS, slotName, startLayout } from './kanbanLayout';
+import { DEFAULT_COLORS, matrixStartLayout, slotName, startLayout } from './kanbanLayout';
 import {
   CARD_MENU_EVENT,
   type CardMenuDetail,
@@ -52,6 +53,7 @@ import {
   deleteColumn,
   doneColumnIndex,
   isBoard,
+  isMatrix,
   isPlaceholderTask,
   leadIconOf,
   makeBoard,
@@ -76,20 +78,21 @@ export interface KanbanOptions {
 }
 
 
-/** Inserts a new board where the caret is: the count, colors and options of
- *  the last board on this device, the default names in the reader's language. */
-export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
-  if (activeColumnsAt(editor.state)) return;
-  const { names, colors, icons, checkboxes, syncDone } = startLayout(t);
-  const count = names.length as 3 | 4;
+function insertBoard(
+  editor: TipTapEditor,
+  type: BoardType,
+  layout: { names: string[]; colors: string[]; icons: string[]; checkboxes: boolean; syncDone: boolean },
+) {
+  if (activeColumnsAt(editor.state)) return false;
+  const { names, colors, icons, checkboxes, syncDone } = layout;
   const chain = editor.chain();
   (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
     .command(({ tr, state, dispatch }) => {
-      const board = makeBoard(state.schema, names, colors, icons, { checkboxes, syncDone });
+      const board = makeBoard(state.schema, names, colors, icons, { checkboxes, syncDone }, type);
       if (dispatch) {
         const from = tr.selection.from;
         tr.replaceSelectionWith(board);
-        // The caret goes into the first card of the first column.
+        // The caret goes into the first card of the first column/quadrant.
         const start = tr.mapping.map(from, -1);
         let target = -1;
         tr.doc.nodesBetween(start, Math.min(tr.doc.content.size, start + board.nodeSize + 4), (node, pos) => {
@@ -105,12 +108,30 @@ export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
       return true;
     })
     .run();
-  writeKanbanPref({ count, colors, checkboxes, syncDone });
+  return true;
 }
 
-/** Remembers a board's options and (for 3 or 4 columns) its layout for the next insert. */
+/** Inserts a new Kanban board where the caret is: the count, colors and options of
+ *  the last board on this device, the default names in the reader's language. */
+export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
+  const layout = startLayout(t);
+  if (!insertBoard(editor, 'kanban', layout)) return;
+  writeKanbanPref({
+    count: layout.names.length as 3 | 4,
+    colors: layout.colors,
+    checkboxes: layout.checkboxes,
+    syncDone: layout.syncDone,
+  });
+}
+
+/** Inserts a new 2x2 Eisenhower matrix where the caret is. */
+export function insertMatrixBoard(editor: TipTapEditor, t: TFunction) {
+  insertBoard(editor, 'matrix', matrixStartLayout(t));
+}
+
+/** Remembers a Kanban board's options and (for 3 or 4 columns) its layout for the next insert. */
 function rememberBoard(board: PMNode | null | undefined) {
-  if (!board || !isBoard(board)) return;
+  if (!board || !isBoard(board) || isMatrix(board)) return;
   const { checkboxes, syncDone } = boardOptionsOf(board);
   const cols = columnsOf(board);
   if (cols.length === 3 || cols.length === 4) {
@@ -130,6 +151,30 @@ function rememberBoard(board: PMNode | null | undefined) {
     checkboxes,
     syncDone,
   });
+}
+
+/** True when a click/press landed on the leading icon or emoji of `calloutEl`'s own title. */
+function isLeadIconHit(
+  event: { target: EventTarget | null; clientX: number; clientY: number },
+  calloutEl: Element | null,
+  leadIcon: string | null,
+): boolean {
+  if (!calloutEl || !leadIcon || !(event.target instanceof Node)) return false;
+  const targetEl = event.target instanceof Element ? event.target : event.target.parentElement;
+  const titleEl = targetEl?.closest('[data-callout-title]');
+  if (!titleEl || titleEl.closest('.pn-callout') !== calloutEl) return false;
+  const emoji = emojiChar(leadIcon);
+  if (emoji) {
+    const first = titleEl.firstChild;
+    if (!first || first.nodeType !== Node.TEXT_NODE || !(first.textContent ?? '').startsWith(emoji)) return false;
+    const range = document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(first, emoji.length);
+    const r = range.getBoundingClientRect();
+    return event.clientX >= r.left - 2 && event.clientX <= r.right + 2 && event.clientY >= r.top - 2 && event.clientY <= r.bottom + 2;
+  }
+  const iconEl = targetEl?.closest('.pn-inline-icon');
+  return !!iconEl && titleEl.querySelector('.pn-inline-icon') === iconEl;
 }
 
 function columnName(column: PMNode, t: TFunction): string {
@@ -160,7 +205,10 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
   const closeMenu = () => setMenu(null);
   const columns = columnsOf(node);
   const count = columns.length;
-  // A title that holds only its icon still shows the "Kanban board" hint.
+  const matrix = isMatrix(node);
+  const boardType: BoardType = matrix ? 'matrix' : 'kanban';
+  const boardLabel = t(`callout.types.${boardType}`);
+  // A title that holds only its icon still shows the board type hint.
   const titleEmpty = node.firstChild?.type.name === 'calloutTitle' && node.firstChild.textContent.trim() === '';
   const editable = editor.isEditable;
   const onCustomLocked = useCustomIconLock();
@@ -210,7 +258,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
   const boardMenu = menu && (
     <OptionsMenu
       anchorRef={dotsRef}
-      label={t('formatBar.optionsFor', { item: t('callout.types.kanban') })}
+      label={t('formatBar.optionsFor', { item: boardLabel })}
       view={menu}
       onClose={closeMenu}
       onEscape={() => (menu === 'main' ? closeMenu() : setMenu('main'))}
@@ -255,7 +303,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
             />
           </Group>
           <Group>
-            {([3, 4] as const).map((n) => (
+            {!matrix && ([3, 4] as const).map((n) => (
               <ActionItem
                 key={n}
                 label={t('kanban.columnCount', { count: n })}
@@ -297,7 +345,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
           </Group>
           <Group>
             <ActionItem
-              label={t('kanban.removeBoard')}
+              label={t(matrix ? 'matrix.removeMatrix' : 'kanban.removeBoard')}
               icon={<XSquare aria-hidden="true" />}
               tone="danger"
               onClick={() => {
@@ -311,32 +359,65 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
     </OptionsMenu>
   );
 
+  const onTitleIconMouseDown = (e: React.MouseEvent) => {
+    if (!editable || !ownIcon) return;
+    if (isLeadIconHit(e, dotsRef.current?.closest('.pn-callout') ?? null, ownIcon)) {
+      e.preventDefault();
+    }
+  };
+  const onTitleIconClick = (e: React.MouseEvent) => {
+    if (!editable || !ownIcon) return;
+    if (isLeadIconHit(e, dotsRef.current?.closest('.pn-callout') ?? null, ownIcon)) {
+      e.preventDefault();
+      e.stopPropagation();
+      setPickerOpen(true);
+    }
+  };
+
+  const hasLeadInlineIcon = !!ownIcon && !emojiChar(ownIcon);
   return (
     <NodeViewWrapper
       as="div"
-      className={`pn-callout pn-callout-kanban${count > 0 ? ' pn-kanban-has-columns' : ''}${ownIcon ? ' pn-kanban-own-icon' : ''}`}
+      className={`pn-callout pn-callout-kanban${matrix ? ' pn-callout-matrix' : ''}${count > 0 ? ' pn-kanban-has-columns' : ''}${ownIcon ? ' pn-kanban-own-icon' : ''}`}
       data-callout=""
-      data-type="kanban"
+      data-type={boardType}
+      data-has-lead-icon={hasLeadInlineIcon ? '1' : undefined}
       data-kanban-checkboxes={boardOpts.checkboxes ? undefined : 'false'}
       role="group"
-      aria-label={titleEmpty ? t('callout.types.kanban') : `${t('callout.types.kanban')}: ${node.firstChild?.textContent ?? ''}`}
+      aria-label={titleEmpty ? boardLabel : `${boardLabel}: ${node.firstChild?.textContent ?? ''}`}
       style={{ ['--kanban-cols' as string]: Math.max(1, count) } as React.CSSProperties}
+      onMouseDownCapture={onTitleIconMouseDown}
+      onClickCapture={onTitleIconClick}
     >
       {!ownIcon && (
-        <span className="pn-kanban-icon" contentEditable={false} aria-hidden="true">
-          <Kanban weight="bold" />
-        </span>
+        editable ? (
+          <button
+            type="button"
+            className="pn-kanban-icon pn-kanban-icon-btn pn-look-glyph"
+            contentEditable={false}
+            aria-label={t('shell:noteOptionsMenu.icon')}
+            data-pn-tip={t('shell:noteOptionsMenu.icon')}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setPickerOpen(true)}
+          >
+            {matrix ? <SquaresFour weight="bold" /> : <Kanban weight="bold" />}
+          </button>
+        ) : (
+          <span className="pn-kanban-icon" contentEditable={false} aria-hidden="true">
+            {matrix ? <SquaresFour weight="bold" /> : <Kanban weight="bold" />}
+          </span>
+        )
       )}
       {titleEmpty && (
         <span className="pn-callout-placeholder pn-kanban-placeholder" contentEditable={false} aria-hidden="true">
-          {t('callout.types.kanban')}
+          {boardLabel}
         </span>
       )}
       {editable && (
         <span className="pn-kanban-tools" contentEditable={false} ref={dotsRef}>
           <BlockGrip editor={editor} getPos={getPos} className="pn-kanban-grip" />
           <IconButton
-            label={t('formatBar.optionsFor', { item: t('callout.types.kanban') })}
+            label={t('formatBar.optionsFor', { item: boardLabel })}
             position="start"
             aria-haspopup="dialog"
             aria-expanded={!!menu}
@@ -352,7 +433,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
       {pickerOpen && (
         <Suspense fallback={null}>
           <LookPicker
-            target={{ kind: 'board', lookKey: 'board', name: t('callout.types.kanban') }}
+            target={{ kind: 'board', lookKey: 'board', name: boardLabel }}
             styles={setItemLook({}, 'board', { icon: ownIcon })}
             onCustomLocked={onCustomLocked}
             onPick={({ icon }) => { if (icon !== undefined) edit((tr, pos) => setBoardIcon(tr, pos, icon)); }}
@@ -389,7 +470,8 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
   const own = columnColorOf(node.attrs.meta as string | null) as LookColor | null;
   const key = own ?? 'gray';
   // An icon lives at the start of the column title.
-  const iconPaths = useLookPaths(leadIconOf(node));
+  const leadIcon = leadIconOf(node);
+  const iconPaths = useLookPaths(leadIcon);
   const titleEmpty = node.firstChild?.type.name === 'calloutTitle' && node.firstChild.content.size === 0;
   const editable = editor.isEditable;
 
@@ -482,15 +564,34 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
     </OptionsMenu>
   );
 
+  const onColIconMouseDown = (e: React.MouseEvent) => {
+    if (!editable || !inBoard || !leadIcon) return;
+    if (isLeadIconHit(e, dotsRef.current?.closest('.pn-callout') ?? null, leadIcon)) {
+      e.preventDefault();
+    }
+  };
+  const onColIconClick = (e: React.MouseEvent) => {
+    if (!editable || !inBoard || !leadIcon) return;
+    if (isLeadIconHit(e, dotsRef.current?.closest('.pn-callout') ?? null, leadIcon)) {
+      e.preventDefault();
+      e.stopPropagation();
+      setPickerOpen(true);
+    }
+  };
+
+  const hasLeadInlineIcon = !!leadIcon && !emojiChar(leadIcon);
   return (
     <NodeViewWrapper
       as="div"
       className="pn-callout pn-callout-column"
       data-callout=""
       data-type="column"
+      data-has-lead-icon={hasLeadInlineIcon ? '1' : undefined}
       role="group"
       aria-label={`${columnName(node, t)}, ${t('kanban.cardCount', { count: cardCount(node) })}`}
       style={{ ['--cs' as string]: `var(--pn-label-${key}-ink)`, ['--ct' as string]: `var(--pn-label-${key}-tint)` } as React.CSSProperties}
+      onMouseDownCapture={onColIconMouseDown}
+      onClickCapture={onColIconClick}
     >
       {titleEmpty && (
         <span className="pn-callout-placeholder pn-column-placeholder" contentEditable={false} aria-hidden="true">

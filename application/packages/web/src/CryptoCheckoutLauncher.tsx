@@ -230,7 +230,7 @@ function ConfirmStep({ view, onPay }: { view: Extract<View, { kind: 'confirm' }>
             <Trans
               t={t}
               i18nKey="checkout.seatLine"
-              values={{ count: view.qty, price, unit }}
+              values={{ count: view.qty, price: `$${price}`, unit: `$${unit}` }}
               components={{ brand: <Brand /> }}
             />
           ) : (

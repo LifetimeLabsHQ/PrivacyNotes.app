@@ -364,10 +364,24 @@
       gap: 0.6rem;
       align-items: start;
     }
+    /* Eisenhower matrix: 2x2 grid of quadrants on desktop/tablet, equal row height. */
+    .ProseMirror &.pn-callout-matrix.pn-kanban-has-columns > .pn-callout-content > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+    }
+    .ProseMirror &.pn-callout-matrix.pn-kanban-has-columns > .pn-callout-content > div > .react-renderer {
+      display: flex;
+      flex-direction: column;
+    }
+    .ProseMirror &.pn-callout-matrix.pn-kanban-has-columns > .pn-callout-content > div > .react-renderer > .pn-callout-column {
+      flex: 1;
+    }
     /* A phone, or a pane as narrow: one column per row. */
     @container pn-kanban (max-width: 30rem) {
-      .ProseMirror &.pn-kanban-has-columns > .pn-callout-content > div {
+      .ProseMirror &.pn-kanban-has-columns > .pn-callout-content > div,
+      .ProseMirror &.pn-callout-matrix.pn-kanban-has-columns > .pn-callout-content > div {
         grid-template-columns: minmax(0, 1fr);
+        align-items: start;
       }
     }
     .ProseMirror & > .pn-callout-content > div > [data-callout-title] {
@@ -398,6 +412,35 @@
       display: inline-flex;
       align-items: center;
       color: rgb(var(--pn-text-muted));
+    }
+  }
+  .pn-kanban-icon-btn {
+    .ProseMirror & {
+      height: 1.35em;
+      width: 1.35em;
+      top: 0.57em;
+      justify-content: center;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .ProseMirror &:hover {
+      color: rgb(var(--pn-text));
+    }
+  }
+  /* Editable board and column title icons match the sidebar .pn-look-glyph hover ring. */
+  .ProseMirror:not([contenteditable='false']):not([data-pn-ro-select='1']) {
+    & .pn-callout-kanban[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon,
+    & .pn-callout-column[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    @media (hover: hover) {
+      & .pn-callout-kanban[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon:hover,
+      & .pn-callout-column[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon:hover {
+        box-shadow: 0 0 0 3px rgb(var(--pn-accent) / 0.25);
+      }
     }
   }
   .pn-kanban-tools {

@@ -125,6 +125,7 @@
       "steps": "Pasos",
       "place": "Lugar",
       "kanban": "Tablero Kanban",
+      "matrix": "Matriz de Eisenhower",
       "column": "Columna"
     }
   },
@@ -485,6 +486,13 @@
     "cardCount_many": "{{count}} tarjetas",
     "columnCount_one": "{{count}} columna",
     "columnCount_many": "{{count}} columnas"
+  },
+  "matrix": {
+    "do": "Urgente e importante",
+    "schedule": "Importante, no urgente",
+    "delegate": "Urgente, no importante",
+    "eliminate": "Ni urgente ni importante",
+    "removeMatrix": "Quitar matriz"
   },
   "columns": {
     "narrowWide": "Estrecha y ancha",

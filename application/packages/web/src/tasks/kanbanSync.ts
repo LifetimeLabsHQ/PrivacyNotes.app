@@ -1,10 +1,10 @@
-export const KANBAN_BODY = /^>\s?\[!kanban(?:\|[\w-]+)?\]/im;
-// Markdown twin of the Kanban Done-column sync of the editor.
-import { isColumnMarkedDone, parseKanbanMeta } from '../calloutKeywords';
+export const KANBAN_BODY = /^>\s?\[!(?:kanban|matrix)(?:\|[\w-]+)?\]/im;
+// Markdown twin of the Kanban/Matrix Done-column sync of the editor.
+import { isColumnMarkedDone, parseKanbanMeta, type BoardType } from '../calloutKeywords';
 import { TASK_LINE, taskText, type TaskNode } from './taskLines';
 import { KANBAN_COLUMN_OPEN, parseMdBlocks, quoteInner, renderMdBlocks, stripQuote, type MdBlock } from './completedFolds';
 
-const KANBAN_BOARD_OPEN = /^>\s?\[!kanban(?:\|([\w-]+))?\][+-]?/i;
+const KANBAN_BOARD_OPEN = /^>\s?\[!(kanban|matrix)(?:\|([\w-]+))?\][+-]?/i;
 
 // Embedded cards belong to Tasks even when checkboxes in prose are hidden.
 export function boardLines(lines: string[]) {
@@ -56,7 +56,8 @@ function syncKanbanTaskInLines(
       b.lines = quoteInner(nextInner);
       return renderMdBlocks(blocks);
     }
-    if (!parseKanbanMeta(boardMatch[1] ?? null).syncDone) return null;
+    const boardType = boardMatch[1]!.toLowerCase() as BoardType;
+    if (!parseKanbanMeta(boardMatch[2] ?? null, boardType).syncDone) return null;
 
     const boardInner = stripQuote(b.lines);
     const boardBlocks = parseMdBlocks(boardInner, b.start);

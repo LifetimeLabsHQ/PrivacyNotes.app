@@ -559,12 +559,12 @@ export function DragPreview({
       }}
     >
       {variant === 'card' ? (
-        <div className="relative flex flex-col gap-2 rounded-xl border-2 border-accent bg-surface-2/95 p-2.5 shadow-2xl backdrop-blur-sm rotate-[1deg]">
+        <div className="relative flex flex-col gap-2 rounded-xl border-2 border-accent bg-surface-2 p-2.5 opacity-50 shadow-xl rotate-[1deg]">
           <DragGrip variant="card" reveal="always" decorative active />
           {children}
         </div>
       ) : (
-        <div className="relative flex items-center gap-2 rounded-lg border-2 border-accent bg-surface-2/95 px-2.5 py-1.5 text-body text-pn shadow-2xl backdrop-blur-sm rotate-[1deg]">
+        <div className="relative flex items-center gap-2 rounded-lg border-2 border-accent bg-surface-2 px-2.5 py-1.5 text-body text-pn opacity-50 shadow-xl rotate-[1deg]">
           <DragGrip as="span" variant="row" reveal="always" decorative active className="-ms-1" />
           {children}
         </div>

@@ -125,6 +125,7 @@
       "steps": "Adımlar",
       "place": "Konum",
       "kanban": "Kanban panosu",
+      "matrix": "Eisenhower matrisi",
       "column": "Sütun"
     }
   },
@@ -482,6 +483,13 @@
     "moveTo": "Şuraya taşı",
     "cardCount_one": "{{count}} kart",
     "columnCount_one": "{{count}} sütun"
+  },
+  "matrix": {
+    "do": "Acil ve önemli",
+    "schedule": "Önemli, acil değil",
+    "delegate": "Acil, önemli değil",
+    "eliminate": "Ne acil ne önemli",
+    "removeMatrix": "Matrisi kaldır"
   },
   "columns": {
     "narrowWide": "Dar ve geniş",

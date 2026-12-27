@@ -249,7 +249,10 @@ type ManageStorageArgs = {
  */
 export async function manageStorageSub(args: ManageStorageArgs): Promise<void> {
   const { supabase, accessToken, authUid, signingPrivateKey, subscriptionId, action, priceId, quote } = args;
-  const sentQuote = action === 'switch' && quote ? quote : null;
+  if (action === 'switch' && (typeof quote !== 'string' || quote.trim().length === 0 || quote.length > 64)) {
+    throw Object.assign(new Error('manage-storage-sub failed: invalid_quote'), { code: 'invalid_quote' });
+  }
+  const sentQuote = action === 'switch' ? quote! : null;
   const send = async () => {
     const stamp = await fetchChallengeStamp(supabase, 'manage-storage-sub', accessToken, false);
     const signature = await signStorageManageChallenge(
@@ -306,11 +309,8 @@ export function isStorageQuoteRefusal(err: unknown): boolean {
 export type StorageUpgradeQuote = {
   /** Formatted for display, e.g. "$11.40". */
   dueToday: string;
-  /**
-   * The same figure as the server compares it. Handed back with the switch;
-   * absent when the server sent none, and the switch then goes without it.
-   */
-  quote?: string;
+  /** The exact figure the server compares before charging a switch. */
+  quote: string;
 };
 
 /**
@@ -332,8 +332,8 @@ export async function previewStorageUpgrade(args: {
     });
     if (error) return null;
     const d = data as { ok?: boolean; due_today?: string; quote?: string } | null;
-    if (!d?.ok || !d.due_today) return null;
-    return typeof d.quote === 'string' ? { dueToday: d.due_today, quote: d.quote } : { dueToday: d.due_today };
+    if (!d?.ok || !d.due_today || typeof d.quote !== 'string' || !d.quote.trim()) return null;
+    return { dueToday: d.due_today, quote: d.quote };
   } catch {
     return null;
   }

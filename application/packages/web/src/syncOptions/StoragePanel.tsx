@@ -61,7 +61,7 @@ export function StoragePanel({ activeStorageSub, canCheckout, openStoreSettings,
   const { nativeStore, storeFor, startingPrice, priceStatus } = storagePricing(storeQuotes, t);
   const { price: proPrice, days: daysLeft, future } = useProOffer(nativeStore, storeQuotes, !!localOnly || !!isPro);
   const selectedPrice = confirmingUpgrade && storeFor(confirmingUpgrade.gb)?.formatted;
-  const canConfirm = !storageActionBusy && (storeSheetUpgrade || !!upgradeDue)
+  const canConfirm = !storageActionBusy && (storeSheetUpgrade || !!upgradeDue?.quote?.trim())
     && ((!nativeStore && !storeSheetUpgrade) || (!!selectedPrice?.trim() && selectedPrice === confirmingUpgrade?.priceLabel));
   // Match server quota_limits_for_pubkey (Pro base + complimentary storage + active add-on).
   const activeAddonGb = activeStorageSub?.gb_count ?? 0;
@@ -470,7 +470,7 @@ export function StoragePanel({ activeStorageSub, canCheckout, openStoreSettings,
                               variant="primary"
                               disabled={!canConfirm}
                               onClick={() => {
-                                if (!canConfirm) return;
+                                if (!canConfirm || (!storeSheetUpgrade && !upgradeDue?.quote?.trim())) return;
                                 const target = { priceId: confirmingUpgrade.priceId, gb: confirmingUpgrade.gb, quote: upgradeDue?.quote };
                                 setConfirmingUpgrade(null);
                                 void handleStorageAction('switch', target);

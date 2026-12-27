@@ -35,7 +35,11 @@ export type CalloutType =
   | 'definition'
   | 'seealso'
   | 'kanban'
+  | 'matrix'
   | 'column';
+
+/** Board-style callouts rendered by KanbanBoard.tsx (horizontal Kanban or 2x2 Matrix). */
+export type BoardType = 'kanban' | 'matrix';
 
 export interface CalloutColor {
   /** Accent hex, used for the border, icon, and title. Empty for Fold. */
@@ -85,10 +89,11 @@ export const CALLOUT_COLORS: Record<CalloutType, CalloutColor> = {
   question: YELLOW,
   definition: TEAL,
   seealso: GRAY,
-  // A Kanban board and its columns. Neither is in the callout picker: the
-  // board comes from the + menu, and a column takes its color from its
-  // metadata (`[!column|green]`), gray when it has none.
+  // A Kanban board, an Eisenhower matrix, and their columns. None are in the
+  // callout picker: boards come from the + menu, and a column takes its color
+  // from its metadata (`[!column|green]`), gray when it has none.
   kanban: { color: '', rgb: '' },
+  matrix: { color: '', rgb: '' },
   column: GRAY,
 };
 
@@ -117,16 +122,19 @@ export function isColumnColor(key: string | null | undefined): key is ColumnColo
   return isLookColor(key);
 }
 
-/** Per-board options carried in `> [!kanban|...]+` callout metadata.
- *  A bare `> [!kanban]+` has checkboxes off and Done-column sync on.
- *  Opting in to checkboxes writes `check` (`> [!kanban|check]+`); turning off
- *  Done-column sync writes `nosync` (`> [!kanban|check-nosync]+`). */
+/** Per-board options carried in `> [!kanban|...]+` or `> [!matrix|...]+` metadata.
+ *  A bare `> [!kanban]+` has checkboxes off and Done-column sync on (`check` turns
+ *  checkboxes on; `nosync` turns Done-column sync off).
+ *  A bare `> [!matrix]+` has checkboxes on and Done-column sync off (`nocheck` hides
+ *  checkboxes; `sync` turns Done-column sync on). */
 export interface KanbanBoardOptions {
   checkboxes: boolean;
   syncDone: boolean;
 }
 
 const CHECK_TOKEN = 'check';
+const NOCHECK_TOKEN = 'nocheck';
+const SYNC_TOKEN = 'sync';
 const NOSYNC_TOKEN = 'nosync';
 const DONE_TOKEN = 'done';
 
@@ -134,9 +142,15 @@ function metaTokens(meta: string | null | undefined): string[] {
   return meta ? meta.split('-').filter(Boolean) : [];
 }
 
-/** Reads board options from `> [!kanban|<meta>]+`. */
-export function parseKanbanMeta(meta: string | null | undefined): KanbanBoardOptions {
+/** Reads board options from `> [!kanban|<meta>]+` or `> [!matrix|<meta>]+`. */
+export function parseKanbanMeta(meta: string | null | undefined, type: BoardType = 'kanban'): KanbanBoardOptions {
   const tokens = metaTokens(meta).map((t) => t.toLowerCase());
+  if (type === 'matrix') {
+    return {
+      checkboxes: tokens.includes(CHECK_TOKEN) || !tokens.includes(NOCHECK_TOKEN),
+      syncDone: tokens.includes(SYNC_TOKEN) && !tokens.includes(NOSYNC_TOKEN),
+    };
+  }
   return {
     checkboxes: tokens.includes(CHECK_TOKEN),
     syncDone: !tokens.includes(NOSYNC_TOKEN),
@@ -144,13 +158,22 @@ export function parseKanbanMeta(meta: string | null | undefined): KanbanBoardOpt
 }
 
 /** Serializes board options back into callout metadata, preserving any unknown tokens. */
-export function formatKanbanMeta(opts: KanbanBoardOptions, existing?: string | null): string | null {
+export function formatKanbanMeta(
+  opts: KanbanBoardOptions,
+  existing?: string | null,
+  type: BoardType = 'kanban',
+): string | null {
   const rest = metaTokens(existing).filter((t) => {
     const low = t.toLowerCase();
-    return low !== CHECK_TOKEN && low !== NOSYNC_TOKEN;
+    return low !== CHECK_TOKEN && low !== NOCHECK_TOKEN && low !== SYNC_TOKEN && low !== NOSYNC_TOKEN;
   });
-  if (opts.checkboxes) rest.push(CHECK_TOKEN);
-  if (!opts.syncDone) rest.push(NOSYNC_TOKEN);
+  if (type === 'matrix') {
+    if (!opts.checkboxes) rest.push(NOCHECK_TOKEN);
+    if (opts.syncDone) rest.push(SYNC_TOKEN);
+  } else {
+    if (opts.checkboxes) rest.push(CHECK_TOKEN);
+    if (!opts.syncDone) rest.push(NOSYNC_TOKEN);
+  }
   return rest.length ? rest.join('-') : null;
 }
 
@@ -181,9 +204,9 @@ export function columnColorOf(meta: string | null | undefined): ColumnColor | nu
   return null;
 }
 
-/** Kanban has its own metadata. Ordinary callouts may override their preset. */
+/** Boards have their own metadata. Ordinary callouts may override their preset. */
 export function calloutColorOf(type: CalloutType, meta: string | null | undefined): CalloutColor {
-  const key = type === 'column' ? columnColorOf(meta) : type === 'kanban' ? null : calloutAccent(meta).color;
+  const key = type === 'column' ? columnColorOf(meta) : type === 'kanban' || type === 'matrix' ? null : calloutAccent(meta).color;
   if (key) {
     const color = PALETTE[key];
     const rgb = color.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(' ');
@@ -256,6 +279,7 @@ const CALLOUT_ALIASES: Record<string, CalloutType> = {
   'see-also': 'seealso',
   related: 'seealso',
   kanban: 'kanban',
+  matrix: 'matrix',
   column: 'column',
 };
 

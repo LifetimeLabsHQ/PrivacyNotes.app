@@ -125,6 +125,7 @@
       "steps": "Passos",
       "place": "Lloc",
       "kanban": "Tauler Kanban",
+      "matrix": "Matriu d'Eisenhower",
       "column": "Columna"
     }
   },
@@ -487,6 +488,13 @@
     "moveTo": "Mou a",
     "cardCount_one": "{{count}} targeta",
     "columnCount_one": "{{count}} columna"
+  },
+  "matrix": {
+    "do": "Urgent i important",
+    "schedule": "Important, no urgent",
+    "delegate": "Urgent, no important",
+    "eliminate": "Ni urgent ni important",
+    "removeMatrix": "Elimina la matriu"
   },
   "columns": {
     "narrowWide": "Estreta i ampla",

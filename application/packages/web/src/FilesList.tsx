@@ -18,7 +18,7 @@ import {
   groupOptionsForView,
   orderItemsForGroup,
 } from './listGroups';
-import { FolderGroupLabelsContext, FolderNamesContext } from './folderNames';
+import { FolderGroupLabelsContext, FolderGroupTreeContext, FolderNamesContext } from './folderNames';
 import { parseDay } from './localDate';
 import { formatBytes } from './formatBytes';
 import { StorageBar, StorageFold } from './StorageBar';
@@ -45,7 +45,7 @@ import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, S
 import { ListNav } from './notesView/ListNav';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { useItemGroups, useSectionFold, useToday } from './ListGroupHeader';
+import { ListRowDepth, useItemGroups, useSectionFold, useToday } from './ListGroupHeader';
 import { proUnlocked } from './demo';
 import { LazyPdfCover, LazyPicture } from './LazyPicture';
 import { isPdf, openMediaViewer } from './mediaRefs';
@@ -509,6 +509,7 @@ export function FilesList({
     ] as const).map((k) => ({ ...k, count: count(k.key) }));
   }, [visibleItems, isUnused, t]);
   const folderGroupLabels = useContext(FolderGroupLabelsContext);
+  const folderGroupTree = useContext(FolderGroupTreeContext);
   const fallbackFolderNames = useContext(FolderNamesContext);
   const folderNames = folderGroupLabels.size > 0 ? folderGroupLabels : fallbackFolderNames;
   const today = useToday();
@@ -557,6 +558,7 @@ export function FilesList({
         typeOrder: FILE_TYPE_ORDER,
         folderOf: (f) => folderGroupKey(f.folderId, folderNames),
         folderNames,
+        folderTree: folderGroupTree,
       });
     };
     const standalone = groupOrder(
@@ -572,7 +574,7 @@ export function FilesList({
       otherFiles: other,
       filtered: [...standalone, ...other],
     };
-  }, [visibleItems, filter, isUnused, search, sortField, sortDir, listPrefs, folderNames, today]);
+  }, [visibleItems, filter, isUnused, search, sortField, sortDir, listPrefs, folderNames, folderGroupTree, today]);
   // Group headers (decoupled Group by dropdown + foldable Pinned band whenever
   // pinned standalone files sit above unpinned ones).
   const standaloneGrouping = useItemGroups<FileItem>({
@@ -1144,7 +1146,11 @@ export function FilesList({
                   ? bandGrouping.entries.slice(0, limit).map((e) =>
                       e.kind === 'header'
                         ? bandGrouping.header(e, isGrid)
-                        : renderFileItem(e.item, e.index + indexOffset, bandGrouping.pinnedGroup),
+                        : (
+                          <ListRowDepth key={`${fileKey(e.item)}::${e.index + indexOffset}`} depth={isGrid ? 0 : e.depth}>
+                            {renderFileItem(e.item, e.index + indexOffset, bandGrouping.pinnedGroup)}
+                          </ListRowDepth>
+                        ),
                     )
                   : items.slice(0, limit).map((item, idx) => renderFileItem(item, idx + indexOffset, bandGrouping.pinnedGroup));
               };

@@ -31,6 +31,31 @@ export type ChangelogRelease = {
 
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '1.0.17',
+    date: '2026-12-27',
+    title: 'Eisenhower matrix board and checklist drag-in',
+    items: [
+      { type: 'new', text: 'Insert a 2x2 Eisenhower matrix board from the + menu, /matrix or Tasks > Boards to organize tasks across four priority quadrants with checkboxes on by default and HTML, print and Word (.docx) export.', shot: 'eisenhower-matrix' },
+      { type: 'new', text: 'Drag regular checklist items straight from a note into any Eisenhower matrix quadrant or Kanban column in one undoable step.' },
+      { type: 'improved', text: 'Click any board, column or quadrant icon on an Eisenhower matrix or Kanban board to change its icon and color right in place.' },
+    ],
+  },
+  {
+    version: '1.0.17',
+    slug: '1.0.17-folders-fixes',
+    date: '2026-12-27',
+    title: 'Hierarchical folder grouping, Tasks layout and Linux fixes',
+    items: [
+      { type: 'new', text: 'Group by Folder now displays nested folders as an indented hierarchy matching your sidebar order, with collapsible branches and rolled-up counts across Notes, Tasks, Files, Bookmarks and Contacts.', shot: 'folder-groups' },
+      { type: 'improved', text: 'Cleaner, centered Tasks layout across phone and desktop with full-row tap targets, compact date and reminder pills, active filter badges and a properly sized bottom-bar + button.', issues: [1417], shot: 'tasks-layout' },
+      { type: 'improved', text: 'Cover photo tints in note lists and grids stand out more clearly and brighten gently on hover, while drag previews stay translucent so drop targets underneath remain legible.' },
+      { type: 'improved', text: 'Added Ardia, Comet, Ulaa and Wavebox to the browser extension list on Downloads alongside live version badges across platforms.' },
+      { type: 'fixed', text: 'Arabic and Persian text renders cleanly on Linux desktop without dropped words, detached dots, lifted vowel marks or unintended serif fallback.', issues: [1414, 1341, 1412] },
+      { type: 'fixed', text: 'Drawings stay sharp on Linux desktop at any App size and after switching monitors, and touch strokes land directly under your finger right after sliding into a drawing on phones.', issues: [1410, 1411] },
+      { type: 'fixed', text: 'Storage upgrade previews show exact amounts for zero-decimal currencies such as Japanese yen.' },
+    ],
+  },
+  {
     version: '1.0',
     date: '2026-12-26',
     title: 'Work together in Shared Spaces',

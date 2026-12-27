@@ -560,7 +560,21 @@
       "q": "Czy mogę opłacić komuś dostęp do Pro i ponownie wykorzystać stanowisko?",
       "a": [
         "Tak. Jeśli masz Pro, możesz kupić przenośne stanowisko dla osoby korzystającej z planu darmowego w zwykłej [cenie licencji dożywotniej](/pl/help/pro-price). Stanowisko daje tej osobie plan Pro z 1 GB pamięci na jej koncie i pozwala dołączyć do [Wspólnych przestrzeni](/pl/help/shared-spaces). Opłacenie stanowiska nie daje Ci dostępu do jej prywatnych notatek.",
-        "Aby kupić stanowisko, otwórz Ustawienia > Konto i synchronizacja > Plan i płatności. Przy zapraszaniu kogoś wybierz **Dołącz 1 wolne stanowisko Pro** lub wyślij jednorazowy link albo kod QR do przyjęcia stanowiska. Link i kod wygasają po siedmiu dniach. Wybierz **Odbierz stanowisko**, aby przydzielić je komuś innemu. Poprzednia osoba zachowuje konto i każdą samodzielnie kupioną licencję."
+        "Aby kupić stanowisko, otwórz Ustawienia > Konto i synchronizacja > Plan i płatności. Przy zapraszaniu kogoś wybierz **Dołącz 1 wolne stanowisko Pro** lub wyślij jednorazowy link albo kod QR do przyjęcia stanowiska. Link i kod wygasają po siedmiu dniach. Wybierz **Odbierz stanowisko**, aby przydzielić je komuś innemu. Osoba, która wcześniej korzystała ze stanowiska, zachowuje konto i każdą [osobistą licencję Pro](/pl/help/convert-pro-license), którą sama kupiła."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Czy mogę wykorzystać posiadaną licencję Pro jako przenośne stanowisko we Wspólnych przestrzeniach?",
+      "a": [
+        "Każda licencja Pro obejmuje [Wspólne przestrzenie](/pl/help/shared-spaces) bez dodatkowych opłat. Różnica polega na tym, czy korzystasz z Pro na swoim koncie, czy dajesz komuś dostęp do Pro na jego koncie.",
+        "**Osobista licencja Pro**",
+        "Osobista licencja Pro jest przypisana do konta, na którym dokonano zakupu. Z tego konta możesz tworzyć Wspólne przestrzenie i do nich dołączać. Jeśli wszyscy uczestnicy mają już Pro, nikt nie musi kupować dodatkowych stanowisk.",
+        "**Przenośne stanowisko Pro**",
+        "Dzięki [przenośnemu stanowisku Pro](/pl/help/shared-space-seats) możesz dać komuś pełny dostęp do Pro z 1 GB pamięci na jego własnym darmowym koncie. W każdej chwili możesz odebrać stanowisko i przydzielić je komuś innemu. Osoba, która wcześniej z niego korzystała, zachowuje konto i prywatne notatki.",
+        "Każde przenośne stanowisko kupujesz osobno. Płacisz raz, [tyle samo co za osobistą dożywotnią licencję Pro](/pl/help/pro-price).",
+        "**Co, jeśli mam już licencję Pro, z której nie korzystam?**",
+        "Możesz zalogować się na konto, do którego przypisana jest ta licencja, i bez dodatkowych opłat tworzyć Wspólne przestrzenie lub do nich dołączać. Nie możesz zamienić licencji na przenośne stanowisko ani tymczasowo przypisać jej do konta innej osoby.",
+        "Jeśli masz dwie osobiste licencje Pro, masz dwa konta Pro. Jeśli masz jedną osobistą licencję Pro i jedno przenośne stanowisko, masz własne konto Pro oraz stanowisko, które możesz po kolei przydzielać różnym osobom."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Jak zrobić tablicę Kanban?",
+      "q": "Jak utworzyć tablicę kanban lub macierz Eisenhowera?",
       "a": [
-        "Wybierz Kanban w menu Nowa, aby utworzyć osobną tablicę, lub wpisz `/kanban` w dowolnej notatce, aby dodać w niej tablicę. Początkowo tablica ma kolumny Do zrobienia, W toku i Ukończone. Każda karta jest wierszem zadania, więc pojawia się też w [Zadaniach](/pl/help/tasks). Przeciągnij kartę za uchwyt do innej kolumny lub dotknij uchwytu i wybierz kolumnę w sekcji Przenieś do. Kliknij nazwę kolumny, aby ją zmienić.",
-        "W menu „...” tablicy możesz wybrać 3 kolumny lub 4 kolumny i włączyć Pola wyboru. Jeśli włączysz „Przenieś zaznaczone do Ukończone”, zaznaczona karta trafi do kolumny Ukończone. W menu „...” każdej kolumny znajdziesz opcję **Kolor i ikona**. Możesz też przesunąć kolumnę w lewo lub w prawo albo ją usunąć. Po usunięciu kolumny jej karty trafią do sąsiedniej kolumny. Opcja „Usuń tablicę” przywraca zwykłe wiersze bez utraty żadnej karty. Tablice z 3 lub 4 kolumnami są darmowe. Opcja „Dodaj kolumnę” w Pro pozwala zwiększyć liczbę kolumn do 6."
+        "W menu „Nowa” wybierz „Kanban” lub „Macierz Eisenhowera”, aby utworzyć osobną tablicę. Aby dodać ją w dowolnej notatce lub na liście zadań, wpisz `/kanban` lub `/matrix`. Tablica kanban ma na początku kolumny „Do zrobienia”, „W toku” i „Ukończone”. Macierz Eisenhowera ma początkowo cztery ćwiartki w układzie 2 × 2 z włączonymi polami wyboru. Każda ćwiartka odpowiada innemu priorytetowi. Każda karta jest wierszem zadania, więc pojawia się też w sekcji [Zadania](/pl/help/tasks). Przeciągnij zwykłe pole wyboru z listy powyżej prosto do kolumny lub ćwiartki. Aby przenieść kartę do innego pola, przeciągnij ją za uchwyt lub dotknij uchwytu i wybierz „Przenieś do”. Kliknij nazwę kolumny lub ćwiartki, aby ją zmienić.",
+        "W menu „...” tablicy możesz ustawić 3 lub 4 kolumny na tablicy kanban, dostosować kolory i ikony oraz włączyć lub wyłączyć „Pola wyboru”. Tu też znajdziesz opcję „Przenieś zaznaczone do Ukończone”. Domyślnie jest włączona na tablicach kanban i wyłączona w macierzach Eisenhowera. W menu „...” każdej kolumny znajdziesz opcję **Kolor i ikona**. Możesz też przesunąć kolumnę w lewo lub w prawo albo ją usunąć. Po usunięciu kolumny jej karty trafią do sąsiedniej kolumny. Opcje „Usuń tablicę” i „Usuń macierz” przywracają zwykłe wiersze bez utraty żadnej karty. Standardowe tablice i macierze z 4 ćwiartkami są darmowe. Opcja „Dodaj kolumnę” w Pro pozwala zwiększyć liczbę pól do 6."
       ]
     },
     "find-in-note": {

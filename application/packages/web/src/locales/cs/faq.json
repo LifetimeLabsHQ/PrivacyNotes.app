@@ -560,7 +560,21 @@
       "q": "Můžu někomu zaplatit Pro a pak licenci přidělit někomu jinému?",
       "a": [
         "Ano. Pokud máš Pro, můžeš někomu s bezplatným tarifem koupit přenosnou licenci za běžnou [cenu doživotní licence](/cs/help/pro-price). Díky licenci přejde příjemce na Pro s 1 GB úložiště a může se připojit ke [Sdíleným prostorům](/cs/help/shared-spaces). Zaplacením licence nezískáš přístup k soukromým poznámkám dané osoby.",
-        "Licenci koupíš v Nastavení > Účet a synchronizace > Tarif a platby. Při odesílání pozvánky zvol **Přidat 1 volnou licenci Pro** nebo pošli jednorázový odkaz či QR kód k aktivaci licence. Obojí platí sedm dní. Pokud chceš licenci přidělit někomu jinému, zvol **Vzít licenci zpět**. Předchozímu držiteli zůstane účet i každá licence, kterou si koupil sám."
+        "Licenci koupíš v Nastavení > Účet a synchronizace > Tarif a platby. Při odesílání pozvánky zvol **Přidat 1 volnou licenci Pro** nebo pošli jednorázový odkaz či QR kód k aktivaci licence. Obojí platí sedm dní. Pokud chceš licenci přidělit někomu jinému, zvol **Vzít licenci zpět**. Předchozímu držiteli zůstane účet i každá [osobní licence Pro](/cs/help/convert-pro-license), kterou si koupil sám."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Můžu stávající licenci Pro použít jako přenosnou licenci pro Sdílené prostory?",
+      "a": [
+        "Každá licence Pro už zahrnuje [Sdílené prostory](/cs/help/shared-spaces) bez příplatku. Rozdíl je v tom, jestli Pro používáš na svém účtu, nebo k němu dáš přístup někomu jinému na jeho vlastním účtu.",
+        "**Osobní licence Pro**",
+        "Osobní licence Pro je vázaná na účet, ze kterého proběhl nákup. Z tohoto účtu můžeš vytvářet Sdílené prostory a připojovat se k nim. Pokud už mají všichni účastníci Pro, nikdo nemusí kupovat další přenosné licence.",
+        "**Přenosná licence Pro**",
+        "Díky [přenosné licenci Pro](/cs/help/shared-space-seats) můžeš někomu na jeho vlastním bezplatném účtu zpřístupnit všechny funkce Pro včetně 1 GB úložiště. Licenci si můžeš kdykoli vzít zpět a přidělit ji někomu jinému. Předchozímu držiteli zůstane účet i soukromé poznámky.",
+        "Přenosné licence se kupují zvlášť. Za každou zaplatíš jen jednou, a to [stejnou částku jako za osobní doživotní licenci Pro](/cs/help/pro-price).",
+        "**Co když už mám licenci Pro, kterou nepoužívám?**",
+        "Můžeš se přihlásit k účtu, ke kterému licence patří, a bez příplatku vytvářet Sdílené prostory nebo se k nim připojovat. Licenci nemůžeš změnit na přenosnou ani ji dočasně přiřadit k účtu někoho jiného.",
+        "Se dvěma osobními licencemi Pro máš dva účty Pro. S jednou osobní licencí Pro a jednou přenosnou licencí máš vlastní účet Pro a navíc licenci, kterou můžeš postupně půjčovat různým lidem."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Jak vytvořím tabuli Kanban?",
+      "q": "Jak vytvořím kanbanovou tabuli nebo Eisenhowerovu matici?",
       "a": [
-        "Pro samostatnou tabuli vyber v nabídce Nový možnost Kanban. Do libovolné poznámky ji vložíš příkazem `/kanban`. Tabule začíná sloupci K udělání, Rozpracováno a Hotovo. Každá karta je řádkem s úkolem, takže se zobrazí i v [Úkolech](/cs/help/tasks). Kartu přetáhni za úchyt do jiného sloupce nebo na úchyt klepni a vyber sloupec v nabídce Přesunout do. Kliknutím na název sloupce ho přejmenuješ.",
-        "V nabídce „...“ u tabule můžeš přepínat mezi 3 a 4 sloupci a zapnout Zaškrtávací políčka. Když zapneš volbu Přesunout zaškrtnuté do sloupce Hotovo, zaškrtnutá karta se přesune do sloupce Hotovo. V nabídce „...“ každého sloupce najdeš možnost **Barva a ikona**. Můžeš tu taky sloupec přesunout doleva či doprava nebo ho smazat. Při smazání se jeho karty přesunou do sousedního sloupce. Volba Odebrat tabuli ji převede zpět na obyčejné řádky bez ztráty jediné karty. Tabule se 3 nebo 4 sloupci jsou zdarma. S Pro můžeš volbou Přidat sloupec rozšířit tabuli až na 6 sloupců."
+        "Pro samostatnou tabuli vyber v nabídce „Nový“ možnost „Kanban“ nebo „Eisenhowerova matice“. Do libovolné poznámky nebo seznamu úkolů ji vložíš příkazem `/kanban` nebo `/matrix`. Kanbanová tabule začíná se sloupci „K udělání“, „Rozpracováno“ a „Hotovo“. Eisenhowerova matice má na začátku čtyři kvadranty podle priority v mřížce 2 × 2 a zapnutá zaškrtávací políčka. Každá karta je řádek s úkolem, takže se zobrazí i v sekci [Úkoly](/cs/help/tasks). Běžné zaškrtávací políčko ze seznamu výše můžeš přetáhnout rovnou do sloupce nebo kvadrantu. Kartu přetáhni za úchyt do jiného pole nebo na úchyt klepni a vyber „Přesunout do“. Kliknutím na název sloupce nebo kvadrantu ho přejmenuješ.",
+        "V nabídce „...“ můžeš u kanbanové tabule přepínat mezi 3 a 4 sloupci. U obou typů tabulí tu můžeš upravit barvy a ikony a zapnout nebo vypnout volby „Zaškrtávací políčka“ a „Přesunout zaškrtnuté do sloupce Hotovo“. Druhá volba je ve výchozím nastavení u kanbanových tabulí zapnutá a u Eisenhowerových matic vypnutá. V nabídce „...“ každého sloupce najdeš možnost **Barva a ikona**. Můžeš tu taky sloupec přesunout doleva či doprava nebo ho smazat. Při smazání se jeho karty přesunou do sousedního sloupce. Volbou „Odebrat tabuli“ nebo „Odebrat matici“ získáš zpět obyčejné řádky bez ztráty jediné karty. Standardní tabule a matice se 4 kvadranty jsou zdarma. S Pro můžeš pomocí volby „Přidat sloupec“ rozšířit tabuli nebo matici až na 6 polí."
       ]
     },
     "find-in-note": {

@@ -44,7 +44,7 @@ import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPr
 import { ResultText } from './search/Highlights';
 import { queryMatchesFields } from './textMatch';
 import { isImeComposing } from './imeComposing';
-import { useListGroups, useSectionFold, useToday } from './ListGroupHeader';
+import { ListRowDepth, useListGroups, useSectionFold, useToday } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import { taskToggleKey, useDeferredTaskToggle } from './useDeferredTaskToggle';
@@ -86,6 +86,8 @@ export interface TasksListProps extends PillarListProps {
   onNew: () => void;
   /** A new task that starts as a Kanban board. */
   onNewKanban: () => void;
+  /** A new task that starts as an Eisenhower matrix. */
+  onNewMatrix?: () => void;
   /** Task-list template options shown in the Tasks New dropdown. */
   templateOptions?: NewMenuOption[];
   /** Open the import modal - the standing import entry at the end of the list. */
@@ -97,10 +99,33 @@ export interface TasksListProps extends PillarListProps {
   selectionMore?: () => ContextMenuItem[];
 }
 
-export function TaskListHeader({ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, templateOptions, onList, onDocument }:
-  Pick<TasksListProps, 'hiddenViews' | 'onSelectView' | 'onOpenDrawer' | 'onNew' | 'onNewKanban' | 'templateOptions'> &
+export function TaskNewDropdown({ onNew, onNewKanban, onNewMatrix, templateOptions, onList, onDocument }:
+  Pick<TasksListProps, 'onNew' | 'onNewKanban' | 'onNewMatrix' | 'templateOptions'> &
     { onList?: () => void; onDocument?: () => void }) {
   const { t } = useTranslation('notes');
+  const { t: tr } = useTranslation('shell');
+  return (
+    <NewDropdown
+      label={tr(onList ? 'contextMenu.newTask' : 'tasksList.newTaskNote')}
+      options={[
+        { key: 'task', label: t('newMenu.task'), icon: <NEW_GLYPHS.task />, onSelect: () => onNew(), keys: keyText('newNote') },
+        ...(onList && onDocument ? [
+          { key: 'taskGroup', label: tr('standalone.newList'), icon: <ListChecks />, onSelect: onList },
+          { key: 'taskDocument', label: tr('standalone.newDocument'), icon: <NEW_GLYPHS.task />, onSelect: onDocument },
+        ] : []),
+        { key: 'kanban', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => onNewKanban() },
+        ...(onNewMatrix ? [{ key: 'matrix', label: t('editor:callout.types.matrix'), icon: <NEW_GLYPHS.matrix />, onSelect: () => onNewMatrix() }] : []),
+        ...(templateOptions ?? []).map((opt, idx) =>
+          idx === 0 ? { ...opt, sectionBefore: t('templates.title') } : opt,
+        ),
+      ]}
+    />
+  );
+}
+
+export function TaskListHeader({ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, onNewMatrix, templateOptions, onList, onDocument }:
+  Pick<TasksListProps, 'hiddenViews' | 'onSelectView' | 'onOpenDrawer' | 'onNew' | 'onNewKanban' | 'onNewMatrix' | 'templateOptions'> &
+    { onList?: () => void; onDocument?: () => void }) {
   const { t: tr } = useTranslation('shell');
   return (
     <>
@@ -112,20 +137,7 @@ export function TaskListHeader({ hiddenViews, onSelectView, onOpenDrawer, onNew,
       title={tr('shell:tagsRail.tasks')}
       icon={<PILLAR_GLYPHS.tasks size={26} className="text-accent shrink-0" aria-hidden="true" />}
     />
-    <NewDropdown
-      label={tr(onList ? 'contextMenu.newTask' : 'tasksList.newTaskNote')}
-      options={[
-        { key: 'task', label: t('newMenu.task'), icon: <NEW_GLYPHS.task />, onSelect: () => onNew(), keys: keyText('newNote') },
-        ...(onList && onDocument ? [
-          { key: 'taskGroup', label: tr('standalone.newList'), icon: <ListChecks />, onSelect: onList },
-          { key: 'taskDocument', label: tr('standalone.newDocument'), icon: <NEW_GLYPHS.task />, onSelect: onDocument },
-        ] : []),
-        { key: 'kanban', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => onNewKanban() },
-        ...(templateOptions ?? []).map((opt, idx) =>
-          idx === 0 ? { ...opt, sectionBefore: t('templates.title') } : opt,
-        ),
-      ]}
-    />
+    <TaskNewDropdown onNew={onNew} onNewKanban={onNewKanban} onNewMatrix={onNewMatrix} templateOptions={templateOptions} onList={onList} onDocument={onDocument} />
     </>
   );
 }
@@ -170,6 +182,7 @@ export default function TasksList({
   onAddQuickTask,
   onNew,
   onNewKanban,
+  onNewMatrix,
   templateOptions,
   onOpenImport,
   onContextMenu,
@@ -630,7 +643,13 @@ export default function TasksList({
 
   const taskNoteItems = (grid: boolean) =>
     grouping.entries
-      ? grouping.entries.slice(0, reveal.visible).map((e) => (e.kind === 'header' ? grouping.header(e, grid) : e.kind === 'note' ? renderTaskNoteRow(e.note) : null))
+      ? grouping.entries.slice(0, reveal.visible).map((e) =>
+          e.kind === 'header'
+            ? grouping.header(e, grid)
+            : e.kind === 'note'
+              ? <ListRowDepth key={e.note.id} depth={grid ? 0 : e.depth}>{renderTaskNoteRow(e.note)}</ListRowDepth>
+              : null,
+        )
       : taskContainingNotes.slice(0, reveal.visible).map(renderTaskNoteRow);
 
   // The task lines the budget still covers after the item rows, handed out
@@ -768,7 +787,7 @@ export default function TasksList({
         />
       ) : (
       <div {...MAC_DRAG_PROPS} data-tasks-legacy="" className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
-        <TaskListHeader {...{ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, templateOptions }}
+        <TaskListHeader {...{ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, onNewMatrix, templateOptions }}
           onList={sourceBrowser?.onList} onDocument={sourceBrowser?.onDocument} />
       </div>
       )}

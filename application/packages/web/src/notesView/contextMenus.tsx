@@ -66,7 +66,7 @@ export type ContextMenuDeps = {
   onResetPaneWidths: () => void;
 
   // Creation + app shell
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix') => Promise<unknown> | void;
   onNewCanvas?: (kind: CanvasItemKind) => void;
   /** Switch to Files and open the OS file picker (upload flow). */
   onNewFile: () => void;
@@ -306,6 +306,14 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
       onSelect: () => {
         void deps.handleSelectView('tasks');
         void deps.handleNew(undefined, 'tasks', undefined, undefined, 'kanban');
+      },
+    },
+    {
+      label: i18n.t('shell:quickAdd.types.matrix'),
+      icon: <NEW_GLYPHS.matrix size={14} />,
+      onSelect: () => {
+        void deps.handleSelectView('tasks');
+        void deps.handleNew(undefined, 'tasks', undefined, undefined, 'matrix');
       },
     },
     {
@@ -849,4 +857,4 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
  * Quick add, Note, Task, Login, File, Journal, Event, Contact, Bookmark. English letters on
  * every keyboard, shown on each row.
  */
-export const NEW_MENU_PICKS = ['q', 'n', 't', 'k', 'm', 'o', 'd', 'p', 'l', 'f', 'j', 'e', 'c', 'b'] as const;
+export const NEW_MENU_PICKS = ['q', 'n', 't', 'k', 'x', 'm', 'o', 'd', 'p', 'l', 'f', 'j', 'e', 'c', 'b'] as const;

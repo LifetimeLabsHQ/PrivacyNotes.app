@@ -127,10 +127,10 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
   function heading(name: string, open: boolean, toggle: () => void, action?: ReactNode) {
     const Glyph = open ? CaretDown : CaretRight;
     return (
-      <div className="mt-4 flex shrink-0 items-center gap-1 px-3">
-        <button type="button" className={TOUCH_ROW + ' flex min-w-0 flex-1 items-center gap-1 py-2 text-start ' + SETTINGS_EYEBROW + ' !text-pn-muted'}
+      <div className="mt-4 flex shrink-0 items-center gap-1 ps-4 pe-2">
+        <button type="button" className={TOUCH_ROW + ' flex min-w-0 flex-1 items-center gap-1.5 py-2 text-start ' + SETTINGS_EYEBROW + ' !text-pn-muted'}
           onClick={toggle} aria-expanded={open}>
-          <Glyph aria-hidden="true" /><span className="truncate">{name}</span>
+          <Glyph aria-hidden="true" className="shrink-0" /><span className="truncate">{name}</span>
         </button>
         {action}
       </div>
@@ -143,7 +143,6 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
       <ListSearchRow>
         <ListSearchInput inputRef={search} value={filter.filters.search ?? ''} onChange={value => filter.set({ ...filter.filters, search: value })}
           placeholder={t('tasksList.searchPlaceholder')} />
-        <TaskFilterButton {...filter} />
       </ListSearchRow>
       <nav data-tasks-lists="" aria-label={t('calendar.kinds.task')} className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2"
         onScroll={e => reveal.onScroll(e.currentTarget, Math.max(documents.length, lists.length))}>
@@ -164,15 +163,19 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
         {row('boards', <Kanban />)}
         {row('legacy', <CheckSquare />)}
         {row('notes', <NotePencil />)}
-        <button type="button" data-tasks-browse="" className="flex w-full items-center gap-2.5 px-4 py-2.5 text-start text-body text-pn hover:bg-pn/5"
+        <button type="button" data-tasks-browse="" className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 border-transparent px-4 py-2.5 text-start text-body text-pn transition hover:bg-pn/5'}
           onClick={port.browse}>
           <ListChecks aria-hidden="true" className="shrink-0 text-pn-muted" />
-          <span className="flex-1 truncate">{t('standalone.browse')}</span><CaretRight aria-hidden="true" />
+          <span className="flex-1 truncate">{t('standalone.browse')}</span><CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
         </button>
         {documents.length > 0 && heading(t('tasksList.itemsWithTasks'), showSources, () => setShowSources(!showSources))}
         {showSources && documents.slice(0, reveal.visible).map(id => row(`document/${id}`, <NotePencil />, index.sources.get(id)))}
         <div className="mt-2 border-t border-divider pt-2">
-          <ActionItem label={t('tagsRail.archive')} icon={<Archive />} onClick={archive} />
+          <button type="button" onClick={archive}
+            className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 border-transparent px-4 py-2.5 text-start text-body text-pn transition hover:bg-pn/5'}>
+            <Archive aria-hidden="true" className="shrink-0 text-pn-muted" />
+            <span className="flex-1 truncate">{t('tagsRail.archive')}</span>
+          </button>
         </div>
       </nav>
     </>

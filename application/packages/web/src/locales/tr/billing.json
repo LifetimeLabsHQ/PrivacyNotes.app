@@ -48,8 +48,8 @@
   "checkout": {
     "title": "Kulübe hoş geldiniz",
     "proLine": "<brand/> Pro, tek seferlik {{price}}. Ömür boyu sizin.",
-    "seatLine_other": "<brand/> {{count}} yeniden kullanılabilir Pro kontenjanı, tek seferlik {{price}} $ (tanesi {{unit}} $).",
-    "seatLine_one": "<brand/> {{count}} yeniden kullanılabilir Pro kontenjanı, tek seferlik {{price}} $.",
+    "seatLine_other": "<brand/> {{count}} yeniden kullanılabilir Pro kontenjanı, tek seferlik {{price}} (tanesi {{unit}}).",
+    "seatLine_one": "<brand/> {{count}} yeniden kullanılabilir Pro kontenjanı, tek seferlik {{price}}.",
     "storageLine": "<brand/> +{{gb}} GB depolama, yılda {{price}} $.",
     "invoiceStorageNote": "Bu fatura depolama içinse hesap sahibi paketi daha sonra değiştirebilir ve farkı bu kart öder.",
     "invoiceWarning": "Yalnızca bu bağlantıyı doğrudan kendi Paddle faturanızdan veya ödeme hatırlatıcınızdan açtıysanız devam edin. Bu sayfa, satın alımın hangi hesaba gideceğini doğrulayamaz.",

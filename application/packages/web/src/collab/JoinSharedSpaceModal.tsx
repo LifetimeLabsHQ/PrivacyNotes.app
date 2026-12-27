@@ -7,13 +7,18 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { collabVerificationWords } from '@notes/shared/collab';
+import { collabVerificationWords, generateCollabSasNonce } from '@notes/shared/collab';
 import { useAuth } from '../auth';
 import { isDemoMode, proUnlocked } from '../demo';
 import { Check, QrCode, Shield, Sparkle, UserPlus } from '../icons';
 import { Badge, Button, Callout, Modal, ModalFooter, SectionEyebrow, TextField } from '../ui';
 import { collabServerClient, type CollabEdgeConfig } from './collabClient';
 import { collabEnabled } from './collabConfig';
+import {
+  verifyInviteAcceptResponse,
+  verifyInviteReveal,
+  type WaitingInviteJoin,
+} from './collabSas';
 import { loadOrCreateCollabDevice, saveSpaceTrustAnchor } from './collabStore';
 import {
   formatCollabLinkUrl,
@@ -56,12 +61,7 @@ export default function JoinSharedSpaceModal({
   const [needsPro, setNeedsPro] = useState(false);
   const [seatClaimed, setSeatClaimed] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [waiting, setWaiting] = useState<{
-    spaceId: string;
-    inviterDeviceId: string;
-    words: [string, string, string, string];
-    includesSeat: boolean;
-  } | null>(null);
+  const [waiting, setWaiting] = useState<WaitingInviteJoin | null>(null);
 
   const isPro = proUnlocked(auth.status === 'authenticated' && Boolean(auth.isPro));
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -102,13 +102,37 @@ export default function JoinSharedSpaceModal({
         const snap = await collabServerClient.list(edgeCfg());
         if (stopped) return;
         const device = await loadOrCreateCollabDevice();
+        if (!waiting.words) {
+          const joinRow = snap.pendingJoins?.find(
+            (j) => j.id === waiting.inviteId && j.space_id === waiting.spaceId,
+          );
+          const check = verifyInviteReveal({ waiting, selfDevice: device, joinRow });
+          if (check.status === 'tampered') {
+            window.clearInterval(timer);
+            setWaiting(null);
+            setError(t('errors.inviteVerificationFailed'));
+            return;
+          }
+          if (check.status === 'ready') {
+            setWaiting((prev) => (prev && prev.inviteId === waiting.inviteId ? { ...prev, words: check.words } : prev));
+          }
+          // Never accept server membership before commit-reveal verification completes.
+          return;
+        }
         const found = snap.memberships.find(
           (m) => m.space_id === waiting.spaceId && m.device_id === device.deviceId,
         );
         if (found && !stopped) {
+          if (found.wrapped_key.senderDeviceId !== waiting.inviterDeviceId) {
+            window.clearInterval(timer);
+            setWaiting(null);
+            setError(t('errors.inviteVerificationFailed'));
+            return;
+          }
           await saveSpaceTrustAnchor({
             spaceId: waiting.spaceId,
             pinnedApprovers: [waiting.inviterDeviceId],
+            wrapSender: { deviceId: waiting.inviterDeviceId, keyVersion: found.key_version },
             minRevision: 1,
             minKeyVersion: 1,
           });
@@ -129,6 +153,7 @@ export default function JoinSharedSpaceModal({
         polling = false;
       }
     };
+    void poll();
     const timer = window.setInterval(poll, 2500);
     return () => {
       stopped = true;
@@ -164,41 +189,48 @@ export default function JoinSharedSpaceModal({
       if (liveMode) {
         const cfg = edgeCfg();
         await collabServerClient.registerDevice(cfg, device, label.trim() || 'Web');
+        const inviteeNonce = generateCollabSasNonce();
         const res = await collabServerClient.acceptInvite(cfg, {
           inviteToken: parsed.inviteToken,
           deviceId: device.deviceId,
           boxPublicHex: device.boxPublicHex,
+          inviteeNonce,
           label: label.trim() || t('defaults.collaborator'),
         });
         if (!res.inviterDeviceId || !res.inviterBoxHex) {
           throw new Error(t('errors.inviterKeyMissing'));
         }
-        const words = collabVerificationWords({
+        if (!verifyInviteAcceptResponse({ parsed, response: res })) {
+          throw new Error(t('errors.inviteVerificationFailed'));
+        }
+        setWaiting({
+          inviteId: res.inviteId,
           spaceId: res.spaceId,
           inviterDeviceId: res.inviterDeviceId,
           inviterBoxHex: res.inviterBoxHex,
-          inviteeDeviceId: device.deviceId,
-          inviteeBoxHex: device.boxPublicHex,
-          inviteNonce: res.inviteNonce,
-        });
-        setWaiting({
-          spaceId: res.spaceId,
-          inviterDeviceId: res.inviterDeviceId,
-          words,
+          inviterCommit: parsed.inviterCommit,
+          inviteeNonce,
+          words: null,
           includesSeat: Boolean(res.includesSeat),
         });
       } else {
+        const inviteeNonce = generateCollabSasNonce();
         const words = collabVerificationWords({
           spaceId: parsed.spaceId,
           inviterDeviceId: device.deviceId,
           inviterBoxHex: device.boxPublicHex,
           inviteeDeviceId: device.deviceId,
           inviteeBoxHex: device.boxPublicHex,
-          inviteNonce: parsed.inviteToken.slice(0, 32),
+          inviterNonce: parsed.inviterCommit,
+          inviteeNonce,
         });
         setWaiting({
+          inviteId: 'demo-invite',
           spaceId: parsed.spaceId,
           inviterDeviceId: device.deviceId,
+          inviterBoxHex: device.boxPublicHex,
+          inviterCommit: parsed.inviterCommit,
+          inviteeNonce,
           words,
           includesSeat: !isPro,
         });
@@ -257,26 +289,30 @@ export default function JoinSharedSpaceModal({
         ) : waiting ? (
           <>
             <Callout tone="info" title={t('join.waitingTitle')}>
-              {waiting.includesSeat
-                ? t('join.waitingWithSeat')
-                : t('join.waitingNoSeat')}
+              {!waiting.words
+                ? t('join.waitingForWords')
+                : waiting.includesSeat
+                  ? t('join.waitingWithSeat')
+                  : t('join.waitingNoSeat')}
             </Callout>
-            <div className="space-y-2 rounded-lg border border-divider bg-surface-0 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <SectionEyebrow icon={Shield}>{t('join.verificationWords')}</SectionEyebrow>
-                {waiting.includesSeat && <Badge tone="success">{t('join.includesProSeat')}</Badge>}
+            {waiting.words && (
+              <div className="space-y-2 rounded-lg border border-divider bg-surface-0 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SectionEyebrow icon={Shield}>{t('join.verificationWords')}</SectionEyebrow>
+                  {waiting.includesSeat && <Badge tone="success">{t('join.includesProSeat')}</Badge>}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {waiting.words.map((w) => (
+                    <div
+                      key={w}
+                      className="rounded-md border border-divider bg-surface-2 px-2 py-2 text-center font-mono text-compact font-semibold text-pn"
+                    >
+                      {w}
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {waiting.words.map((w) => (
-                  <div
-                    key={w}
-                    className="rounded-md border border-divider bg-surface-2 px-2 py-2 text-center font-mono text-compact font-semibold text-pn"
-                  >
-                    {w}
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
             {!liveMode && (
               <Button
                 variant="primary"

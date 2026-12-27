@@ -153,7 +153,17 @@ export async function openProCheckout(
     console.error('Paddle env vars not configured');
     return;
   }
+  return openPricedCheckout(PADDLE_PRO_PRICE_ID, 1, pubkey, onSuccess, confirmed, reprice);
+}
 
+async function openPricedCheckout(
+  priceId: string,
+  quantity: number,
+  pubkey: string,
+  onSuccess: () => void,
+  confirmed: { amount: number; currency: string },
+  reprice: (offer: { amount: number; currency: string; current: string }) => void,
+): Promise<void> {
   await loadPaddleScript();
 
   if (!initialized) {
@@ -164,7 +174,7 @@ export async function openProCheckout(
   // A suspended tab can cross the cutoff. Confirm the provider total before opening the overlay.
   const early = isBetaPricing();
   const params = {
-    items: [{ priceId: PADDLE_PRO_PRICE_ID, quantity: 1 }],
+    items: [{ priceId, quantity }],
     ...(early ? { discountId: PADDLE_BETA_DISCOUNT_ID } : {}),
   };
   const { data } = await window.Paddle!.PricePreview(params);
@@ -173,7 +183,7 @@ export async function openProCheckout(
   const precision = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   const amount = Number(line?.totals.total) / 10 ** precision;
   if (!line?.formattedTotals.total || !Number.isFinite(amount) || amount <= 0) throw new Error('Invalid price preview');
-  if (early !== isBetaPricing()) return openProCheckout(pubkey, onSuccess, confirmed, reprice);
+  if (early !== isBetaPricing()) return openPricedCheckout(priceId, quantity, pubkey, onSuccess, confirmed, reprice);
   if (amount !== confirmed.amount || currency !== confirmed.currency) {
     reprice({ current: line.formattedTotals.total, currency, amount });
     return;
@@ -225,11 +235,13 @@ export function isSeatPaddleConfigured(): boolean {
   return !!(PADDLE_CLIENT_TOKEN && PADDLE_SEAT_PRICE_ID);
 }
 
-/** Open the Paddle checkout overlay for reusable organizer Pro seats (full Pro price). */
+/** Open the Paddle checkout overlay for reusable organizer Pro seats (same schedule as Pro). */
 export async function openSeatCheckout(
   pubkey: string,
   quantity: number,
   onSuccess: () => void,
+  confirmed: { amount: number; currency: string },
+  reprice: (offer: { amount: number; currency: string; current: string }) => void,
 ): Promise<void> {
   const qty = Math.trunc(quantity);
   if (!PADDLE_CLIENT_TOKEN || !PADDLE_SEAT_PRICE_ID || !Number.isInteger(qty) || qty < 1 || qty > 25) {
@@ -237,7 +249,7 @@ export async function openSeatCheckout(
     return;
   }
 
-  return openItemCheckout(pubkey, PADDLE_SEAT_PRICE_ID, qty, onSuccess);
+  return openPricedCheckout(PADDLE_SEAT_PRICE_ID, qty, pubkey, onSuccess, confirmed, reprice);
 }
 
 /** Whether beta/early-supporter pricing is active. */

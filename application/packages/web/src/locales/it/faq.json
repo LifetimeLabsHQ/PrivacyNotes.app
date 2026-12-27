@@ -560,7 +560,21 @@
       "q": "Posso pagare Pro per un'altra persona e riutilizzare il posto?",
       "a": [
         "Sì. Se hai Pro, puoi acquistare un posto riutilizzabile per chi ha il piano gratuito al normale [prezzo della licenza a vita](/it/help/pro-price). Il posto fa passare l'account gratuito a Pro con 1 GB di spazio di archiviazione e permette di partecipare agli [Spazi condivisi](/it/help/shared-spaces). Pagare un posto non ti dà accesso alle note private dell'altra persona.",
-        "Apri Impostazioni > Account e sincronizzazione > Piano e fatturazione per acquistare un posto. Quando inviti qualcuno, scegli **Includi 1 posto Pro disponibile**, oppure invia un link o un codice QR per il posto. Entrambi sono monouso e scadono dopo sette giorni. Scegli **Riprendi il posto** per assegnarlo a un'altra persona. Chi lo usava conserva il proprio account e le eventuali licenze acquistate per conto proprio."
+        "Apri Impostazioni > Account e sincronizzazione > Piano e fatturazione per acquistare un posto. Quando inviti qualcuno, scegli **Includi 1 posto Pro disponibile**, oppure invia un link o un codice QR per il posto. Entrambi sono monouso e scadono dopo sette giorni. Scegli **Riprendi il posto** per assegnarlo a un'altra persona. Chi lo usava conserva il proprio account e le eventuali [licenze Pro personali](/it/help/convert-pro-license) acquistate per conto proprio."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Posso usare una licenza Pro che ho già come posto riutilizzabile per gli Spazi condivisi?",
+      "a": [
+        "Ogni licenza Pro include già gli [Spazi condivisi](/it/help/shared-spaces) senza costi aggiuntivi. La differenza sta in chi usa Pro. Puoi usarlo sul tuo account oppure dare a un'altra persona l'accesso a Pro sul suo.",
+        "**Licenza Pro personale**",
+        "Una licenza Pro personale è legata all'account usato per acquistarla. Con quell'account puoi creare Spazi condivisi e partecipare a quelli esistenti. Se tutti i partecipanti hanno già Pro, nessuno deve acquistare altri posti.",
+        "**Posto Pro riutilizzabile**",
+        "Con un [posto Pro riutilizzabile](/it/help/shared-space-seats) puoi dare a una persona l'accesso a tutte le funzioni di Pro sul suo account gratuito, con 1 GB di spazio di archiviazione incluso. Puoi riprendere il posto in qualsiasi momento e assegnarlo a un'altra persona. Chi lo usava conserva il proprio account e le proprie note private.",
+        "Un posto riutilizzabile si acquista separatamente, con un unico pagamento, [allo stesso prezzo di una licenza Pro personale a vita](/it/help/pro-price).",
+        "**E se ho già una licenza Pro che non uso?**",
+        "Puoi accedere all'account a cui è legata la licenza e usarlo per creare uno Spazio condiviso o unirti a uno esistente senza costi aggiuntivi. Non puoi convertire la licenza in un posto riutilizzabile né assegnarla temporaneamente all'account di un'altra persona.",
+        "Con due licenze Pro personali hai due account Pro. Con una licenza Pro personale e un posto riutilizzabile hai il tuo account Pro e un posto che puoi prestare nel tempo a persone diverse."
       ]
     },
     "one-time-pricing": {
@@ -1801,10 +1815,10 @@
       ]
     },
     "kanban": {
-      "q": "Come creo una bacheca Kanban?",
+      "q": "Come creo una bacheca Kanban o una matrice di Eisenhower?",
       "a": [
-        "Scegli Kanban nel menu «Nuova» per creare una bacheca a sé, oppure digita `/kanban` in una nota per aggiungerla lì. La bacheca iniziale ha tre colonne (Da fare, In corso e Completato). Ogni scheda è una riga di attività e compare anche in [Attività](/it/help/tasks). Trascina la scheda in un'altra colonna usando la maniglia oppure tocca la maniglia e scegli una colonna sotto Sposta in. Fai clic sul nome di una colonna per rinominarla.",
-        "Dal menu \"...\" della bacheca puoi scegliere fra 3 e 4 colonne e attivare Caselle di controllo. Se attivi Sposta le spuntate in Completato, ogni scheda che spunti passa alla colonna Completato. Nel menu \"...\" di ogni colonna trovi **Colore e icona** e i comandi per spostare la colonna a sinistra o a destra o eliminarla. Se la elimini, le schede passano alla colonna accanto. Con Rimuovi bacheca torni alle semplici righe di testo senza perdere nessuna scheda. Le bacheche con 3 o 4 colonne sono gratuite. Con Pro puoi usare Aggiungi colonna fino a un massimo di 6 colonne."
+        "Scegli «Kanban» o «Matrice di Eisenhower» nel menu «Nuova» per creare una bacheca a sé. Per aggiungerla a una nota o a un elenco di attività, digita `/kanban` o `/matrix`. La bacheca Kanban parte con le colonne Da fare, In corso e Completato. La matrice di Eisenhower parte con quattro quadranti di priorità in una griglia 2 × 2 e le caselle di controllo attive. Ogni scheda è una riga di attività e compare anche in [Attività](/it/help/tasks). Trascina una normale casella di controllo da un elenco più in alto direttamente in una colonna o in un quadrante. Per spostare una scheda da un riquadro all’altro, trascinala usando la maniglia oppure tocca la maniglia e scegli «Sposta in». Fai clic sul nome di una colonna o di un quadrante per cambiarlo.",
+        "Dal menu «...» della bacheca puoi scegliere fra 3 e 4 colonne per Kanban, personalizzare colori e icone e attivare o disattivare «Caselle di controllo» e «Sposta le spuntate in Completato». Per impostazione predefinita, la seconda opzione è attiva per Kanban e disattivata per le matrici di Eisenhower. Nel menu «...» di ogni colonna trovi **Colore e icona** e i comandi per spostare la colonna a sinistra o a destra o eliminarla. Se la elimini, le schede passano alla colonna accanto. Con «Rimuovi bacheca» o «Rimuovi matrice» torni alle semplici righe di testo senza perdere nessuna scheda. Le bacheche standard e le matrici a 4 quadranti sono gratuite. Con Pro puoi usare «Aggiungi colonna» fino a un massimo di 6 riquadri."
       ]
     },
     "find-in-note": {

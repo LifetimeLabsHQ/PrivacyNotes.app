@@ -14,6 +14,7 @@
  * Generic over the item, so the list shell of every pane can call it.
  */
 import { type GroupBy, type SortField } from './listPrefs';
+import type { FolderGroupTree } from './folders';
 import { linkDomain, parseLinkBody } from './linkBody';
 import type { View } from './views';
 import { orderViews } from './viewRows';
@@ -23,6 +24,12 @@ export interface ListGroup {
   key: string;
   start: number;
   count: number;
+  /** Nesting depth for hierarchical Group by Folder headers (0 = top level). */
+  depth?: number;
+  /** Parent folder group key (`'f:<parentId>'`) within the displayed tree, or null. */
+  parentKey?: string | null;
+  /** Total items in this folder and all its descendants (shown when collapsed). */
+  subtreeCount?: number;
 }
 
 export type GroupBasis = 'date' | 'title' | 'type' | 'folder' | 'site';
@@ -250,16 +257,28 @@ function compareLetterKeys(a: string, b: string, collator: Intl.Collator): numbe
   return collator.compare(a.startsWith('l:') ? a.slice(2) : a, b.startsWith('l:') ? b.slice(2) : b);
 }
 
-/** Order folder group keys alphabetically by display name, with Unfiled always last. */
+/**
+ * Order folder group keys in DFS tree order when `folderTree` is available
+ * (matching the sidebar so parents always precede subfolders), falling back
+ * to alphabetical by display name. Unfiled is always last.
+ */
 function compareFolderKeys(
   a: string,
   b: string,
   folderNames: ReadonlyMap<string, string>,
   collator: Intl.Collator,
+  folderTree?: FolderGroupTree,
 ): number {
   if (a === b) return 0;
   if (a === UNFILED_GROUP_KEY) return 1;
   if (b === UNFILED_GROUP_KEY) return -1;
+  if (folderTree && folderTree.nodes.size > 0) {
+    const na = folderTree.nodes.get(a.slice(2));
+    const nb = folderTree.nodes.get(b.slice(2));
+    if (na && nb && na.rank !== nb.rank) return na.rank - nb.rank;
+    if (na && !nb) return -1;
+    if (!na && nb) return 1;
+  }
   const na = folderNames.get(a.slice(2)) ?? '';
   const nb = folderNames.get(b.slice(2)) ?? '';
   const cmp = collator.compare(na, nb);
@@ -352,6 +371,7 @@ export function orderItemsForGroup<T>(
     typeOrder?: readonly string[];
     folderOf?: (item: T) => string;
     folderNames?: ReadonlyMap<string, string>;
+    folderTree?: FolderGroupTree;
     siteOf?: (item: T) => string;
     collator?: Intl.Collator;
   },
@@ -396,7 +416,7 @@ export function orderItemsForGroup<T>(
       basis,
       isPinned: o.isPinned,
       keyOf: o.folderOf,
-      compareKeys: (a, b) => compareFolderKeys(a, b, names, collator),
+      compareKeys: (a, b) => compareFolderKeys(a, b, names, collator, o.folderTree),
     });
   }
   if (basis === 'site' && o.siteOf) {
@@ -471,4 +491,93 @@ export function buildGroups<T>(items: readonly T[], o: GroupOptions<T>): ListGro
     else groups.push({ key, start: index, count: 1 });
   });
   return groups;
+}
+
+/**
+ * Enrich flat folder groups with tree hierarchy (`depth`, `parentKey`,
+ * `subtreeCount`) and empty intermediate ancestor headers. Omits an empty open
+ * branch root (already named by the folder chip) and shifts its children to 0.
+ */
+export function buildFolderTreeGroups(groups: readonly ListGroup[], tree: FolderGroupTree): ListGroup[] {
+  if (groups.length === 0 || tree.nodes.size === 0) return groups.slice();
+  const presentIds = new Set<string>();
+  for (const g of groups) {
+    if (g.key.startsWith('f:') && g.key !== UNFILED_GROUP_KEY) presentIds.add(g.key.slice(2));
+  }
+  const omitOpenRoot = !!tree.openBranchId && !presentIds.has(tree.openBranchId);
+  const depthShift = omitOpenRoot ? 1 : 0;
+
+  const out: ListGroup[] = [];
+  const emitted = new Set<string>();
+  const byKey = new Map<string, ListGroup>();
+
+  for (const g of groups) {
+    if (!g.key.startsWith('f:') || g.key === UNFILED_GROUP_KEY) {
+      const copy: ListGroup = { ...g, depth: 0, parentKey: null, subtreeCount: g.count };
+      out.push(copy);
+      byKey.set(copy.key, copy);
+      continue;
+    }
+    const id = g.key.slice(2);
+    const node = tree.nodes.get(id);
+    if (!node) {
+      const copy: ListGroup = { ...g, depth: 0, parentKey: null, subtreeCount: g.count };
+      out.push(copy);
+      byKey.set(copy.key, copy);
+      continue;
+    }
+
+    // Collect missing ancestors between this folder and the displayed top level.
+    const missing: string[] = [];
+    let curParent = node.parentId;
+    while (curParent && !(omitOpenRoot && curParent === tree.openBranchId)) {
+      if (emitted.has(curParent)) break;
+      const pNode = tree.nodes.get(curParent);
+      if (!pNode) break;
+      missing.push(curParent);
+      curParent = pNode.parentId;
+    }
+    for (let i = missing.length - 1; i >= 0; i--) {
+      const ancId = missing[i]!;
+      const ancNode = tree.nodes.get(ancId)!;
+      const ancParent =
+        ancNode.parentId && !(omitOpenRoot && ancNode.parentId === tree.openBranchId)
+          ? `f:${ancNode.parentId}`
+          : null;
+      const ancGroup: ListGroup = {
+        key: `f:${ancId}`,
+        start: g.start,
+        count: 0,
+        depth: Math.max(0, ancNode.depth - depthShift),
+        parentKey: ancParent,
+        subtreeCount: 0,
+      };
+      emitted.add(ancId);
+      out.push(ancGroup);
+      byKey.set(ancGroup.key, ancGroup);
+    }
+
+    const parentKey =
+      node.parentId && !(omitOpenRoot && node.parentId === tree.openBranchId)
+        ? `f:${node.parentId}`
+        : null;
+    const entry: ListGroup = {
+      ...g,
+      depth: Math.max(0, node.depth - depthShift),
+      parentKey,
+      subtreeCount: g.count,
+    };
+    emitted.add(id);
+    out.push(entry);
+    byKey.set(entry.key, entry);
+  }
+
+  // Roll up direct counts into every ancestor's subtreeCount (post-order via reverse scan).
+  for (let i = out.length - 1; i >= 0; i--) {
+    const g = out[i]!;
+    if (!g.parentKey) continue;
+    const parent = byKey.get(g.parentKey);
+    if (parent) parent.subtreeCount = (parent.subtreeCount ?? parent.count) + (g.subtreeCount ?? g.count);
+  }
+  return out;
 }

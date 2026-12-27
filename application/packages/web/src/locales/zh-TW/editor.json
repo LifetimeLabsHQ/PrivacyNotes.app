@@ -125,6 +125,7 @@
       "steps": "步驟",
       "place": "地點",
       "kanban": "看板",
+      "matrix": "艾森豪矩陣",
       "column": "欄"
     }
   },
@@ -471,6 +472,13 @@
     "doneColumn": "已完成欄",
     "removeBoard": "移除看板",
     "moveTo": "移至"
+  },
+  "matrix": {
+    "do": "緊急且重要",
+    "schedule": "重要但不緊急",
+    "delegate": "緊急但不重要",
+    "eliminate": "不緊急也不重要",
+    "removeMatrix": "移除矩陣"
   },
   "columns": {
     "narrowWide": "窄與寬",

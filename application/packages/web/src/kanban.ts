@@ -21,6 +21,7 @@ import {
   formatKanbanMeta,
   isColumnMarkedDone,
   parseKanbanMeta,
+  type BoardType,
   type KanbanBoardOptions,
 } from './calloutKeywords';
 import { completeRepeatingTaskItem } from './editorTaskReminder';
@@ -40,8 +41,16 @@ export const MIN_COLUMNS = 2;
 export const MAX_COLUMNS = 6;
 
 
+export function isMatrix(node: PMNode | null | undefined): boolean {
+  return !!node && node.type.name === 'callout' && node.attrs.type === 'matrix';
+}
+
 export function isBoard(node: PMNode | null | undefined): boolean {
-  return !!node && node.type.name === 'callout' && node.attrs.type === 'kanban';
+  return !!node && node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'matrix');
+}
+
+function boardTypeOf(board: PMNode): BoardType {
+  return board.attrs.type === 'matrix' ? 'matrix' : 'kanban';
 }
 
 export function isColumn(node: PMNode | null | undefined): boolean {
@@ -171,18 +180,22 @@ export function makeBoard(
   colors: (string | null)[],
   icons: (string | null)[] = [],
   opts?: Partial<KanbanBoardOptions>,
+  type: BoardType = 'kanban',
 ): PMNode {
   const columns = names.map((name, i) => makeColumn(schema, name, colors[i] ?? null, icons[i] ?? null));
-  const meta = opts ? formatKanbanMeta({ checkboxes: opts.checkboxes ?? false, syncDone: opts.syncDone ?? true }) : null;
+  const defaults = parseKanbanMeta(null, type);
+  const meta = opts
+    ? formatKanbanMeta({ checkboxes: opts.checkboxes ?? defaults.checkboxes, syncDone: opts.syncDone ?? defaults.syncDone }, null, type)
+    : null;
   return schema.nodes.callout!.create(
-    { type: 'kanban', folded: false, keyword: null, meta },
+    { type, folded: false, keyword: null, meta },
     [schema.nodes.calloutTitle!.create(), ...columns],
   );
 }
 
 /** The checkbox and Done-column sync options of a board. */
 export function boardOptionsOf(board: PMNode): KanbanBoardOptions {
-  return parseKanbanMeta(board.attrs.meta as string | null);
+  return parseKanbanMeta(board.attrs.meta as string | null, boardTypeOf(board));
 }
 
 /** Updates one or both options of the board at `boardPos`. */
@@ -198,7 +211,7 @@ export function setBoardOptions(
     checkboxes: patch.checkboxes ?? cur.checkboxes,
     syncDone: patch.syncDone ?? cur.syncDone,
   };
-  const meta = formatKanbanMeta(next, board.attrs.meta as string | null);
+  const meta = formatKanbanMeta(next, board.attrs.meta as string | null, boardTypeOf(board));
   if (meta === (board.attrs.meta ?? null)) return false;
   tr.setNodeMarkup(boardPos, undefined, { ...board.attrs, meta });
   return true;
@@ -596,6 +609,120 @@ function moveCardAndPos(
 
 export function moveCard(tr: Transaction, pos: number, to: number, index?: number, opts?: { stampDone?: boolean }): boolean {
   return moveCardAndPos(tr, pos, to, index, opts) !== null;
+}
+
+/**
+ * Moves a regular task item (from a checklist outside the board) into column
+ * `to` of the board at `boardPos`, in one transaction. Replaces a lone empty
+ * placeholder line in the destination column and honors Done-column sync.
+ */
+export function moveTaskIntoBoard(
+  tr: Transaction,
+  taskPos: number,
+  boardPos: number,
+  to: number,
+  index?: number,
+  opts?: { stampDone?: boolean },
+): boolean {
+  const item = tr.doc.nodeAt(taskPos);
+  const initialBoard = boardAt(tr, boardPos);
+  if (!item || item.type.name !== 'taskItem' || !initialBoard) return false;
+  const place = cardPlace(tr.doc, taskPos);
+  if (place && place.boardPos === boardPos) {
+    return moveCard(tr, taskPos, to, index, opts);
+  }
+  const initialCols = foldedColumns(initialBoard);
+  if (to < 0 || to >= initialCols.length) return false;
+  const $task = tr.doc.resolve(taskPos);
+  if ($task.parent.type.name !== 'taskList' || $task.depth < 1) return false;
+
+  let movePos = taskPos;
+  let movedItem = item;
+  let stampDone: TaskDone | null | undefined;
+  let curBoardPos = boardPos;
+  if (boardOptionsOf(initialBoard).syncDone && to === doneColumnIndex(initialBoard) && !isPlaceholderTask(item)) {
+    if (!item.attrs.checked) {
+      const now = taskDoneNow();
+      const stepBefore = tr.steps.length;
+      const completed = completeRepeatingTaskItem(tr, taskPos, now.day, opts?.stampDone === false ? null : now);
+      if (completed !== null) {
+        curBoardPos = tr.mapping.slice(stepBefore).map(curBoardPos);
+        movePos = completed;
+        movedItem = tr.doc.nodeAt(movePos)!;
+      } else {
+        movedItem = item.type.create({ ...item.attrs, checked: true }, item.content, item.marks);
+        if (opts?.stampDone !== false) stampDone = now;
+      }
+    }
+  }
+
+  const $src = tr.doc.resolve(movePos);
+  const srcList = $src.parent;
+  const srcListStart = $src.before();
+  const srcListEnd = $src.after();
+  const delStep = tr.steps.length;
+  if (srcList.childCount === 1) {
+    tr.delete(srcListStart, srcListEnd);
+  } else {
+    tr.delete(movePos, movePos + movedItem.nodeSize);
+  }
+
+  const mappedBoardPos = tr.mapping.slice(delStep).map(curBoardPos);
+  const board = boardAt(tr, mappedBoardPos);
+  if (!board) return false;
+  const cols = foldedColumns(board);
+  if (to < 0 || to >= cols.length) return false;
+  const schema = board.type.schema;
+  const target = cols[to]!;
+  const targetBody = bodyOf(target);
+  const listAt = targetBody.findIndex((b) => b.type.name === 'taskList');
+  let placedIndex = 0;
+  if (listAt < 0) {
+    targetBody.push(schema.nodes.taskList!.create(null, movedItem));
+  } else {
+    const tl = targetBody[listAt]!;
+    const kids: PMNode[] = [];
+    tl.forEach((c) => kids.push(c));
+    if (kids.length === 1 && isPlaceholderTask(kids[0]!)) kids.length = 0;
+    let at = index ?? kids.length;
+    if (index === undefined && !movedItem.attrs.checked) {
+      const firstDone = kids.findIndex((k) => k.attrs.checked);
+      if (firstDone >= 0) at = firstDone;
+    }
+    placedIndex = Math.max(0, Math.min(at, kids.length));
+    kids.splice(placedIndex, 0, movedItem);
+    targetBody[listAt] = tl.type.create(tl.attrs, kids);
+  }
+  const next = cols.slice();
+  next[to] = columnWithBody(schema, target, targetBody);
+  replaceColumns(tr, mappedBoardPos, board, next);
+
+  if (stampDone !== undefined) {
+    const nextBoard = tr.doc.nodeAt(mappedBoardPos);
+    let movedPos: number | null = null;
+    if (nextBoard) {
+      let colOffset = mappedBoardPos + 1;
+      let colSeen = -1;
+      nextBoard.forEach((col) => {
+        if (movedPos === null && isColumn(col) && ++colSeen === to) {
+          let blockOffset = colOffset + 1;
+          col.forEach((block) => {
+            if (movedPos === null && block.type.name === 'taskList') {
+              let itemOffset = blockOffset + 1;
+              block.forEach((child, _o, idx) => {
+                if (idx === placedIndex) movedPos = itemOffset;
+                itemOffset += child.nodeSize;
+              });
+            }
+            blockOffset += block.nodeSize;
+          });
+        }
+        colOffset += col.nodeSize;
+      });
+    }
+    if (movedPos !== null) stampTaskItemDone(tr, movedPos, stampDone);
+  }
+  return true;
 }
 
 /**

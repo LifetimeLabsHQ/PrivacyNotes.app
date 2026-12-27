@@ -47,7 +47,7 @@
   "checkout": {
     "title": "クラブへようこそ",
     "proLine": "<brand/> Proは{{price}}の1回払いで、ずっと使えます。",
-    "seatLine_other": "<brand/> 再利用可能な Pro シート {{count}} 件、{{price}} ドルの1回払い(1シートあたり {{unit}} ドル)。",
+    "seatLine_other": "<brand/> 再利用可能な Pro シート{{count}}件、{{price}}の1回払い(1シートあたり{{unit}})。",
     "storageLine": "<brand/> +{{gb}} GB のストレージ、年額 {{price}} ドル。",
     "invoiceStorageNote": "この請求書がストレージに関するものである場合、アカウントの所有者はあとからパッケージを変更でき、差額はこのカードで支払われます。",
     "invoiceWarning": "ご自身の Paddle の請求書または支払い案内から直接このリンクを開いた場合のみ続けてください。このページでは、どのアカウントに購入が適用されるか確認できません。",

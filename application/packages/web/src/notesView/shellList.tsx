@@ -3,7 +3,7 @@ import { NewButtonDock } from '../NewButton';
 import { tabGestures } from '../listItem';
 import { PullToSyncContext } from '../pullToSync';
 import { SwipeRowActionsContext } from '../swipeRow';
-import { FolderGroupLabelsContext, FolderNamesContext } from '../folderNames';
+import { FolderGroupLabelsContext, FolderGroupTreeContext, FolderNamesContext } from '../folderNames';
 import { ChipFilterContext } from '../chipFilter';
 import { SubfoldersSwitchContext } from '../ListFilterChips';
 import { CheckInUnitsContext } from '../checkIn';
@@ -48,7 +48,7 @@ export function renderListPane(args: ListInputs) {
     chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList,
   } = args;
   const { pullToSyncTarget, swipeActionsForNote } = swipeActions;
-  const { folderNames, folderGroupLabels } = displayState;
+  const { folderNames, folderGroupLabels, folderGroupTree } = displayState;
   const { tasksList, filesList, markdownPane } = taskFilePanes;
   const { contactsList, bookmarksList } = contactBookmarkPanes;
   return !listHidden && (!chromeHidden || !paneOccupied || isPhoneLayout) && (!notesListCollapsed || ((gridMode || sourcesOnly) && !paneOccupied) || isPhoneLayout) && (
@@ -83,15 +83,17 @@ export function renderListPane(args: ListInputs) {
           <SwipeRowActionsContext.Provider value={swipeActionsForNote}>
             <FolderNamesContext.Provider value={folderNames}>
               <FolderGroupLabelsContext.Provider value={folderGroupLabels}>
-                <ChipFilterContext.Provider value={selectionMode ? null : chipFilter}>
-                  <SubfoldersSwitchContext.Provider value={subfoldersSwitch}>
-                    <CheckInUnitsContext.Provider value={checkInUnits}>
-                      <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
-                        {view === 'tasks' ? tasksList : view === 'files' ? filesList : view === 'markdown' ? markdownPane : view === 'bookmarks' ? bookmarksList : view === 'contacts' ? contactsList : notesList}
-                      </TrackerFocusLinkContext.Provider>
-                    </CheckInUnitsContext.Provider>
-                  </SubfoldersSwitchContext.Provider>
-                </ChipFilterContext.Provider>
+                <FolderGroupTreeContext.Provider value={folderGroupTree}>
+                  <ChipFilterContext.Provider value={selectionMode ? null : chipFilter}>
+                    <SubfoldersSwitchContext.Provider value={subfoldersSwitch}>
+                      <CheckInUnitsContext.Provider value={checkInUnits}>
+                        <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
+                          {view === 'tasks' ? tasksList : view === 'files' ? filesList : view === 'markdown' ? markdownPane : view === 'bookmarks' ? bookmarksList : view === 'contacts' ? contactsList : notesList}
+                        </TrackerFocusLinkContext.Provider>
+                      </CheckInUnitsContext.Provider>
+                    </SubfoldersSwitchContext.Provider>
+                  </ChipFilterContext.Provider>
+                </FolderGroupTreeContext.Provider>
               </FolderGroupLabelsContext.Provider>
             </FolderNamesContext.Provider>
           </SwipeRowActionsContext.Provider>

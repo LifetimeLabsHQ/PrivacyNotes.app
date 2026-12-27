@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { nativeDevicePixelRatio, subscribeAppZoom } from '../appZoom';
 import { CornersOut, Graph, MagnifyingGlassMinus, MagnifyingGlassPlus } from '../icons';
 import { isItemMark, TypeMark } from '../typeMark';
 import { Badge, CanvasControlBar, EmptyState, IconButton } from '../ui';
@@ -37,6 +38,27 @@ import type { CameraAnimation, CameraState, CanvasEdge, CanvasNode, CanvasNodeKi
 
 export type { CanvasEdge, CanvasNode, CanvasNodeKind, GraphCanvasFonts, GraphCanvasHandle, GraphCanvasProps, GraphThemePalette, SavedNodePosition };
 export { kindLookColor, resolveGraphCanvasFonts, resolveGraphThemePalette, resolveNodeColor, truncateGraphLabel };
+
+// In WebKitGTK, app zoom can change the backing resolution without changing
+// either the canvas's CSS size or the monitor's resolution media query.
+export function subscribeGraphPixelRatio(redraw: () => void) {
+  let query: MediaQueryList | undefined;
+  const watchDisplay = () => {
+    query?.removeEventListener?.('change', onDisplayChange);
+    query = window.matchMedia?.(`(resolution: ${nativeDevicePixelRatio()}dppx)`);
+    query?.addEventListener?.('change', onDisplayChange);
+  };
+  const onDisplayChange = () => {
+    watchDisplay();
+    redraw();
+  };
+  watchDisplay();
+  const unsubscribe = subscribeAppZoom(redraw);
+  return () => {
+    unsubscribe();
+    query?.removeEventListener?.('change', onDisplayChange);
+  };
+}
 
 export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(function GraphCanvas({
   nodes,
@@ -461,21 +483,10 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    // Re-render crisply when moving between displays with different devicePixelRatio.
-    let dprMql: MediaQueryList | null = null;
-    const watchDpr = () => {
-      dprMql?.removeEventListener?.('change', onDprChange);
-      if (typeof window.matchMedia === 'function') {
-        dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-        dprMql?.addEventListener?.('change', onDprChange);
-      }
-    };
-    const onDprChange = () => {
+    const stopWatchingRatio = subscribeGraphPixelRatio(() => {
       textWidthCacheRef.current.clear();
       schedule();
-      watchDpr();
-    };
-    watchDpr();
+    });
 
     const onWheel = (e: WheelEvent) => {
       // In a card the plain wheel is the page's: Ctrl or Cmd with it (and a
@@ -497,7 +508,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
 
     return () => {
       ro.disconnect();
-      dprMql?.removeEventListener?.('change', onDprChange);
+      stopWatchingRatio();
       canvas.removeEventListener('wheel', onWheel);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;

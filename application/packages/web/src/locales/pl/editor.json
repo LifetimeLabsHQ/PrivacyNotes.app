@@ -126,6 +126,7 @@
       "steps": "Kroki",
       "place": "Miejsce",
       "kanban": "Tablica kanban",
+      "matrix": "Macierz Eisenhowera",
       "column": "Kolumna"
     }
   },
@@ -499,6 +500,13 @@
     "cardCount_many": "{{count}} kart",
     "columnCount_few": "{{count}} kolumny",
     "columnCount_many": "{{count}} kolumn"
+  },
+  "matrix": {
+    "do": "Pilne i ważne",
+    "schedule": "Ważne, niepilne",
+    "delegate": "Pilne, nieważne",
+    "eliminate": "Ani pilne, ani ważne",
+    "removeMatrix": "Usuń macierz"
   },
   "columns": {
     "narrowWide": "Wąska i szeroka",

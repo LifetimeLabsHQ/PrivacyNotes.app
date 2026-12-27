@@ -10,7 +10,7 @@ import { Plugin, PluginKey, NodeSelection, TextSelection, type Transaction } fro
 import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
 import { isImeComposing } from './editorIndent';
 import { isStoredAlignment } from './editorAlignment';
-import { dragCard, kanbanCardOf, markCardGrip, openCardMenu } from './kanbanDrag';
+import { createBoardDropController, dragCard, kanbanCardOf, markCardGrip, openCardMenu } from './kanbanDrag';
 import { isPlaceholderTask, syncKanbanCardOnToggle } from './kanban';
 import { scrollParentOf } from './scrollParent';
 import { toLocalIso } from './intlFormat';
@@ -597,8 +597,9 @@ function edgeSlot(
 function runPointerDrag(
   event: PointerEvent,
   item: HTMLElement,
-  place: (lastY: number, marker: HTMLElement) => void,
+  place: (lastY: number, marker: HTMLElement, lastX: number) => void,
   commit: () => void,
+  opts?: { freeX?: boolean; onFinish?: () => void },
 ) {
   event.preventDefault();
   // Capture keeps a touch drag from turning into a scroll. The listeners sit on
@@ -610,6 +611,7 @@ function runPointerDrag(
   }
   const pointerId = event.pointerId;
   const scroller = scrollParentOf(item);
+  const startX = event.clientX;
   const startY = event.clientY;
   const startScroll = scroller.scrollTop;
   const marker = document.createElement('div');
@@ -617,12 +619,14 @@ function runPointerDrag(
   document.body.append(marker);
   item.classList.add('pn-task-dragging');
   document.documentElement.classList.add('pn-task-drag-active');
+  let lastX = startX;
   let lastY = startY;
   let frame = 0;
 
   const update = () => {
-    item.style.transform = `translateY(${lastY - startY + scroller.scrollTop - startScroll}px)`;
-    place(lastY, marker);
+    const dy = lastY - startY + scroller.scrollTop - startScroll;
+    item.style.transform = opts?.freeX ? `translate(${lastX - startX}px, ${dy}px)` : `translateY(${dy}px)`;
+    place(lastY, marker, lastX);
   };
 
   const tick = () => {
@@ -640,6 +644,7 @@ function runPointerDrag(
 
   const onMove = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
+    lastX = e.clientX;
     lastY = e.clientY;
     update();
   };
@@ -653,6 +658,7 @@ function runPointerDrag(
     item.classList.remove('pn-task-dragging');
     item.style.transform = '';
     document.documentElement.classList.remove('pn-task-drag-active');
+    opts?.onFinish?.();
     if (drop) commit();
   };
   const onUp = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(true); };
@@ -701,6 +707,7 @@ function dragTaskItem(event: PointerEvent, getPos: () => number | undefined, edi
   const home = $pos.index();
   const containerStart = $pos.start(containerDepth);
   const slots: TaskDropSlot[] = [];
+  const boardDrop = createBoardDropController(container, containerStart, editor);
 
   let blockPos = containerStart;
   for (let blockIndex = 0; blockIndex < container.childCount; blockIndex++) {
@@ -778,13 +785,17 @@ function dragTaskItem(event: PointerEvent, getPos: () => number | undefined, edi
     blockPos += block.nodeSize;
   }
 
-  if (!slots.some((s) => s.target !== null)) return;
+  if (!slots.some((s) => s.target !== null) && !boardDrop.hasBoards) return;
   let chosen: TaskDropTarget | null = null;
 
   runPointerDrag(
     event,
     item,
-    (lastY, marker) => {
+    (lastY, marker, lastX) => {
+      if (boardDrop.place(lastX, lastY, marker)) {
+        chosen = null;
+        return;
+      }
       let bestSlot: TaskDropSlot | null = null;
       let bestRect: { top: number; bottom: number; left: number; width: number } | null = null;
       let bestDist = Infinity;
@@ -811,10 +822,12 @@ function dragTaskItem(event: PointerEvent, getPos: () => number | undefined, edi
     },
     () => {
       const now = getPos();
-      if (chosen && typeof now === 'number') {
+      if (typeof now !== 'number') return;
+      if (!boardDrop.commit(now) && chosen) {
         editor.view.dispatch(moveTaskItem(editor.state.tr, now, chosen));
       }
     },
+    { freeX: boardDrop.hasBoards, onFinish: boardDrop.clear },
   );
 }
 

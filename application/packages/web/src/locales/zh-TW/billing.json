@@ -47,7 +47,7 @@
   "checkout": {
     "title": "歡迎加入俱樂部",
     "proLine": "<brand/> Pro，一次付清 {{price}}，終身使用。",
-    "seatLine_other": "<brand/> {{count}} 個可重複使用的 Pro 席次，一次付清 {{price}} 美元（每個 {{unit}} 美元）。",
+    "seatLine_other": "<brand/> {{count}} 個可重複使用的 Pro 席次，一次付清 {{price}}（每個 {{unit}}）。",
     "storageLine": "<brand/> +{{gb}} GB 儲存空間，每年 {{price}} 美元。",
     "invoiceStorageNote": "如果這張發票是用於儲存空間，帳號擁有者之後可以變更方案，差額由這張卡片支付。",
     "invoiceWarning": "請只在你是直接從自己的 Paddle 發票或付款提醒開啟這個連結時才繼續。這個頁面無法確認哪個帳號會收到購買項目。",

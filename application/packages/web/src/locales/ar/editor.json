@@ -125,6 +125,7 @@
       "steps": "خطوات",
       "place": "مكان",
       "kanban": "لوحة كانبان",
+      "matrix": "مصفوفة أيزنهاور",
       "column": "عمود"
     }
   },
@@ -526,6 +527,13 @@
     "doneColumn": "عمود «مكتمل»",
     "removeBoard": "إزالة اللوحة",
     "moveTo": "نقل إلى"
+  },
+  "matrix": {
+    "do": "عاجل ومهم",
+    "schedule": "مهم وغير عاجل",
+    "delegate": "عاجل وغير مهم",
+    "eliminate": "غير عاجل وغير مهم",
+    "removeMatrix": "إزالة المصفوفة"
   },
   "columns": {
     "narrowWide": "ضيق وواسع",

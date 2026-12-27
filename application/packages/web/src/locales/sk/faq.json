@@ -560,7 +560,21 @@
       "q": "Môžem niekomu zaplatiť prístup k Pro a neskôr licenciu použiť znova?",
       "a": [
         "Áno. Ak máš Pro, môžeš niekomu s bezplatným tarifom kúpiť prenosnú licenciu za bežnú [cenu doživotnej licencie](/sk/help/pro-price). Vďaka nej získa na svojom bezplatnom účte Pro s 1 GB úložiska a môže sa pridať do [zdieľaných priestorov](/sk/help/shared-spaces). Zaplatením licencie nezískaš prístup k súkromným poznámkam tejto osoby.",
-        "Licenciu kúpiš v časti Nastavenia > Účet a synchronizácia > Tarif a fakturácia. Pri pozývaní zvoľ **Priložiť 1 voľnú licenciu Pro** alebo pošli jednorazový odkaz či QR kód na prijatie licencie s platnosťou sedem dní. Ak chceš licenciu priradiť niekomu inému, zvoľ **Vziať licenciu späť**. Predchádzajúcemu držiteľovi zostane účet aj každá licencia, ktorú si kúpil sám."
+        "Licenciu kúpiš v časti Nastavenia > Účet a synchronizácia > Tarif a fakturácia. Pri pozývaní zvoľ **Priložiť 1 voľnú licenciu Pro** alebo pošli jednorazový odkaz či QR kód na prijatie licencie. Odkaz aj kód platia sedem dní. Ak chceš licenciu priradiť niekomu inému, zvoľ **Vziať licenciu späť**. Predchádzajúcemu držiteľovi zostane účet aj každá [osobná licencia Pro](/sk/help/convert-pro-license), ktorú si kúpil sám."
+      ]
+    },
+    "convert-pro-license": {
+      "q": "Môžem existujúcu licenciu Pro použiť ako prenosnú licenciu pre zdieľané priestory?",
+      "a": [
+        "Každá licencia Pro už zahŕňa [zdieľané priestory](/sk/help/shared-spaces) bez príplatku. Rozdiel je v tom, či Pro používaš na svojom účte, alebo k nemu dáš prístup niekomu inému na jeho vlastnom účte.",
+        "**Osobná licencia Pro**",
+        "Osobná licencia Pro je viazaná na účet, cez ktorý sa licencia kúpila. Z tohto účtu môžeš vytvárať zdieľané priestory a pridávať sa do nich. Ak už všetci účastníci majú Pro, nikto nemusí kupovať ďalšie prenosné licencie.",
+        "**Prenosná licencia Pro**",
+        "Vďaka [prenosnej licencii Pro](/sk/help/shared-space-seats) môžeš niekomu na jeho vlastnom bezplatnom účte sprístupniť všetky funkcie Pro vrátane 1 GB úložiska. Licenciu si môžeš kedykoľvek vziať späť a priradiť ju niekomu inému. Predchádzajúcemu držiteľovi zostane účet aj súkromné poznámky.",
+        "Prenosné licencie sa kupujú samostatne. Za každú zaplatíš iba raz, a to [rovnakú sumu ako za osobnú doživotnú licenciu Pro](/sk/help/pro-price).",
+        "**Čo ak už mám licenciu Pro, ktorú nepoužívam?**",
+        "Môžeš sa prihlásiť do účtu, ku ktorému licencia patrí, a bez príplatku vytvárať zdieľané priestory alebo sa do nich pridávať. Licenciu nemôžeš zmeniť na prenosnú ani ju dočasne priradiť k účtu niekoho iného.",
+        "S dvoma osobnými licenciami Pro máš dva účty Pro. S jednou osobnou licenciou Pro a jednou prenosnou licenciou máš vlastný účet Pro a navyše licenciu, ktorú môžeš postupne požičiavať rôznym ľuďom."
       ]
     },
     "one-time-pricing": {
@@ -1787,10 +1801,10 @@
       ]
     },
     "kanban": {
-      "q": "Ako vytvorím tabuľu Kanban?",
+      "q": "Ako vytvorím kanbanovú tabuľu alebo Eisenhowerovu maticu?",
       "a": [
-        "Samostatnú tabuľu vytvoríš výberom možnosti Kanban v ponuke Nové. Do ľubovoľnej poznámky ju pridáš napísaním `/kanban`. Na začiatku má tabuľa stĺpce Na vykonanie, Prebieha a Hotovo. Každá karta je riadkom úlohy, takže sa zobrazí aj v [Úlohách](/sk/help/tasks). Potiahni kartu za úchyt do iného stĺpca alebo ťukni na úchyt a vyber stĺpec v časti Presunúť do. Kliknutím na názov stĺpca ho premenuješ.",
-        "V ponuke „...“ na tabuli môžeš prepínať medzi 3 a 4 stĺpcami a zapnúť Zaškrtávacie políčka. Ak zapneš Presunúť zaškrtnuté do stĺpca Hotovo, zaškrtnutá karta sa presunie do stĺpca Hotovo. V ponuke „...“ každého stĺpca nájdeš možnosť **Farba a ikona**. Stĺpec môžeš aj presunúť doľava či doprava alebo ho odstrániť. Pri odstránení sa jeho karty presunú do susedného stĺpca. Možnosť Odstrániť tabuľu zmení tabuľu späť na obyčajné riadky bez straty kariet. Tabule s 3 alebo 4 stĺpcami sú zadarmo. S Pro môžeš cez Pridať stĺpec rozšíriť tabuľu až na 6 stĺpcov."
+        "Samostatnú tabuľu vytvoríš výberom možnosti Kanban alebo Eisenhowerova matica v ponuke Nové. Do ľubovoľnej poznámky alebo zoznamu úloh ju pridáš zadaním `/kanban` alebo `/matrix`. Kanbanová tabuľa má na začiatku stĺpce Na vykonanie, Prebieha a Hotovo. Eisenhowerova matica má na začiatku štyri kvadranty podľa priority v mriežke 2 × 2 a zapnuté zaškrtávacie políčka. Každá karta je riadkom úlohy, takže sa zobrazí aj v časti [Úlohy](/sk/help/tasks). Bežné zaškrtávacie políčko zo zoznamu vyššie môžeš potiahnuť priamo do stĺpca alebo kvadrantu. Potiahni kartu za úchyt do inej bunky alebo ťukni na úchyt a vyber Presunúť do. Stĺpec alebo kvadrant premenuješ kliknutím na jeho názov.",
+        "V ponuke „…“ na tabuli môžeš prepínať medzi 3 a 4 stĺpcami kanbanovej tabule, prispôsobiť si farby a ikony a zapnúť či vypnúť možnosti Zaškrtávacie políčka a Presunúť zaškrtnuté do stĺpca Hotovo. Posledná možnosť je predvolene zapnutá na kanbanových tabuliach a vypnutá v Eisenhowerových maticiach. V ponuke „…“ každého stĺpca nájdeš možnosť **Farba a ikona**. Stĺpec môžeš aj presunúť doľava či doprava alebo ho odstrániť. Pri odstránení sa jeho karty presunú do susedného stĺpca. Voľbou Odstrániť tabuľu alebo Odstrániť maticu zmeníš karty späť na obyčajné riadky bez straty jedinej karty. Štandardné tabule a matice so 4 kvadrantmi sú zadarmo. S Pro môžeš cez možnosť Pridať stĺpec zvýšiť počet buniek až na 6."
       ]
     },
     "find-in-note": {

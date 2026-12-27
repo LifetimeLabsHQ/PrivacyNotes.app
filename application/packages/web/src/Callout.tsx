@@ -162,7 +162,7 @@ function CalloutView(props: NodeViewProps) {
     return () => { editor.off('update', sync); };
   }, [editor]);
   const type = node.attrs.type as CalloutType;
-  if (type === 'kanban') return <KanbanBoardView {...props} />;
+  if (type === 'kanban' || type === 'matrix') return <KanbanBoardView {...props} />;
   if (type === 'column') return <KanbanColumnView {...props} />;
   const nodeFolded = node.attrs.folded as boolean;
   const folded = !editor.isEditable && viewFold?.base === nodeFolded ? viewFold.folded : nodeFolded;

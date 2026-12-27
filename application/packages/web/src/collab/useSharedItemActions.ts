@@ -398,7 +398,7 @@ export function useSharedItemActions({
   }, [revokedRef, notesById, session]);
 
   const handleNewFromList = useCallback(
-    (vaultType?: VaultItemType, overrideView?: View, _template?: 'kanban', customPreset?: CustomPresetId) => {
+    (vaultType?: VaultItemType, overrideView?: View, _template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => {
       if (vaultType) { addItem(vaultType, customPreset); return; }
       addItem(overrideView ? defaultSharedNoteTypeForView(overrideView, allowedViews) : defaultNewType);
     },

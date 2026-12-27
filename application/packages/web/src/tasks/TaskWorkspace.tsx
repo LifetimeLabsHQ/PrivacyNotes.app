@@ -1,23 +1,24 @@
 import { taskFailure } from './taskError';
 import { lazyModal } from '../chunkLoad';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import type { View } from '../views';
 import type { TaskPort } from '../notesView/useStandalone';
 import type { useTaskActions } from '../notesView/useTaskActions';
-import { TaskListHeader } from '../TasksList';
+import { TaskListHeader, TaskNewDropdown } from '../TasksList';
 import { setPillarPrefs } from '../listPrefs';
 import { ListFilterChips } from '../ListFilterChips';
 import { ArrowLeft, ArrowRight, CaretLeft, DotsThree, PILLAR_GLYPHS } from '../icons';
-import type { NewMenuOption } from '../NewButton';
-import { Button, EmptyState, IconButton, ListPaneHeader } from '../ui';
+import { NewButtonDock, type NewMenuOption } from '../NewButton';
+import { Badge, Button, EmptyState, IconButton, ListPaneHeader } from '../ui';
 import { useEscapeToClose } from '../useEscapeToClose';
 import { useToday } from '../ListGroupHeader';
 import { useProgressiveReveal } from '../useProgressiveReveal';
 import { formatDay } from '../intlFormat';
 import { isDemoMode } from '../demo';
-import { filterTasks, taskViews, type TaskFilters, type TaskRow, type TaskView } from './taskViews';
+import { taskPriorityLabel } from '../taskPrioritySyntax';
+import { dateLabels, filterTasks, taskViews, type TaskFilters, type TaskRow, type TaskView } from './taskViews';
 import { TaskNavigation, TaskFilterButton, useTaskLabels } from './TaskNavigation';
 import { TaskComposer } from './TaskComposer';
 import { SearchHighlights } from '../search/Highlights';
@@ -39,7 +40,7 @@ interface Props {
   onView: (view: View) => void;
   onOpenSource: (source: TaskRow) => void;
   onOpenTaskTab: (owner: LocalNote, task?: TaskRow['task']) => void;
-  onDocument: (board?: boolean) => void;
+  onDocument: (board?: boolean | 'kanban' | 'matrix') => void;
   onLink: (target: string, noteId: string) => void;
   tabs: ReactNode;
   newTabButton?: ReactNode;
@@ -207,11 +208,17 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
     else void actions.handleSetTaskReminder(row.task, field.reminder);
   }
   function create() { setGroupEdit('new'); }
+  const dock = useContext(NewButtonDock);
+  const newProps = {
+    onNew: port.writable ? () => port.begin('add') : () => onDocument(),
+    onList: port.writable ? create : undefined,
+    onDocument: () => onDocument(),
+    onNewKanban: () => onDocument('kanban'),
+    onNewMatrix: () => onDocument('matrix'),
+    templateOptions,
+  };
   const header = (
-    <TaskListHeader hiddenViews={userSettings.hiddenViews} onSelectView={onView} onOpenDrawer={() => setDrawerOpen(true)}
-      onNew={port.writable ? () => port.begin('add') : () => onDocument()}
-      onList={port.writable ? create : undefined} onDocument={() => onDocument()}
-      onNewKanban={() => onDocument(true)} templateOptions={templateOptions} />
+    <TaskListHeader hiddenViews={userSettings.hiddenViews} onSelectView={onView} onOpenDrawer={() => setDrawerOpen(true)} {...newProps} />
   );
   const chips = <ListFilterChips folderName={folder} tag={selectedTag} onClearFolder={() => setSelectedFolder(null)}
     onClearTag={() => setSelectedTag(null)} />;
@@ -226,13 +233,19 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
     active === 'scheduled' ? t('standalone.emptySchedule') : t('standalone.nothing');
   return (
     <>
-      {(!phone && !chromeHidden || showingLists) && (
+      {(!phone && !chromeHidden || showingLists) ? (
         <aside data-drawer-swipe="" data-pane="list" className="pn-list-panel flex w-full md:w-[var(--pn-list-render)] min-h-0 shrink-0 flex-col bg-surface-1">
           <TaskNavigation {...filtering} current={active} index={index} port={port} select={select} onOpenTaskTab={onOpenTaskTab}
             header={header} filterChips={chips} search={search} create={create} archive={() => onView('archive')} />
-          {showingLists && <div className="p-3"><Button action="back" onClick={hideLists}>{t('standalone.backToTasks')}</Button></div>}
+          {showingLists && (
+            <div className="shrink-0 border-t border-divider bg-surface-1 px-4 py-2.5">
+              <Button action="back" className="w-full justify-center" onClick={hideLists}>{t('standalone.backToTasks')}</Button>
+            </div>
+          )}
         </aside>
-      )}
+      ) : dock.docked && dock.slot ? (
+        <TaskNewDropdown {...newProps} />
+      ) : null}
       {!phone && divider}
       <main data-pane="editor" data-tasks-root="" data-tasks-access={port.writable ? 'writer' : 'reader'} data-tasks-view={active} ref={pane}
         className={'pn-editor-pane min-h-0 min-w-0 flex-1 flex-col bg-surface-2 relative ' + (showingLists ? 'hidden' : 'flex')}>
@@ -248,8 +261,8 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
                   <IconButton label={t('common:actions.next')} disabled={!forward.current.length} onClick={() => history(forward.current, back.current)}><ArrowRight /></IconButton>
                 </>
               )}
-              <h1 className="min-w-0 truncate text-heading font-semibold text-pn md:text-display" dir="auto">{label(active)}</h1>
-              <span className="shrink-0 text-small text-pn-muted tabular-nums" data-tasks-results="">{count}</span>
+              <h1 className="min-w-0 truncate text-title font-semibold text-pn md:text-heading" dir="auto">{label(active)}</h1>
+              <span className="shrink-0 rounded-full bg-track px-2 py-0.5 text-meta font-medium text-pn-muted tabular-nums" data-tasks-results="">{count}</span>
             </>
           )}
           trailing={(
@@ -264,7 +277,7 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
             </>
           )}
         />
-        <div data-tasks-scroll="" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-12 pt-3 md:px-8 lg:px-10" ref={list}
+        <div data-tasks-scroll="" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-12 pt-3 md:px-[max(2rem,calc((100%-52rem)/2))]" ref={list}
           onFocusCapture={e => { focus.current = e.target.closest<HTMLElement>('[data-tasks-row]')?.dataset.tasksRow; remember(); }}
           onScroll={e => { reveal.onScroll(e.currentTarget, count); remember(); }}>
           <TaskComposer port={port} group={group} document={source} inToday={active === 'today'} today={today} input={input} onCreated={created} />
@@ -274,13 +287,16 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
             </p>
           )}
           {notice && (
-            <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-small text-pn-muted">
-              <span>{notice.message}</span>
+            <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-divider/70 bg-track px-3 py-1.5 text-small text-pn-muted">
+              <span className="min-w-0">{notice.message}</span>
               {notice.row && <Button action="open" onClick={() => port.inspect(notice.row!)}>{t('standalone.view')}</Button>}
             </div>
           )}
           {narrowed && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {filters.priority && <Badge>{taskPriorityLabel(filters.priority)}</Badge>}
+              {filters.date && <Badge>{t(dateLabels[filters.date])}</Badge>}
+              {filters.search && <Badge>{filters.search}</Badge>}
               {results.inAll > count && active !== 'all' && active !== 'completed' && (
                 <Button action="open" onClick={() => select('all')}>{t('standalone.outside', { count: results.inAll })}</Button>
               )}

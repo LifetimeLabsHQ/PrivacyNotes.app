@@ -16,11 +16,13 @@ import {
   startSeatCheckout,
 } from '../billing';
 import { CRYPTO_SEATS_PAID_EVENT } from '../cryptoCheckout';
+import { detectPlatform } from '../devices';
 import { isDemoMode } from '../demo';
 import { Check, CreditCard, CurrencyBtc, QrCode, Shield, Sparkle, UserPlus, UsersThree, X } from '../icons';
-import { isSeatPaddleConfigured } from '../paddle';
-import { PRO_PRICE } from '../pricing';
+import { isPaddleConfigured, isSeatPaddleConfigured } from '../paddle';
+import { offerTotal } from '../proOffer';
 import { StorePriceRetry, useStorePrices } from '../storePrices';
+import { useProOffer } from '../useProOffer';
 import { Badge, Button, Callout, CopyButton, DeleteButton, Modal, ModalFooter, SectionEyebrow, Select, TextField } from '../ui';
 import { collabServerClient, type CollabEdgeConfig, type ServerOrganizerSeatRow } from './collabClient';
 import { collabEnabled, MAX_ORGANIZER_SEATS, MAX_SHARED_SPACES } from './collabConfig';
@@ -216,9 +218,13 @@ export default function SharedSeatsSection({
   };
 
   const effectiveCount = nativeStore ? 1 : buyCount;
-  const totalCost = effectiveCount * PRO_PRICE;
+  const { web: webUnit, crypto: cryptoUnit } = useProOffer(nativeStore, quotes, !liveMode);
+  const webTotal = offerTotal(webUnit, effectiveCount);
+  const cryptoTotal = offerTotal(cryptoUnit, effectiveCount);
   const canBuyMore = seats.length + effectiveCount <= MAX_ORGANIZER_SEATS;
-  const paddleReady = isSeatPaddleConfigured();
+  // Desktop and direct-APK open pay.privacynotes.app/checkout in the system browser,
+  // where the payment host resolves the seat price ID itself.
+  const paddleReady = isSeatPaddleConfigured() || (!nativeStore && detectPlatform() !== 'web' && isPaddleConfigured());
   const showCrypto = !demo && cryptoCheckoutOffered();
   const nativePriceReady = !nativeStore || Boolean(storeSeatPrice?.trim());
 
@@ -234,7 +240,7 @@ export default function SharedSeatsSection({
         created_at: new Date().toISOString(),
       }));
       setSeats((prev) => [...prev, ...added]);
-      setNotice(t('seats.demoAdded', { count: effectiveCount, total: totalCost }));
+      setNotice(t('seats.demoAdded', { count: effectiveCount, total: webTotal.formatted }));
       setConfirmBuyOpen(false);
       return;
     }
@@ -324,7 +330,7 @@ export default function SharedSeatsSection({
           <p className="text-help text-pn-muted">
             {nativeStore
               ? t('seats.introStore')
-              : t('seats.introWeb', { price: PRO_PRICE })}
+              : t('seats.introWeb', { price: webUnit.current })}
           </p>
 
           {notice && <Callout tone="info">{notice}</Callout>}
@@ -367,7 +373,7 @@ export default function SharedSeatsSection({
                   >
                     {[1, 2, 3, 5].map((n) => (
                       <option key={n} value={n}>
-                        {t('seats.seatOption', { count: n, total: n * PRO_PRICE })}
+                        {t('seats.seatOption', { count: n, total: offerTotal(webUnit, n).formatted })}
                       </option>
                     ))}
                   </Select>
@@ -381,7 +387,7 @@ export default function SharedSeatsSection({
                     setConfirmBuyOpen(true);
                   }}
                 >
-                  {t('seats.reviewTotal', { total: totalCost })}
+                  {t('seats.reviewTotal', { total: webTotal.formatted })}
                 </Button>
               </>
             )}
@@ -548,8 +554,8 @@ export default function SharedSeatsSection({
             </div>
           )}
 
-          <div className="flex items-center gap-2 text-meta text-pn-muted">
-            <Shield aria-hidden="true" />
+          <div className="flex items-start gap-2 text-meta text-pn-muted">
+            <Shield className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{t('seats.reclaimFootNote')}</span>
           </div>
         </>
@@ -573,7 +579,7 @@ export default function SharedSeatsSection({
               <Trans
                 i18nKey="collab:seats.confirmWebTotal"
                 count={effectiveCount}
-                values={{ total: totalCost, price: PRO_PRICE }}
+                values={{ total: webTotal.formatted, price: webUnit.current }}
                 components={{ strong: <strong /> }}
               />
             )}
@@ -601,8 +607,8 @@ export default function SharedSeatsSection({
                 : nativeStore
                   ? t('seats.buySeatStore', { price: storeSeatPrice ?? '' })
                   : demo
-                    ? t('seats.simulateOneTime', { total: totalCost })
-                    : t('seats.payCardPaypal', { total: totalCost })}
+                    ? t('seats.simulateOneTime', { total: webTotal.formatted })
+                    : t('seats.payCardPaypal', { total: webTotal.formatted })}
             </Button>
             {showCrypto && (
               <Button
@@ -611,7 +617,7 @@ export default function SharedSeatsSection({
                 disabled={purchasing}
                 onClick={handleCryptoConfirm}
               >
-                {t('seats.payCryptoOnce', { label: t('billing:upgrade.payWithCrypto'), total: totalCost })}
+                {t('seats.payCryptoOnce', { label: t('billing:upgrade.payWithCrypto'), total: `$${cryptoTotal.amount}` })}
               </Button>
             )}
           </div>

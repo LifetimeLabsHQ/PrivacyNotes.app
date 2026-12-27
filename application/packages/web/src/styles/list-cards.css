@@ -438,12 +438,8 @@
 .pn-row:has(.pn-cover-fade),
 .pn-card:has(.pn-cover-fade) {
   isolation: isolate;
+  /* Step muted dates and previews up to secondary ink so they stay crisp over the photo. */
   --color-pn-muted: var(--color-pn-soft);
-}
-/* The selection and hover tints alone can overwhelm a small type glyph
-   before the photo starts. Keep the list surface under the entire row. */
-.pn-on-tint:has(> .pn-cover-fade) {
-  background-image: linear-gradient(rgb(var(--pn-surface-1) / 20%), rgb(var(--pn-surface-1) / 20%));
 }
 .pn-cover-fade {
   position: absolute;
@@ -453,15 +449,13 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  /* Mix the photo with the list surface first, so its brightest and darkest
-     pixels cannot stack at full strength with the selection and hover tints. */
-  background-color: var(--color-surface-1);
-  opacity: 0.8;
+  opacity: 0.4;
+  transition: opacity 0.15s ease;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 80%);
   mask-image: linear-gradient(to right, transparent, #000 80%);
 }
-.pn-cover-fade img {
-  opacity: 0.12;
+:is(.pn-row, .pn-card):hover .pn-cover-fade {
+  opacity: 0.6;
 }
 [dir='rtl'] .pn-cover-fade {
   -webkit-mask-image: linear-gradient(to left, transparent, #000 80%);
@@ -551,6 +545,48 @@
    its plain preview, so the marked word is never cut on a narrow tile. */
 .pn-card-preview > .pn-preview-snippet {
   white-space: normal;
+}
+
+/* Hierarchical Group by Folder in list view: indent nested folder headers and
+   their rows with subtle vertical ancestor guides, without touching row tints. */
+.pn-list-group[data-tree-depth],
+.pn-row[data-tree-depth] {
+  position: relative;
+}
+.pn-list-group[data-tree-depth] > button {
+  padding-inline-start: calc(16px + var(--pn-tree-depth) * 12px);
+}
+.pn-row[data-tree-depth] {
+  padding-inline-start: calc(16px + var(--pn-tree-depth) * 12px);
+}
+[data-selection-mode] .pn-row[data-tree-depth] {
+  padding-inline-start: calc(40px + var(--pn-tree-depth) * 12px);
+}
+[data-selection-mode] .pn-row[data-tree-depth] > [role="checkbox"] {
+  inset-inline-start: calc(12px + var(--pn-tree-depth) * 12px);
+}
+.pn-list-group[data-tree-depth]::before,
+.pn-row[data-tree-depth]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 20px;
+  width: calc(var(--pn-tree-depth) * 12px);
+  pointer-events: none;
+  z-index: 1;
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(var(--pn-divider) / 0.7) 0 1px,
+    transparent 1px 12px
+  );
+}
+[dir='rtl'] .pn-list-group[data-tree-depth]::before,
+[dir='rtl'] .pn-row[data-tree-depth]::before {
+  background-image: repeating-linear-gradient(
+    to left,
+    rgb(var(--pn-divider) / 0.7) 0 1px,
+    transparent 1px 12px
+  );
 }
 .pn-card-preview:not(.pn-preview-long):has(> .pn-preview-badge),
 .pn-notes-grid .pn-card-preview:not(.pn-preview-long):has(> .pn-preview-badge) {

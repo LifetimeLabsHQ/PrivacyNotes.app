@@ -110,6 +110,7 @@ export function serializeNoteFont(
 /** Share the editor's built-in stacks. Named fonts draw their own Arabic. */
 export function noteFontCssStack(override: NoteFontOverride, customFonts: CustomFonts): string {
   const chosen = override.name ? cleanName(override.name) : customFonts[override.family];
+  if (override.name) notifyFontUse(override.name);
   return chosen ? `"${chosen}", var(--font-${override.family})` : `var(--pn-prose-${override.family})`;
 }
 
@@ -182,4 +183,29 @@ export function noteFontExportStack(
   if (deviceCustom) return `${deviceCustom}, ${emojiFallback}`;
   if (override.family === 'sans') return 'var(--pn-sans)';
   return `${genericStack(override.family)}, ${emojiFallback}`;
+}
+
+// Lightweight registry so platform-specific font workarounds (linuxArabic.ts)
+// can react to per-note and inline custom fonts without importing them on the
+// boot path or pulling storage-reading modules into noteFont.ts.
+const seenCustomFonts = new Set<string>();
+let fontUseListener: ((name: string) => void) | null = null;
+
+export function notifyFontUse(name: string | undefined | null): void {
+  const clean = name ? cleanName(name) : '';
+  if (!clean || seenCustomFonts.has(clean)) return;
+  seenCustomFonts.add(clean);
+  fontUseListener?.(clean);
+}
+
+/** Notify font workarounds about the primary named family in an inline font stack. */
+export function notifyFontStack(css: string | undefined | null): void {
+  const parsed = parseInlineFontFamily(css);
+  if (parsed?.name) notifyFontUse(parsed.name);
+}
+
+export function registerFontUseListener(listener: ((name: string) => void) | null): void {
+  fontUseListener = listener;
+  if (!listener) return;
+  for (const name of seenCustomFonts) listener(name);
 }

@@ -12,7 +12,8 @@ pub fn resolve(node: &mut std::process::Command, mode: &str, dir: &std::path::Pa
         .expect("Node is required for iOS build configuration");
     assert!(
         result.status.success(),
-        "Could not resolve the iOS sign-in endpoint"
+        "Could not resolve the iOS sign-in endpoint: {}",
+        String::from_utf8_lossy(&result.stderr)
     );
     let url = String::from_utf8(result.stdout).expect("iOS sign-in URL");
     assert!(!url.contains(['\r', '\n']), "Invalid iOS sign-in URL");

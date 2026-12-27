@@ -108,7 +108,7 @@ export function TaskSteps({ steps, change, draft, setDraft }: {
         const patch = (fields: Partial<TaskStep>) => change?.({ steps: steps.map(s => s.id === step.id ? { ...s, ...fields } : s) });
         return (
           <div key={step.id} data-tasks-step={step.id} className="flex min-w-0 items-center gap-1">
-            <TaskCheckbox className={'justify-center ' + TOUCH_TARGET} checked={step.checked} disabled={!change} aria-label={step.title || t('standalone.stepTitle', { number: i + 1 })}
+            <TaskCheckbox className={'justify-center [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET} checked={step.checked} disabled={!change} aria-label={step.title || t('standalone.stepTitle', { number: i + 1 })}
               onChange={e => patch({ checked: e.target.checked })} />
             {change ? (
               <>
@@ -142,9 +142,11 @@ export function TaskTags({ tags, change }: { tags: string[]; change?: (patch: Ch
   const { t } = useTranslation('shell');
   if (!change && !tags.length) return null;
   return (
-    <section>
+    <section className="space-y-1.5">
       <h3 className={SETTINGS_EYEBROW}>{t('tagsRail.tags')}</h3>
-      <TagInput tags={tags} readOnly={!change} onChange={tags => change?.({ tags })} />
+      <div className="overflow-hidden rounded-md border border-divider bg-track [&_.pn-tag-row]:border-b-0 [&_.pn-tag-row]:px-3">
+        <TagInput tags={tags} readOnly={!change} onChange={tags => change?.({ tags })} />
+      </div>
     </section>
   );
 }

@@ -4,7 +4,8 @@
  * `NotesView` provides the map once, so a rename re-labels every visible chip.
  */
 import { onSessionWipe } from './localKey';
-import { createContext, useContext } from 'react';
+import { createContext, createElement, useContext, type ReactNode } from 'react';
+import { EMPTY_FOLDER_GROUP_TREE, type FolderGroupTree } from './folders';
 
 export const FolderNamesContext = createContext<ReadonlyMap<string, string>>(new Map());
 
@@ -14,12 +15,27 @@ export const FolderNamesContext = createContext<ReadonlyMap<string, string>>(new
  */
 export const FolderGroupLabelsContext = createContext<ReadonlyMap<string, string>>(new Map());
 
-// Latest folder id -> group label map, synced on every NotesView render (the
-// pattern of viewRows.ts `setViewOrder`), so pure list selectors like
+/** Folder tree metadata (rank, depth, parent, leaf/path labels) for Group by Folder. */
+export const FolderGroupTreeContext = createContext<FolderGroupTree>(EMPTY_FOLDER_GROUP_TREE);
+
+/** Tree nesting depth for a list row under hierarchical Group by Folder (0 = flush). */
+export const ListRowDepthContext = createContext(0);
+
+/** Supplies the folder nesting depth to an ItemRow without adding a DOM wrapper. */
+export function ListRowDepth({ depth, children }: { depth?: number; children: ReactNode }) {
+  return createElement(ListRowDepthContext.Provider, { value: depth ?? 0 }, children);
+}
+
+// Latest folder id -> group label map and tree, synced on every NotesView render
+// (the pattern of viewRows.ts `setViewOrder`), so pure list selectors like
 // `selectTaskNotes` can order by folder without changing their signature.
 let currentFolderGroupLabels: ReadonlyMap<string, string> = new Map();
+let currentFolderGroupTree: FolderGroupTree = EMPTY_FOLDER_GROUP_TREE;
 
-onSessionWipe(() => setFolderGroupLabels(new Map()));
+onSessionWipe(() => {
+  setFolderGroupLabels(new Map());
+  setFolderGroupTree(EMPTY_FOLDER_GROUP_TREE);
+});
 
 export function setFolderGroupLabels(names: ReadonlyMap<string, string>): void {
   currentFolderGroupLabels = names;
@@ -27,6 +43,14 @@ export function setFolderGroupLabels(names: ReadonlyMap<string, string>): void {
 
 export function getFolderGroupLabels(): ReadonlyMap<string, string> {
   return currentFolderGroupLabels;
+}
+
+export function setFolderGroupTree(tree: FolderGroupTree): void {
+  currentFolderGroupTree = tree;
+}
+
+export function getFolderGroupTree(): FolderGroupTree {
+  return currentFolderGroupTree;
 }
 
 /**

@@ -971,15 +971,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // rewrap below.
             adoptLiveSignIn(phrase, bootStamp);
             logAuthEvent('auth:phrase-persisted', { by: 'boot-device-rewrap' });
-            void rewrapUnderDeviceKey(phrase, stored);
+            void rewrapUnderDeviceKey(phrase, stored, bootStamp);
           }
         } else {
           phrase = stored;
           // This install's own sign-in, read off its disk, so the rewrap
-          // into an envelope may write it.
+          // writes only over that plaintext and never behind an armed lock.
           adoptLiveSignIn(phrase, bootStamp);
           logAuthEvent('auth:phrase-persisted', { by: 'boot-rewrap' });
-          void persistStoredPhrase(stored);
+          void persistStoredPhrase(stored, { onlyOver: stored, startedAt: bootStamp });
         }
 
         // Local-first: render the authenticated app from IndexedDB

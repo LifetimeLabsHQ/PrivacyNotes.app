@@ -3,7 +3,9 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import type { ContextMenuItem } from './ContextMenu';
-import { FolderGroupLabelsContext, FolderNamesContext } from './folderNames';
+import type { FolderGroupTree } from './folders';
+import { MAX_INDENT_LEVEL } from './folderTreeState';
+import { FolderGroupLabelsContext, FolderGroupTreeContext, FolderNamesContext } from './folderNames';
 import { resolveGroupBy, type ListPrefs } from './listPrefs';
 import type { View } from './views';
 import { isDemoMode } from './demo';
@@ -21,6 +23,7 @@ import {
   SYMBOL_KEY,
   UNFILED_GROUP_KEY,
   VAULT_TYPE_ORDER,
+  buildFolderTreeGroups,
   buildGroups,
   folderGroupKey,
   groupBasisFor,
@@ -31,6 +34,8 @@ import {
   typeGroupModeForView,
   type ListGroup,
 } from './listGroups';
+
+export { ListRowDepth } from './folderNames';
 
 /**
  * The group headers of a notes list: the hook every pane calls, the header
@@ -117,69 +122,100 @@ function groupLabel(
   key: string,
   t: (k: string) => string,
   folderNames: ReadonlyMap<string, string>,
-): string {
+  folderTree: FolderGroupTree | undefined,
+  grid: boolean,
+): { label: string; title?: string } {
   const loc = intlLocale();
-  if (key === PINNED_KEY) return t('shell:tagsRail.pinned');
-  if (key.startsWith('type:')) return t(TYPE_LABEL_KEYS[key] ?? 'notes:listGroups.other');
-  if (key === UNFILED_GROUP_KEY) return t('shell:folders.unfiled');
-  if (key.startsWith('f:')) return folderNames.get(key.slice(2)) ?? t('shell:folders.unfiled');
-  if (key === SITE_OTHER_KEY) return t('notes:listGroups.other');
-  if (key.startsWith('site:')) return key.slice(5);
-  if (key === 'today' || key === 'yesterday') return capitalize(relativeDayName(key === 'today' ? 0 : -1), loc);
-  if (key === 'prev7') return t('notes:listGroups.previous7Days');
-  if (key === 'prev30') return t('notes:listGroups.previous30Days');
+  if (key === PINNED_KEY) return { label: t('shell:tagsRail.pinned') };
+  if (key.startsWith('type:')) return { label: t(TYPE_LABEL_KEYS[key] ?? 'notes:listGroups.other') };
+  if (key === UNFILED_GROUP_KEY) return { label: t('shell:folders.unfiled') };
+  if (key.startsWith('f:')) {
+    const id = key.slice(2);
+    const node = folderTree?.nodes.get(id);
+    if (node) {
+      if (grid) return { label: node.pathLabel };
+      return {
+        label: node.name,
+        title: node.pathLabel !== node.name ? node.pathLabel : undefined,
+      };
+    }
+    return { label: folderNames.get(id) ?? t('shell:folders.unfiled') };
+  }
+  if (key === SITE_OTHER_KEY) return { label: t('notes:listGroups.other') };
+  if (key.startsWith('site:')) return { label: key.slice(5) };
+  if (key === 'today' || key === 'yesterday') return { label: capitalize(relativeDayName(key === 'today' ? 0 : -1), loc) };
+  if (key === 'prev7') return { label: t('notes:listGroups.previous7Days') };
+  if (key === 'prev30') return { label: t('notes:listGroups.previous30Days') };
   if (key.startsWith('m:')) {
     const [y, m] = key.slice(2).split('-').map(Number);
-    return capitalize(monthName(y!, m! - 1), loc);
+    return { label: capitalize(monthName(y!, m! - 1), loc) };
   }
-  if (key.startsWith('y:')) return key.slice(2);
-  if (key === OTHER_KEY || key === REST_KEY) return t('notes:listGroups.other');
-  if (key === SYMBOL_KEY) return '#';
-  return key.startsWith('l:') ? key.slice(2) : key;
+  if (key.startsWith('y:')) return { label: key.slice(2) };
+  if (key === OTHER_KEY || key === REST_KEY) return { label: t('notes:listGroups.other') };
+  if (key === SYMBOL_KEY) return { label: '#' };
+  return { label: key.startsWith('l:') ? key.slice(2) : key };
 }
 
 const ListGroupHeader = memo(function ListGroupHeader({
   label,
+  title,
   count,
   collapsed,
   foldable,
   grid,
   first = false,
+  depth = 0,
   as = 'li',
   onToggle,
   onContextMenu,
 }: {
   label: string;
-  count: number;
+  /** Full folder path tooltip when an indented list header shows only the leaf name. */
+  title?: string;
+  /** Count shown on the end edge, or null to omit (an expanded empty parent folder). */
+  count: number | null;
   collapsed: boolean;
   /** False in selection mode, where every item stays on screen. */
   foldable: boolean;
   grid: boolean;
   /** True for the first group in the list (omits the top section hairline). */
   first?: boolean;
+  /** Nesting depth for hierarchical Group by Folder in list view (0 = flush). */
+  depth?: number;
   /** `'div'` for panes whose list container is a `div` (Files); `'li'` for `ul` panes. */
   as?: 'li' | 'div';
   onToggle: (e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }) {
   const Tag = as;
+  const treeDepth = !grid && depth > 0 ? Math.min(depth, MAX_INDENT_LEVEL) : 0;
   return (
     // No data-item-id: the list keys and the tab middle-click skip a header.
     <Tag
+      data-tree-depth={treeDepth > 0 ? treeDepth : undefined}
+      style={treeDepth > 0 ? ({ '--pn-tree-depth': treeDepth } as React.CSSProperties) : undefined}
       // The grid pads its scroll box by 16 px and a sticky item stops at that
       // padding, so in the grid the header reaches up through it (-top-4 with
       // pt-4): tiles never show above it. -mt-3 takes back the grid's gap-3
       // and no more, so the header's box never covers the tile above it.
-      // In list view, non-first groups get a hairline and extra top room.
+      // In list view, non-first root groups get a hairline and top room;
+      // nested folder headers omit mt-2 so vertical tree guide lines stay unbroken.
       className={`pn-list-group sticky z-10 bg-surface-1 ${
         grid
           ? 'col-span-full -top-4 -mt-3 pt-4'
-          : `top-0 border-b border-divider/50${first ? '' : ' mt-2 pt-1.5 border-t border-divider/60'}`
+          : `top-0 border-b border-divider/50${
+              first
+                ? ''
+                : treeDepth > 0
+                  ? ' border-t border-divider/35'
+                  : ' mt-2 pt-1.5 border-t border-divider/60'
+            }`
       }`}
       onContextMenu={foldable ? onContextMenu : undefined}
     >
       <button
         type="button"
+        title={title}
         onClick={foldable ? onToggle : undefined}
         aria-expanded={foldable ? !collapsed : undefined}
         aria-disabled={foldable ? undefined : true}
@@ -194,7 +230,9 @@ const ListGroupHeader = memo(function ListGroupHeader({
           className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
         />
         <span className="min-w-0 truncate" dir="auto">{label}</span>
-        <span className="ms-auto shrink-0 font-normal normal-case tracking-normal tabular-nums">{count}</span>
+        {count !== null && (
+          <span className="ms-auto shrink-0 font-normal normal-case tracking-normal tabular-nums">{count}</span>
+        )}
       </button>
     </Tag>
   );
@@ -203,12 +241,12 @@ const ListGroupHeader = memo(function ListGroupHeader({
 /** One line of a grouped item list: a header, or an item with its index in the source array. */
 export type ItemGroupEntry<T> =
   | { kind: 'header'; group: ListGroup; collapsed: boolean }
-  | { kind: 'item'; item: T; index: number };
+  | { kind: 'item'; item: T; index: number; depth?: number };
 
 /** One line of a grouped notes list: a header, a note, or a tracker gap. */
 export type ListEntry =
   | { kind: 'header'; group: ListGroup; collapsed: boolean }
-  | { kind: 'note'; note: LocalNote }
+  | { kind: 'note'; note: LocalNote; depth?: number }
   /** The days between two entries while a tracker is in focus in Journals;
    *  `longest` marks the widest gap of the list. */
   | { kind: 'gap'; days: number; longest: boolean; key: string };
@@ -291,6 +329,7 @@ export function useItemGroups<T>({
 }) {
   const { t } = useTranslation('notes');
   const folderGroupLabels = useContext(FolderGroupLabelsContext);
+  const folderGroupTree = useContext(FolderGroupTreeContext);
   const fallbackFolderNames = useContext(FolderNamesContext);
   const folderNames = folderGroupLabels.size > 0 ? folderGroupLabels : fallbackFolderNames;
   const today = useToday();
@@ -320,20 +359,36 @@ export function useItemGroups<T>({
       hidesTitle: (item) => accessors.current.hidesTitle(item),
       collator: titleCollator,
     });
-    return built.length > 0 ? built : null;
-  }, [searching, basis, Boolean(typeOf), Boolean(folderOf), Boolean(siteOf), items, listPrefs.sortField, today, folderNames]);
+    if (built.length === 0) return null;
+    if (basis === 'folder' && folderGroupTree.nodes.size > 0) {
+      return buildFolderTreeGroups(built, folderGroupTree);
+    }
+    return built;
+  }, [searching, basis, Boolean(typeOf), Boolean(folderOf), Boolean(siteOf), items, listPrefs.sortField, today, folderNames, folderGroupTree]);
 
   const fold = useGroupFold(scope);
   const foldedKey = [...fold.folded].join('\n');
   const entries = useMemo((): ItemGroupEntry<T>[] | null => {
     if (!groups) return null;
+    const byKey = new Map(groups.map((g) => [g.key, g]));
+    const isHiddenByAncestor = (g: ListGroup): boolean => {
+      if (selectionMode) return false;
+      let parent = g.parentKey ?? null;
+      while (parent) {
+        if (fold.folded.has(parent)) return true;
+        parent = byKey.get(parent)?.parentKey ?? null;
+      }
+      return false;
+    };
     const out: ItemGroupEntry<T>[] = [];
     for (const group of groups) {
+      if (isHiddenByAncestor(group)) continue;
       const collapsed = !selectionMode && fold.folded.has(group.key);
       out.push({ kind: 'header', group, collapsed });
-      if (!collapsed) {
+      if (!collapsed && group.count > 0) {
+        const depth = group.depth ?? 0;
         for (let i = group.start; i < group.start + group.count; i++) {
-          out.push({ kind: 'item', item: items[i]!, index: i });
+          out.push({ kind: 'item', item: items[i]!, index: i, depth });
         }
       }
     }
@@ -341,10 +396,8 @@ export function useItemGroups<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, foldedKey, selectionMode, items]);
 
-  // Opening an item that sits in a collapsed group expands the group, so the
-  // open row is always on screen. Keyed on the selection and on the groups
-  // coming back (an item opened from a search): collapsing the group of the
-  // open item afterwards is the person's choice and stays.
+  // Opening an item that sits in a collapsed group (or under a collapsed parent
+  // folder) expands the whole ancestor path, so the open row is always on screen.
   const foldRef = useRef({ groups, fold, items });
   foldRef.current = { groups, fold, items };
   const active = groups !== null;
@@ -352,11 +405,19 @@ export function useItemGroups<T>({
     const { groups: gs, fold: f, items: all } = foldRef.current;
     if (!selectedId || !gs) return;
     const index = all.findIndex((item) => accessors.current.idOf(item) === selectedId);
-    const group = gs.find((g) => index >= g.start && index < g.start + g.count);
-    if (group && f.folded.has(group.key)) {
+    const group = gs.find((g) => g.count > 0 && index >= g.start && index < g.start + g.count);
+    if (!group) return;
+    const byKey = new Map(gs.map((g) => [g.key, g]));
+    const toOpen: string[] = [];
+    let cur: ListGroup | undefined = group;
+    while (cur) {
+      if (f.folded.has(cur.key)) toOpen.push(cur.key);
+      cur = cur.parentKey ? byKey.get(cur.parentKey) : undefined;
+    }
+    if (toOpen.length > 0) {
       f.update((prev) => {
         const next = new Set(prev);
-        next.delete(group.key);
+        for (const k of toOpen) next.delete(k);
         return next;
       });
     }
@@ -366,15 +427,23 @@ export function useItemGroups<T>({
     const { group, collapsed } = entry;
     const groupKeys = groups ? groups.map((g) => g.key) : [];
     const first = !!groups && groups.length > 0 && groups[0]!.key === group.key && groups[0]!.start === group.start;
+    const { label, title } = groupLabel(group.key, t, folderNames, basis === 'folder' ? folderGroupTree : undefined, grid);
+    const displayCount = collapsed
+      ? (group.subtreeCount ?? group.count)
+      : group.count > 0
+        ? group.count
+        : null;
     return (
       <ListGroupHeader
         key={`h:${group.key}:${group.start}`}
-        label={groupLabel(group.key, t, folderNames)}
-        count={group.count}
+        label={label}
+        title={title}
+        count={displayCount}
         collapsed={collapsed}
         foldable={!selectionMode}
         grid={grid}
         first={first}
+        depth={group.depth ?? 0}
         as={as}
         onToggle={(e) =>
           fold.update((prev) => {
@@ -451,6 +520,7 @@ export function orderNotesForGroup(
     isGated: (n: LocalNote) => boolean;
     viewOrder?: readonly View[];
     folderNames: ReadonlyMap<string, string>;
+    folderTree?: FolderGroupTree;
   },
 ): LocalNote[] {
   const basis = groupBasisFor(resolveGroupBy(o.listPrefs), o.view);
@@ -478,6 +548,7 @@ export function orderNotesForGroup(
           : undefined,
     folderOf: (n) => folderGroupKey(n.folderId, o.folderNames),
     folderNames: o.folderNames,
+    folderTree: o.folderTree,
     siteOf: o.view === 'bookmarks' ? (n) => siteGroupKey(n.body, o.isGated(n)) : undefined,
     collator: titleCollator,
   });
@@ -537,7 +608,7 @@ export function useListGroups({
   const entries = useMemo((): ListEntry[] | null => {
     if (!grouped.entries) return null;
     return grouped.entries.map((e): ListEntry =>
-      e.kind === 'header' ? e : { kind: 'note', note: e.item },
+      e.kind === 'header' ? e : { kind: 'note', note: e.item, depth: e.depth },
     );
   }, [grouped.entries]);
   return { entries, header: grouped.header, pinnedGroup: grouped.pinnedGroup };

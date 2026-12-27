@@ -106,7 +106,7 @@ export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   menu('table', 'insert'), menu('hr', 'insert'), menu('numbered', 'insert'),
   menu('indent', 'insert', false, false, false), menu('outdent', 'insert', false, false, false),
   menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('time', 'insert'), menu('template', 'insert', false, false, true), menu('icon', 'insert'), menu('cover', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'), menu('lorem', 'insert', false, false, true),
-  menu('quote', 'blocks'), menu('codeblock', 'blocks'), menu('copybox', 'blocks'), menu('kanban', 'blocks'), menu('columns', 'blocks'),
+  menu('quote', 'blocks'), menu('codeblock', 'blocks'), menu('copybox', 'blocks'), menu('kanban', 'blocks'), menu('matrix', 'blocks'), menu('columns', 'blocks'),
   menu('inlinecode', 'notation'), menu('math', 'notation'), menu('blockmath', 'notation'), menu('music', 'notation'),
   menu('superscript', 'notation'), menu('subscript', 'notation'), menu('spoiler', 'notation'),
   menu('footnote', 'notation'),

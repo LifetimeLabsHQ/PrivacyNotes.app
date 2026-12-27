@@ -125,6 +125,7 @@
       "steps": "Stappen",
       "place": "Plaats",
       "kanban": "Kanbanbord",
+      "matrix": "Eisenhowermatrix",
       "column": "Kolom"
     }
   },
@@ -482,6 +483,13 @@
     "doneColumn": "Kolom Klaar",
     "removeBoard": "Bord verwijderen",
     "moveTo": "Verplaatsen naar"
+  },
+  "matrix": {
+    "do": "Dringend en belangrijk",
+    "schedule": "Belangrijk, niet dringend",
+    "delegate": "Dringend, niet belangrijk",
+    "eliminate": "Niet dringend of belangrijk",
+    "removeMatrix": "Matrix verwijderen"
   },
   "columns": {
     "narrowWide": "Smal en breed",

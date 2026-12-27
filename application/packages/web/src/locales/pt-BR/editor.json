@@ -125,6 +125,7 @@
       "steps": "Passos",
       "place": "Local",
       "kanban": "Quadro kanban",
+      "matrix": "Matriz de Eisenhower",
       "column": "Coluna"
     }
   },
@@ -483,6 +484,13 @@
     "doneColumn": "Coluna Concluído",
     "removeBoard": "Remover quadro",
     "moveTo": "Mover para"
+  },
+  "matrix": {
+    "do": "Urgente e importante",
+    "schedule": "Importante, sem urgência",
+    "delegate": "Urgente, sem importância",
+    "eliminate": "Nem urgente nem importante",
+    "removeMatrix": "Remover matriz"
   },
   "columns": {
     "narrowWide": "Estreita e larga",

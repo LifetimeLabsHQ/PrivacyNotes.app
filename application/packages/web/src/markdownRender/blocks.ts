@@ -42,12 +42,13 @@ const CALLOUT_LABELS: Record<CalloutType, string> = {
   warning: 'Warning', caution: 'Caution', danger: 'Danger', success: 'Success', failure: 'Failure',
   bug: 'Bug', todo: 'Todo', goal: 'Goal', decision: 'Decision', time: 'Time', steps: 'Steps', place: 'Place', quote: 'Quote', example: 'Example',
   abstract: 'Abstract', question: 'Question', definition: 'Definition', seealso: 'See also',
-  kanban: 'Kanban board', column: 'Column',
+  kanban: 'Kanban board', matrix: 'Eisenhower matrix', column: 'Column',
 };
 
 // A Kanban board lays its columns side by side and wraps them on a narrow
-// page; each column is a callout of its own inside the board.
+// page; an Eisenhower matrix lays its quadrants in a 2x2 grid.
 const KANBAN_BODY_STYLE = 'padding:0.25em 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;align-items:start';
+const MATRIX_BODY_STYLE = 'padding:0.25em 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.6rem;align-items:stretch';
 
 // Phosphor caret-down / caret-right (bold weight, 256 viewBox): the fold
 // control at the start of the exported summary, as in the editor. The
@@ -520,18 +521,22 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
         // folded callouts: board shows the Kanban icon (unless the title starts
         // with its own inline icon), and each column gets a 3px top accent bar,
         // a card count badge, and framed task cards.
-        if (canon === 'kanban') {
+        if (canon === 'kanban' || canon === 'matrix') {
+          const isMatrixBoard = canon === 'matrix';
           const ownIcon = titleHtml.trimStart().startsWith('<svg');
-          const kanbanPaths = !ownIcon ? calloutIconPaths?.kanban : undefined;
-          const kanbanGlyph = kanbanPaths
-            ? `<span class="pn-kanban-glyph" style="display:inline-flex;align-items:center;opacity:0.65;flex-shrink:0" aria-hidden="true">${inlineSvg(kanbanPaths, '16')}</span>`
+          const boardPaths = !ownIcon ? calloutIconPaths?.[canon] : undefined;
+          const boardGlyph = boardPaths
+            ? `<span class="pn-kanban-glyph" style="display:inline-flex;align-items:center;opacity:0.65;flex-shrink:0" aria-hidden="true">${inlineSvg(boardPaths, '16')}</span>`
             : '';
-          const { checkboxes } = parseKanbanMeta(callout[2]);
+          const { checkboxes } = parseKanbanMeta(callout[2], canon);
           const cbAttr = checkboxes ? '' : ' data-kanban-checkboxes="false"';
+          const outerClass = isMatrixBoard ? 'pn-callout pn-callout-kanban pn-callout-matrix' : 'pn-callout pn-callout-kanban';
+          const bodyClass = isMatrixBoard ? 'pn-callout-body pn-kanban-body pn-matrix-body' : 'pn-callout-body pn-kanban-body';
+          const bodyStyleAttr = isMatrixBoard ? MATRIX_BODY_STYLE : KANBAN_BODY_STYLE;
           out.push(
-            `<div class="pn-callout pn-callout-kanban"${cbAttr}${dir} style="margin:1em 0;padding:0.55em 0.65em 0.65em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));border-radius:10px;background:rgba(128,128,128,0.03)">` +
-              `<div class="pn-kanban-title" style="display:flex;align-items:center;gap:0.45em;padding:0.1em 0.15em 0.45em;font-weight:600;font-size:1.067em">${kanbanGlyph}<span>${titleHtml}</span></div>` +
-              `<div class="pn-callout-body pn-kanban-body" style="${KANBAN_BODY_STYLE}">${bodyHtml}</div>` +
+            `<div class="${outerClass}"${cbAttr}${dir} style="margin:1em 0;padding:0.55em 0.65em 0.65em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));border-radius:10px;background:rgba(128,128,128,0.03)">` +
+              `<div class="pn-kanban-title" style="display:flex;align-items:center;gap:0.45em;padding:0.1em 0.15em 0.45em;font-weight:600;font-size:1.067em">${boardGlyph}<span>${titleHtml}</span></div>` +
+              `<div class="${bodyClass}" style="${bodyStyleAttr}">${bodyHtml}</div>` +
             `</div>`
           );
           continue;

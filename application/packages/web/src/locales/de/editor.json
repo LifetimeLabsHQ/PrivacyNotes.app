@@ -126,6 +126,7 @@
       "steps": "Schritte",
       "place": "Ort",
       "kanban": "Kanban-Board",
+      "matrix": "Eisenhower-Matrix",
       "column": "Spalte"
     }
   },
@@ -483,6 +484,13 @@
     "doneColumn": "Erledigt-Spalte",
     "removeBoard": "Board entfernen",
     "moveTo": "Verschieben nach"
+  },
+  "matrix": {
+    "do": "Dringend & wichtig",
+    "schedule": "Wichtig, nicht dringend",
+    "delegate": "Dringend, nicht wichtig",
+    "eliminate": "Unwichtig & nicht dringend",
+    "removeMatrix": "Matrix entfernen"
   },
   "columns": {
     "narrowWide": "Schmal und breit",

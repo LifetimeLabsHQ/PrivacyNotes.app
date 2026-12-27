@@ -1,6 +1,5 @@
 import { ResultText } from '../search/Highlights';
 import { ITEM_TEXT_ALIGN, tabGestures } from '../listItem';
-import { TOUCH_TARGET } from '../touchTarget';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -67,11 +66,11 @@ export function ClampedTaskText({ text, plainText, checked, onClick, onOpenTab, 
   useEffect(() => setExpanded(false), [text]);
 
   return (
-    <span className={inspect ? 'min-w-0 max-md:basis-full' : 'flex-1 min-w-0'}>
+    <span className="flex-1 min-w-0">
       <button
         onClick={onClick}
         {...tabGestures(() => onOpenTab)}
-        className={`w-full text-start text-row leading-snug ${inspect ? TOUCH_TARGET : ''} ${
+        className={`w-full text-start text-row leading-snug ${
           checked
             ? 'pn-task-done-row'
             : 'text-pn'

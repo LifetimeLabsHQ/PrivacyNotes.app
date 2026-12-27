@@ -15,7 +15,7 @@ use objc2_authentication_services::{
     ASWebAuthenticationSessionErrorDomain,
 };
 use objc2_foundation::{NSError, NSObject, NSObjectProtocol, NSString, NSURL};
-use objc2_ui_kit::{UIApplication, UIScene, UIWindow, UIWindowScene};
+use objc2_ui_kit::{UIApplication, UIWindow, UIWindowScene};
 
 // The presentation context provider: the object the sheet asks for the window
 // to anchor to.
@@ -31,12 +31,14 @@ define_class!(
     #[ivars = ProviderIvars]
     pub struct AuthPresentationProvider;
 
+    // SAFETY: `AuthPresentationProvider` inherits directly from `NSObject`, which implements `NSObjectProtocol`.
     unsafe impl NSObjectProtocol for AuthPresentationProvider {}
 
+    // SAFETY: Selector matches `ASWebAuthenticationPresentationContextProviding` and returns a non-null `UIWindow` upcast to `NSObject` on the main thread.
     unsafe impl ASWebAuthenticationPresentationContextProviding for AuthPresentationProvider {
         #[unsafe(method_id(presentationAnchorForWebAuthenticationSession:))]
         fn presentation_anchor(&self, _session: &ASWebAuthenticationSession) -> Retained<NSObject> {
-            get_key_window_as_anchor()
+            get_key_window_as_anchor(MainThreadMarker::from(self))
         }
     }
 );
@@ -46,6 +48,7 @@ impl AuthPresentationProvider {
         let this = mtm.alloc::<Self>().set_ivars(ProviderIvars {
             _placeholder: Cell::new(false),
         });
+        // SAFETY: `this` is freshly allocated on the main thread with ivars initialized; `NSObject::init` is called once via `super`.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -53,15 +56,13 @@ impl AuthPresentationProvider {
 /// The first window of a connected scene, as the anchor the sheet presents over.
 /// With no window, a bare one: the sheet then fails with an error that ends the
 /// sign-in, where a panic here would abort the app (`panic = "abort"`).
-fn get_key_window_as_anchor() -> Retained<NSObject> {
-    let mtm = unsafe { MainThreadMarker::new_unchecked() };
+fn get_key_window_as_anchor(mtm: MainThreadMarker) -> Retained<NSObject> {
     let app = UIApplication::sharedApplication(mtm);
     let scenes = app.connectedScenes();
     for scene in &scenes {
-        // In a Tauri iOS app every connected scene is a UIWindowScene, which is
-        // a subclass of UIScene, so the pointer cast is valid.
-        let scene_ptr: *const UIScene = &*scene;
-        let ws: &UIWindowScene = unsafe { &*(scene_ptr as *const UIWindowScene) };
+        let Some(ws) = scene.downcast_ref::<UIWindowScene>() else {
+            continue;
+        };
         let windows = ws.windows();
         if let Some(window) = windows.firstObject() {
             // UIWindow -> UIView -> UIResponder -> NSObject
@@ -101,6 +102,7 @@ pub async fn start_session(
 
     // The session has to be created and started on the main thread.
     dispatch2::DispatchQueue::main().exec_async(move || {
+        // SAFETY: Runs inside a closure dispatched to `DispatchQueue::main()`, guaranteeing main-thread execution.
         let mtm = unsafe { MainThreadMarker::new_unchecked() };
 
         // Drop a previous session whose cleanup has not run yet, such as one
@@ -117,6 +119,7 @@ pub async fn start_session(
 
         let host = NSString::from_str(&callback_host);
         let path = NSString::from_str(&callback_path);
+        // SAFETY: `host` and `path` are valid `NSString` references passed to AuthenticationServices's factory method.
         let callback =
             unsafe { ASWebAuthenticationSessionCallback::callbackWithHTTPSHost_path(&host, &path) };
 
@@ -126,10 +129,12 @@ pub async fn start_session(
         let completion_handler =
             RcBlock::new(move |callback_url: *mut NSURL, error: *mut NSError| {
                 let result = if !error.is_null() {
+                    // SAFETY: Checked non-null above; AuthenticationServices passes a valid `NSError` pointer for this callback.
                     let error = unsafe { &*error };
                     let domain = error.domain();
                     let code = error.code();
 
+                    // SAFETY: Immutable framework-exported `NSString` constant initialized by AuthenticationServices.
                     let expected_domain: &NSString =
                         unsafe { ASWebAuthenticationSessionErrorDomain };
                     let is_cancelled = *domain == *expected_domain
@@ -144,6 +149,7 @@ pub async fn start_session(
                 } else if callback_url.is_null() {
                     Err("Auth session completed without a callback URL".to_string())
                 } else {
+                    // SAFETY: Checked non-null in the branch above; AuthenticationServices passes a valid `NSURL` pointer for this callback.
                     let url = unsafe { &*callback_url };
                     match url.absoluteString() {
                         Some(s) => Ok(s.to_string()),
@@ -163,6 +169,7 @@ pub async fn start_session(
                 });
             });
 
+        // SAFETY: Fresh allocation with valid `url`/`callback` references and an `RcBlock` copied by Objective-C and retained in `ACTIVE_SESSION`.
         let session = unsafe {
             ASWebAuthenticationSession::initWithURL_callback_completionHandler(
                 ASWebAuthenticationSession::alloc(),
@@ -174,13 +181,15 @@ pub async fn start_session(
 
         // The sheet needs a window to anchor to before it can start.
         let provider = AuthPresentationProvider::new(mtm);
+        // SAFETY: `provider` implements the protocol on the main thread and stays retained in `ACTIVE_SESSION` while `session` runs.
         unsafe {
             session.setPresentationContextProvider(Some(ProtocolObject::from_ref(&*provider)));
         }
 
+        // SAFETY: `session` is initialized with valid URL, callback, handler, and provider, and `start()` runs on the main thread.
         let started = unsafe { session.start() };
         if !started {
-            if let Some(tx) = tx.lock().unwrap().take() {
+            if let Some(tx) = tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 let _ = tx.send(Err("Failed to start ASWebAuthenticationSession".to_string()));
             }
             return;

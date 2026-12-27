@@ -29,6 +29,7 @@ fn open(raw: SRString) -> Answer {
 
 pub fn ocr<R: Runtime>(_: &AppHandle<R>, image: Vec<u8>, languages: Vec<String>) -> Answer {
     let langs = languages.join(",");
+    // SAFETY: `apple_ml_ocr` is our `@_cdecl` Swift export; `swift-rs` marshals `SRData`/`SRString` synchronously and returns a retained `SRString` inside the autorelease pool.
     autoreleasepool!(open(unsafe { apple_ml_ocr(&SRData::from(&image[..]), &SRString::from(langs.as_str())) }))
 }
 
@@ -38,6 +39,7 @@ pub fn scan<R: Runtime>(_: &AppHandle<R>, _: Option<f64>) -> Result<(u64, Vec<u8
 }
 
 pub fn speech_status<R: Runtime>(_: &AppHandle<R>, locale: String) -> Answer {
+    // SAFETY: `apple_ml_speech_status` is our `@_cdecl` Swift export taking a valid `SRString` and returning a retained `SRString` inside the autorelease pool.
     autoreleasepool!(open(unsafe { apple_ml_speech_status(&SRString::from(locale.as_str())) }))
 }
 
@@ -45,7 +47,7 @@ extern "C" fn on_progress(context: *const c_void, fraction: f64) {
     if context.is_null() {
         return;
     }
-    // Safety: context is the &Channel in speech_install, alive until its call returns.
+    // SAFETY: `context` points to `channel` on `speech_install`'s stack; Swift's `ProgressGate` serializes calls under `NSLock` and closes via `defer` before returning.
     let channel = unsafe { &*(context as *const Channel<Progress>) };
     let _ = channel.send(Progress { fraction });
 }
@@ -53,14 +55,17 @@ extern "C" fn on_progress(context: *const c_void, fraction: f64) {
 pub fn speech_install<R: Runtime>(_: &AppHandle<R>, locale: String, channel: Channel<Progress>) -> Answer {
     let ctx = &channel as *const Channel<Progress> as *const c_void;
     let cb = on_progress as extern "C" fn(*const c_void, f64) as *const c_void;
+    // SAFETY: `apple_ml_speech_install` is our `@_cdecl` Swift export; `ctx` stays valid for the synchronous call and Swift closes `ProgressGate` before returning.
     autoreleasepool!(open(unsafe { apple_ml_speech_install(&SRString::from(locale.as_str()), ctx, cb) }))
 }
 
 pub fn transcribe<R: Runtime>(_: &AppHandle<R>, pcm: Vec<u8>, locale: String, call: u64) -> Answer {
+    // SAFETY: `apple_ml_transcribe` is our `@_cdecl` Swift export; `swift-rs` marshals `SRData`/`SRString` synchronously and returns a retained `SRString` inside the autorelease pool.
     autoreleasepool!(open(unsafe { apple_ml_transcribe(&SRData::from(&pcm[..]), &SRString::from(locale.as_str()), call) }))
 }
 
 pub fn cancel<R: Runtime>(_: &AppHandle<R>, call: u64) -> Answer {
+    // SAFETY: `apple_ml_cancel` is our `@_cdecl` Swift export taking a plain `u64` and returning `bool`.
     autoreleasepool!(unsafe { apple_ml_cancel(call) });
     Ok(Value::Null)
 }

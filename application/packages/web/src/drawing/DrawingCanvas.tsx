@@ -6,6 +6,7 @@
 
 import '@excalidraw/excalidraw/index.css';
 import './drawing.css';
+import { nativeDevicePixelRatio, subscribeAppZoom } from '../appZoom';
 import { pictureDelivery } from '../pictureDelivery';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, getCommonBounds, newElementWith } from '@excalidraw/excalidraw';
@@ -153,9 +154,6 @@ export default function DrawingCanvas({
   const [initial] = useState<DrawingScene | null>(() => codec.parse(body));
   const scene = useRef(initial);
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
-  useEffect(() => {
-    if (hostRef?.current && !readOnly) return protectPenStrokes(hostRef.current, api);
-  }, [hostRef, readOnly]);
   // A picture's reference, by its id on the canvas.
   const srcs = useRef(new Map(Object.entries(initial?.files ?? {}).map(([id, f]) => [id, f.src])));
   const uploading = useRef(new Map<string, { dataURL: string; elementIds: Set<string> }>());
@@ -164,6 +162,8 @@ export default function DrawingCanvas({
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<{ elements: SceneElements; appState: AppState; files: BinaryFiles } | null>(null);
   const escapeOwned = useRef(false);
+  const renderedDpr = useRef(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+  const dprDirty = useRef(false);
   const props = useRef({ onBodyChange, onEscapeOwnedChange, onToolState });
   props.current = { onBodyChange, onEscapeOwnedChange, onToolState };
   const toolState = useRef('');
@@ -224,6 +224,89 @@ export default function DrawingCanvas({
     clearTimeout(pending.current);
     save();
   }, [save]);
+
+  // Excalidraw's element canvas cache keys on element identity without tracking
+  // devicePixelRatio, so a zoom or monitor-DPI change shrinks or blurs cached
+  // shapes until refreshed. Shallow-cloning elements via updateScene resets
+  // that WeakMap cache without touching undo history, viewport or dirty state.
+  const refreshForDpr = useCallback(() => {
+    const now = api.current;
+    if (!now || typeof window === 'undefined') return;
+    const dpr = window.devicePixelRatio || 1;
+    if (dpr === renderedDpr.current) {
+      dprDirty.current = false;
+      return;
+    }
+    const appState = now.getAppState();
+    if (appState.editingTextElement || appState.newElement || appState.multiElement) {
+      dprDirty.current = true;
+      return;
+    }
+    dprDirty.current = false;
+    renderedDpr.current = dpr;
+    const all = now.getSceneElementsIncludingDeleted();
+    if (all.length === 0) {
+      now.refresh();
+      return;
+    }
+    now.updateScene({
+      elements: all.map((el) => ({ ...el })),
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, []);
+
+  // Excalidraw caches container left/top at mount and only updates on resize
+  // or scroll. Phone pane slides (usePhoneNoteTransition) animate transform
+  // without resizing, leaving offsetLeft frozen at a mid-slide value until
+  // api.refresh() runs once the slide settles.
+  const syncCanvasOffsets = useCallback(() => {
+    const now = api.current;
+    const host = hostRef?.current;
+    if (!now || !host) return;
+    if (host.closest('.pn-shell-panes')?.getAttribute('data-pn-slide') === 'on') return;
+    const container = host.querySelector('.excalidraw');
+    if (!container) return;
+    const { left, top } = container.getBoundingClientRect();
+    const { offsetLeft, offsetTop } = now.getAppState();
+    if (Math.abs(left - offsetLeft) > 0.5 || Math.abs(top - offsetTop) > 0.5) {
+      now.refresh();
+    }
+  }, [hostRef]);
+
+  useEffect(() => {
+    const host = hostRef?.current;
+    const stopPen = host && !readOnly ? protectPenStrokes(host, api) : undefined;
+    let mql: MediaQueryList | null = null;
+    const onDprChange = () => {
+      refreshForDpr();
+      watchDpr();
+    };
+    const watchDpr = () => {
+      mql?.removeEventListener?.('change', onDprChange);
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      mql = window.matchMedia(`(resolution: ${nativeDevicePixelRatio()}dppx)`);
+      mql?.addEventListener?.('change', onDprChange);
+    };
+    watchDpr();
+    const unsubZoom = subscribeAppZoom(refreshForDpr);
+    const shell = host?.closest('.pn-shell-panes') ?? null;
+    let observer: MutationObserver | null = null;
+    if (shell && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => syncCanvasOffsets());
+      observer.observe(shell, { attributes: true, attributeFilter: ['data-pn-slide'] });
+    }
+    if (host) {
+      host.addEventListener('pointerdown', syncCanvasOffsets, true);
+      syncCanvasOffsets();
+    }
+    return () => {
+      stopPen?.();
+      mql?.removeEventListener?.('change', onDprChange);
+      unsubZoom();
+      observer?.disconnect();
+      host?.removeEventListener('pointerdown', syncCanvasOffsets, true);
+    };
+  }, [hostRef, readOnly, refreshForDpr, syncCanvasOffsets]);
   useEffect(() => {
     if (flushRef) flushRef.current = flush;
     return () => {
@@ -317,6 +400,8 @@ export default function DrawingCanvas({
   const onApi = useCallback((ready: ExcalidrawImperativeAPI) => {
     api.current = ready;
     dropMissingFonts();
+    refreshForDpr();
+    syncCanvasOffsets();
     // Dismiss the style panel on canvas pointer down: always for the phone
     // bottom sheet (Excalidraw leaves openMenu="shape" open across canvas
     // taps), and in the wide layout on touch/pen input or whenever drawing
@@ -345,7 +430,7 @@ export default function DrawingCanvas({
         api.current.addFiles([{ id, mimeType: file.mimeType, created: file.created, dataURL } as BinaryFileData]);
       });
     }
-  }, [loadPicture, emitToolState]);
+  }, [loadPicture, emitToolState, refreshForDpr, syncCanvasOffsets]);
 
   const beginPicture = useDrawingPicture(flushRef, noteId, ({ elementIds, file, src, converted }) => {
     const current = scene.current;
@@ -469,10 +554,14 @@ export default function DrawingCanvas({
       if (!file || srcs.current.has(file.id)) continue;
       if (DRAWING_IMAGE.test(file.dataURL) || DRAWING_IMPORT.test(file.dataURL)) void storeLoose(element.id, file);
     }
+    if (dprDirty.current && !appState.editingTextElement && !appState.newElement && !appState.multiElement) {
+      refreshForDpr();
+      return;
+    }
     if (signature === lastSignature.current) return;
     lastSignature.current = signature;
     scheduleSave();
-  }, [readOnly, storeLoose, scheduleSave, codec, emitToolState]);
+  }, [readOnly, storeLoose, scheduleSave, codec, emitToolState, refreshForDpr]);
 
   // Every new picture: stored by our pipeline, then handed to the canvas
   // under its id, which tells Excalidraw it needs no resize of its own.

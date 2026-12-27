@@ -37,7 +37,7 @@ import { ListNav, ListPrefsPopover } from './notesView/ListNav';
 import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer, type ImportPromptKind } from './ImportPrompt';
 import { useListKeys } from './listKeys';
-import { useListGroups, type ListEntry } from './ListGroupHeader';
+import { ListRowDepth, useListGroups, type ListEntry } from './ListGroupHeader';
 import { effectiveGroupByForView, groupOptionsForView } from './listGroups';
 import { resolveGroupBy } from './listPrefs';
 import { entryDayOf, type DayIndex } from './notesViewUtils';
@@ -108,7 +108,7 @@ export interface NotesListProps extends PillarListProps {
   isNoteLocked: (n: LocalNote) => boolean;
 
   // Actions
-  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban', customPreset?: CustomPresetId) => void;
+  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => void;
   /** Opens the generator directly on a specific mode (or the remembered default). */
   onOpenGenerator: (mode?: GeneratorTab) => void;
   /** Opens the file picker to upload a 2FA QR code image. */
@@ -933,8 +933,8 @@ export function NotesList({
           const n = entry.note;
           const badge = trackerFocus?.badgeOf(n) ?? null;
           return (
+          <ListRowDepth key={n.id} depth={viewMode === 'grid' ? 0 : entry.depth}>
           <ItemComponent
-            key={n.id}
             windowed={displayNotes.length > 100}
             {...handlersFor(n.id)}
             note={n}
@@ -975,6 +975,7 @@ export function NotesList({
               />
             ) : undefined}
           />
+          </ListRowDepth>
           );
         })}
         {showSearchEntry && (

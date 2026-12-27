@@ -263,8 +263,8 @@ export async function dropBrowserKeyIfUnused(): Promise<void> {
  * that key only, and writes only over the exact value the boot read, never
  * while the app lock is armed, so it cannot put back a removed phrase.
  */
-export function rewrapUnderDeviceKey(phrase: string, from: string): Promise<boolean> {
-  return persistStoredPhrase(phrase, { deviceOnly: true, onlyOver: from });
+export function rewrapUnderDeviceKey(phrase: string, from: string, startedAt?: SignInStamp): Promise<boolean> {
+  return persistStoredPhrase(phrase, { deviceOnly: true, onlyOver: from, ...(startedAt ? { startedAt } : {}) });
 }
 
 /**
@@ -448,9 +448,9 @@ export async function persistStoredPhrase(
   }
   trustAwareStorage.setItem(PHRASE_STORAGE_KEY, value);
   // Asked again once written. Another tab runs alongside this one, and its
-  // notice and removal can fall between the check above and the write: then
-  // this write undoes itself, unless a newer one already replaced it.
-  if (signedOutSince(stamp) || !isLivePhrase(phrase)) {
+  // notice, lock arming or removal can fall between the check above and the
+  // write: then this write undoes itself, unless a newer one replaced it.
+  if (signedOutSince(stamp) || !isLivePhrase(phrase) || (opts.onlyOver !== undefined && appLockArmed())) {
     if (trustAwareStorage.getItem(PHRASE_STORAGE_KEY) === value) trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
     return refuseStaleWrite();
   }

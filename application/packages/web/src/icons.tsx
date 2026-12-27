@@ -172,6 +172,7 @@ export const NEW_GLYPHS = {
   note: NotePencil,
   task: CheckFat,
   kanban: Kanban,
+  matrix: SquaresFour,
   drawing: Scribble,
   mindmap: GitFork,
   board: SquaresFour,

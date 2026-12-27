@@ -3,7 +3,7 @@ import { isStandaloneType } from './standaloneType';
 import { boardLines } from './kanbanSync';
 // Reading tasks out of notes, and the Tasks pillar's note list.
 import type { LocalNote } from '../db';
-import { getFolderGroupLabels } from '../folderNames';
+import { getFolderGroupLabels, getFolderGroupTree } from '../folderNames';
 import { toLocalIso } from '../intlFormat';
 import { orderNotesForGroup } from '../ListGroupHeader';
 import type { ListPrefs } from '../listPrefs';
@@ -168,7 +168,7 @@ function extractTasksFromNote(note: LocalNote, includeEmpty = false): TaskItem[]
   // places, and the group header never prints raw markdown or HTML.
   const title = deriveDisplayTitle(note);
   const prose = outsideFences(lines);
-  const cards = /\[!kanban/i.test(note.body) ? boardLines(lines) : undefined;
+  const cards = /\[!(?:kanban|matrix)/i.test(note.body) ? boardLines(lines) : undefined;
   for (let i = 0; i < lines.length; i++) {
     if (!prose[i]) continue;
     const list = alignedList(lines[i]!);
@@ -335,6 +335,7 @@ export function selectTaskNotes(
       isGated,
       viewOrder: getViewOrder(),
       folderNames: getFolderGroupLabels(),
+      folderTree: getFolderGroupTree(),
     });
   }
   return sorted;

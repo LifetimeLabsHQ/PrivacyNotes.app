@@ -138,7 +138,7 @@ export function canInsertColumns(state: EditorState): boolean {
   for (let d = $from.depth; d > 0; d--) {
     const node = $from.node(d);
     if (isColumnsBlock(node) || node.type.name === 'table') return false;
-    if (node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'column')) return false;
+    if (node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'matrix' || node.attrs.type === 'column')) return false;
   }
   return true;
 }
@@ -457,7 +457,7 @@ export function unwrapNestedColumns(state: EditorState): Transaction | null {
   const isForbiddenParent = (node: PMNode) =>
     isColumnsBlock(node) ||
     node.type.name === 'table' ||
-    (node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'column'));
+    (node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'matrix' || node.attrs.type === 'column'));
   const walk = (node: PMNode, pos: number, insideForbidden: boolean) => {
     if (isColumnsBlock(node) && (insideForbidden || node.childCount < MIN_LAYOUT_COLUMNS)) {
       nested.push(pos);

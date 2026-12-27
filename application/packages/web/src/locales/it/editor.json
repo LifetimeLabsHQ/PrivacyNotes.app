@@ -125,6 +125,7 @@
       "steps": "Passaggi",
       "place": "Luogo",
       "kanban": "Bacheca Kanban",
+      "matrix": "Matrice di Eisenhower",
       "column": "Colonna"
     }
   },
@@ -483,6 +484,13 @@
     "moveTo": "Sposta in",
     "cardCount_one": "{{count}} scheda",
     "columnCount_one": "{{count}} colonna"
+  },
+  "matrix": {
+    "do": "Urgente e importante",
+    "schedule": "Importante, non urgente",
+    "delegate": "Urgente, non importante",
+    "eliminate": "Né urgente né importante",
+    "removeMatrix": "Rimuovi matrice"
   },
   "columns": {
     "narrowWide": "Stretta e larga",

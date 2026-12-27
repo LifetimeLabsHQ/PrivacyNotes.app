@@ -109,28 +109,36 @@ function Composer({ port, today, group, document, inToday, input, onCreated, com
 
   return (
     <form data-tasks-composer="" className="flex flex-col gap-2" onSubmit={e => { e.preventDefault(); void submit(); }}>
-      <div className="flex min-w-0 items-center gap-1">
-        <TextField ref={input} data-tasks-add="" size={compact ? 'sm' : undefined}
-          aria-label={compact ?? t('standalone.add')} placeholder={compact ?? t('standalone.add')}
-          icon={<Plus aria-hidden="true" />} value={draft} readOnly={busy} aria-busy={busy} className="w-full"
-          onChange={e => update(e.target.value)} onKeyDown={e => {
-            if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault();
-          }} />
+      <div className="flex min-w-0 items-center gap-1.5">
+        <div className="group/add relative min-w-0 flex-1">
+          <Plus aria-hidden="true" className={'pointer-events-none absolute top-1/2 -translate-y-1/2 text-pn-muted transition group-focus-within/add:text-accent ' + (compact ? 'start-2.5' : 'start-3')} />
+          <TextField ref={input} data-tasks-add="" size={compact ? 'sm' : undefined}
+            aria-label={compact ?? t('standalone.add')} placeholder={compact ?? t('standalone.add')}
+            value={draft} readOnly={busy} aria-busy={busy} className={compact ? 'w-full ps-8' : 'w-full ps-9'}
+            onChange={e => update(e.target.value)} onKeyDown={e => {
+              if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault();
+            }} />
+        </div>
         {trailing}
         {(compact || read) && <IconButton type="submit" tone="accent" disabled={blocked} label={t('common:actions.add')}><Plus /></IconButton>}
       </div>
       {read && (
-        <div className="flex flex-wrap items-center gap-2 text-small text-pn-muted" data-tasks-preview="">
-          <Tray aria-hidden="true" />
-          <span className="min-w-0 truncate">{where}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-divider/60 bg-track px-2.5 py-1.5 text-small text-pn-muted" data-tasks-preview="">
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <Tray className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{where}</span>
+          </span>
           {title && <span className="min-w-0 truncate font-medium text-pn" dir="auto">{title}</span>}
           {!literal && !clarify && (
             <TaskFields port={port} today={today} priority={q?.priority} reminder={read.reading.reminder ?? undefined} />
           )}
           {inToday && !literal && !clarify && !q?.day && (
-            <IconButton data-tasks-chip="today" label={t('backfillPopover.today')} active={useToday} disabled={busy} onClick={() => form.change({ today: useToday ? undefined : today })}>
-              <CalendarBlank />
-            </IconButton>
+            <button type="button" data-tasks-chip="today" aria-pressed={useToday} disabled={busy}
+              onClick={() => form.change({ today: useToday ? undefined : today })}
+              className={(useToday ? 'pn-task-reminder-chip' : 'pn-task-date-chip') + ' text-meta'}>
+              <CalendarBlank className="shrink-0" aria-hidden="true" />
+              <span>{t('backfillPopover.today')}</span>
+            </button>
           )}
         </div>
       )}

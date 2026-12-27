@@ -68,12 +68,6 @@ const PHRASE_2 =
 const KEY = deriveEncryptionKey(phraseToSeed(PHRASE));
 const WRONG_KEY = deriveEncryptionKey(phraseToSeed(PHRASE_2));
 
-/** JSON-normalize: encryptJson stringifies the payload, and JSON.stringify
- *  drops undefined-valued fields, so a decoded payload never carries them.
- *  Comparisons must happen in JSON space or {starred: undefined} vs a missing
- *  key would fail deep-equality for a difference the format cannot express. */
-const viaJson = (value) => JSON.parse(JSON.stringify(value));
-
 /** Fixture rows shaped like the web client's LocalNote, one per pillar. */
 const NOTES = [
   {
@@ -132,17 +126,180 @@ const FOLDERS = [
   { id: 'folder-a', name: 'Chores', parentId: null, order: 0 },
 ];
 
+// Independent expected vector: never derived from buildBackupPayload so a
+// dropped field (such as locked or pinProtected) cannot hide in round-trip.
+const EXPECTED_ROUND_TRIP = {
+  version: 3,
+  exportedAt: '2026-07-16T12:00:00.000Z',
+  notes: [
+    {
+      id: 'n-unicode',
+      title: 'Träume & Ziele 🚀',
+      body: '# H\n\n[[note-link]] and <https://privacynotes.app> and äöü 日本語 🎉',
+      tags: ['työ', '日本語'],
+      createdAt: '2026-07-01T08:00:00.000Z',
+      updatedAt: '2026-07-15T09:30:00.000Z',
+      starred: 1,
+      type: 'note',
+      locked: 0,
+      pinProtected: 0,
+    },
+    {
+      id: 'n-task',
+      title: 'Chores',
+      body: '- [ ] water plants\n- [x] trash',
+      tags: [],
+      createdAt: '2026-07-02T08:00:00.000Z',
+      updatedAt: '2026-07-14T10:00:00.000Z',
+      starred: 0,
+      type: 'task',
+      locked: 0,
+      pinProtected: 0,
+      folderId: 'folder-a',
+    },
+    {
+      id: 'n-journal',
+      title: 'Journal',
+      body: 'Slept fine.',
+      tags: ['journal'],
+      createdAt: '2026-07-03T21:00:00.000Z',
+      updatedAt: '2026-07-03T21:05:00.000Z',
+      starred: 0,
+      type: 'journal',
+      locked: 0,
+      pinProtected: 0,
+      trackers: { mood: 4, sleepHours: 7.5, activities: ['walk'] },
+    },
+    {
+      id: 'n-login',
+      title: 'Example login',
+      body: '{"domain":"example.com","username":"synthetic","password":"not-real"}',
+      tags: ['vault'],
+      createdAt: '2026-07-04T12:00:00.000Z',
+      updatedAt: '2026-07-04T12:00:00.000Z',
+      starred: 0,
+      type: 'login',
+      locked: 1,
+      pinProtected: 1,
+    },
+  ],
+  folders: [
+    { id: 'folder-a', name: 'Chores', parentId: null, order: 0 },
+  ],
+};
+
 // ------------------------------------------------------------------------------------
 // Round-trip: today's writer, today's reader
 // ------------------------------------------------------------------------------------
 
-test('encode/decode round-trips every pillar byte-faithfully (JSON space)', () => {
+test('encode/decode round-trips every pillar against an independent expected payload', () => {
   const payload = buildBackupPayload(NOTES, FOLDERS, '2026-07-16T12:00:00.000Z');
   const out = decodeBackup(encodeBackup(payload, KEY), KEY);
-  assert.deepEqual(out, viaJson(payload));
+  assert.deepEqual(out, EXPECTED_ROUND_TRIP);
   assert.equal(out.version, BACKUP_VERSION);
-  assert.equal(out.notes.length, NOTES.length);
-  assert.deepEqual(out.folders, FOLDERS);
+});
+
+test('writer preserves all security, lifecycle, metadata flags and optional sections', () => {
+  const sourceNotes = [
+    {
+      id: 'n-protected',
+      title: 'Locked entry',
+      body: 'secret body',
+      tags: ['security'],
+      createdAt: '2026-07-05T00:00:00.000Z',
+      updatedAt: '2026-07-06T00:00:00.000Z',
+      editedAt: '2026-07-06T00:05:00.000Z',
+      starred: 1,
+      trashed: 1,
+      archived: 1,
+      type: 'login',
+      locked: 1,
+      pinProtected: 1,
+      folderId: 'folder-a',
+      trackers: { mood: 5 },
+    },
+    {
+      id: 'n-clear',
+      title: 'Plain entry',
+      body: 'plain body',
+      tags: [],
+      createdAt: '2026-07-05T01:00:00.000Z',
+      updatedAt: '2026-07-05T01:00:00.000Z',
+      starred: 0,
+      trashed: 0,
+      archived: 0,
+      type: 'note',
+      locked: 0,
+      pinProtected: 0,
+      folderId: null,
+      trackers: {},
+      editedAt: '',
+    },
+  ];
+  const itemStyles = { 'f:folder-a': { color: { v: 'blue', at: '2026-07-06T00:00:00.000Z' } } };
+  const customThemes = { dusk: { name: 'Dusk', mode: 'dark' } };
+  const factors = [{ id: 'walk', label: 'Walk' }];
+  const customHabits = [{ id: 'read', label: 'Read' }];
+  const customIcons = { 'ci-1': { data: 'svg-data' } };
+  const spaceSlots = { 'slot-1': { name: 'Work', enabled: true } };
+  const themeIcons = { dusk: { data: 'icon-data' } };
+
+  const payload = buildBackupPayload(
+    sourceNotes,
+    FOLDERS,
+    '2026-07-16T12:00:00.000Z',
+    itemStyles,
+    customThemes,
+    factors,
+    customHabits,
+    customIcons,
+    spaceSlots,
+    themeIcons,
+  );
+  const out = decodeBackup(encodeBackup(payload, KEY), KEY);
+  assert.deepEqual(out, {
+    version: 3,
+    exportedAt: '2026-07-16T12:00:00.000Z',
+    notes: [
+      {
+        id: 'n-protected',
+        title: 'Locked entry',
+        body: 'secret body',
+        tags: ['security'],
+        createdAt: '2026-07-05T00:00:00.000Z',
+        updatedAt: '2026-07-06T00:00:00.000Z',
+        editedAt: '2026-07-06T00:05:00.000Z',
+        starred: 1,
+        trashed: 1,
+        archived: 1,
+        type: 'login',
+        locked: 1,
+        pinProtected: 1,
+        folderId: 'folder-a',
+        trackers: { mood: 5 },
+      },
+      {
+        id: 'n-clear',
+        title: 'Plain entry',
+        body: 'plain body',
+        tags: [],
+        createdAt: '2026-07-05T01:00:00.000Z',
+        updatedAt: '2026-07-05T01:00:00.000Z',
+        starred: 0,
+        type: 'note',
+        locked: 0,
+        pinProtected: 0,
+      },
+    ],
+    folders: [{ id: 'folder-a', name: 'Chores', parentId: null, order: 0 }],
+    itemStyles: { 'f:folder-a': { color: { v: 'blue', at: '2026-07-06T00:00:00.000Z' } } },
+    customThemes: { dusk: { name: 'Dusk', mode: 'dark' } },
+    customIcons: { 'ci-1': { data: 'svg-data' } },
+    themeIcons: { dusk: { data: 'icon-data' } },
+    factors: [{ id: 'walk', label: 'Walk' }],
+    customHabits: [{ id: 'read', label: 'Read' }],
+    spaceSlots: { 'slot-1': { name: 'Work', enabled: true } },
+  });
 });
 
 test('payload field rules: type defaults, empty folderId/trackers/folders are omitted', () => {
@@ -168,7 +325,21 @@ test('payload field rules: type defaults, empty folderId/trackers/folders are om
   assert.ok(!('folders' in bare), 'no folders array when there are none');
 
   const out = decodeBackup(encodeBackup(bare, KEY), KEY);
-  assert.deepEqual(out, viaJson(bare));
+  assert.deepEqual(out, {
+    version: 3,
+    exportedAt: '2026-07-16T12:00:00.000Z',
+    notes: [
+      {
+        id: 'n-bare',
+        title: 'no type',
+        body: 'b',
+        tags: [],
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+        type: 'note',
+      },
+    ],
+  });
 });
 
 test('folder and tag looks ride along, and an empty map is omitted', () => {

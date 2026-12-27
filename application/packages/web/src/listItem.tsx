@@ -3,7 +3,7 @@
  * `ItemTile` only arrange it, so no part shows in one and not the other
  * Both keep the `index.css` `pn-*` hooks.
  */
-import { createContext, type CSSProperties, type HTMLAttributes, type ReactNode, type RefCallback } from 'react';
+import { createContext, useContext, type CSSProperties, type HTMLAttributes, type ReactNode, type RefCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Bell, Check, CloudSlash, Fingerprint, Image, Paperclip, PencilSimpleSlash, PushPin, Shield, Warning, type Icon } from './icons';
 import { PILL_TONE, type PillTone } from './trackerTone';
@@ -11,6 +11,8 @@ import { SwipeRow, type SwipeRowAction } from './swipeRow';
 import { HoverLabel } from './HoverLabel';
 import { ResultText } from './search/Highlights';
 import { LazyPicture } from './LazyPicture';
+import { ListRowDepthContext } from './folderNames';
+import { MAX_INDENT_LEVEL } from './folderTreeState';
 
 // Resolve start against the row, even when dir="auto" reverses the text and its ellipsis.
 // Chromium still uses the prefixed value.
@@ -280,6 +282,8 @@ export function visiblePreview(preview: ListItem['preview']): ListItem['preview'
  * one-line row); `item.chips` is null when none, which is how it finds that line.
  */
 export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, swipeActions }: LayoutProps) {
+  const rawTreeDepth = useContext(ListRowDepthContext);
+  const treeDepth = rawTreeDepth > 0 ? Math.min(rawTreeDepth, MAX_INDENT_LEVEL) : 0;
   const preview = visiblePreview(item.preview);
   const status = (item.flags.length > 0 || hasCounts(item) || !!item.size) && (
     <span className="shrink-0 ms-auto inline-flex items-center gap-1.5">
@@ -351,6 +355,7 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
         outerClassName="pn-lazy-row"
         foregroundClassName={`pn-row px-4 py-2 cursor-pointer transition-colors ${itemStateClass(state, 'row')}`}
         foregroundStyle={item.look?.css}
+        treeDepth={treeDepth}
         onRowClick={onClick}
         onRowTouchStart={onTouchStart}
         onRowTouchMove={onTouchMove}
@@ -362,10 +367,18 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
     );
   }
 
+  const attrs = rootAttrs(item, state);
+  const rowStyle =
+    treeDepth > 0
+      ? ({ ...attrs.style, '--pn-tree-depth': treeDepth } as CSSProperties)
+      : attrs.style;
+
   return (
     <Root
-      {...rootAttrs(item, state)}
+      {...attrs}
       {...rootProps}
+      style={rowStyle}
+      data-tree-depth={treeDepth > 0 ? treeDepth : undefined}
       // Touch only: long-press is the multi-select gesture, so the row must
       // not also hand the WebView something to select. Spec: issue #208.
       className={`pn-row pn-lazy-row relative ${Root === 'button' ? 'block w-full text-start ' : ''}px-4 py-2 cursor-pointer border-b border-divider/50 transition [@media(hover:none)]:select-none ${itemStateClass(state, 'row')} ${state.selectionMode ? 'ps-10' : ''}`}

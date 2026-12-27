@@ -47,7 +47,7 @@
   "checkout": {
     "title": "欢迎加入",
     "proLine": "<brand/> Pro，一次付清 {{price}}，终身拥有。",
-    "seatLine_other": "<brand/> {{count}} 个可复用 Pro 席位，一次付清 ${{price}}（每个 ${{unit}}）。",
+    "seatLine_other": "<brand/> {{count}} 个可复用 Pro 席位，一次付清 {{price}}（每个 {{unit}}）。",
     "storageLine": "<brand/> +{{gb}} GB 存储空间，每年 ${{price}}。",
     "invoiceStorageNote": "如果这张账单用于存储空间，账户所有者之后可以更改容量包，差价由这张卡支付。",
     "invoiceWarning": "只有在直接从你自己的 Paddle 账单或付款提醒中打开此链接时才继续操作。此页面无法确认哪个账户将收到该购买项目。",

@@ -392,6 +392,7 @@ function SharedSpaceWorkspaceBody({
       <DeviceApprovalGate
         spaceName={space.name}
         approvalError={membersApi.approvalError}
+        approvalPending={Boolean(membersApi.approvalReq)}
         approvalWords={membersApi.approvalReq?.words ?? null}
         onRequestApproval={membersApi.handleRequestDeviceApproval}
         onExit={onExit}
@@ -695,6 +696,7 @@ function SharedSpaceWorkspaceBody({
             liveMode={liveMode}
             activeInvite={membersApi.activeInvite}
             pendingInvites={membersApi.pendingInvites}
+            verifiedInvites={membersApi.verifiedInvites}
             availableSeatIds={membersApi.availableSeatIds}
             sasWords={sasWords}
             partnerAdmitted={membersApi.partnerAdmitted}
@@ -712,13 +714,13 @@ function SharedSpaceWorkspaceBody({
             initialTab={roomModalTab}
             spaceName={space.name}
             spaceIcon={syncedIcon ?? space.icon}
-            spaceId={space.spaceId}
             selfDevice={session.device}
             selfPubkey={selfPubkey}
             selfRole={selfRole}
             keyVersion={status.keyVersion}
             members={status.members}
             deviceApprovals={membersApi.deviceApprovals}
+            verifiedApprovals={membersApi.verifiedApprovals}
             departedMembers={membersApi.activeDeparted}
             hiddenSections={hiddenSections}
             defaultView={defaultView}
@@ -731,6 +733,7 @@ function SharedSpaceWorkspaceBody({
             onChangeDefaultView={selfRole === 'owner' && !status.revoked ? (next) => { writeSharedDefaultView(session.doc, next); } : undefined}
             onSetRole={membersApi.handleSetRole}
             onRemoveMember={membersApi.handleRemoveMember}
+            onChallengeDevice={membersApi.handleChallengeDeviceApproval}
             onApproveDevice={membersApi.handleApproveDevice}
             onDenyDevice={membersApi.handleDenyDevice}
             onInvite={canInvite ? () => { setRoomModalTab(null); setInviteOpen(true); } : undefined}

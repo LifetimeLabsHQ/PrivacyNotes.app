@@ -686,7 +686,7 @@ export function NewButton({
           tabIndex={tabIndex}
           className={docked ? DOCKED_LOOK : side === 'wide' ? SIDE_LOOK : side === 'rail' ? RAIL_LOOK : `${HEADER_LOOK} ${popup ? 'gap-1 px-2' : 'w-9'}`}
         >
-          <BarePlus size={docked ? 32 : 20} weight="regular" className="shrink-0" aria-hidden="true" />
+          <BarePlus size={docked ? 22 : 20} weight="regular" className="shrink-0" aria-hidden="true" />
           {/* The word shows whole or not at all, in every language and at
               every sidebar width, with no script measuring it: its box is one
               line high and wraps, so a word wider than the room left for it
