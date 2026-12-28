@@ -4,7 +4,17 @@
  * consumed it (closed an overlay, left selection mode or the open note); on
  * `false` the native side calls `moveTaskToBack(true)`. Inert elsewhere.
  */
+import { createContext, useContext, useImperativeHandle, type RefObject } from 'react';
+
 type BackHandler = () => boolean;
+
+// Only the visible workspace owns this step, below overlays and above the
+// shell's default navigation. React clears the ref on unmount or suspension.
+export const PaneBackContext = createContext<RefObject<BackHandler | null> | null>(null);
+
+export function useAndroidPaneBack(back: BackHandler) {
+  useImperativeHandle(useContext(PaneBackContext), () => back);
+}
 
 export interface AndroidPredictiveBackHandlers {
   onStart: (swipeEdge: number) => void;

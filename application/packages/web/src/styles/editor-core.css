@@ -261,6 +261,9 @@
     }
     /* Outline reserve. The corner pills are floated as a trailing-edge spacer
        (width x height) so the first line wraps beside them in both LTR and RTL.
+       When the opening block reads opposite to the app shell (e.g. a Persian
+       note in English UI, or English in Arabic UI), flip the spacer to
+       inline-start so line 1 keeps its flush reading margin (#1420).
        The open outline panel reserves only that top row and overlays the note
        below it. Callout boxes need display:flow-root to respect this float. */
     &::before {
@@ -271,6 +274,10 @@
       transition:
         width 0.15s ease,
         height 0.15s ease;
+    }
+    :root:not([dir='rtl']) [data-pn-first-dir='rtl'] &::before,
+    :root[dir='rtl'] [data-pn-first-dir='ltr'] &::before {
+      float: inline-start;
     }
     /* The note's blocks pin the variables the editor's wrappers set that
        nothing inside a block reads. A custom property inherits, so a new

@@ -53,7 +53,8 @@ export async function emptyAccountStorage(target: EmptyTarget, stopped: () => bo
   if (stopped()) return { done: false, left: null };
   // What the files' listing still holds after the removal: a refused delete is counted here.
   const files = (await listAll(target.files, stopped).catch(() => null))?.length ?? null;
-  const parts = files === 0 && target.files.cleanupParts
+  // A surviving WebDAV file can still own its parts. S3 uploads are independent of completed files.
+  const parts = !stopped() && target.files.cleanupParts && (files === 0 || !target.files.multipart?.partChunks)
     ? await target.files.cleanupParts('empty', () => { if (stopped()) throw new Error('Emptying stopped'); }, Date.now()).catch(() => null)
     : 0;
   const left = stopped() || kinds === null || files === null || parts === null ? null : kinds.left + files + parts;

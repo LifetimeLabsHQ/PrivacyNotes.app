@@ -49,6 +49,7 @@ pub enum Op {
     MpComplete { name: Name, upload_id: String, parts: Vec<(u16, String)> },
     /// S3: abort a multipart upload (`DELETE ?uploadId=ID`).
     MpAbort { name: Name, upload_id: String },
+    MpList { key_marker: Option<String>, upload_id_marker: Option<String>, max_uploads: u32 },
     /// S3: one page of a listing.
     List { scope: Scope, start_after: Option<String>, continuation: Option<String>, max_keys: u32 },
     /// S3: a HEAD on the bucket, for `x-amz-bucket-region` (T7).
@@ -309,6 +310,25 @@ fn build_s3(pin: &Pin, bucket: &str, style: Style, op: &Op) -> Result<Built, &'s
             set_query(&mut url, &[("uploadId", upload_id.clone())]);
             Built { method: "DELETE", url, headers: vec![], body: None }
         }
+        Op::MpList { key_marker, upload_id_marker, max_uploads } => {
+            let prefix = Folder::Account.key(&pin.account)?;
+            if !(1..=1000).contains(max_uploads)
+                || key_marker.as_ref().is_some_and(|key| !key.starts_with(&prefix) || !is_token(key))
+                || upload_id_marker.as_ref().is_some_and(|id| key_marker.is_none() || !is_token(id))
+            {
+                return Err("bad-query");
+            }
+            let mut url = parse(&format!("{base}{bucket_path}"))?;
+            let mut pairs = vec![("uploads", String::new()), ("prefix", prefix), ("max-uploads", max_uploads.to_string())];
+            if let Some(key) = key_marker {
+                pairs.push(("key-marker", key.clone()));
+            }
+            if let Some(id) = upload_id_marker {
+                pairs.push(("upload-id-marker", id.clone()));
+            }
+            set_query(&mut url, &pairs);
+            Built { method: "GET", url, headers: vec![], body: None }
+        }
         Op::List { scope, start_after, continuation, max_keys } => {
             if !(1..=1000).contains(max_keys) || (start_after.is_some() && continuation.is_some()) {
                 return Err("bad-query");
@@ -385,6 +405,7 @@ fn build_webdav(pin: &Pin, root: &str, op: &Op) -> Result<Built, &'static str> {
         | Op::MpPart { .. }
         | Op::MpComplete { .. }
         | Op::MpAbort { .. }
+        | Op::MpList { .. }
         | Op::List { .. }
         | Op::BucketHead
         | Op::Top { .. } => return Err("wrong-kind"),
@@ -417,6 +438,13 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
         | Op::MpPart { name, .. }
         | Op::MpComplete { name, .. }
         | Op::MpAbort { name, .. } => name.key(&pin.account)?,
+        Op::MpList { .. } => {
+            let prefixes = built.url.query_pairs().filter(|(k, _)| k == "prefix").map(|(_, v)| v);
+            if !matches!(pin.target, Target::S3 { .. }) || built.method != "GET" || !prefixes.eq([Folder::Account.key(&pin.account)?]) {
+                return Err("bad-url");
+            }
+            String::new()
+        }
         Op::List { .. } | Op::BucketHead => String::new(),
         Op::Mkcol { folder } | Op::Propfind { folder, .. } | Op::DeleteFolder { folder } => folder.key(&pin.account)?,
         Op::Top { .. } => return Err("wrong-kind"),
@@ -424,6 +452,7 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
     let query_allowed = matches!(
         op,
         Op::List { .. }
+            | Op::MpList { .. }
             | Op::Get { version_id: Some(_), .. }
             | Op::MpCreate { .. }
             | Op::MpPart { .. }
@@ -672,6 +701,22 @@ mod tests {
     fn everything_lists_without_the_delimiter() {
         let b = build(&s3(Style::Path), &Op::List { scope: Scope::Everything, start_after: None, continuation: None, max_keys: 1000 }).unwrap();
         assert_eq!(b.url.query(), Some(format!("list-type=2&prefix={ACCOUNT}%2F&max-keys=1000").as_str()));
+    }
+
+    #[test]
+    fn multipart_listing_rechecks_the_account_after_building() {
+        let pin = s3(Style::Host);
+        let op = Op::MpList { key_marker: None, upload_id_marker: None, max_uploads: 1 };
+        let mut built = build(&pin, &op).unwrap();
+        assert_eq!(built.url.path(), "/");
+        for query in [
+            "uploads=&max-uploads=1".to_string(),
+            format!("uploads=&prefix={OTHER}%2F&max-uploads=1"),
+            format!("uploads=&prefix={ACCOUNT}%2F&prefix={OTHER}%2F&max-uploads=1"),
+        ] {
+            built.url.set_query(Some(&query));
+            assert_eq!(check_built(&pin, &op, &built), Err("bad-url"));
+        }
     }
 
     #[test]

@@ -20,6 +20,7 @@ import { CALLOUT_PICKER_TYPES } from './calloutTypes';
 import { applyToolbarCallout } from './Callout';
 import { CalloutGrid } from './CalloutGrid';
 import { writeColorPref } from './editorPrefs';
+import { nodeDirection } from './editorDirection';
 import type { ALIGNMENT_VALUES } from './editorExtensions';
 import type { PopoverPos } from './usePopoverPosition';
 import { setCellFill } from './editorTables';
@@ -117,7 +118,7 @@ export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading, 
       }`}
     >
       {label}
-      {item === 'size' && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted rtl:rotate-180" />}
+      {item === 'size' && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />}
     </button>
   );
   return (
@@ -649,11 +650,13 @@ export function AlignPanel({ popoverRef, pos, onClose, editor, alignments, curre
             onMouseDown={keepEditorFocus}
             onPointerDown={onPointerDown}
             onClick={() => {
-              // 'left' unsets rather than sets - it is the unstyled default,
-              // and storing it would only add an HTML blob to the markdown
-              // source. Re-picking the active alignment also clears it, so
-              // the block goes back to inheriting.
-              if (value === 'left' || currentAlign === value) {
+              // Unset when picking the block's natural start alignment (left
+              // for LTR, right for RTL) so plain text stays markdown without
+              // an HTML wrapper, while letting RTL blocks align left explicitly.
+              const parent = editor.state.selection.$from.parent;
+              const blockDir = nodeDirection(parent) ?? (document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr');
+              const natural: Alignment = blockDir === 'rtl' ? 'right' : 'left';
+              if (value === natural || currentAlign === value) {
                 toolbarChain(editor).unsetTextAlign().run();
               } else {
                 toolbarChain(editor).setTextAlign(value).run();

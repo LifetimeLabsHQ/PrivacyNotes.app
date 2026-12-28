@@ -153,7 +153,11 @@ export function useTaskFilePanes(args: {
       <TasksList
         sourceBrowser={taskPort.open ? {
           documents: displayState.taskContainingNotes,
-          onBack: () => { clearSelection(); shell.setTaskSources(false); void handleCloseEditor(); },
+          onBack: () => {
+            clearSelection();
+            if (shell.taskPage === 'sources') shell.setTaskPage('lists');
+            void handleCloseEditor();
+          },
           onList: taskPort.writable ? () => taskPort.begin('list') : undefined,
           onDocument: newTaskDocument,
         } : undefined}

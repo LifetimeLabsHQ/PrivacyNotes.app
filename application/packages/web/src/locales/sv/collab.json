@@ -10,7 +10,8 @@
     "invalidLink": "Klistra in eller skanna en giltig inbjudningslänk till ett delat utrymme (#join-space=...) eller en länk till en Pro-plats (#seat=...).",
     "inviterKeyMissing": "Enhetsnyckeln för den som bjöd in dig saknas. Be personen skapa en ny inbjudningslänk.",
     "inviteVerificationFailed": "Verifieringen misslyckades. Fortsätt inte. Be den som bjöd in dig om en ny inbjudningslänk.",
-    "approvalVerificationFailed": "Det gick inte att verifiera enheten. Avbryt och begär godkännande igen."
+    "approvalVerificationFailed": "Det gick inte att verifiera enheten. Avbryt och begär godkännande igen.",
+    "approvalDenied": "Din begäran har avslagits eller gått ut. Begär godkännande igen."
   },
   "defaults": {
     "myDevice": "Min enhet",
@@ -208,7 +209,8 @@
     "approvalTampered": "Verifieringen misslyckades. Neka den här begäran och börja om på den nya enheten.",
     "approveDevice": "Godkänn enhet",
     "addDevice": "Lägg till enhet",
-    "lostDeviceRotate": "Förlorad enhet (rotera nyckeln)",
+    "chooseExistingDevice": "Välj medlemmens befintliga enhet",
+    "lostDeviceRotate": "Rotera nyckeln och ta bort enheten",
     "removeWarning": "När du tar bort en medlem stängs medlemmens direktanslutning omedelbart och utrymmesnyckeln roteras. Medlemmen får då inga fler uppdateringar. Kopior som redan sparats på medlemmens enhet finns kvar där.",
     "sectionsHeading": "Avsnitt i utrymmet",
     "sectionsOwnerHint": "Gäller alla i det här rummet",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Godkänn den här enheten för {{spaceName}}",
-    "body": "Nycklarna till delade utrymmen är bundna till enheten. Det räcker aldrig att logga in på kontot eller ange återställningsfrasen för att låsa upp dem. Godkänn den här enheten från någon av dina redan godkända enheter. Om du har förlorat alla dina enheter kan du be utrymmesägaren eller reservadministratören om hjälp.",
+    "body": "Det räcker inte att logga in eller ange återställningsfrasen för att låsa upp ett delat utrymme. Medlemmar kan använda en annan godkänd enhet eller be utrymmesägaren eller reservadministratören om godkännande. Om du äger utrymmet behöver du en annan enhet som redan är godkänd för dig som ägare.",
     "wordsLabel": "Kontrollord (läs upp dem för den som godkänner på den andra enheten):",
-    "waitingApproverHint": "Öppna ”Medlemmar” på en redan godkänd enhet eller be utrymmesägaren eller reservadministratören göra det. Då kan båda enheterna skapa dina 4 kontrollord.",
+    "confirmWordsButton": "Samma ord på båda enheterna",
+    "waitingApproverHint": "Öppna ”Medlemmar” på enheten där begäran ska godkännas för att jämföra de 4 kontrollorden.",
     "waitingHint": "Väntar på godkännande. Utrymmet öppnas automatiskt när enheten har godkänts.",
     "requestButton": "Begär godkännande på en annan enhet",
     "backToMySpaces": "Tillbaka till Mina utrymmen"

@@ -316,7 +316,7 @@ export function AbcView({ node, editor, selected, updateAttributes, deleteNode }
         >
           <div className="flex min-w-0 items-center gap-1.5 text-meta text-pn-muted">
             <MusicNotes aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{title}</span>
+            <span dir="auto" className="truncate">{title}</span>
           </div>
           <div data-abc-interactive="" className="flex shrink-0 items-center gap-0.5">
             {canPlay && (
@@ -383,7 +383,7 @@ export function AbcView({ node, editor, selected, updateAttributes, deleteNode }
               >
                 <CaretDown />
               </ToolbarBtn>
-              <span className="min-w-7 text-center font-mono text-small text-pn">{transposeLabel}</span>
+              <span dir="ltr" className="min-w-7 text-center font-mono text-small text-pn">{transposeLabel}</span>
               <ToolbarBtn
                 label={t('abc.transposeUp')}
                 disabled={transpose >= 12}
@@ -402,7 +402,7 @@ export function AbcView({ node, editor, selected, updateAttributes, deleteNode }
             </div>
 
             {canPlay && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div dir="ltr" className="flex flex-wrap items-center gap-2">
                 <SettingsSegmented
                   value={tempo}
                   options={TEMPO_OPTIONS}
@@ -433,7 +433,7 @@ export function AbcView({ node, editor, selected, updateAttributes, deleteNode }
           title={canEdit && !editing ? t('abc.editHint') : undefined}
           onClick={canEdit && !editing ? openEdit : undefined}
         >
-          <div ref={scoreRef} />
+          <div ref={scoreRef} dir="ltr" />
           {!shownCode.trim() && (
             <p className="py-3 text-center text-small text-pn-muted">{t('abc.empty')}</p>
           )}

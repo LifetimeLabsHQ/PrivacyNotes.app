@@ -37,12 +37,12 @@ const PLAY_ICON =
  * and `.pn-seam .fl-pill` (LandingPage.tsx) overrides them for the washi seam.
  */
 export const FOOTER_LINES_CSS = `.fl{position:relative;z-index:1;height:0;display:flex;align-items:flex-start;justify-content:center;padding:0 16px}
-.fl-pill{--tw-accent:#7B8CF0;--tw-ink:#fff;--tw-muted:#A69E8F;--tw-danger:#F87171;display:flex;align-items:center;gap:10px;width:min(100%,calc(var(--fl-ch,49) * 1ch + 70px));padding:5px 5px 5px 16px;border:1px solid #3D362A;border-radius:20px;background:var(--wl-footer,var(--footer,#161210));transform:translateY(-50%);font:var(--fs-body)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#A69E8F}
+.fl-pill{--tw-accent:#7B8CF0;--tw-ink:#fff;--tw-muted:#A69E8F;--tw-danger:#F87171;display:flex;align-items:center;gap:10px;width:min(100%,calc(var(--fl-ch,49) * 1ch + 70px));padding-block:5px;padding-inline:16px 5px;border:1px solid #3D362A;border-radius:20px;background:var(--wl-footer,var(--footer,#161210));transform:translateY(-50%);font:var(--fs-body)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#A69E8F}
 .fl-line{flex:1 1 auto;min-width:0;min-height:1.5em;text-align:center;overflow-wrap:anywhere;user-select:none;-webkit-user-select:none}
 .fl-btn{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid #2E2820;border-radius:50%;background:transparent;color:#A69E8F;cursor:pointer;transition:color .15s,border-color .15s}
 .fl-btn:hover{color:#fff;border-color:#3D362A}
 .fl-btn:focus-visible{outline:2px solid #4F6BD5;outline-offset:2px}
-@media (max-width:639px){.fl{margin-bottom:10px}.fl-pill{gap:8px;padding-left:12px;font-size:var(--fs-small)}}
+@media (max-width:639px){.fl{margin-bottom:10px}.fl-pill{gap:8px;padding-inline-start:12px;font-size:var(--fs-small)}}
 ${TYPEWRITER_CSS}
 ${STATIC_TIP_CSS}`;
 

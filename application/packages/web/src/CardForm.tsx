@@ -194,6 +194,7 @@ export function CardForm({
           <FieldLabel icon={<User />}>{t('cardForm.cardholderName')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.cardholderName}
             onChange={(e) => updateBody({ cardholderName: e.target.value.replace(/[0-9]/g, '') })}
             placeholder={t('cardForm.cardholderPlaceholder')}
@@ -211,6 +212,7 @@ export function CardForm({
           <div className="flex gap-1.5">
               <input
                 type="text"
+                dir="ltr"
                 value={showNumber || numberFocused ? formatCardNumber(data.cardNumber) : maskedNumber}
                 onChange={(e) => {
                   const raw = e.target.value.replace(/\D/g, '');
@@ -285,6 +287,7 @@ export function CardForm({
             <div className="flex gap-1.5">
               <input
                 type={showCvv ? 'text' : 'password'}
+                dir="ltr"
                 value={data.cvv}
                 onChange={(e) => updateBody({ cvv: e.target.value.replace(/\D/g, '').slice(0, cvvDigitsForNetwork(data.cardNumber)) })}
                 placeholder={t('cardForm.cvvPlaceholder')}
@@ -302,6 +305,7 @@ export function CardForm({
             <FieldLabel icon={<MapPin />}>{t('cardForm.billingZip')}</FieldLabel>
             <input
               type="text"
+              dir="ltr"
               value={data.billingZip}
               onChange={(e) => updateBody({ billingZip: e.target.value })}
               placeholder={t('cardForm.billingZipPlaceholder')}

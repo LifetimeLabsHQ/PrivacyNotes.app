@@ -10,7 +10,8 @@
     "invalidLink": "Paste or scan a valid Shared Space invite link (#join-space=...) or Pro seat link (#seat=...).",
     "inviterKeyMissing": "Inviter device key is missing; ask them to generate a fresh invite link.",
     "inviteVerificationFailed": "Verification check failed. Do not continue - ask the inviter for a fresh invite link.",
-    "approvalVerificationFailed": "Device verification check failed. Cancel and request approval again."
+    "approvalVerificationFailed": "Device verification check failed. Cancel and request approval again.",
+    "approvalDenied": "Your request was denied or expired. Request approval again."
   },
   "defaults": {
     "myDevice": "My device",
@@ -208,7 +209,8 @@
     "approvalTampered": "Verification check failed. Deny this request and start over from the new device.",
     "approveDevice": "Approve device",
     "addDevice": "Add device",
-    "lostDeviceRotate": "Lost device (rotate key)",
+    "chooseExistingDevice": "Choose the member's existing device",
+    "lostDeviceRotate": "Rotate key and remove device",
     "removeWarning": "Removing someone closes their live socket immediately and rotates the Space key so they receive zero future updates. Copies already saved on their device remain there.",
     "sectionsHeading": "Sections in this Space",
     "sectionsOwnerHint": "Applies to everyone in this room",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Approve this device for {{spaceName}}",
-    "body": "Shared Space keys stay device-bound and are never unlocked by your account login or recovery phrase alone. Approve this device from any of your already-approved devices, or ask the Space Owner or Backup Admin if all your devices were lost.",
+    "body": "Your login or recovery phrase alone can’t unlock a Shared Space. Members can use another approved device or ask the Space Owner or Backup Admin for approval. If you own the Space, you need another approved Owner device.",
     "wordsLabel": "Verification words (read to approving device):",
-    "waitingApproverHint": "Open Members on an already-approved device (or ask the Space Owner or Backup Admin) so both devices can generate your 4 verification words.",
+    "confirmWordsButton": "Words match on approving device",
+    "waitingApproverHint": "Open Members on the approving device to compare the 4 verification words.",
     "waitingHint": "Waiting for approval - this Space opens automatically once confirmed.",
     "requestButton": "Request approval on another device",
     "backToMySpaces": "Back to My Spaces"

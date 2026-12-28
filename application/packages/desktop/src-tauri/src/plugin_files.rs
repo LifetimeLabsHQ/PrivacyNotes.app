@@ -158,6 +158,7 @@ pub async fn plugin_files_reveal(app: tauri::AppHandle, window: tauri::WebviewWi
     let dir = root(&app)?;
     blocking(move || {
         fs::create_dir_all(&dir).map_err(|e| code(&e))?;
+        let _front = crate::gate::opener();
         app.opener().reveal_item_in_dir(dir).map_err(|_| "io".to_owned())
     })
     .await

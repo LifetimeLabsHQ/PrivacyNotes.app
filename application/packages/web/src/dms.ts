@@ -50,7 +50,7 @@ function readLocal(pubkey: string): LocalState {
     const parsed = raw ? (JSON.parse(raw) as Partial<LocalState>) : null;
     if (
       parsed && parsed.pubkey === pubkey && typeof parsed.armed === 'boolean'
-      && Number.isInteger(parsed.dmsGen) && typeof parsed.checkedAt === 'number'
+      && Number.isInteger(parsed.dmsGen) && Number.isFinite(parsed.checkedAt)
     ) {
       return parsed as LocalState;
     }
@@ -60,6 +60,12 @@ function readLocal(pubkey: string): LocalState {
 
 function writeLocal(state: LocalState): void {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* the next pass asks again */ }
+}
+
+// A clock correction can put the last check in the future, even during the RPC.
+function answerAge(checkedAt: number): number {
+  const elapsed = Date.now() - checkedAt;
+  return checkedAt !== 0 && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : Infinity;
 }
 
 let pendingWipe: DmsWipe | null = null;
@@ -194,7 +200,7 @@ export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise
   dropForeignDmsHold(pubkey);
   if (pendingWipe) return 'held';
   const local = readLocal(pubkey);
-  if (!local.armed && Date.now() - local.checkedAt < UNARMED_CHECK_MS) return 'run';
+  if (!local.armed && answerAge(local.checkedAt) < UNARMED_CHECK_MS) return 'run';
 
   const { data, error, status } = await supabase.rpc('dms_check').setHeader('Authorization', authorization);
   // The session may have expired. Let the caller refresh it before any further lookup.
@@ -215,7 +221,7 @@ export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise
     }
     // An unknown answer lets a pass pull only on a device that cannot have
     // missed a wipe: one that knows of no switch and asked recently.
-    return local.armed || Date.now() - local.checkedAt > RECENT_ANSWER_MS ? 'skip' : 'run';
+    return local.armed || answerAge(local.checkedAt) > RECENT_ANSWER_MS ? 'skip' : 'run';
   }
   return takeAnswer(pubkey, answer, check);
 }
@@ -229,7 +235,7 @@ async function nothingToLose(local: LocalState): Promise<boolean | 'again'> {
   const { countOnlyOnThisDevice } = await import('./neverBackedUp');
   if ((await countOnlyOnThisDevice()).files !== 0) return false;
   // A fresh install cannot tell a past wipe from a new one. Only a known storage target can hold this generation.
-  if (import.meta.env.DEV && local.checkedAt !== 0) {
+  if (local.checkedAt !== 0) {
     const { armedTarget } = await import('./ownStorageUse');
     const target = await armedTarget(local.pubkey);
     if (target === 'again') return 'again';

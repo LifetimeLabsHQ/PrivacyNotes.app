@@ -22,7 +22,7 @@ import {
   clearSupabaseAuthKeys,
   removePendingPhraseChange,
 } from './authStorage';
-import { isTrustedDevice, tabSecrets, trustAwareStorage } from './trustStorage';
+import { isTrustedDevice, readShared, tabSecrets, trustAwareStorage } from './trustStorage';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { clearEverRegistered, detectPlatform } from './devices';
 import { clearPanelCache } from './accountPanelCache';
@@ -59,6 +59,7 @@ export { signOutFinishSettled };
 
 /** Key of OS reminder ids still awaiting cancellation (notesView/useReminders.tsx). */
 const REMINDER_TO_CANCEL_KEY = 'privacynotes.reminderToCancel';
+const STORAGE_WIPE_PENDING = credentialKey('privacynotes.ownStorageWipePending');
 
 /** The Cache Storage names of the on-device model and the plugins
  *  (plugins/pluginStore.ts StoreId); desktop keeps them in folders too. */
@@ -86,6 +87,7 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
     return true;
   }
   // A wipe can outlive the optional chunks, including the folder UI.
+  const storage = forgetOwnStorage();
   const folder = Promise.resolve().then(cleaners?.forgetFolder ?? forgetFolder).catch(() => {});
   const widgets = phoneWidgets() ? clearPhoneWidgets() : undefined;
   const shareInboxCleared = cleaners?.clearShareInbox
@@ -108,8 +110,6 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
     const { clearDestination } = cleaners ?? (await import('./autoBackup/destination'));
     await clearDestination();
   } catch { /* ignore */ }
-  // The storage this device holds and its secret (own-storage.md, PR 4, rule 10): a wipe signs out too.
-  await import('./ownStorageNative').then((m) => m.forgetStorage()).catch(() => {});
   // The tracker range under its name from before the app's prefix
   // (stats/wellnessRange.ts); the sweep takes the new one.
   try { localStorage.removeItem('pn-wellness-range'); } catch { /* ignore */ }
@@ -130,8 +130,8 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
   } catch {
     /* nothing to clear */
   }
-  await temps;
-  return (!widgets || await widgets) && shareInboxCleared && phoneFillCleared;
+  const [storageCleared] = await Promise.all([storage, temps]);
+  return (!widgets || await widgets) && shareInboxCleared && phoneFillCleared && storageCleared;
 }
 
 /**
@@ -179,6 +179,7 @@ export function clearAllStorageKeys(keepKey?: string): void {
         k !== WIDGET_CLEAR_PENDING &&
         k !== WIDGET_OUTBOX_CLEAR_PENDING &&
         k !== SHORTCUT_CLEAR_PENDING &&
+        k !== STORAGE_WIPE_PENDING &&
         k !== credentialKey('privacynotes.phoneFillClearPending') &&
         k !== keepKey
       ) {
@@ -191,15 +192,26 @@ export function clearAllStorageKeys(keepKey?: string): void {
   }
 }
 
-export async function forgetAccountStorage(owner: string | null, forgetMarkdown = false): Promise<boolean> {
+// The sign-out mark can disappear on admission. Keep account retries scoped
+// so a later boot cannot remove another vault's storage (ownStorageWipeRetry.test.ts).
+async function forgetOwnStorage(owner?: string | null): Promise<boolean> {
   const asked = performance.now();
+  const scope = owner === undefined ? '1' : owner;
+  try {
+    if (scope && (scope === '1' || !readShared(STORAGE_WIPE_PENDING))) localStorage.setItem(STORAGE_WIPE_PENDING, scope);
+  } catch { /* The sign-out mark also covers an interrupted wipe. */ }
+  const cleared = await import('./ownStorageNative').then(m =>
+    owner === undefined ? m.forgetStorage() : m.forgetStorage(asked, owner)).catch(() => false);
+  if (cleared && scope && readShared(STORAGE_WIPE_PENDING) === scope) {
+    try { localStorage.removeItem(STORAGE_WIPE_PENDING); } catch { /* Retry at boot. */ }
+  }
+  return cleared;
+}
+
+export async function forgetAccountStorage(owner: string | null, forgetMarkdown = false): Promise<boolean> {
   const folder = forgetMarkdown ? forgetFolder().catch(() => {}) : undefined;
   try {
-    const { forgetStorage } = await import('./ownStorageNative');
-    await forgetStorage(asked, owner);
-    return true;
-  } catch {
-    return false;
+    return await forgetOwnStorage(owner);
   } finally {
     await folder;
   }
@@ -342,9 +354,11 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
   const mark = signOutMarkLeft();
   if (mark === null) {
     const cutoff = pendingShortcutClear();
-    if (cutoff || widgetWipePending() || hasShareInboxClearPending() || hasPhoneFillClearPendingFlag()) {
+    const storage = readShared(STORAGE_WIPE_PENDING);
+    if (storage || cutoff || widgetWipePending() || hasShareInboxClearPending() || hasPhoneFillClearPendingFlag()) {
       trackSignOutFinish(
         Promise.all([
+          storage ? forgetOwnStorage(storage === '1' ? undefined : storage) : undefined,
           discardShortcut(cutoff),
           flushPendingShareInbox().catch(() => {}),
           flushPendingPhoneFillSafe().catch(() => {}),
@@ -364,15 +378,15 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
     announceSignOut('wipe');
     trackSignOutFinish(
       (async () => {
-        const [shareInboxCleared] = await Promise.all([forgetDeviceLeftovers(), forgotten]);
+        const [leftoversCleared, storageCleared] = await Promise.all([forgetDeviceLeftovers(), forgotten]);
         if (!holdsSignOutMark(mark)) return;
         await deleteEntireLocalDatabase({ keepAutoOpen: true });
         // Only once the leftovers and database are gone: a start that ends
         // mid-wipe keeps the mark and finishes again on the next launch.
         if (!holdsSignOutMark(mark)) return;
         clearSupabaseAuthKeys();
-        if (!shareInboxCleared) markPhoneShareInboxPending();
-        endSignOutMark(mark);
+        if (!leftoversCleared) markPhoneShareInboxPending();
+        if (leftoversCleared && storageCleared) endSignOutMark(mark);
         announceSignOut('wipeEnd');
       })().catch((err: unknown) => {
         logAuthEvent('auth:boot-finish-signout-failed', { name: (err as Error | null)?.name });
@@ -399,9 +413,12 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
         clearFlushStashKeys();
         clearLocalSettings(false);
       }
+      const stillDeparting = () => holdsSignOutMark(mark) && currentOwner() === owner;
       const [, shareInboxCleared] = await Promise.all([
         clearLocalDatabase({ keepUnsyncedNotes: !fullLocalOnlyWipe, chosen: signOutMarkChosen(mark) }),
         clearPhoneShareInbox(),
+        import('./collab/collabStore').then((m) => stillDeparting() ? m.clearCollabStore() : undefined),
+        import('./collab/sharedSpacesIndex').then((m) => stillDeparting() && m.clearSharedSpaceList()),
         clearPhoneWidgets(),
         clearPhoneAutofillSafe(fullLocalOnlyWipe ? 'all' : 'keep-outbox'),
         clearCxpPendingImport(),

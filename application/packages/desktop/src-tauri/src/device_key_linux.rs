@@ -175,6 +175,7 @@ impl Keyring {
     fn run_prompt(&self, prompt: &OwnedObjectPath) -> Result<(), &'static str> {
         let proxy = Proxy::new(&self.conn, SERVICE, prompt.as_str(), PROMPT_IFACE).map_err(|_| FAILED)?;
         let completed = proxy.receive_signal("Completed").map_err(|_| FAILED)?;
+        let _dialog = crate::gate::dialog();
         proxy.call::<_, _, ()>("Prompt", &("",)).map_err(|_| FAILED)?;
         // The signal iterator has no time limit, so it waits on its own thread.
         let (tx, rx) = std::sync::mpsc::channel();

@@ -158,7 +158,7 @@ export function ownStorageBackend(account: string, ours: BlobBackend): BlobBacke
   // protocol, including on an abort after the account switches storage.
   const resumable = async (uploadId: string) => {
     const b = await pick();
-    if (uploadId.startsWith('dav2:') !== Boolean(b.cleanupParts)) return null;
+    if (uploadId.startsWith('dav2:') !== Boolean(b.multipart?.partChunks)) return null;
     return b.multipart;
   };
   const resume = async (uploadId: string) => {

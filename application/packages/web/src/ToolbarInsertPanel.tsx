@@ -184,7 +184,7 @@ export function ToolbarInsertPanel({
         <item.Icon size={TB_ICON} className="shrink-0" />
         <span className="flex-1 truncate">{item.label}</span>
         {item.hint && (
-          <span className="shrink-0 text-meta font-mono text-pn-muted">{item.hint}</span>
+          <span dir="ltr" className="shrink-0 text-meta font-mono text-pn-muted">{item.hint}</span>
         )}
       </button>
     );

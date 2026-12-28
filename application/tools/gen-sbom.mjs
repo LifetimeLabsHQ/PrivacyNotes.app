@@ -14,14 +14,370 @@
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const webRequire = createRequire(path.join(ROOT, 'packages/web/package.json'));
-const yaml = createRequire(webRequire.resolve('vite/package.json'))('yaml');
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Zero-dependency, fail-closed YAML parser for pnpm-lock.yaml (multi-document
+ * mappings, block/flow collections, quoted keys/scalars, inline comments).
+ * Kept dependency-free so CI pre-install gates and release publish jobs run
+ * without node_modules.
+ */
+function stripInlineComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote === "'") {
+      if (ch === "'") {
+        if (line[i + 1] === "'") i++;
+        else quote = null;
+      }
+    } else if (quote === '"') {
+      if (ch === '\\') i++;
+      else if (ch === '"') quote = null;
+    } else {
+      if (ch === "'" || ch === '"') quote = ch;
+      else if (ch === '#' && (i === 0 || line[i - 1] === ' ' || line[i - 1] === '\t')) {
+        return line.slice(0, i).trimEnd();
+      }
+    }
+  }
+  if (quote) throw new Error(`Unterminated ${quote} string`);
+  return line.trimEnd();
+}
+
+function decodeDoubleQuoted(inner) {
+  let out = '';
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    if (i + 1 >= inner.length) throw new Error('Trailing backslash in double-quoted string');
+    const next = inner[++i];
+    if (next === 'n') out += '\n';
+    else if (next === 'r') out += '\r';
+    else if (next === 't') out += '\t';
+    else if (next === '\\' || next === '"' || next === '/') out += next;
+    else if (next === 'u') {
+      const hex = inner.slice(i + 1, i + 5);
+      if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error('Invalid \\u escape');
+      out += String.fromCharCode(parseInt(hex, 16));
+      i += 4;
+    } else {
+      out += next;
+    }
+  }
+  return out;
+}
+
+function parseFlow(text, start = 0) {
+  const len = text.length;
+  let i = start;
+  const skipWs = () => {
+    while (i < len && (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r')) i++;
+  };
+  const parseString = () => {
+    const q = text[i++];
+    const from = i;
+    if (q === "'") {
+      let out = '';
+      while (i < len) {
+        if (text[i] === "'") {
+          if (text[i + 1] === "'") {
+            out += "'";
+            i += 2;
+            continue;
+          }
+          i++;
+          return out;
+        }
+        out += text[i++];
+      }
+      throw new Error('Unterminated single-quoted string in flow collection');
+    }
+    while (i < len) {
+      if (text[i] === '\\') {
+        i += 2;
+        continue;
+      }
+      if (text[i] === '"') {
+        const raw = text.slice(from, i);
+        i++;
+        return decodeDoubleQuoted(raw);
+      }
+      i++;
+    }
+    throw new Error('Unterminated double-quoted string in flow collection');
+  };
+  const parsePlain = (stopChars) => {
+    const from = i;
+    while (i < len) {
+      const ch = text[i];
+      if (stopChars.includes(ch)) break;
+      if (ch === ':' && (i + 1 >= len || text[i + 1] === ' ' || text[i + 1] === '\t' || stopChars.includes(text[i + 1]))) {
+        if (stopChars.includes(':')) break;
+      }
+      i++;
+    }
+    return parsePlainScalar(text.slice(from, i).trim());
+  };
+  const parseValue = (stopChars) => {
+    skipWs();
+    if (i >= len) return null;
+    const ch = text[i];
+    if (ch === '{') {
+      i++;
+      const obj = Object.create(null);
+      skipWs();
+      if (i < len && text[i] === '}') {
+        i++;
+        return obj;
+      }
+      while (i < len) {
+        skipWs();
+        if (text[i] === '}') {
+          i++;
+          return obj;
+        }
+        const key = text[i] === "'" || text[i] === '"' ? parseString() : String(parsePlain(':,}'));
+        skipWs();
+        if (text[i] !== ':') throw new Error(`Expected ':' after key "${key}" in flow mapping`);
+        i++;
+        skipWs();
+        const val = text[i] === ',' || text[i] === '}' ? null : parseValue(',}');
+        if (Object.hasOwn(obj, key)) throw new Error(`Duplicate key "${key}" in flow mapping`);
+        obj[key] = val;
+        skipWs();
+        if (text[i] === ',') {
+          i++;
+          continue;
+        }
+        if (text[i] === '}') {
+          i++;
+          return obj;
+        }
+        throw new Error(`Expected ',' or '}' in flow mapping near "${text.slice(i, i + 20)}"`);
+      }
+      throw new Error('Unclosed flow mapping "{"');
+    }
+    if (ch === '[') {
+      i++;
+      const arr = [];
+      skipWs();
+      if (i < len && text[i] === ']') {
+        i++;
+        return arr;
+      }
+      while (i < len) {
+        skipWs();
+        if (text[i] === ']') {
+          i++;
+          return arr;
+        }
+        arr.push(parseValue(',]'));
+        skipWs();
+        if (text[i] === ',') {
+          i++;
+          continue;
+        }
+        if (text[i] === ']') {
+          i++;
+          return arr;
+        }
+        throw new Error(`Expected ',' or ']' in flow sequence near "${text.slice(i, i + 20)}"`);
+      }
+      throw new Error('Unclosed flow sequence "["');
+    }
+    if (ch === "'" || ch === '"') return parseString();
+    return parsePlain(stopChars);
+  };
+  const value = parseValue('');
+  skipWs();
+  if (i < len) throw new Error(`Unexpected trailing tokens in flow value: "${text.slice(i)}"`);
+  return value;
+}
+
+function parsePlainScalar(raw) {
+  if (raw === '' || raw === 'null' || raw === '~') return null;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(raw)) return Number(raw);
+  return raw;
+}
+
+function parseScalarOrFlow(raw) {
+  const s = raw.trim();
+  if (s === '') return null;
+  if (s.startsWith('{') || s.startsWith('[')) return parseFlow(s);
+  if (s.startsWith("'") || s.startsWith('"')) {
+    const val = parseFlow(s);
+    return val;
+  }
+  return parsePlainScalar(s);
+}
+
+function splitMappingEntry(trimmed) {
+  if (trimmed.startsWith("'") || trimmed.startsWith('"')) {
+    const q = trimmed[0];
+    let i = 1;
+    let key = '';
+    while (i < trimmed.length) {
+      if (q === "'") {
+        if (trimmed[i] === "'") {
+          if (trimmed[i + 1] === "'") {
+            key += "'";
+            i += 2;
+            continue;
+          }
+          i++;
+          break;
+        }
+        key += trimmed[i++];
+      } else {
+        if (trimmed[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (trimmed[i] === '"') {
+          key = decodeDoubleQuoted(trimmed.slice(1, i));
+          i++;
+          break;
+        }
+        i++;
+      }
+    }
+    while (i < trimmed.length && (trimmed[i] === ' ' || trimmed[i] === '\t')) i++;
+    if (trimmed[i] !== ':') return null;
+    if (i + 1 < trimmed.length && trimmed[i + 1] !== ' ' && trimmed[i + 1] !== '\t') return null;
+    return { key, rest: trimmed.slice(i + 1).trim() };
+  }
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === ':' && (i + 1 === trimmed.length || trimmed[i + 1] === ' ' || trimmed[i + 1] === '\t')) {
+      return { key: trimmed.slice(0, i).trim(), rest: trimmed.slice(i + 1).trim() };
+    }
+  }
+  return null;
+}
+
+function parseYamlDocument(rawLines) {
+  const entries = [];
+  for (let idx = 0; idx < rawLines.length; idx++) {
+    const cleaned = stripInlineComment(rawLines[idx]);
+    if (!cleaned.trim()) continue;
+    const indent = cleaned.length - cleaned.trimStart().length;
+    if (cleaned.slice(0, indent).includes('\t')) {
+      throw new Error(`Tab indentation is not allowed (line ${idx + 1})`);
+    }
+    entries.push({ indent, text: cleaned.slice(indent), lineNo: idx + 1 });
+  }
+  if (entries.length === 0) return null;
+
+  let pos = 0;
+  const parseBlock = (minIndent) => {
+    const first = entries[pos];
+    if (!first || first.indent < minIndent) return null;
+    const baseIndent = first.indent;
+    if (first.text === '-' || first.text.startsWith('- ')) {
+      const arr = [];
+      while (pos < entries.length && entries[pos].indent === baseIndent) {
+        const cur = entries[pos];
+        if (cur.text !== '-' && !cur.text.startsWith('- ')) break;
+        const rest = cur.text.slice(1).trim();
+        pos++;
+        if (!rest) {
+          arr.push(parseBlock(baseIndent + 1));
+        } else {
+          const kv = splitMappingEntry(rest);
+          if (kv) {
+            const itemObj = Object.create(null);
+            itemObj[kv.key] = kv.rest ? parseScalarOrFlow(kv.rest) : parseBlock(baseIndent + 2);
+            while (pos < entries.length && entries[pos].indent > baseIndent) {
+              const nested = parseBlock(entries[pos].indent);
+              if (isPlainObject(nested)) {
+                for (const [k, v] of Object.entries(nested)) {
+                  if (Object.hasOwn(itemObj, k)) throw new Error(`Duplicate key "${k}"`);
+                  itemObj[k] = v;
+                }
+              }
+            }
+            arr.push(itemObj);
+          } else {
+            arr.push(parseScalarOrFlow(rest));
+          }
+        }
+      }
+      return arr;
+    }
+
+    const obj = Object.create(null);
+    while (pos < entries.length && entries[pos].indent === baseIndent) {
+      const cur = entries[pos];
+      if (cur.text === '-' || cur.text.startsWith('- ')) {
+        throw new Error(`Unexpected sequence item inside mapping at line ${cur.lineNo}`);
+      }
+      const kv = splitMappingEntry(cur.text);
+      if (!kv || !kv.key) {
+        throw new Error(`Malformed YAML mapping entry at line ${cur.lineNo}: "${cur.text}"`);
+      }
+      if (Object.hasOwn(obj, kv.key)) {
+        throw new Error(`Duplicate YAML key "${kv.key}" at line ${cur.lineNo}`);
+      }
+      pos++;
+      if (kv.rest) {
+        obj[kv.key] = parseScalarOrFlow(kv.rest);
+      } else if (pos < entries.length && entries[pos].indent > baseIndent) {
+        obj[kv.key] = parseBlock(entries[pos].indent);
+      } else if (
+        pos < entries.length &&
+        entries[pos].indent === baseIndent &&
+        (entries[pos].text === '-' || entries[pos].text.startsWith('- '))
+      ) {
+        obj[kv.key] = parseBlock(baseIndent);
+      } else {
+        obj[kv.key] = null;
+      }
+    }
+    return obj;
+  };
+
+  const doc = parseBlock(0);
+  if (pos < entries.length) {
+    throw new Error(`Unexpected YAML content at line ${entries[pos].lineNo}: "${entries[pos].text}"`);
+  }
+  return doc;
+}
+
+function parseYamlDocuments(lockText) {
+  const lines = lockText.split(/\r?\n/);
+  const docChunks = [];
+  let current = [];
+  for (const line of lines) {
+    if (/^---(?:\s+#.*|\s*)$/.test(line)) {
+      if (current.some((l) => stripInlineComment(l).trim())) docChunks.push(current);
+      current = [];
+      continue;
+    }
+    if (/^\.\.\.(?:\s+#.*|\s*)$/.test(line)) {
+      if (current.some((l) => stripInlineComment(l).trim())) docChunks.push(current);
+      current = [];
+      continue;
+    }
+    current.push(line);
+  }
+  if (current.some((l) => stripInlineComment(l).trim())) docChunks.push(current);
+  return docChunks.map((chunk, idx) => {
+    try {
+      return parseYamlDocument(chunk);
+    } catch (err) {
+      throw new Error(`pnpm-lock.yaml document ${idx + 1} failed to parse: ${err.message}`);
+    }
+  });
+}
 
 // Workspace packages whose runtime dependencies ship in PrivacyNotes products
 // (web, desktop, mobile, browser extension, CLI). Internal-only workspaces
@@ -103,15 +459,11 @@ export function readAppVersion(versionSource) {
  * from `shippedImporters`, optionally reconciling against `package.json` manifests.
  */
 export function parsePnpmLock(lockText, shippedImporters = SHIPPED_IMPORTERS, { manifests } = {}) {
-  const rawDocs = yaml.parseAllDocuments(lockText, { merge: true, uniqueKeys: true });
+  const rawDocs = parseYamlDocuments(lockText);
   if (rawDocs.length === 0) throw new Error('pnpm-lock.yaml contains no YAML documents');
   const parsedDocs = [];
   for (let i = 0; i < rawDocs.length; i++) {
-    const doc = rawDocs[i];
-    if (doc.errors.length > 0) {
-      throw new Error(`pnpm-lock.yaml document ${i + 1} failed to parse: ${doc.errors[0].message}`);
-    }
-    const js = doc.toJS();
+    const js = rawDocs[i];
     if (js != null) {
       if (!isPlainObject(js)) {
         throw new Error(`pnpm-lock.yaml document ${i + 1} must be a YAML mapping`);

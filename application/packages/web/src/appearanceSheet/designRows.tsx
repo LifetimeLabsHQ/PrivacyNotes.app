@@ -350,7 +350,7 @@ export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, 
           aria-expanded={noteExampleOpen}
           className="inline-flex items-center gap-1 text-small text-accent"
         >
-          <CaretDown className={`shrink-0 transition-transform ${noteExampleOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+          <CaretDown className={`shrink-0 transition-transform ${noteExampleOpen ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
           {t('appearance.lineSpacingExample')}
         </button>
         {noteExampleOpen && (

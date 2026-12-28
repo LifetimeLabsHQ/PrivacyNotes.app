@@ -285,7 +285,7 @@ export function applyThemeSettingsSnapshot(raw: unknown, allowProThemes: boolean
     if (typeof o.contentWidth === 'string' && (CONTENT_WIDTHS as readonly string[]).includes(o.contentWidth)) {
       applyContentWidth(o.contentWidth as ContentWidth);
     }
-    if (typeof o.spellcheck === 'boolean') applySpellcheck(o.spellcheck);
+    if (o.spellcheck === false) applySpellcheck(false);
     if (o.copyFormat === 'markdown' || o.copyFormat === 'plain') applyCopyFormat(o.copyFormat);
     if (o.pasteFormat === 'formatted' || o.pasteFormat === 'plain') applyPasteFormat(o.pasteFormat);
     if (typeof o.linkModifier === 'boolean') applyLinkModifier(o.linkModifier);

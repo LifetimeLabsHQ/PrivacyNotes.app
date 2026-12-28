@@ -179,16 +179,16 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 169 people have opened an issue, and 844 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 172 people have opened an issue, and 850 reports are now fixed or built.
 
 <p align="center">
 <a href="https://github.com/tech2-user" title="tech2-user, 116 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
-<a href="https://github.com/harishbewe" title="harishbewe, 58 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
+<a href="https://github.com/harishbewe" title="harishbewe, 59 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
 <a href="https://github.com/snogglefromp" title="snogglefromp, 40 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
 <a href="https://github.com/hall9989" title="hall9989, 37 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
+<a href="https://github.com/amirhafez69" title="amirhafez69, 36 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
 <a href="https://github.com/scamidge" title="scamidge, 35 shipped"><img src="https://github.com/scamidge.png?size=112" width="56" height="56" alt="scamidge"></a>
 <a href="https://github.com/MrJarvisHere" title="MrJarvisHere, 34 shipped"><img src="https://github.com/MrJarvisHere.png?size=112" width="56" height="56" alt="MrJarvisHere"></a>
-<a href="https://github.com/amirhafez69" title="amirhafez69, 33 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
 <a href="https://github.com/Real-Fruit-Snacks" title="Real-Fruit-Snacks, 30 shipped"><img src="https://github.com/Real-Fruit-Snacks.png?size=112" width="56" height="56" alt="Real-Fruit-Snacks"></a>
 <a href="https://github.com/AndreFeliciano" title="AndreFeliciano, 29 shipped"><img src="https://github.com/AndreFeliciano.png?size=112" width="56" height="56" alt="AndreFeliciano"></a>
 <a href="https://github.com/shriganesh" title="shriganesh, 21 shipped"><img src="https://github.com/shriganesh.png?size=112" width="56" height="56" alt="shriganesh"></a>
@@ -196,7 +196,7 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/LTR26" title="LTR26, 16 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/laulaugaby" title="laulaugaby, 16 shipped"><img src="https://github.com/laulaugaby.png?size=112" width="56" height="56" alt="laulaugaby"></a>
 <a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 15 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
-<a href="https://github.com/les-incompetent" title="les-incompetent, 13 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
+<a href="https://github.com/les-incompetent" title="les-incompetent, 14 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
 <a href="https://github.com/grub-basket" title="grub-basket, 13 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
 <a href="https://github.com/modeselektor22" title="modeselektor22, 12 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
 <a href="https://github.com/deftly1970" title="deftly1970, 11 shipped"><img src="https://github.com/deftly1970.png?size=112" width="56" height="56" alt="deftly1970"></a>

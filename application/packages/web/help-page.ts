@@ -985,21 +985,21 @@ const MD_SHOWCASE_CSS = `
 .md-demo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 12px}
 .md-src{background:var(--chip);padding:14px 16px;display:flex;align-items:center}
 .md-src pre{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);line-height:1.8;color:var(--muted);white-space:pre-wrap;word-break:break-word}
-.md-out{padding:14px 18px;min-width:0;border-left:1px solid var(--line)}
+.md-out{padding:14px 18px;min-width:0;border-inline-start:1px solid var(--line)}
 .md-out>:first-child{margin-top:0}.md-out>:last-child{margin-bottom:0}
 .d-h1{font-size:var(--fs-display);font-weight:800;letter-spacing:-.02em;color:var(--fg);margin:0 0 4px}
 .d-h2{font-size:var(--fs-heading);font-weight:700;letter-spacing:-.01em;color:var(--fg);margin:0 0 4px}
 .d-h3{font-size:var(--fs-row);font-weight:700;color:var(--fg);margin:0}
 .d-p{margin:0 0 6px;font-size:var(--fs-row);color:var(--fg);line-height:1.7}
-.d-list{margin:0;padding-left:20px;font-size:var(--fs-row);color:var(--fg);line-height:1.8}
-.d-list ul{margin:0;padding-left:18px;list-style:disc}
+.d-list{margin:0;padding-inline-start:20px;font-size:var(--fs-row);color:var(--fg);line-height:1.8}
+.d-list ul{margin:0;padding-inline-start:18px;list-style:disc}
 .d-hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .d-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);background:var(--chip);border-radius:5px;padding:1px 5px}
 .d-mark{background:var(--imp-bg);color:var(--mark-fg);border-radius:3px;padding:0 2px}
 .d-task{display:flex;align-items:center;gap:9px;margin:4px 0;font-size:var(--fs-row);color:var(--fg)}
 .d-box{flex:0 0 auto;width:16px;height:16px;border:1.5px solid var(--faint);border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
 .d-box.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.d-quote{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:0;font-size:var(--fs-row);font-style:italic;color:var(--muted)}
+.d-quote{border-inline-start:3px solid var(--accent);padding-block:2px;padding-inline:12px 0;margin:0;font-size:var(--fs-row);font-style:italic;color:var(--muted)}
 .d-call{display:flex;gap:10px;padding:11px 13px;border-radius:10px;border:1px solid;font-size:var(--fs-body);margin:0 0 8px}
 .d-call:last-child{margin-bottom:0}
 .d-call svg{flex:0 0 auto;margin-top:1px}
@@ -1010,14 +1010,14 @@ const MD_SHOWCASE_CSS = `
 .d-warn{background:rgba(217,119,6,.09);border-color:rgba(217,119,6,.35)}
 .d-warn svg,.d-warn strong{color:#d97706}
 .d-table{border-collapse:collapse;width:100%;font-size:var(--fs-body);color:var(--fg)}
-.d-table th,.d-table td{border:1px solid var(--line);padding:7px 10px;text-align:left}
+.d-table th,.d-table td{border:1px solid var(--line);padding:7px 10px;text-align:start}
 .d-table th{background:var(--chip);font-weight:600}
 .d-cb{background:#0e1014;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}
 .d-cb code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);line-height:1.7;color:#e7e9ec;white-space:pre-wrap}
 .t-k{color:#c678dd}.t-f{color:#61afef}.t-c{color:#7f848e}
 .d-math{margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:var(--fs-title);color:var(--fg)}
 .d-nl{color:var(--accent);font-weight:600;border-bottom:1px dashed var(--accent);cursor:pointer}
-@media(max-width:700px){.md-demo{grid-template-columns:minmax(0,1fr)}.md-out{border-left:0;border-top:1px solid var(--line)}}`;
+@media(max-width:700px){.md-demo{grid-template-columns:minmax(0,1fr)}.md-out{border-inline-start:0;border-top:1px solid var(--line)}}`;
 
 const PRINTER_ICON =
   '<svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M214.67,68H204V40a12,12,0,0,0-12-12H64A12,12,0,0,0,52,40V68H41.33C25.16,68,12,80.56,12,96v80a12,12,0,0,0,12,12H52v28a12,12,0,0,0,12,12H192a12,12,0,0,0,12-12V188h28a12,12,0,0,0,12-12V96C244,80.56,230.84,68,214.67,68ZM76,52H180V68H76ZM180,204H76V172H180Zm40-40H204v-4a12,12,0,0,0-12-12H64a12,12,0,0,0-12,12v4H36V96c0-2.17,2.44-4,5.33-4H214.67c2.89,0,5.33,1.83,5.33,4Zm-16-44a16,16,0,1,1-16-16A16,16,0,0,1,204,120Z"/></svg>';
@@ -1922,7 +1922,7 @@ h1{font-size:var(--fs-display-2)}
 .guide-shot{margin:0 0 18px}
 .guide-shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
 .guide-body p{margin:0 0 13px;font-size:var(--fs-title);color:var(--muted);line-height:1.65}
-.guide-body ol{margin:0 0 16px;padding-left:22px}
+.guide-body ol{margin:0 0 16px;padding-inline-start:22px}
 .guide-body ol li{margin:0 0 9px;font-size:var(--fs-title);color:var(--muted);line-height:1.6}
 .guide-body ol li::marker{color:var(--accent);font-weight:600}
 </style>

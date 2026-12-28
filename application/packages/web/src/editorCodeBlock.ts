@@ -543,6 +543,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
       chevron.innerHTML = CARET_ICON;
       const titleInput = document.createElement('input');
       titleInput.type = 'text';
+      titleInput.dir = 'auto';
       titleInput.spellcheck = false;
       titleInput.autocomplete = 'off';
       titleInput.placeholder = i18n.t('editor:codeBlock.titlePlaceholder');

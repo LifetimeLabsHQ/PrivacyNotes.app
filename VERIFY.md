@@ -79,10 +79,10 @@ curl -sI https://privacynotes.app/checkout | grep -i '^location'   # https://pay
 curl -sI https://privacynotes.app/crypto-checkout | grep -i content-security-policy   # no third-party host
 ```
 
-The optional plugins run their compiled code in one worker whose own policy allows WebAssembly and no network at all. Its file name carries a hash: take it from your network tab after you use a plugin, then:
+The plugin worker allows WebAssembly and blocks network connections. Check both script policies together. One restricts imports to the same origin and the other to `/assets/`. Replace `<hash>` with the value in your network tab after using a plugin.
 
 ```
-curl -sI https://use.privacynotes.app/assets/pluginWorker-<hash>.js | grep -i content-security-policy   # 'wasm-unsafe-eval', connect-src 'none'
+curl -sI https://use.privacynotes.app/assets/pluginWorker-<hash>.js | grep -i content-security-policy   # 'wasm-unsafe-eval', connect-src 'none', script-src *:*/assets/
 ```
 
 That is the wire half of the claim, checked without trusting us or reading any code. Tier 2 is where you check that no key leaves with it.

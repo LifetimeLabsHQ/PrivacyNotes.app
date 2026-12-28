@@ -164,7 +164,7 @@ function renderHtmlTable(block: string): string {
         if (letter && !cell.dir) cell.dir = letterDirection(letter);
         const style = cell.getAttribute('style');
         if (style !== null && (!cell.hasAttribute('data-fill') || style.startsWith('border'))) continue;
-        const heading = cell.tagName === 'TH' ? `;text-align:${cell.dir === 'rtl' ? 'right' : 'left'};font-weight:600` : '';
+        const heading = cell.tagName === 'TH' ? `;text-align:${cell.dir === 'rtl' ? 'right' : cell.dir === 'ltr' ? 'left' : 'start'};font-weight:600` : '';
         cell.setAttribute('style', `border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${heading}${style ? ';' + style : ''}`);
       }
     }
@@ -208,6 +208,8 @@ function renderHtmlTable(block: string): string {
       if (target.childElementCount || !isFormulaText(target.textContent ?? '')) return;
       const span = root.ownerDocument.createElement('span');
       span.className = 'pn-formula-value';
+      span.dir = 'ltr';
+      span.style.unicodeBidi = 'isolate';
       span.textContent = formatFormulaValue(result.value, noteLocale);
       target.replaceChildren(span);
     }));
@@ -275,14 +277,14 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
       const parsedMap = info.language === MAP_FENCE ? parseMapFenceWithTrack(code) : undefined;
       if (parsedMap) {
         const { place, track } = parsedMap;
-        const at = formatCoordinates(place);
+        const at = `<bdi dir="ltr">${formatCoordinates(place)}</bdi>`;
         const summary = track ? formatTrackSummaryLine(track) : '';
         const text = place.label
           ? (summary ? `${escapeHtml(place.label)} (${escapeHtml(summary)})` : `${escapeHtml(place.label)} (${at})`)
           : (summary ? `${at} (${escapeHtml(summary)})` : at);
         const pin = inlineSvg([MAP_PIN_ICON_PATH], '16');
         fences.push(
-          `<p class="pn-map-card"><a class="pn-map-link" href="${escapeHtml(osmUrl(place.lat, place.lng))}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.45em;padding:0.45em 0.8em;border-radius:8px;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));background:rgba(128,128,128,0.06);text-decoration:none">${pin}<span>${text}</span></a></p>`,
+          `<p class="pn-map-card" dir="auto"><a class="pn-map-link" href="${escapeHtml(osmUrl(place.lat, place.lng))}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.45em;padding:0.45em 0.8em;border-radius:8px;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));background:rgba(128,128,128,0.06);text-decoration:none">${pin}<span dir="auto">${text}</span></a></p>`,
         );
         return `\x02F${idx}\x02`;
       }
@@ -294,7 +296,7 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
       const langLabel = codeLangLabel ? codeLangLabel(info.language) : null;
       const langAttr = langLabel ? ` data-lang="${escapeHtml(langLabel)}"` : '';
       const title = info.title
-        ? `<span class="code-title"${langAttr} style="display:flex;align-items:baseline;justify-content:space-between;gap:1em;font-weight:600;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #3a3a3a"><span>${escapeHtml(info.title)}</span></span>`
+        ? `<span class="code-title"${langAttr} style="display:flex;align-items:baseline;justify-content:space-between;gap:1em;font-weight:600;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #3a3a3a"><span dir="auto">${escapeHtml(info.title)}</span></span>`
         : '';
       fences.push(`<pre${info.title ? '' : langAttr}>${title}<code>${highlighted ?? escapeHtml(code)}</code></pre>`);
       return `\x02F${idx}\x02`;
@@ -316,7 +318,7 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
     const idx = fences.length;
     // A block-level wrapper, centered inline because the exported document
     // has no stylesheet of ours to lean on.
-    fences.push(`<div style="text-align:center;margin:1em 0">${html}</div>`);
+    fences.push(`<div dir="ltr" style="text-align:center;margin:1em 0;unicode-bidi:isolate">${html}</div>`);
     fenceSource.push(whole);
     originals.push(whole);
     return `\x02F${idx}\x02`;
@@ -568,8 +570,12 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
               ? `${frame};background:rgba(128,128,128,0.06)`
               : `margin:1em 0;border:1px solid rgba(${tint},0.35);border-inline-start:3px solid ${color};border-radius:6px;background:rgba(${tint},0.09);overflow:hidden`;
         const summaryStrip = canon === 'box' ? ';background:rgba(128,128,128,0.09)' : '';
-        const summaryPad = canon === 'fold' ? '0.15em 0' : canon === 'box' ? '0.4em 0.85em' : '0.45em 0.85em 0.2em 0.7em';
-        const summaryStyle = `cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.45em;padding:${summaryPad};font-weight:600${color ? `;color:${color}` : ''}${summaryStrip}`;
+        const summaryPadCss = canon === 'fold'
+          ? 'padding:0.15em 0'
+          : canon === 'box'
+            ? 'padding:0.4em 0.85em'
+            : 'padding-block:0.45em 0.2em;padding-inline:0.7em 0.85em';
+        const summaryStyle = `cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.45em;${summaryPadCss};font-weight:600${color ? `;color:${color}` : ''}${summaryStrip}`;
         const ownIcon = titleHtml.startsWith('<svg') || leadingEmojiText(title);
         const typePaths = color && !ownIcon ? calloutIconPaths?.[canon] : undefined;
         const typeIcon = typePaths
@@ -685,10 +691,10 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
       const renderCell = (cell: string, row: number, col: number, tag: 'th' | 'td') => {
         const result = computed?.[row]?.[col];
         const body = result && 'value' in result
-          ? `<span class="pn-formula-value">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
+          ? `<span class="pn-formula-value" dir="ltr" style="unicode-bidi:isolate">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
           : renderInline(cell);
         const letter = firstLetterOfHtml(body);
-        const alignment = aligns[col] ?? (letter && letterDirection(letter) === 'rtl' ? 'right' : tag === 'th' ? 'left' : null);
+        const alignment = aligns[col] ?? (letter ? (letterDirection(letter) === 'rtl' ? 'right' : tag === 'th' ? 'left' : null) : tag === 'th' ? 'start' : null);
         const align = alignment ? `;text-align:${alignment}` : '';
         const weight = tag === 'th' ? ';font-weight:600' : '';
         return `<${tag}${dirAttr(letter)}${fillAttr(row, col)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${align}${weight}${fillStyle(row, col)}">${body}</${tag}>`;

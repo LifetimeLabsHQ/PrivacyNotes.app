@@ -13,12 +13,14 @@ import {
 } from '@notes/shared/collab';
 import { useAuth } from '../auth';
 import { isDemoMode } from '../demo';
+import { onSessionWipe } from '../localKey';
 import { InMemoryBlindRelay, type CollabRelayTransport } from './blindRelay';
 import { collabServerClient, type CollabEdgeConfig } from './collabClient';
 import { collabEnabled } from './collabConfig';
 import {
   clearPendingOfflineState,
   discardStoredDraft,
+  loadLatestCollabSasForSpace,
   loadOrCreateCollabDevice,
   loadPendingOfflineState,
   loadSpaceTrustAnchor,
@@ -26,6 +28,7 @@ import {
   savePendingOfflineState,
   saveSpaceTrustAnchor,
   saveStoredYDocUpdate,
+  type StoredApprovalRequesterSas,
 } from './collabStore';
 import { EncryptedYjsSession, HYDRATE_ORIGIN } from './encryptedYjsSession';
 import {
@@ -35,7 +38,7 @@ import {
   writeSharedHiddenSections,
   writeSharedSpaceName,
 } from './sharedSpaceModel';
-import { DEMO_SHARED_SPACE_ID, type SharedSpaceSummary } from './sharedSpacesIndex';
+import { canPersistCollab, DEMO_SHARED_SPACE_ID, type SharedSpaceSummary } from './sharedSpacesIndex';
 import { WebSocketRelayTransport } from './wsRelay';
 
 const pendingDiscards = new Map<string, Promise<void>>();
@@ -48,9 +51,9 @@ export interface WorkspaceRuntime {
   ownerDeviceId: string | null;
   session: EncryptedYjsSession;
   relay: CollabRelayTransport;
-  partnerDevice: CollabDeviceIdentity;
+  partnerDevice: CollabDeviceIdentity | null;
   partnerSession: EncryptedYjsSession | null;
-  sasWords: [string, string, string, string];
+  sasWords: [string, string, string, string] | null;
   needsDeviceApproval: boolean;
 }
 
@@ -95,6 +98,11 @@ export function useSharedSpaceRuntime({
     let built: WorkspaceRuntime | null = null;
     let createdSession: EncryptedYjsSession | null = null;
     skipPersistRef.current = false;
+    const unsubscribe = onSessionWipe(() => {
+      cancelled = true;
+      skipPersistRef.current = true;
+      if (saveTimer !== null) window.clearTimeout(saveTimer);
+    });
     setSetupError(null);
 
     void (async () => {
@@ -102,6 +110,7 @@ export function useSharedSpaceRuntime({
         await pendingDiscards.get(space.spaceId);
         if (cancelled) return;
         const device = await loadOrCreateCollabDevice();
+        if (cancelled) return;
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
         const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
         const liveMode =
@@ -130,6 +139,7 @@ export function useSharedSpaceRuntime({
           loadSpaceTrustAnchor(space.spaceId),
           loadPendingOfflineState(space.spaceId),
         ]);
+        if (cancelled) return;
 
         const doc = new Y.Doc();
         if (saved) Y.applyUpdate(doc, saved, HYDRATE_ORIGIN);
@@ -146,16 +156,23 @@ export function useSharedSpaceRuntime({
         if (liveMode && edgeCfg) {
           await collabServerClient.registerDevice(edgeCfg, device, 'Web');
           const snap = await collabServerClient.list(edgeCfg);
+          if (cancelled) return;
           serverSpace = snap.spaces.find((s) => s.id === space.spaceId);
           serverMembership = snap.memberships.find((m) => m.space_id === space.spaceId && m.device_id === device.deviceId);
           serverGrants = (snap.deviceGrants ?? []).filter((g) => g.space_id === space.spaceId);
-          if (serverSpace && !serverMembership) needsDeviceApproval = true;
+          // Membership can arrive before this device confirms the words.
+          const pendingApproval = serverSpace && serverMembership && !savedAnchor
+            ? await loadLatestCollabSasForSpace<StoredApprovalRequesterSas>('approval-req', space.spaceId)
+            : null;
+          if (cancelled) return;
+          if (serverSpace && (!serverMembership || pendingApproval?.requesterDeviceId === device.deviceId)) needsDeviceApproval = true;
           relay = new WebSocketRelayTransport({
             spaceId: space.spaceId,
-            getTicket: async () => {
+            getTicket: async (reconcile) => {
               const res = await collabServerClient.fetchRoomTicket(edgeCfg, {
                 spaceId: space.spaceId,
                 deviceId: device.deviceId,
+                reconcile,
               });
               return res.ticket ?? res;
             },
@@ -187,12 +204,14 @@ export function useSharedSpaceRuntime({
           relay,
           trustedRootDeviceId: pinnedApprovers[0] ?? device.deviceId,
           pinnedApprovers,
+          ownerDeviceId: savedAnchor?.ownerDeviceId,
+          ownerDeviceIds: savedAnchor?.ownerDeviceIds,
           wrapSender: savedAnchor?.wrapSender,
           minRevision: savedAnchor?.minRevision ?? 0,
           minKeyVersion: savedAnchor?.minKeyVersion ?? 0,
           onTrustAdvance: (anchor) => {
-            if (!skipPersistRef.current) {
-              void saveSpaceTrustAnchor({ spaceId: space.spaceId, ...anchor });
+            if (!cancelled && !skipPersistRef.current) {
+              trackSave(saveSpaceTrustAnchor({ spaceId: space.spaceId, ...anchor }));
             }
           },
           onPendingStateChange: (pending) => {
@@ -248,9 +267,12 @@ export function useSharedSpaceRuntime({
                 signedRoster: prepared.artifact.signedRoster,
                 selfWrappedKey: prepared.artifact.wrappedKey!,
               });
+              if (cancelled) return session.destroy();
               await saveSpaceTrustAnchor({
                 spaceId: space.spaceId,
                 pinnedApprovers: [device.deviceId],
+                ownerDeviceId: device.deviceId,
+                ownerDeviceIds: [device.deviceId],
                 wrapSender: { deviceId: device.deviceId, keyVersion: 1 },
                 minRevision: 1,
                 minKeyVersion: 1,
@@ -266,18 +288,18 @@ export function useSharedSpaceRuntime({
           }
         }
 
-        const partnerDevice = await generateCollabDevice();
-        const partnerSession = liveMode
-          ? null
-          : new EncryptedYjsSession({
+        const partnerDevice = !liveMode && isDemoMode() ? await generateCollabDevice() : null;
+        const partnerSession = partnerDevice
+          ? new EncryptedYjsSession({
               spaceId: space.spaceId,
               docId: '__space__',
               device: partnerDevice,
               relay,
               trustedRootDeviceId: device.deviceId,
               user: { name: 'Sara', color: peerColorForDevice(partnerDevice.deviceId) },
-            });
-        const sasWords = collabVerificationWords({
+            })
+          : null;
+        const sasWords = partnerDevice ? collabVerificationWords({
           spaceId: space.spaceId,
           inviterDeviceId: device.deviceId,
           inviterBoxHex: device.boxPublicHex,
@@ -285,14 +307,14 @@ export function useSharedSpaceRuntime({
           inviteeBoxHex: partnerDevice.boxPublicHex,
           inviterNonce: '11'.repeat(32),
           inviteeNonce: '22'.repeat(32),
-        });
+        }) : null;
 
         const persist = () => {
-          if (skipPersistRef.current || session.getStatus().revoked) return;
+          if (cancelled || skipPersistRef.current || session.getStatus().revoked) return;
           if (saveTimer !== null) window.clearTimeout(saveTimer);
           saveTimer = window.setTimeout(() => {
             saveTimer = null;
-            if (!skipPersistRef.current && !session.getStatus().revoked) {
+            if (!cancelled && !skipPersistRef.current && canPersistCollab() && !session.getStatus().revoked) {
               trackSave(saveStoredYDocUpdate(space.spaceId, Y.encodeStateAsUpdate(doc)));
             }
           }, 250);
@@ -329,10 +351,11 @@ export function useSharedSpaceRuntime({
 
     return () => {
       cancelled = true;
+      unsubscribe();
       if (saveTimer !== null) window.clearTimeout(saveTimer);
       if (built) {
-        if (!skipPersistRef.current && !built.session.getStatus().revoked) {
-          void saveStoredYDocUpdate(space.spaceId, Y.encodeStateAsUpdate(built.session.doc));
+        if (!skipPersistRef.current && canPersistCollab() && !built.session.getStatus().revoked) {
+          trackSave(saveStoredYDocUpdate(space.spaceId, Y.encodeStateAsUpdate(built.session.doc)));
         }
         built.session.destroy();
         built.partnerSession?.destroy();

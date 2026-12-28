@@ -6,7 +6,7 @@
 import { base64ToBytes, bytesToBase64, hexToBytes, isValidPhrase } from '@notes/shared';
 import { db, reopenDb } from './db';
 import { PHRASE_STORAGE_KEY, hasPendingPhraseChange } from './authStorage';
-import { isTrustedDevice, tabSecrets, trustAwareStorage } from './trustStorage';
+import { tabSecrets, trustAwareStorage } from './trustStorage';
 import { setSessionSealArmed, settleStoredSession } from './sessionSeal';
 import {
   aesGcmEncrypt,
@@ -343,10 +343,9 @@ export function appLockArmed(): boolean {
   }
 }
 
-// The stored session is sealed while the lock is armed (sessionSeal.ts), on a
-// trusted tab only: the wraps and the setting are shared with an untrusted
-// tab of the same browser, which keeps its session in memory.
-setSessionSealArmed(() => isTrustedDevice() && appLockArmed());
+// The stored session is sealed while the lock is armed (sessionSeal.ts). An
+// untrusted tab reads only its own memory copy and never seals shared storage.
+setSessionSealArmed(appLockArmed);
 
 // Set when a write of the live sign-in's phrase found no key to wrap it
 // under and so stored nothing: the session lives in this tab's memory only.

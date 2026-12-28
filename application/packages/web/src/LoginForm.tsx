@@ -344,6 +344,7 @@ export function LoginForm({
       <div className="flex gap-1.5">
         <input
           type="text"
+          dir="auto"
           value={data.username}
           onChange={(e) => updateBody({ username: e.target.value })}
           placeholder="user@example.com"
@@ -382,6 +383,7 @@ export function LoginForm({
             <div key={i} className="flex items-center gap-1.5">
               <input
                 type="text"
+                dir="auto"
                 value={extraUser}
                 onChange={(e) => setUsernames(extraUsernames.map((u, j) => (j === i ? e.target.value : u)))}
                 placeholder="user@example.com"
@@ -427,6 +429,7 @@ export function LoginForm({
         <input
           ref={urlRef}
           type="url"
+          dir="ltr"
           value={data.url}
           onChange={(e) => handleUrlChange(e.target.value)}
           onBlur={handleUrlBlur}
@@ -464,6 +467,7 @@ export function LoginForm({
         <div key={i} className="flex items-center gap-1.5">
           <input
             type="url"
+            dir="ltr"
             value={url}
             onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
             placeholder="https://"
@@ -622,6 +626,7 @@ export function LoginForm({
             <div className="flex gap-1.5">
               <input
                 type="text"
+                dir="ltr"
                 value={data.totp}
                 onChange={(e) => { setEditingKey(true); updateBody({ totp: e.target.value }); if (qrUploadError) setQrUploadError(''); }}
                 onPaste={(e) => {

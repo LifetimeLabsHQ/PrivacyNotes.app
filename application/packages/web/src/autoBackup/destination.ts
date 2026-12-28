@@ -7,6 +7,7 @@ import { bytesToBase64 } from '@notes/shared';
 import { createKeyStore } from '../keyStore';
 import { detectPlatform } from '../devices';
 import { sha256Hex } from '../sha256Hex';
+import { readBlobBytes } from '../attachment/readBlob';
 import { saveBlob } from '../saveFile';
 import type { FailureCause } from './store';
 
@@ -162,7 +163,7 @@ async function placeInFolder(name: string, bytes: Uint8Array, hash: string, sign
         const data = await current.getFile();
         if (data.size !== (closed ? bytes.length : 0)) return;
         if (!closed && reservation && data.lastModified !== reservation.lastModified) return;
-        if (closed && await sha256Hex(new Uint8Array(await data.arrayBuffer())) !== hash) return;
+        if (closed && await sha256Hex(await readBlobBytes(data)) !== hash) return;
         if (await file.isSameEntry(await handle.getFileHandle(name))) await handle.removeEntry(name);
       } catch {
         // A lost grant or a replacement leaves the entry alone.
@@ -185,7 +186,7 @@ async function placeInFolder(name: string, bytes: Uint8Array, hash: string, sign
       await out.close();
       closed = true;
       signal?.throwIfAborted();
-      const back = new Uint8Array(await (await file.getFile()).arrayBuffer());
+      const back = await readBlobBytes(await file.getFile(), signal);
       const matches = back.length === bytes.length && (await sha256Hex(back)) === hash;
       signal?.throwIfAborted();
       if (!matches) {

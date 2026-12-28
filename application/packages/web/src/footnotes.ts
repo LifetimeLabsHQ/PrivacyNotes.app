@@ -778,6 +778,7 @@ class HoverCard {
     if (!text) return;
     const card = document.createElement('div');
     card.className = 'pn-fn-card';
+    card.dir = 'auto';
     card.setAttribute('role', 'tooltip');
     card.textContent = text;
     document.body.append(card);

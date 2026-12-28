@@ -13,6 +13,7 @@ import { tableFillMarker, tableWidthMarker } from './tableDelimiterRow';
 import { cellFillColor } from './editorColors';
 import { ColumnWidthTableView, columnResizePlugin, registerTableWidthsMarkdown, renderTableHTML, tableWidthOf, tableWidths } from './tableColumnResize';
 import { isStoredAlignment } from './editorAlignment';
+import { nodeDirection } from './editorDirection';
 import { renderInlineWithBadges } from './editorTextNodes';
 import { tableFormulaPlugin } from './editorTableFormula';
 import { tableSortPlugin } from './editorTableSort';
@@ -130,7 +131,7 @@ function cellIsPipeSafe(cell: any): boolean {
   const first = cell.firstChild;
   if (cellHasSpan(cell) || cell.childCount > 1) return false;
   if (!first) return true;
-  return PIPE_CELL_BLOCKS.has(first.type.name) && !(first.type.name === 'paragraph' && isStoredAlignment(first.attrs.textAlign));
+  return PIPE_CELL_BLOCKS.has(first.type.name) && !(first.type.name === 'paragraph' && isStoredAlignment(first.attrs.textAlign, nodeDirection(first) === 'rtl'));
 }
 
 /** tiptap-markdown's isMarkdownSerializable, plus the cell rule above. */

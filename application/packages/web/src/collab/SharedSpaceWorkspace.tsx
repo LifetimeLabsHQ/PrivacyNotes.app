@@ -270,6 +270,7 @@ function SharedSpaceWorkspaceBody({
       setMobileOpen(true);
     });
   }, [sharedView]);
+  const closeItem = () => runAfterDraftLeave(() => { setMobileOpen(false); setCalendarInspecting(false); });
   const guardedExit = useCallback(() => { runAfterDraftLeave(() => { onExit(); }); }, [onExit]);
 
   const defaultNewType = defaultSharedNoteTypeForView(sharedView === 'trash' || sharedView === 'starred' ? 'home' : sharedView, allowedViews);
@@ -394,6 +395,8 @@ function SharedSpaceWorkspaceBody({
         approvalError={membersApi.approvalError}
         approvalPending={Boolean(membersApi.approvalReq)}
         approvalWords={membersApi.approvalReq?.words ?? null}
+        approvalConfirmed={membersApi.approvalConfirmed}
+        onConfirmWords={membersApi.handleConfirmApprovalWords}
         onRequestApproval={membersApi.handleRequestDeviceApproval}
         onExit={onExit}
       />
@@ -450,7 +453,7 @@ function SharedSpaceWorkspaceBody({
             action={
               <>
                 <FeedbackButton action="cancel" onClick={() => session.discardPausedOfflineUpdates()}>{t('editor:formatBar.discard')}</FeedbackButton>
-                <FeedbackButton action="confirm" onClick={() => void session.confirmAudienceAndFlush()}>
+                <FeedbackButton action="confirm" onClick={() => void session.confirmAudienceAndFlush(status.audiencePause!.newMembers.map(m => m.deviceId))}>
                   {t('workspace.shareWith', { names: status.audiencePause.newMembers.map((m) => m.label).join(', ') })}
                 </FeedbackButton>
               </>
@@ -491,6 +494,11 @@ function SharedSpaceWorkspaceBody({
             canInvite={canInvite}
             mobileOpen={mobileOpen}
             hasActiveNote={Boolean(activeNote) || showCalendarPane}
+            onBack={(closeEditor) => {
+              if (calendarInspecting || closeEditor) closeItem();
+              else if (sharedView !== fallbackView) selectSharedView(fallbackView);
+              else guardedExit();
+            }}
             spaces={spaces}
             newButtonDock={newButtonDock}
             newOptions={newOptions}
@@ -550,7 +558,7 @@ function SharedSpaceWorkspaceBody({
             ) : activeNote ? (
               <>
                 {sharedView === 'calendar' && calendarInspecting && (
-                  <BackRow title={tShell('tagsRail.calendar')} onBack={() => setCalendarInspecting(false)} />
+                  <BackRow title={tShell('tagsRail.calendar')} onBack={closeItem} />
                 )}
                 <SharedSpaceEditorPane
                   key={activeNote.id}
@@ -566,7 +574,7 @@ function SharedSpaceWorkspaceBody({
                   user={selfUser}
                   onlinePeers={onlinePeers}
                   exportsApi={exportsApi}
-                  onBack={() => runAfterDraftLeave(() => { setMobileOpen(false); setCalendarInspecting(false); })}
+                  onBack={closeItem}
                   onSelectNote={guardedSelectNote}
                   onTitleChange={actions.handleTitleChange}
                   onTagsChange={actions.handleTagsChange}

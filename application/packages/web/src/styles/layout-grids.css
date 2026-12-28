@@ -474,10 +474,23 @@
 }
 
 /* Keep the beginning legible even when the note and shell read opposite ways.
-   The title drops its mask during editing so the caret stays visible. */
+   Applied only when the unfocused single-line title actually overflows (#1421).
+   `data-title-dir` backs up `:dir()` on engines that lack native `:dir()`. */
 .pn-title-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
 }
 .pn-title-fade:dir(rtl) {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
+}
+/* Separate rule from :dir(rtl) so browsers without :dir() (Chrome <120, Safari <16.4)
+   do not drop the [data-title-dir] fallback with the whole selector list. */
+.pn-title-fade[data-title-dir='rtl'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
+}
+.pn-title-fade[data-title-dir='ltr'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
 }

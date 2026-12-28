@@ -394,10 +394,12 @@ export function useShellState(args: {
     return resolveStartView(stored.startView, stored.hiddenViews);
   });
   const [visibleTasks, setVisibleTasks] = useState<number>();
-  const [taskSources, setTaskSources] = useState(false);
+  // Archive is also a top-level category. Only a visit from the Tasks
+  // menu should return there when the person presses Back.
+  const [taskPage, setTaskPage] = useState<'rows' | 'lists' | 'sources' | 'archive'>('rows');
   useEffect(() => {
-    if (view !== 'tasks') setTaskSources(false);
-  }, [view]);
+    if (taskPage === 'archive' ? view !== 'archive' : view !== 'tasks') setTaskPage('rows');
+  }, [view, taskPage]);
   /** Vault sub-filter: narrow by item type within the vault view. */
   const [vaultFilter, setVaultFilter] = useState<VaultFilter>('all');
   /** Canvas sub-filter: narrow by item kind inside the Canvas view. */
@@ -451,7 +453,7 @@ export function useShellState(args: {
     settingsSolo, setSettingsSolo, settingsCategory, setSettingsCategory, settingsRow, setSettingsRow, settingsLanding,
     setSettingsLanding, settingsAutoVerify, settingsSecurityReason, setSettingsSecurityReason, preselectHealthMetric,
     setPreselectHealthMetric, openSyncVerify, importToast, setImportToast, sizeToast, setSizeToast, sizeToastTimer, sizeToastShown,
-    showSizeToast, noteOverLimit, flashToast, burnTarget, setBurnTarget, burnError, setBurnError, view, setView, taskSources, setTaskSources, visibleTasks, setVisibleTasks, vaultFilter,
+    showSizeToast, noteOverLimit, flashToast, burnTarget, setBurnTarget, burnError, setBurnError, view, setView, taskPage, setTaskPage, visibleTasks, setVisibleTasks, vaultFilter,
     setVaultFilter, canvasFilter, setCanvasFilter, fileFilter, setFileFilter, selectedTag, setSelectedTag, selectedFolder,
     setSelectedFolder, toast, setToast, donationReason, setDonationReason, drawerOpen, setDrawerOpen,
   };

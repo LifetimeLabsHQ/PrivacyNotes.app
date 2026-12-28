@@ -1,7 +1,7 @@
 /**
  * The stored session, sealed under a key from the phrase while the app lock
- * is armed, so a storage copy opens it only with the phrase. Plain is read
- * first, then `<session name>-sealed`; nothing unopenable is removed.
+ * is armed, so a storage copy opens it only with the phrase. A locked page
+ * cannot refresh a legacy plain session before unlock.
  */
 import { base64ToBytes, bytesToBase64, decryptBytesAad, deriveSessionSealKey, encryptBytesAad } from '@notes/shared';
 import { sameStoredSession } from './sessionWriteGuard';
@@ -10,10 +10,7 @@ import { logAuthEvent } from './authDiag';
 
 const SESSION_SEAL_RELEASED = true;
 const PREFIX = 'pnsess1:';
-// A settle or a reseal rewrites a session only when its access token has
-// longer than this to live: auth-js refreshes within the last 90 seconds,
-// and a rewrite during another tab's refresh would make that tab discard
-// its rotated token (its commit check sees the stored copy change).
+// Only resealing and unsealing can wait for another tab's refresh.
 const SETTLE_MARGIN_S = 300;
 
 const utf8 = new TextEncoder();
@@ -218,8 +215,7 @@ type SessionStore = {
   readPlain(key: string): string | null;
   readSealed(key: string): string | null;
   writePlain(key: string, value: string): boolean;
-  writeSealed(key: string, value: string): boolean;
-  removePlain(key: string): void;
+  writeSealed(key: string, value: string | null): void;
   removeSealed(key: string): void;
 };
 let store: SessionStore | null = null;
@@ -229,30 +225,26 @@ export function setSessionStore(s: SessionStore): void {
 }
 
 /**
- * Rewrite the stored session as the lock rule calls for: sealed when armed
- * with a key held, else plain; only when the form differs (or `reseal`) and
- * far from a refresh. `pageEnds` (lock reload) waives the margin on a
- * reseal: the key goes with the page and a tab without it cannot refresh.
+ * Arming must retire plaintext even during the refresh window.
  */
 export function settleStoredSession(reseal = false, pageEnds = false): void {
   if (!store || !sessionName || !sessionSealReleased() || isDemoMode()) return;
   // A tab that is not trusted keeps its own session in memory; the shared
   // copy is a trusted tab's, and its lock rule reads as off here.
-  if (!store.trusted() || awaitingSessionSeal()) return;
+  if (!store.trusted()) return;
   const name = sessionName;
   const plain = store.readPlain(name);
+  const sealing = sealsNow();
+  // Only a plain copy must move during sign-in. A provisional opener
+  // cannot authorize resealing another account's session under our key.
+  if (sealing && plain !== null) {
+    if (sealKey || pageEnds) store.writeSealed(name, sealSession(name, plain));
+    return;
+  }
+  if (awaitingSessionSeal()) return;
   const sealedRaw = store.readSealed(name);
-  if (sealsNow()) {
-    if (!sealKey) return;
-    if (plain !== null) {
-      // The margin holds at the page's end too: a tab without the key that
-      // read this plain copy may be refreshing it in the last 90 seconds.
-      if (!farFromExpiry(plain)) return;
-      const sealed = sealSession(name, plain);
-      if (sealed && store.writeSealed(name, sealed)) store.removePlain(name);
-      return;
-    }
-    if (reseal && sealedRaw !== null) {
+  if (sealing) {
+    if (sealKey && reseal && sealedRaw !== null) {
       const opened = openSession(name, sealedRaw);
       if (opened === null || (!pageEnds && !farFromExpiry(opened))) return;
       const sealed = sealSession(name, opened);

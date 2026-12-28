@@ -28,7 +28,7 @@ export default function SmartViewsRailList() {
         aria-expanded={open}
         className={`w-full flex items-center gap-1 px-2 text-compact font-bold text-pn-soft hover:text-accent transition ${TOUCH_ROW}`}
       >
-        <CaretDown className={`transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
+        <CaretDown className={`transition-transform ${open ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
         <span>{t('smartViews.title')}</span>
       </button>
       {open && pinned.map((sv) => {

@@ -9,6 +9,7 @@ import { ProGlyph } from './proMark';
 import { TOUCH_TARGET } from './touchTarget';
 import { Button, IconButton } from './ui/Button';
 import { Disclosure } from './ui/Disclosure';
+import { ITEM_TEXT_ALIGN } from './textDirection';
 import { setVaultNotesMode, useVaultNotesMode, type VaultNotesMode } from './editorPrefs';
 
 /**
@@ -57,7 +58,7 @@ export function DetailHero({ tile, title, subtitle, onEdit, editLabel, editKeys 
       <div className="flex items-start gap-4 min-w-0">
         {tile}
         <div className="min-w-0">
-          <div className="text-heading font-semibold break-words leading-snug text-pn" dir="auto">{title}</div>
+          <div className={`text-heading font-semibold break-words leading-snug text-pn ${ITEM_TEXT_ALIGN}`} dir="auto">{title}</div>
           {subtitle}
         </div>
       </div>
@@ -134,11 +135,11 @@ export function DetailRow({ icon, label, children, actions, multiline = false, w
     <div className={`@container/row flex flex-wrap ${multiline ? 'items-start' : 'items-center'} gap-x-3 gap-y-1 py-2 border-b border-divider last:border-b-0`}>
       {/* A label wraps, never truncates: a translation or a label the user
           typed can be longer than the column, and a cut label is unreadable (#747). */}
-      <span className={`shrink-0 ${wideLabel ? 'w-full @[30rem]/row:w-56' : 'w-32 @max-[23.98rem]/row:w-full'} flex items-start gap-1.5 text-small text-pn-muted pt-0.5`} dir="auto">
+      <span className={`shrink-0 ${wideLabel ? 'w-full @[30rem]/row:w-56' : 'w-32 @max-[23.98rem]/row:w-full'} flex items-start gap-1.5 text-small text-pn-muted pt-0.5`}>
         {icon && <span className="shrink-0 flex items-center h-[1lh] text-accent" aria-hidden="true">{icon}</span>}
-        <span className="min-w-0 break-words">{label}</span>
+        <span className={`min-w-0 break-words ${ITEM_TEXT_ALIGN}`} dir="auto">{label}</span>
       </span>
-      <div className="min-w-0 flex-1 text-body text-pn break-words" dir="auto">{children}</div>
+      <div className={`min-w-0 flex-1 text-body text-pn break-words ${ITEM_TEXT_ALIGN}`} dir="auto">{children}</div>
       {actions && <span className="shrink-0 inline-flex items-center rounded-md border border-divider bg-surface-1">{actions}</span>}
     </div>
   );

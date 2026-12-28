@@ -37,11 +37,8 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
     selectedEditorMode, split, bodyOverflows, t, editorRef, isMobile, selected, isNoteLocked, props, userSettings, mutateSettings,
     session, view, readOnlyText, auth, onOpenOnDeviceAi, onOpenGraph, onRevealNote, idle,
   } = args;
-  /**
-   * The only control left in the top-right slot; it floats over the text, so
-   * it hides on a note that fits the screen. The Markdown view gets it only
-   * with its preview, in the preview's corner, and opens that view's own find.
-   */
+  // Self-hiding corner find pill: appears only when the note overflows
+  // (NOTE_OVERFLOW_SLACK_PX) or in split Markdown preview; non-sticky on phones (#1420).
   const findPill = (selectedEditorMode !== 'markdown' || split) && bodyOverflows ? (
     <EditorSlotPill
       label={t('common:palette.commands.find')}

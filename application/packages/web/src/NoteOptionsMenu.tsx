@@ -11,7 +11,7 @@ import { formatInstant } from './intlFormat';
 import { prepareBurnPayload } from './burnShare';
 import { NOTE_NO_COLOR, type LookColor, type NoteOwnColor } from './itemStyles';
 import { setNoteFullWidth, useNoteFullWidth } from './theme';
-import { FrameCorners, ArrowsOut, ArrowsLeftRight, BarePlus, ClipboardText, PencilSimple, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, TextT, Swap, ListChecks, Broom, SortAscending, Palette, Panorama, MapPin, Info, CaretRight, Calendar, Check, Translate, Flag, X, UserPlus, iconArchive } from './icons';
+import { FrameCorners, ArrowsOut, ArrowsLeftRight, BarePlus, ClipboardText, PencilSimple, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, TextT, Swap, MagnifyingGlass, ListChecks, Broom, SortAscending, Palette, Panorama, MapPin, Info, CaretRight, Calendar, Check, Translate, Flag, X, UserPlus, iconArchive } from './icons';
 import type { NoteFontOverride } from './noteFont';
 import { NoteFontPicker } from './FontNamePicker';
 import { IconUpgrade } from './proMark';
@@ -119,6 +119,11 @@ type Props = NoteActionGuardDeps & {
   /** Sets or clears this note's per-note font override. */
   onSetNoteFont?: (font: NoteFontOverride | null) => void;
   /**
+   * Open the find bar. Passed on phones where corner pills scroll away with
+   * the top of the note and there is no Cmd/Ctrl+F shortcut (#1420).
+   */
+  onFind?: () => void;
+  /**
    * Open the find-and-replace bar. Present only while the note shows the
    * rich editor: the bar drives that editor's search plugin, which the
    * markdown textarea does not have. The Pro gate sits inside the editor,
@@ -184,7 +189,7 @@ export function NoteOptionsMenu({
   onTrash, onShare, onBurn, onSetPin, onConvertType, initialView = 'main',
   onSetJournalDate, journalDays, onSetNoteDate, onSetCreatedAt, passwordChangedAt, schedule,
   onMoveToFolder, spaceMove, editorMode, onToggleEditorMode, onFullScreen,
-  spellcheck, vim, noteFont, onSetNoteFont, onFindReplace, onUncheckAllTasks,
+  spellcheck, vim, noteFont, onSetNoteFont, onFind, onFindReplace, onUncheckAllTasks,
   onDeleteCheckedTasks, onSortTasksByStatus, onSetPriority, color, onPickIcon,
   onAddLocation, coverEditor, isTrash, onRestore, onDeleteForever,
 }: Props) {
@@ -212,6 +217,7 @@ export function NoteOptionsMenu({
     checked: fullWidth,
     onClick: () => setNoteFullWidth(note.id, !fullWidth),
   };
+  const showFindRow = !isTrash && !!onFind;
   const showReplaceRow = !isTrash && !!onFindReplace;
   const showSpellRow = !isTrash && !!spellcheck;
   const showFontRow = !isTrash && !!onSetNoteFont;
@@ -347,6 +353,15 @@ export function NoteOptionsMenu({
       icon: <ArrowsOut aria-hidden="true" />,
       shortcut: keyText('fullScreen'),
       onClick: () => { onFullScreen(); onClose(); },
+    });
+  }
+  if (showFindRow) {
+    toolsItems.push({
+      key: 'find',
+      label: t('common:palette.commands.find'),
+      icon: <MagnifyingGlass aria-hidden="true" />,
+      shortcut: keyText('find'),
+      onClick: () => { onFind?.(); onClose(); },
     });
   }
   if (showReplaceRow) {

@@ -326,8 +326,8 @@ export function PasswordTabControls({
               </span>
             )}
           </span>
-          <span className={`${SETTINGS_HELP} truncate max-w-[52%] text-end`} dir="ltr">
-            {advSummary}
+          <span className={`${SETTINGS_HELP} truncate max-w-[52%] text-end`}>
+            <span dir="ltr">{advSummary}</span>
           </span>
         </button>
 

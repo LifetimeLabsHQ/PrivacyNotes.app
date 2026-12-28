@@ -5,6 +5,10 @@
  */
 export type TextDirection = 'rtl' | 'ltr';
 
+// Resolve start against the row, even when dir="auto" reverses the text and its ellipsis.
+// Chromium still uses the prefixed value.
+export const ITEM_TEXT_ALIGN = '[text-align:-webkit-match-parent] [text-align:match-parent]';
+
 const LETTER = /\p{L}/u;
 
 // The scripts whose letters are strong right-to-left (bidi class R or AL).

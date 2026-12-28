@@ -946,6 +946,16 @@ export default defineConfig({
       'png-chunk-text', 'png-chunks-encode', 'png-chunks-extract', 'tunnel-rat',
     ].map(dep => `@excalidraw/excalidraw > ${dep}`),
   },
+  // Vite 8 runs LightningCSS for production CSS minification against build.target
+  // (chrome107/safari16). Without excluding DirSelector (4) and LogicalProperties
+  // (524288) - matching @tailwindcss/node in dev - LightningCSS rewrites every
+  // :dir(rtl)/:dir(ltr) into :lang(ae,ar,...,fa), breaking mixed-direction rules
+  // in dist/ while dev mode passes. Spec: tools/boot-smoke.mjs (built-css-rtl)
+  css: {
+    lightningcss: {
+      exclude: (1 << 2) | (1 << 19),
+    },
+  },
   build: {
     // Vite 8 raised the default transpile target to Baseline Widely Available
     // 2026 (chrome111/safari16.4). Pin vite 7's effective default instead so

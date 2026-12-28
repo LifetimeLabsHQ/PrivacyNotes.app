@@ -103,8 +103,20 @@ function decimalSign(locale?: string): string {
  * language's decimal sign; with both, the last one is the decimal sign. A
  * date such as `30.10.2026` groups no threes, so it stays text.
  */
+/** Normalize Arabic-Indic (٠-٩) and Persian (۰-۹) digits and separators to ASCII. */
+function normalizeLocalizedDigits(raw: string): string {
+  return raw.replace(/[٠-٩۰-۹٫٬٪]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+    if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+    if (ch === '٫') return '.';
+    if (ch === '٬') return ',';
+    return '%';
+  });
+}
+
 export function sortNumber(raw: string, locale?: string): number | null {
-  let t = raw
+  let t = normalizeLocalizedDigits(raw)
     .replace(CURRENCY_CODE, '')
     .replace(/\p{Sc}|%|‰/gu, '')
     .replace(/[\s\u00a0\u202f']/g, '')

@@ -431,9 +431,9 @@ export function ContextMenu({
     const vh = window.innerHeight;
     const m = 8;
     const rtl = document.documentElement.dir === 'rtl';
-    let left = st.alignEnd && !rtl ? st.x - rect.width : st.x;
-    let top = st.y;
     const band = st.clear?.();
+    let left = st.alignEnd ? (rtl ? st.x : st.x - rect.width) : !band && rtl ? st.x - rect.width : st.x;
+    let top = st.y;
     if (left + rect.width > vw - m) left = Math.max(m, vw - rect.width - m);
     if (left < m) left = m;
     if (band && st.maxHeight) {
@@ -875,7 +875,7 @@ export function ContextMenu({
             >
               {item.icon}
             </span>
-            <span className={`flex-1 ${item.wrap ? 'min-w-0 whitespace-normal break-words' : 'truncate'}`}>{item.label}</span>
+            <span dir="auto" className={`flex-1 ${item.wrap ? 'min-w-0 whitespace-normal break-words' : 'truncate'} [text-align:-webkit-match-parent] [text-align:match-parent]`}>{item.label}</span>
             {/* The word and the rocket turn white on a hovered row for the
                 same reason the check mark does: the band underneath it IS the
                 accent, so an accent word or a Pro colour on it is invisible. */}
@@ -895,7 +895,7 @@ export function ContextMenu({
             )}
             {(item.more || item.submenu || item.trailingCaret) && (
               <span className={`shrink-0 ms-2 ${active ? 'text-white/70' : 'text-pn-muted'}`}>
-                <CaretRight className="rtl:-scale-x-100" aria-hidden="true" />
+                <CaretRight aria-hidden="true" />
               </span>
             )}
             {item.detail && (
@@ -907,7 +907,7 @@ export function ContextMenu({
               <span
                 className={`text-meta ms-4 tabular-nums ${sub ? 'font-mono' : '[@media(hover:none)]:hidden'} ${active ? 'text-white/70' : 'text-pn-muted'}`}
               >
-                {item.shortcut}
+                <span dir="ltr">{item.shortcut}</span>
               </span>
             )}
           </button>

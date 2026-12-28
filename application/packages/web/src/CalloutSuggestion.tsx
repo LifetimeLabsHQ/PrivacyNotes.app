@@ -113,7 +113,7 @@ export function allowCalloutSuggestion(state: EditorState, from: number): boolea
   const $from = state.doc.resolve(from);
   if ($from.parent.type.name !== 'paragraph') return false;
   if (from !== $from.start()) return false;
-  return /^\[![\w-]*$/.test($from.parent.textContent);
+  return /^\[![\p{L}\p{N}_-]*$/u.test($from.parent.textContent);
 }
 
 /**
@@ -251,11 +251,14 @@ function updatePosition(popup: HTMLDivElement, clientRect?: (() => DOMRect | nul
   popup.style.top = under ? `${rect.bottom + 4}px` : '';
   popup.style.bottom = under ? '' : `${window.innerHeight - rect.top + 4}px`;
   popup.style.setProperty('--room', `${Math.max(under ? below : above, 120)}px`);
-  popup.style.left = `${rect.left}px`;
+  const rtl = document.documentElement.dir === 'rtl';
+  popup.style.left = `${Math.max(8, rect.left)}px`;
   requestAnimationFrame(() => {
     const popupRect = popup.getBoundingClientRect();
-    if (popupRect.right > window.innerWidth - 8) {
-      popup.style.left = `${window.innerWidth - popupRect.width - 8}px`;
+    let left = rtl ? rect.right - popupRect.width : rect.left;
+    if (left + popupRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popupRect.width - 8;
     }
+    popup.style.left = `${Math.max(8, left)}px`;
   });
 }

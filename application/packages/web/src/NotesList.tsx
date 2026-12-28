@@ -1,4 +1,3 @@
-import { TOUCH_TARGET } from './touchTarget';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import React, { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +14,7 @@ import { StorageBar } from './StorageBar';
 import { HoverLabel } from './HoverLabel';
 import { TodayRow, useTodayOpen, type TodayCards } from './TodayRow';
 import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras, type DayWellnessInfo } from './JournalCalendar';
-import { EmptyState, KindPicker, ListSearchRow, Spinner } from './ui';
+import { EmptyState, IconButton, KindPicker, ListSearchRow, Spinner } from './ui';
 import { lazyPart } from './chunkLoad';
 import type { TaskPort } from './notesView/useStandalone';
 import { Key, CreditCard, EnvelopeSimple, IdentificationCard, Password, Quotes, Scan, Terminal, TrashSimple, FunnelSimple, Upload, User, WifiHigh, ChartBar, LockSimple, PILLAR_GLYPHS, UserCircleDashed } from './icons';
@@ -435,6 +434,7 @@ export function NotesList({
       activeFolderName !== null ||
       selectedTag !== null,
   });
+  const showSearchTools = !(view === 'calendar' && calendarBody) && view !== 'dashboard';
   // Wait for the last row so the filter entry never moves mid-scroll.
   const showSearchEntry = !searchPending && search.trim().length > 0 && displayNotes.length === 0 && !selectionMode;
   const showFilterEntry =
@@ -692,12 +692,8 @@ export function NotesList({
           <TrashReplacedCopies taskPort={taskPort} shutViews={shutViews} requestPinGate={requestPinGate} onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />
         </React.Suspense>
       )}
-      {/* Search row - separate block so its own bottom border sits below
-          the HR coming from the title row above. The sort / list-prefs
-          button sits beside the input at the same height so it reads
-          as part of the same row. */}
-      <ListSearchRow className="relative md:p-3">
-        <div className="flex w-full items-stretch gap-2">
+      <ListSearchRow className="relative flex-wrap gap-2 md:p-3">
+        <div className="flex min-w-[min(100%,11rem)] flex-1 items-center gap-2">
           <ListSearchInput
             inputRef={searchInputRef}
             tabIndex={mobileTabIndex}
@@ -705,39 +701,31 @@ export function NotesList({
             onChange={setSearch}
             placeholder={t(notesListSearchPlaceholderKey(view))}
           />
-          {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && <SearchFilterButton tabIndex={mobileTabIndex} />}
-          {/* Statistics, one tap from the entries it reads: on the page of
-              the tracker in focus. In the search row, so the title row keeps
-              its two controls. */}
-          {onOpenStats && view === 'journal' && (
-            <HoverLabel label={t('settings.statsLabel')} position="above-end">
-              <button
-                type="button"
-                onClick={onOpenStats}
-                aria-label={t('settings.statsLabel')}
-                className={listToolClass(false)}
+          {showSearchTools && (
+            <div className="flex shrink-0 items-center rounded-md bg-track">
+              <SearchFilterButton tabIndex={mobileTabIndex} />
+              {onOpenStats && view === 'journal' && (
+                <IconButton tabIndex={mobileTabIndex} label={t('settings.statsLabel')} position="above-end" onClick={onOpenStats}>
+                  <ChartBar aria-hidden="true" />
+                </IconButton>
+              )}
+              <IconButton
+                ref={listPrefsButtonRef}
+                tabIndex={mobileTabIndex}
+                label={t('search.sortOptions')}
+                position="above-end"
+                active={showListPrefs}
+                aria-expanded={showListPrefs}
+                onClick={() => setShowListPrefs((v) => !v)}
               >
-                <ChartBar />
-              </button>
-            </HoverLabel>
-          )}
-          {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && (
-          <HoverLabel label={t('search.sortOptions')} position="above-end">
-          <button
-            ref={listPrefsButtonRef}
-            type="button"
-            onClick={() => setShowListPrefs((v) => !v)}
-            aria-label={t('search.sortOptions')}
-            aria-expanded={showListPrefs}
-            className={listToolClass(showListPrefs)}
-          >
-            {/* Sort / filter icon - three lines of descending length,
-                matches SN + most filemanagers. */}
-            <FunnelSimple />
-          </button>
-          </HoverLabel>
+                <FunnelSimple aria-hidden="true" />
+              </IconButton>
+            </div>
           )}
         </div>
+        {showSearchTools && (
+          <SearchMetaStrip search={search} count={displayNotes.length} results={searchPending ? undefined : displayNotes} tabIndex={mobileTabIndex} pro={!isPro} />
+        )}
         {showListPrefs && (
           <ListPrefsPopover
             store={listPrefsStore}
@@ -763,19 +751,16 @@ export function NotesList({
           />
         )}
       </ListSearchRow>
-      {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && (
-        <>
-          {/* Removing a filter on blur must not move Save view between pointer down and click. */}
-          <SearchMetaStrip search={search} count={displayNotes.length} results={searchPending ? undefined : displayNotes} tabIndex={mobileTabIndex} pro={!isPro} />
-          <QueryFilterChips
-            search={search}
-            tabIndex={mobileTabIndex}
-            onChange={(value) => {
-              setSearch(value);
-              searchInputRef.current?.focus();
-            }}
-          />
-        </>
+      {/* Removing a filter on blur must not move Save view between pointer down and click. */}
+      {showSearchTools && (
+        <QueryFilterChips
+          search={search}
+          tabIndex={mobileTabIndex}
+          onChange={(value) => {
+            setSearch(value);
+            searchInputRef.current?.focus();
+          }}
+        />
       )}
       {/* Vault & Canvas kind filters. */}
       {view === 'vault' && <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />}
@@ -1015,13 +1000,6 @@ export function NotesList({
       )}
     </>
   );
-}
-
-/** The search row's square tools (the list options, Statistics): bordered, accent while open. */
-function listToolClass(on: boolean): string {
-  return `shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${TOUCH_TARGET} ${
-    on ? 'bg-accent/10 border-accent text-accent-strong' : 'bg-surface-2 border-divider text-pn-muted hover:border-accent hover:text-accent'
-  }`;
 }
 
 /**

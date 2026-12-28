@@ -341,7 +341,7 @@ export default function BurnNote() {
             >
               {note.title && (
                 <div className="px-6 pt-5 pb-2">
-                  <h2 className="text-display font-bold tracking-tight">{note.title}</h2>
+                  <h2 dir="auto" className="text-display font-bold tracking-tight">{note.title}</h2>
                 </div>
               )}
               <div className="px-6 py-4 space-y-4">
@@ -360,8 +360,8 @@ export default function BurnNote() {
                             {f.label}
                           </th>
                           <td
-                            dir="auto"
-                            className={`px-3 py-2 align-top whitespace-pre-wrap break-words ${f.mono ? 'font-mono text-small' : ''}`}
+                            dir={f.mono ? 'ltr' : 'auto'}
+                            className={`px-3 py-2 align-top whitespace-pre-wrap break-words [text-align:-webkit-match-parent] [text-align:match-parent] ${f.mono ? 'font-mono text-small' : ''}`}
                           >
                             {f.value}
                           </td>

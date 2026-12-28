@@ -1,15 +1,23 @@
 // The custody choice of a new provider account, in the auth provider: the phrase is generated,
 // signed in, and stored with us only when the person chose that.
 // The function is the provider's own. AuthProvider (auth.tsx) calls buildCustodyChoice on every
-// render, so it closes over that render. No state, no hook and no client is created here.
+// render, so it closes over that render.
 // Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
-import { phraseToSeed, deriveSigningKey, bytesToHex, generatePhrase, type SupabaseClient } from '@notes/shared';
-import { isTrustedDevice, setTrustedDevice, trustAwareStorage } from './trustStorage';
+import { generatePhrase, type SupabaseClient } from '@notes/shared';
+import { isTrustedDevice, setTrustedDevice, tabSecrets, trustAwareStorage } from './trustStorage';
 import { adoptCustodyServer } from './devices';
 import { persistStoredPhrase } from './phraseAtRest';
 import { isLivePhrase, signedOutSince, signInStamp } from './liveSignIn';
-import { OAUTH_FLAG_KEY, SHOW_PHRASE_ONCE_KEY, switchWouldWipe, patchCachedCustodial } from './authStorage';
+import {
+  OAUTH_FLAG_KEY,
+  SHOW_PHRASE_ONCE_KEY,
+  getPendingCustodyPhrase,
+  patchCachedCustodial,
+  setPendingCustodyPhrase,
+  switchWouldWipe,
+  takePendingCustodyPhrase,
+} from './authStorage';
 import { logAuthEvent } from './authDiag';
 import { withBackendNetworkAllowed } from './localOnly';
 import type { buildHandshake } from './authHandshake';
@@ -55,7 +63,9 @@ export function buildCustodyChoice(deps: {
     try {
       // The length is the person's choice on the self-custody path; a
       // custodial account keeps the default (phrase-change.md, 2.2).
-      const phrase = generatePhrase(isCustodial ? 12 : words);
+      const retry = getPendingCustodyPhrase(auth)?.phrase;
+      if (retry && !isLivePhrase(retry)) throw new Error('');
+      const phrase = retry ?? generatePhrase(isCustodial ? 12 : words);
       // A phrase generated this second owns nothing, so this asks
       // whether the account already on the device may be cleared. An
       // empty error is a decline rather than a failure: the choice
@@ -63,77 +73,60 @@ export function buildCustodyChoice(deps: {
       if (await switchWouldWipe(phrase) && !(await askAccountSwitch())) {
         return { ok: false, error: '' };
       }
-      // Pass the OAuth session so _authenticateWithPhrase never falls through to
-      // signInAnonymously; the phrase is seconds old, so seed during authentication.
-      // Self-custody until the server confirms it holds the phrase: a custodial flag
-      // raised before a store that then fails claims recovery with nothing behind
-      // it, and the phrase is never shown. The store needs the pubkey this call links,
-      // so the flag is raised after the store, as adoptCustody does.
+      const requireLive = () => {
+        if (signedOutSince(startedAt) || !isLivePhrase(phrase)) throw new Error('');
+      };
+      let storeFailure = '';
+      // Only a registered handshake can run this callback. A skipped attempt
+      // must never store its words against another sign-in's session.
       const authenticated = await authenticateWithPhrase(phrase, 'oauth', false, {
-        accessToken,
+        accessToken: retry && sessionRef.current?.authUid === authUid ? sessionRef.current.accessToken : accessToken,
         authUid,
+        async finishCustody(registered) {
+          requireLive();
+          setTrustedDevice(isTrustedDevice());
+          trustAwareStorage.setItem(SHOW_PHRASE_ONCE_KEY, registered.pubkey);
+          if (trustAwareStorage.getItem(SHOW_PHRASE_ONCE_KEY) !== registered.pubkey) {
+            tabSecrets.setItem(SHOW_PHRASE_ONCE_KEY, registered.pubkey);
+          }
+          const saved = await persistStoredPhrase(phrase, { startedAt });
+          requireLive();
+          if (saved) logAuthEvent('auth:phrase-persisted', { by: 'oauth-custody' });
+          trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
+
+          if (isCustodial) {
+            try {
+              // Linking can refresh the token. Use the key and account the
+              // handshake proved, while it still owns the session.
+              await adoptCustodyServer({
+                supabase,
+                accessToken: sessionRef.current?.accessToken ?? accessToken,
+                authUid: sessionRef.current?.authUid ?? authUid,
+                account: registered.pubkey,
+                signingPrivateKey: registered.signingPrivateKey,
+                phrase,
+              });
+            } catch (storeErr) {
+              requireLive();
+              setPendingCustodyPhrase(auth, phrase, registered.pubkey);
+              storeFailure = `Failed to store custodial phrase: ${storeErr instanceof Error ? storeErr.message : String(storeErr)}`;
+              return;
+            }
+            requireLive();
+            if (trustAwareStorage.getItem(SHOW_PHRASE_ONCE_KEY) === registered.pubkey) {
+              trustAwareStorage.removeItem(SHOW_PHRASE_ONCE_KEY);
+            }
+            patchCachedCustodial(registered.pubkey, true);
+          }
+          takePendingCustodyPhrase(auth);
+          setAuth(isCustodial ? { ...registered, isCustodial: true } : registered);
+        },
       }, true, undefined, startedAt, true);
-      // A swallowed call (mutex held by a concurrent handshake) must not
-      // read as success: sessionRef would still carry the OTHER
-      // handshake's token, and the store-custodial-phrase call below
-      // derives its target account from exactly that token - overwriting
-      // an unrelated account's custodial phrase with this one and
-      // locking that account out of 1-click sign-in permanently.
-      if (authenticated !== 'authenticated' || signedOutSince(startedAt) || !isLivePhrase(phrase)) {
+      if (authenticated !== 'authenticated') {
         throw new Error('Sign-in is already in progress. Please try again.');
       }
-      logAuthEvent('auth:phrase-persisted', { by: 'oauth-custody' });
-      setTrustedDevice(isTrustedDevice());
-      await persistStoredPhrase(phrase, { startedAt });
-      if (signedOutSince(startedAt) || !isLivePhrase(phrase)) return { ok: false, error: '' };
-      trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
-
-      if (isCustodial) {
-        // Store phrase server-side for 1-click sign-in on future devices.
-        // Use the refreshed access token from sessionRef (link-pubkey may
-        // have triggered a session refresh during authenticateWithPhrase).
-        const storeToken = sessionRef.current?.accessToken ?? accessToken;
-        const storeUid = sessionRef.current?.authUid ?? authUid;
-        // link-pubkey ran above, so the signature the endpoint demands can be made;
-        // derive the signing key from the phrase. A fresh phrase is its own account
-        // (identity.ts, freshVault): its key is the account id, and the server checks
-        // the stored phrase derives the account's current signing key.
-        const { privateKey: storeSigningKey, publicKey: storePublicKey } = await deriveSigningKey(
-          phraseToSeed(phrase),
-        );
-        try {
-          await adoptCustodyServer({
-            supabase,
-            accessToken: storeToken,
-            authUid: storeUid,
-            // A fresh phrase is its own account (see above).
-            account: bytesToHex(storePublicKey),
-            signingPrivateKey: storeSigningKey,
-            phrase,
-          });
-        } catch (storeErr) {
-          // The account is self-custody, because that is what it is: the
-          // server holds no phrase, so a new device has nothing to sign in
-          // with but the words. The choice screen is gone by now,
-          // so the phrase is shown the way the self-custody branch shows
-          // it, and the one copy in existence gets seen.
-          trustAwareStorage.setItem(SHOW_PHRASE_ONCE_KEY, '1');
-          throw new Error(
-            `Failed to store custodial phrase: ${(storeErr as Error).message}`,
-          );
-        }
-        const storedPubkey = bytesToHex(storePublicKey);
-        patchCachedCustodial(storedPubkey, true);
-        setAuth((prev) =>
-          prev.status === 'authenticated' && prev.pubkey === storedPubkey
-            ? { ...prev, isCustodial: true }
-            : prev,
-        );
-      } else {
-        // Self-custody: show phrase once so user can write it down.
-        trustAwareStorage.setItem(SHOW_PHRASE_ONCE_KEY, '1');
-      }
-
+      requireLive();
+      if (storeFailure) return { ok: false, error: storeFailure };
       return { ok: true, phrase };
     } catch (err) {
       return { ok: false, error: (err as Error).message };

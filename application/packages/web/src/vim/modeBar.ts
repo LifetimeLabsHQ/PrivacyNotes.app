@@ -66,6 +66,7 @@ export function clearBars(): void {
 function createBar(view: EditorView): Panel {
   const dom = document.createElement('div');
   dom.className = 'cm-vim-panel pn-vim-mode-bar text-small';
+  dom.dir = 'ltr';
 
   const status = document.createElement('span');
   status.setAttribute('role', 'status');

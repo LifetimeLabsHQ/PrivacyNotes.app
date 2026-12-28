@@ -327,7 +327,7 @@ export function FolderTreeView({
               } text-pn-muted hover:text-accent transition`}
             >
               <CaretDown
-                className={`transition-transform ${expanded ? '' : '-rotate-90'}`}
+                className={`transition-transform ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`}
                 aria-hidden="true"
               />
             </button>
@@ -374,7 +374,7 @@ export function FolderTreeView({
                 >
                   <FolderGlyph folderId={folder.id} size={rail ? SIDEBAR_ICON_PX : undefined} weight={rail && active ? 'fill' : undefined} />
                 </span>
-                {renderName ? renderName(folder) : <span className="truncate">{folder.name}</span>}
+                {renderName ? renderName(folder) : <span dir="auto" className="truncate [text-align:-webkit-match-parent] [text-align:match-parent]">{folder.name}</span>}
               </button>
             </OverflowTip>
           )}

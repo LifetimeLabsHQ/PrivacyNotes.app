@@ -725,6 +725,7 @@ export function MiniFooter({
                 onClick={mobileTabs.onToggle}
               >
                 <span
+                  dir="ltr"
                   aria-hidden="true"
                   className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[5px] border-[1.75px] border-current px-0.5 text-meta font-semibold tabular-nums leading-none"
                 >

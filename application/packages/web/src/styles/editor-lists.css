@@ -65,13 +65,18 @@
 
        Justify is deliberately absent: it only means anything on text that
        fills the line, so it keeps the ordinary block layout. */
+    /* Center always moves marker inside; physical right moves marker inside on
+       LTR lists, while physical left moves marker inside on RTL lists (the
+       natural start side keeps its outside gutter). */
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)),
-    & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)) {
+    & :where(:is(ul, ol):not([dir='rtl']) > li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)),
+    & :where(:is(ul, ol)[dir='rtl'] > li:has(> :is(p, pn-p)[style*='text-align: left'])):not(:where([class~='not-prose'] *)) {
       list-style-position: inside;
       margin-inline-start: calc(-1 * var(--pn-list-pad, 0px));
     }
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])) > :is(p, pn-p),
-    & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])) > :is(p, pn-p) {
+    & :where(:is(ul, ol):not([dir='rtl']) > li:has(> :is(p, pn-p)[style*='text-align: right'])) > :is(p, pn-p),
+    & :where(:is(ul, ol)[dir='rtl'] > li:has(> :is(p, pn-p)[style*='text-align: left'])) > :is(p, pn-p) {
       display: inline;
     }
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)) {
@@ -79,6 +84,9 @@
     }
     & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)) {
       text-align: right;
+    }
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: left'])):not(:where([class~='not-prose'] *)) {
+      text-align: left;
     }
 
     /* Task list rendering. The TaskList extension emits <ul data-type="taskList">
@@ -283,6 +291,15 @@
     &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li > div > ul[data-type='taskList'] {
       margin-inline-end: calc(-1 * var(--pn-task-trail, calc(1.1em + 0.5rem)));
     }
+    /* When a nested checklist runs opposite to its parent task item, the
+       parent's trailing controls sit at the child's inline-start edge instead
+       of its inline-end edge; match the parent's physical side so subtasks do
+       not pull off-screen. */
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[dir='ltr'] > div > ul[data-type='taskList'][dir='rtl'],
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[dir='rtl'] > div > ul[data-type='taskList'][dir='ltr'] {
+      margin-inline-end: 0;
+      margin-inline-start: calc(-1 * var(--pn-task-trail, calc(1.1em + 0.5rem)));
+    }
     /* On phones (< 640px), hide inactive reminder/priority action buttons so
        task text gets ~88% of screen width instead of 59% (TC-02); they appear
        as soon as the user taps or focuses that task row. Also cap deep task
@@ -356,11 +373,19 @@
     & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: center']) {
       justify-content: center;
     }
-    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: right']) {
+    /* Flex main-axis reverses inside RTL items: flex-end is physical right in
+       LTR and physical left in RTL. */
+    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: right']),
+    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: left']) {
       justify-content: flex-end;
     }
+    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: right']),
+    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: left']) {
+      justify-content: flex-start;
+    }
     & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: center']) > div,
-    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: right']) > div {
+    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: right']) > div,
+    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: left']) > div {
       flex: 0 1 auto;
     }
     /* Same pattern as li > p above: first line flush against the checkbox,

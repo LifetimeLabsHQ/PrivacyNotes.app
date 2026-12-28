@@ -39,6 +39,10 @@ import { bindHandshakeKeyEpoch, resolveHandshakeIdentity } from './authHandshake
 import { establishHandshakeSession } from './authHandshake/session';
 import { linkHandshakePubkey } from './authHandshake/linkPubkey';
 
+type OAuthSession = HandshakeOAuthSession & {
+  finishCustody?: (registered: Extract<AuthState, { status: 'authenticated' }>) => Promise<void>;
+};
+
 /** `authenticateWithPhrase`, the one door to `_authenticateWithPhrase`, for this render of the provider. */
 export function buildHandshake(deps: {
   authInFlight: { current: boolean };
@@ -85,7 +89,7 @@ export function buildHandshake(deps: {
      * the cached flag, then from the JWT claim via reconcileCustody.
      */
     custodial?: boolean,
-    oauthSession?: HandshakeOAuthSession,
+    oauthSession?: OAuthSession,
     freshVault = false,
     captchaToken?: string,
     /** The stamp the caller took before its own first await. A caller with
@@ -167,7 +171,7 @@ export function buildHandshake(deps: {
     method: AuthMethod,
     /** Tri-state; see the wrapper above. */
     custodial?: boolean,
-    oauthSession?: HandshakeOAuthSession,
+    oauthSession?: OAuthSession,
     /**
      * True only when the phrase was generated seconds ago in this
      * onboarding flow (create-vault or OAuth custody choice). A fresh
@@ -743,7 +747,7 @@ export function buildHandshake(deps: {
       isCustodial: resolvedCustodial,
     });
     if (!revoked) adoptSessionSeal(phrase);
-    setAuth({
+    const registered: AuthState = {
       status: 'authenticated',
       method,
       phrase,
@@ -757,7 +761,11 @@ export function buildHandshake(deps: {
       isEarlySupporter: earlySup,
       isCustodial: resolvedCustodial,
       localOnly: false,
-    });
+    };
+    // Keep the mutex until the choice can publish the vault with its recovery
+    // path ready. Revocation still goes straight to the removal effect.
+    if (!revoked && oauthSession?.finishCustody) await oauthSession.finishCustody(registered);
+    else setAuth(registered);
     return revoked ? 'revoked' as const : 'authenticated' as const;
     } catch (err) {
       // Only this attempt's session can be retired after another owner took over.

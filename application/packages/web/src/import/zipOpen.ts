@@ -7,9 +7,12 @@
 import JSZip from 'jszip';
 import { budgetZip, IMPORT_ENTRY_LIMIT, ImportBudget, ImportFileError, ImportTooLargeError, ZIP_MEDIA_ENTRY_LIMIT, zipEntryText } from './zipEntry';
 import { FILE_SIZE_LIMIT_PRO_APP } from '../attachmentLimits';
+import { readBlobRange } from '../attachment/readBlob';
 
 /** jszip reads an offset as a signed 32-bit number, so this is the first offset it gets wrong. */
 const SIGNED_LIMIT = 2 ** 31;
+/** WebKit rejects Blob.arrayBuffer() past 100 MiB; route larger Blobs through chunked part reads. */
+const BLOB_SINGLE_LOAD_LIMIT = 64 * 1024 * 1024;
 /** The span of one part. Each part is copied once while it loads, so this bounds the extra memory. */
 const PART_BYTES = 256 * 1024 * 1024;
 /** The largest central directory read; a real export of many thousand notes needs a few MB. */
@@ -51,9 +54,13 @@ export async function openZip(
         endCount = records;
       }
     }
+    const needsParts = size >= SIGNED_LIMIT
+      || (backup !== undefined && size > ZIP_MEDIA_ENTRY_LIMIT)
+      || (input instanceof Blob && size > BLOB_SINGLE_LOAD_LIMIT);
     return budgetZip(
-      size < SIGNED_LIMIT && (!backup || size <= ZIP_MEDIA_ENTRY_LIMIT)
-        ? await JSZip.loadAsync(input) : await openZipInParts(input, PART_BYTES, backup, end),
+      needsParts
+        ? await openZipInParts(input, PART_BYTES, backup, end)
+        : await JSZip.loadAsync(input),
       budget,
       endCount,
     );
@@ -81,10 +88,10 @@ export async function zipCentralEntryNames(input: Source): Promise<string[]> {
 
 /** Files only needs names and a possible manifest to offer Import. Opening
  *  every entry would retain an attachment-sized archive before upload. */
-export async function inspectZip(file: File) {
-  const limit = 8 * 1024 * 1024;
-  const read = reader(file);
-  const { records, centralStart } = await readCentralDirectory(read, file.size, limit);
+export async function inspectZip(input: Source, limit = 8 * 1024 * 1024) {
+  const size = input instanceof Blob ? input.size : input.byteLength;
+  const read = reader(input);
+  const { records, centralStart } = await readCentralDirectory(read, size, limit);
   records.sort((a, b) => a.offset - b.offset);
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const names = records.map(({ bytes }) => decoder.decode(bytes.subarray(46, 46 + view(bytes).getUint16(28, true))));
@@ -177,7 +184,7 @@ async function storedMedia(read: Read, record: CentralRecord, end: number, refus
 function reader(input: Source): Read {
   const bytes = input instanceof Blob ? null : input instanceof Uint8Array ? input : new Uint8Array(input);
   return async (start, end) =>
-    bytes ? bytes.subarray(start, end) : new Uint8Array(await (input as Blob).slice(start, end).arrayBuffer());
+    bytes ? bytes.subarray(start, end) : readBlobRange(input as Blob, start, end);
 }
 
 function nextOffset(records: CentralRecord[], index: number, centralStart: number): number {

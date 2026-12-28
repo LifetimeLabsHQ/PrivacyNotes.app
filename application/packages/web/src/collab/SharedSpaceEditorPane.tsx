@@ -4,7 +4,7 @@
  * Y.Doc with zero private-vault store access.
  */
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -30,6 +30,8 @@ import { HoverLabel } from '../HoverLabel';
 import { bindingKeyText } from '../shortcutMatch';
 import { NOTE_FONT_KEY, readNoteFont, serializeNoteFont } from '../noteFont';
 import { setNoteSpellcheck, useNoteFullWidth, useNoteSpellcheckOff, useTheme } from '../theme';
+import { textDirection } from '../textDirection';
+import { syncTitleFade } from '../notesView/noteEditorPane/paneHeader';
 import type { ConvertTarget } from '../noteTypes';
 import {
   ArrowCounterClockwise,
@@ -323,6 +325,17 @@ export function SharedSpaceEditorPane({
 
   const [draftName, setDraftName] = useState('');
   const [titleFocused, setTitleFocused] = useState(false);
+  const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const field = titleInputRef.current;
+    if (!field) return;
+    const sync = () => syncTitleFade(field, !titleFocused);
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(field);
+    return () => ro.disconnect();
+  }, [note.title, titleFocused, note.id]);
   const [editorInstance, setEditorInstance] = useState<TipTapEditor | null>(null);
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [tagRowToggled, setTagRowToggled] = useState(false);
@@ -477,7 +490,9 @@ export function SharedSpaceEditorPane({
             </button>
           )}
           <textarea
+            ref={titleInputRef}
             dir="auto"
+            data-title-dir={textDirection(note.title) ?? undefined}
             aria-label={t('editor.itemTitleAria')}
             value={note.title}
             placeholder={draftName || t('common:state.untitled')}
@@ -503,7 +518,7 @@ export function SharedSpaceEditorPane({
               }
             }}
             onChange={(e) => onTitleChange(note.id, e.target.value.replace(/\n/g, ''))}
-            className={`pn-note-title${titleFocused ? '' : ' pn-title-fade'} flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${effectiveReadOnly ? ' select-none' : ''}`}
+            className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${effectiveReadOnly ? ' select-none' : ''}`}
           />
 
           {onlinePeers.length > 0 && !isTrash && (
@@ -762,6 +777,7 @@ export function SharedSpaceEditorPane({
             <DrawingItem
               key={note.id}
               note={note}
+              shared={true}
               readOnly={effectiveReadOnly}
               onBodyChange={onBodySave}
             />
@@ -770,6 +786,7 @@ export function SharedSpaceEditorPane({
               <CanvasItemLazy
                 key={note.id}
                 note={note}
+                shared={true}
                 readOnly={effectiveReadOnly}
                 onBodyChange={onBodySave}
                 lookupNote={() => null}
@@ -781,6 +798,7 @@ export function SharedSpaceEditorPane({
               <DoodleItemLazy
                 key={note.id}
                 note={note}
+                shared={true}
                 readOnly={effectiveReadOnly}
                 onBodyChange={onBodySave}
               />

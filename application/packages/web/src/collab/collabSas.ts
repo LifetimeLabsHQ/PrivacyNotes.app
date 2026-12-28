@@ -19,6 +19,7 @@ import type {
   ServerSharedInviteRow,
 } from './collabClient';
 import {
+  deleteCollabSas,
   loadCollabSas,
   saveCollabSas,
   type StoredApprovalApproverSas,
@@ -44,8 +45,8 @@ export type VerifiedApprovalSas =
 
 export type RequesterApprovalState =
   | { status: 'waiting-approver'; approvalId: string; words: null }
-  | { status: 'ready'; approvalId: string; approverDeviceId: string; words: [string, string, string, string] }
-  | { status: 'tampered'; approvalId: string; words: null };
+  | { status: 'ready'; approvalId: string; approverDeviceId: string; words: [string, string, string, string]; confirmedByUser: boolean }
+  | { status: 'tampered' | 'denied'; approvalId: string; words: null };
 
 export interface WaitingInviteJoin {
   inviteId: string;
@@ -245,6 +246,20 @@ export async function persistRequestedApprovalSas(params: {
   });
 }
 
+function requesterWords(stored: StoredApprovalRequesterSas, locked: NonNullable<StoredApprovalRequesterSas['lockedApprover']>) {
+  return collabDeviceApprovalWords({
+    spaceId: stored.spaceId, requesterDeviceId: stored.requesterDeviceId, requesterBoxHex: stored.requesterBoxHex,
+    requesterNonce: stored.requesterNonce, ...locked,
+  });
+}
+
+export async function confirmRequesterApprovalSas(approvalId: string, displayedWords: readonly string[]): Promise<boolean> {
+  const stored = await loadCollabSas<StoredApprovalRequesterSas>('approval-req', approvalId);
+  if (!stored?.lockedApprover || requesterWords(stored, stored.lockedApprover).some((w, i) => w !== displayedWords[i])) return false;
+  await saveCollabSas({ ...stored, confirmedByUser: true });
+  return true;
+}
+
 export async function processRequesterApprovalSas(params: {
   spaceId: string;
   selfDevice: CollabDeviceIdentity;
@@ -254,8 +269,12 @@ export async function processRequesterApprovalSas(params: {
 }): Promise<RequesterApprovalState | null> {
   const { spaceId, selfDevice, approvalId, row, onReveal } = params;
   const stored = await loadCollabSas<StoredApprovalRequesterSas>('approval-req', approvalId);
+  // Expired requests disappear from both the local store and the pending list.
+  if (!stored || row?.status === 'denied' || (row && Date.parse(row.expires_at) <= Date.now())) {
+    if (stored) await deleteCollabSas('approval-req', approvalId);
+    return { status: 'denied', approvalId, words: null };
+  }
   if (
-    !stored ||
     stored.spaceId !== spaceId ||
     stored.requesterDeviceId !== selfDevice.deviceId ||
     stored.requesterBoxHex !== selfDevice.boxPublicHex
@@ -263,19 +282,11 @@ export async function processRequesterApprovalSas(params: {
     return null;
   }
 
-  if (!row) {
-    if (!stored.lockedApprover) return { status: 'waiting-approver', approvalId, words: null };
-    const words = collabDeviceApprovalWords({
-      spaceId,
-      requesterDeviceId: selfDevice.deviceId,
-      requesterBoxHex: selfDevice.boxPublicHex,
-      approverDeviceId: stored.lockedApprover.approverDeviceId,
-      approverBoxHex: stored.lockedApprover.approverBoxHex,
-      requesterNonce: stored.requesterNonce,
-      approverNonce: stored.lockedApprover.approverNonce,
-    });
-    return { status: 'ready', approvalId, approverDeviceId: stored.lockedApprover.approverDeviceId, words };
-  }
+  const ready = (locked: NonNullable<typeof stored.lockedApprover>): RequesterApprovalState => ({
+    status: 'ready', approvalId, approverDeviceId: locked.approverDeviceId,
+    words: requesterWords(stored, locked), confirmedByUser: stored.confirmedByUser === true,
+  });
+  if (!row) return stored.lockedApprover ? ready(stored.lockedApprover) : { status: 'waiting-approver', approvalId, words: null };
 
   if (
     row.space_id !== spaceId ||
@@ -319,16 +330,7 @@ export async function processRequesterApprovalSas(params: {
     }
   }
 
-  const words = collabDeviceApprovalWords({
-    spaceId,
-    requesterDeviceId: selfDevice.deviceId,
-    requesterBoxHex: selfDevice.boxPublicHex,
-    approverDeviceId: locked.approverDeviceId,
-    approverBoxHex: locked.approverBoxHex,
-    requesterNonce: stored.requesterNonce,
-    approverNonce: locked.approverNonce,
-  });
-  return { status: 'ready', approvalId, approverDeviceId: locked.approverDeviceId, words };
+  return ready(locked);
 }
 
 export async function challengeDeviceApprovalSas(params: {

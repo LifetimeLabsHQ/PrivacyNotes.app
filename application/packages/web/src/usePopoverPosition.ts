@@ -104,12 +104,13 @@ function visibleTop(): number {
  * keyboard counts, through `visibleBottom`). With no room on either side it
  * sits on the bottom edge. Measured after the list is drawn.
  */
-export function placeAtCaret(popup: HTMLElement, rect: DOMRect): void {
+export function placeAtCaret(popup: HTMLElement, rect: DOMRect, rtl?: boolean): void {
+  const isRtl = rtl ?? document.documentElement.dir === 'rtl';
   popup.style.top = `${rect.bottom + window.scrollY + 4}px`;
   popup.style.left = `${Math.max(8, rect.left) + window.scrollX}px`;
   requestAnimationFrame(() => {
     const popupRect = popup.getBoundingClientRect();
-    let left = rect.left;
+    let left = isRtl ? rect.right - popupRect.width : rect.left;
     if (left + popupRect.width > window.innerWidth - 8) {
       left = window.innerWidth - popupRect.width - 8;
     }
@@ -189,14 +190,18 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
       return;
     }
 
-    // Horizontal: align to the trigger's chosen edge, then slide inward to fit.
-    let left = align === 'end' ? a.right - p.width : align === 'center' ? a.left + (a.width - p.width) / 2 : a.left;
+    // Horizontal: align to the trigger's chosen logical edge, then slide inward to fit.
+    const rtl = document.documentElement.dir === 'rtl';
+    const alignRightEdge = align === 'end' ? !rtl : align === 'start' ? rtl : false;
+    let left = align === 'center'
+      ? a.left + (a.width - p.width) / 2
+      : alignRightEdge ? a.right - p.width : a.left;
     if (left + p.width > vw - margin) left = vw - p.width - margin;
     left = Math.max(margin, left);
 
     // Side placement candidate when the popover fits neither below nor above
-    // the trigger: prefer left for end-aligned triggers and right otherwise.
-    const sideX = align === 'end'
+    // the trigger: prefer left for right-edge triggers and right otherwise.
+    const sideX = alignRightEdge
       ? (fitsLeft ? sideLeft : fitsRight ? sideRight : null)
       : (fitsRight ? sideRight : fitsLeft ? sideLeft : null);
 
@@ -303,12 +308,13 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
  * pre-clamp point. Measure the real menu rather than a hardcoded height/width guess.
  */
 export function usePointMenuPosition<P extends HTMLElement>(
-  point: { x: number; y: number } | null,
+  point: { x: number; y: number; back?: boolean } | null,
   menuRef: RefObject<P | null>,
   { margin = 8 }: { margin?: number } = {},
 ): PopoverPos | null {
   const px = point?.x ?? null;
   const py = point?.y ?? null;
+  const back = Boolean(point?.back);
   const [pos, setPos] = useState<PopoverPos | null>(null);
 
   const compute = useCallback(() => {
@@ -317,12 +323,13 @@ export function usePointMenuPosition<P extends HTMLElement>(
     const m = menu.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = visibleBottom();
-    let left = px;
+    let left = back ? px - m.width : px;
     let top = py;
     if (left + m.width > vw - margin) left = Math.max(margin, vw - m.width - margin);
+    if (left < margin) left = margin;
     if (top + m.height > vh - margin) top = Math.max(margin, vh - m.height - margin);
     setPos({ top, left });
-  }, [px, py, menuRef, margin]);
+  }, [px, py, back, menuRef, margin]);
 
   useLayoutEffect(() => {
     if (px == null || py == null) {

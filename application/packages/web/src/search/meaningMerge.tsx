@@ -7,7 +7,8 @@ import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from '../localKey';
 import { onLockWipe } from '../lockWipe';
 import { badgedSnippet } from '../searchSnippets';
 import { useMeaningIndexReady, useMeaningState } from '../onDeviceAi';
-import { Badge, SettingsSegmented } from '../ui';
+import { MagnifyingGlass, Sparkle } from '../icons';
+import { Badge, HoverLabel, OverflowTip, SettingsSegmented } from '../ui';
 import { retainPassages, meaningHits, mergeHybrid, wipeSemanticIndex, type PassageHit } from './hybridSearch';
 
 export { meaningHits } from './hybridSearch';
@@ -155,7 +156,7 @@ export function jumpOf(noteId: string): ((to: JumpTarget) => void) | undefined {
   return heading ? (to) => to.scrollToHeading(heading) : undefined;
 }
 
-/** The smart or exact choice over a search, for `SearchMetaStrip`. */
+/** The smart or exact choice in the list search toolbar. */
 export const modeToggle = (search: string) => <SearchModeToggle search={search} />;
 
 /** Smart or exact list search, shown over a search only while this device can search by meaning. */
@@ -164,13 +165,31 @@ function SearchModeToggle({ search }: { search: string }) {
   const [mode, setMode] = useState(readSearchMode);
   const ready = useMeaningSearchReady();
   if (!ready || !search.trim()) return null;
+  const options = [
+    { value: 'smart', label: t('search.modeSmart'), Icon: Sparkle },
+    { value: 'exact', label: t('search.modeExact'), Icon: MagnifyingGlass },
+  ] as const;
   return (
-    <div data-search-mode="" className="shrink-0 px-4 py-1 border-b border-divider">
+    <div data-search-mode="" className="@container/mode min-w-0 flex-1">
       <SettingsSegmented
         compact
+        fill
+        className="[&>button]:basis-0 [&>button]:overflow-visible [&>button]:px-1"
         value={mode}
         label={t('search.modeLabel')}
-        options={[{ value: 'smart', label: t('search.modeSmart') }, { value: 'exact', label: t('search.modeExact') }]}
+        options={options.map(({ value, label, Icon }) => ({
+          value,
+          label: <>
+            <OverflowTip text={label} portal className="min-w-0 @max-[6.25rem]/mode:sr-only">
+              <span className="block truncate">{label}</span>
+            </OverflowTip>
+            <span aria-hidden="true" className="hidden @max-[6.25rem]/mode:block">
+              <HoverLabel inline label={label} position="above-start">
+                <Icon />
+              </HoverLabel>
+            </span>
+          </>,
+        }))}
         onChange={(next: SearchMode) => {
           setMode(next);
           setSearchMode(next);

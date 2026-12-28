@@ -17,7 +17,7 @@ export function TerminalBlock({ value, prompt = false, copyLabel }: {
   const parts = value.split(/("[^"]*")/);
   return (
     // theme-ok: a terminal is dark in every theme
-    <div dir="ltr" className="flex items-center gap-2.5 rounded-lg border border-white/5 bg-[#17171b] py-1.5 ps-3 pe-1.5">
+    <div dir="ltr" className="flex items-center gap-2.5 rounded-lg border border-white/5 bg-[#17171b] py-1.5 pl-3 pr-1.5" /* rtl-ok: terminal command bar stays LTR */>
       {/* theme-ok: a terminal is dark in every theme */}
       <code className="min-w-0 flex-1 truncate font-mono text-small text-zinc-100">
         {/* theme-ok: the prompt of a dark terminal */}

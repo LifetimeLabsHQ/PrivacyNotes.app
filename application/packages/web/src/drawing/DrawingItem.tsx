@@ -52,8 +52,9 @@ const noop = () => {};
 const noPicture = async () => null;
 const noFile = async (_url: string, name: string) => new File([], name);
 
-export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, openFullScreenRef, flushRef, toolbarSlot }: {
+export function DrawingItem({ note, shared, readOnly, onBodyChange, onOpenNoteLink, openFullScreenRef, flushRef, toolbarSlot }: {
   note: LocalNote;
+  shared?: boolean;
   /** Opens the note a shape's `[[Note]]` link names, as a click on a
    *  note-link in a note does. */
   onOpenNoteLink?: (target: string) => void;
@@ -148,12 +149,11 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
   // True while a closing or hidden tab writes the save still waiting.
   const leaving = useRef(false);
   const handleBody = useCallback((body: string) => {
-    // The save is async and a closing tab dies before it commits: the
-    // stash first, which the next boot folds back in (flushStash.ts).
-    if (leaving.current) stashPendingEdit(id, body);
+    // Space IDs can collide with private notes on replay (sharedSpaceCanvasIsolation.test.ts).
+    if (!shared && leaving.current) stashPendingEdit(id, body);
     latestBody.current = body;
     onBodyChange(id, body);
-  }, [id, onBodyChange]);
+  }, [id, shared, onBodyChange]);
   useEffect(() => {
     const onLeave = (e: Event) => {
       if (e.type === 'visibilitychange' && document.visibilityState === 'visible') return;
@@ -189,9 +189,9 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
         readOnly={readOnly}
         theme={theme}
         onBodyChange={handleBody}
-        loadPicture={pictureDataUrl}
-        storePicture={storeDrawingPicture}
-        toFile={looseDrawingFile}
+        loadPicture={shared ? noPicture : pictureDataUrl}
+        storePicture={shared ? noPicture : storeDrawingPicture}
+        toFile={shared ? noFile : looseDrawingFile}
         onOpenLink={openLink}
         onToolState={setToolState}
         onEscapeOwnedChange={setCanvasOwnsEscape}

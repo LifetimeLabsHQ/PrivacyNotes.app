@@ -281,7 +281,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // Remember stashed image descriptors so a linked image (`[![alt](src)](href){width=50}`, #970)
   // can attach its outer `{width=N align=X caption-align=Y}` suffix and wrap the `<img>` in `<a>` without a favicon.
   type CaptionAlign = 'left' | 'center' | 'right';
-  type PictureDesc = { clean: string; alt: string; caption: string; width?: string; align: string | null; captionAlign: CaptionAlign };
+  type PictureDesc = { clean: string; alt: string; caption: string; width?: string; align: string | null; captionAlign: CaptionAlign | null };
   const pictureAttrs = (attrs: string | undefined, pic?: PictureDesc) => {
     // A bare width is a percentage of the container. Pixels would collapse
     // the editor's preset sizes to thumbnails in HTML and PDF. Spec: GitHub #103.
@@ -289,7 +289,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     const width = widthMatch?.[1] ?? pic?.width;
     const align = sanitizeAlign(attrs?.match(/(?:^|\s)align=["']?([a-z]+)["']?/)?.[1] ?? '') ?? pic?.align ?? null;
     const m = attrs?.match(/(?:^|\s)caption-align=["']?(left|center|right)["']?/i)?.[1]?.toLowerCase();
-    const captionAlign: CaptionAlign = m === 'left' || m === 'center' || m === 'right' ? m : pic?.captionAlign ?? 'left';
+    const captionAlign: CaptionAlign | null = m === 'left' || m === 'center' || m === 'right' ? m : pic?.captionAlign ?? null;
     return { ...(width ? { width } : {}), align, captionAlign };
   };
   const pictureTags = new Map<number, PictureDesc>();
@@ -300,22 +300,26 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     const alignStyle =
       pic.align === 'center' ? 'display:block;margin-left:auto;margin-right:auto;'
       : pic.align === 'right' ? 'display:block;margin-left:auto;margin-right:0;'
+      : pic.align === 'left' ? 'display:block;margin-left:0;margin-right:auto;'
       : '';
     if (pic.caption) {
       const figAlign =
         pic.align === 'center' ? 'margin-left:auto;margin-right:auto;'
         : pic.align === 'right' ? 'margin-left:auto;margin-right:0;'
+        : pic.align === 'left' ? 'margin-left:0;margin-right:auto;'
         : '';
       const imgAlign =
         pic.align === 'center' ? 'margin:0 auto;'
         : pic.align === 'right' ? 'margin:0 0 0 auto;'
+        : pic.align === 'left' ? 'margin:0 auto 0 0;'
         : 'margin:0;';
       const imgTag = `<img src="${pic.clean}" alt="${pic.alt}" style="display:block;max-width:100%;${widthStyle}border-radius:8px;${imgAlign}" />`;
       const media = link
         ? `<a href="${link.href}"${link.titleAttr} target="_blank" rel="noopener noreferrer">${imgTag}</a>`
         : imgTag;
       const capWidth = wPct ? `width:max(${wPct},min(360px,100%));` : '';
-      return `<figure style="margin:0.5em 0 0.75em;max-width:100%;">${media}<figcaption dir="auto" style="margin-top:0.35em;font-size:0.85em;line-height:1.45;opacity:0.72;text-align:${pic.captionAlign};max-width:100%;${capWidth}${figAlign}">${pic.caption}</figcaption></figure>`;
+      const capAlignStyle = pic.captionAlign ? `text-align:${pic.captionAlign};` : '';
+      return `<figure style="margin:0.5em 0 0.75em;max-width:100%;">${media}<figcaption dir="auto" style="margin-top:0.35em;font-size:0.85em;line-height:1.45;opacity:0.72;${capAlignStyle}max-width:100%;${capWidth}${figAlign}">${pic.caption}</figcaption></figure>`;
     }
     const imgTag = `<img src="${pic.clean}" alt="${pic.alt}" style="max-width:100%;border-radius:8px;${widthStyle}${alignStyle}" />`;
     return link
@@ -347,7 +351,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
       // Raw body text, so the name arrives markdown-escaped.
       const name = unescapeMarkdownText(rawName);
       const clip = inlineSvg([PAPERCLIP_ICON_PATH], '0.95em');
-      return stash(`<span class="pn-attachment-chip" title="This attachment is encrypted and only accessible within PrivacyNotes. Use the full backup (zip) export to include file attachments." style="display:inline-flex;align-items:center;gap:0.35em;padding:0.15em 0.55em;background:rgba(128,128,128,0.12);border:1px solid rgba(128,128,128,0.22);border-radius:6px;font-size:0.9em;cursor:help">${clip}<span>${name} (${size})</span></span>`);
+      return stash(`<span class="pn-attachment-chip" dir="auto" title="This attachment is encrypted and only accessible within PrivacyNotes. Use the full backup (zip) export to include file attachments." style="display:inline-flex;align-items:center;gap:0.35em;padding:0.15em 0.55em;background:rgba(128,128,128,0.12);border:1px solid rgba(128,128,128,0.22);border-radius:6px;font-size:0.9em;cursor:help">${clip}<span>${name} (${size})</span></span>`);
     },
   );
 
@@ -395,8 +399,8 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // In the app (`renderMarkdownWithNoteLinks`) each one is a link the caller
   // follows by its `data-note-link` target, which arrives HTML-escaped.
   const noteLink = (target: string, label: string) => (noteLinkAnchors
-    ? stash(`<a href="#" data-note-link="${attrText(target)}">`) + label + stash('</a>')
-    : stash('<span class="pn-note-link">') + label + stash('</span>'));
+    ? stash(`<a href="#" data-note-link="${attrText(target)}" dir="auto">`) + label + stash('</a>')
+    : stash('<span class="pn-note-link" dir="auto">') + label + stash('</span>'));
   t = t.replace(/\[\[([^\]|]+)\|([^\]]+)\]\](?:&lt;!--suggested--&gt;)?|\[\[[^\]|]*/g, (run: string, target?: string, label?: string) =>
     label === undefined ? run : noteLink(target!, label));
   t = t.replace(/\[\[([^\]]+)\]\](?:&lt;!--suggested--&gt;)?|\[\[[^\]]*/g, (run: string, target?: string) =>
@@ -469,7 +473,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
       const text = favicon
         ? `<span style="white-space:nowrap">${favicon}${href.slice(0, 1)}</span>${href.slice(1)}`
         : href;
-      return stash(`<a href="${sanitizeLinkHref(href) ?? '#'}" target="_blank" rel="noopener noreferrer">${text}</a>`);
+      return stash(`<a href="${sanitizeLinkHref(href) ?? '#'}" dir="ltr" style="unicode-bidi:isolate" target="_blank" rel="noopener noreferrer">${text}</a>`);
     }
   );
 
@@ -480,7 +484,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // admit nothing that needs escaping inside an href attribute.
   t = t.replace(
     /&lt;([A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,})&gt;/g,
-    (_m: string, addr: string) => stash(`<a href="mailto:${addr}">${addr}</a>`),
+    (_m: string, addr: string) => stash(`<a href="mailto:${addr}" dir="ltr" style="unicode-bidi:isolate">${addr}</a>`),
   );
 
   // Inline style spans from the editor's Font popover: color, size and

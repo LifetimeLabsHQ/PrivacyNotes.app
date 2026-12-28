@@ -27,7 +27,6 @@ export function SearchFilterButton({ tabIndex }: { tabIndex?: number }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         active={open}
-        className={open ? undefined : 'bg-track'}
         onClick={() => setOpen((v) => !v)}
       >
         <Funnel aria-hidden="true" />
@@ -64,14 +63,18 @@ export function SearchCountStrip({
 }) {
   const { t } = useTranslation('notes');
   if (!search.trim() || count <= 0) return null;
+  const formatted = count.toLocaleString(intlLocale());
   return (
     <div
       role="status"
       aria-live="polite"
       data-search-count=""
-      className={`text-meta text-pn-muted tabular-nums truncate ${inline ? '' : 'shrink-0 px-4 py-1.5 border-b border-divider'}`}
+      className={`text-meta text-pn-muted tabular-nums truncate ${inline ? 'px-2 @max-[15rem]/pn-list:px-1' : 'shrink-0 px-4 py-1.5 border-b border-divider'}`}
     >
-      {t('search.resultCount', { count, formatted: count.toLocaleString(intlLocale()) })}
+      <span className={inline ? '@max-[21rem]/pn-list:group-has-[[data-search-mode]]/tools:sr-only' : undefined}>
+        {t('search.resultCount', { count, formatted })}
+      </span>
+      {inline && <span aria-hidden="true" data-count={formatted} className="@max-[21rem]/pn-list:group-has-[[data-search-mode]]/tools:before:content-[attr(data-count)]" />}
     </div>
   );
 }
@@ -91,22 +94,25 @@ export function SearchMetaStrip({ search, count, results, tabIndex, pro }: {
   const { t } = useTranslation('notes');
   const corrections = useContext(SearchCorrectionsContext);
   const smartViews = useSmartViews();
+  // Vault forms have neither semantic passages nor replaceable Markdown.
+  const vault = smartViews?.view === 'vault';
   const close = search.trim() !== '' && count > 0 && corrections.length > 0;
   const words = close ? new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(corrections.map((c) => c.matched)) : '';
   return (
     <>
-      {/* Smart or exact: loads with the model, shown while it can search (search/meaningMerge.tsx). */}
-      {meaningSearch()?.modeToggle(search)}
-      {smartViews && search.trim() ? (
-        <div data-search-tools="" className="shrink-0 flex flex-wrap-reverse items-center gap-1 ps-4 pe-3 py-1 border-b border-divider">
+      {search.trim() && (
+        <div data-search-tools="" className="group/tools ms-auto flex w-full items-center rounded-md bg-track empty:hidden has-[[data-search-actions]:only-child]:w-auto @min-[36rem]/pn-list:w-auto @min-[36rem]/pn-list:has-[[data-search-mode]]:w-80">
+          {!vault && meaningSearch()?.modeToggle(search)}
           <SearchCountStrip search={search} count={count} inline />
-          <Suspense fallback={null}>
-            <SearchFilterRow search={search} results={results} tabIndex={tabIndex} pro={pro} />
-          </Suspense>
+          {smartViews && (
+            <Suspense fallback={null}>
+              <SearchFilterRow search={search} results={vault ? undefined : results} tabIndex={tabIndex} pro={pro} />
+            </Suspense>
+          )}
         </div>
-      ) : <SearchCountStrip search={search} count={count} />}
+      )}
       {close && (
-        <div role="status" dir="auto" data-search-close="" className="pn-search-close shrink-0 px-4 py-1.5 border-b border-divider text-meta truncate">
+        <div role="status" dir="auto" data-search-close="" className="pn-search-close w-full text-meta truncate">
           {t('search.closeMatches', { words })}
         </div>
       )}

@@ -76,7 +76,7 @@ output.bump { animation: bump .7s var(--ease-out); }
 .section .ledger h3 .icon { color: var(--tint); }
 .section .ledger > div + div { background: var(--sheet); }
 .record .sealed { height: 76px; background: repeating-linear-gradient(135deg, var(--tint-wash), var(--tint-wash) 2px, var(--paper) 2px, var(--paper) 6px); }
-.record .sealed span { left: 6px; }
+.record .sealed span { inset-inline-start: 6px; }
 .recovery { display: flex; align-items: flex-start; gap: 16px; margin: 42px 0; max-width: 75ch; color: var(--ink-2); }
 .recovery .icon { color: var(--tint); margin-top: 2px; width: 24px; height: 24px; }
 .proof { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; border-top: 1px solid var(--rule-2); padding-top: 26px; }

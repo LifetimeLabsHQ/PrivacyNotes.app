@@ -51,6 +51,8 @@ const DOCX_STYLESHEET_OVERRIDE = `
   sub { vertical-align: sub; }
   sup { vertical-align: super; }
   .pn-callout-caret { display: none !important; }
+  .content blockquote[dir="rtl"] { border-left: none; border-right: 2.5px solid rgba(30, 64, 175, 0.45); }
+  html[dir="rtl"] .content .vault-fields th { border-right: none; border-left: 1px solid #d4d4d4; text-align: right; }
 `;
 
 export interface DocxExportOptions {
@@ -108,6 +110,11 @@ function convertColumnsToTables(doc: Document): void {
     ].filter(Boolean);
     table.setAttribute('style', tableStyles.join(';'));
 
+    const rtl = container.closest('[dir]')?.getAttribute('dir') === 'rtl';
+    const startBorder = rtl ? 'border-right' : 'border-left';
+    const endBorder = rtl ? 'border-left' : 'border-right';
+    const firstPad = rtl ? 'padding:2px 0 2px 10px' : 'padding:2px 10px 2px 0';
+    const lastPad = rtl ? 'padding:2px 10px 2px 0' : 'padding:2px 0 2px 10px';
     const tr = doc.createElement('tr');
     cols.forEach((col, i) => {
       const td = doc.createElement('td');
@@ -122,8 +129,8 @@ function convertColumnsToTables(doc: Document): void {
         cellStyles.push(
           'border-top:none',
           'border-bottom:none',
-          'border-right:none',
-          i > 0 ? `border-left:${borderSpec}` : 'border-left:none',
+          `${endBorder}:none`,
+          i > 0 ? `${startBorder}:${borderSpec}` : `${startBorder}:none`,
           'padding:8px 10px',
         );
         if (bg !== 'transparent') cellStyles.push(`background:${bg}`);
@@ -131,14 +138,14 @@ function convertColumnsToTables(doc: Document): void {
         cellStyles.push(
           'border-top:none',
           'border-bottom:none',
-          'border-right:none',
-          i > 0 ? `border-left:${borderSpec}` : 'border-left:none',
-          i === 0 ? 'padding:2px 10px 2px 0' : i === cols.length - 1 ? 'padding:2px 0 2px 10px' : 'padding:2px 10px',
+          `${endBorder}:none`,
+          i > 0 ? `${startBorder}:${borderSpec}` : `${startBorder}:none`,
+          i === 0 ? firstPad : i === cols.length - 1 ? lastPad : 'padding:2px 10px',
         );
       } else {
         cellStyles.push(
           'border:none',
-          i === 0 ? 'padding:2px 10px 2px 0' : i === cols.length - 1 ? 'padding:2px 0 2px 10px' : 'padding:2px 10px',
+          i === 0 ? firstPad : i === cols.length - 1 ? lastPad : 'padding:2px 10px',
         );
       }
       td.setAttribute('style', cellStyles.join(';'));
@@ -209,6 +216,7 @@ function convertKeyValueListsToTables(doc: Document): void {
     table.className = 'pn-docx-layout';
     table.setAttribute('style', 'width:100%;border-collapse:collapse;border:none;margin:4px 0 8px');
 
+    const rtl = dl.closest('[dir]')?.getAttribute('dir') === 'rtl';
     for (const row of rows) {
       const dt = row.querySelector('dt');
       const dd = row.querySelector('dd');
@@ -217,8 +225,10 @@ function convertKeyValueListsToTables(doc: Document): void {
       const th = doc.createElement('td');
       th.setAttribute(
         'style',
-        'width:28%;vertical-align:top;padding:4px 10px 4px 0;border:none;border-bottom:1px solid #eceae6;color:#6b6660;font-weight:600',
+        `width:28%;vertical-align:top;padding:${rtl ? '4px 0 4px 10px' : '4px 10px 4px 0'};border:none;border-bottom:1px solid #eceae6;color:#6b6660;font-weight:600`,
       );
+      const dtDir = dt?.getAttribute('dir');
+      if (dtDir) th.setAttribute('dir', dtDir);
       if (dt) {
         while (dt.firstChild) th.appendChild(dt.firstChild);
       }
@@ -240,25 +250,90 @@ function convertKeyValueListsToTables(doc: Document): void {
   }
 }
 
+/** Detect a block's natural text direction while ignoring inline code spans. */
+function blockTextDirection(el: Element): 'rtl' | 'ltr' | null {
+  if (el.matches('pre.pn-copybox')) return textDirection(el.textContent ?? '');
+  let text = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      text += node.nodeValue ?? '';
+      return;
+    }
+    if (node.nodeType === 1) {
+      const tag = (node as Element).tagName;
+      if (tag === 'CODE' || tag === 'PRE') return;
+      for (const child of Array.from(node.childNodes)) walk(child);
+    }
+  };
+  walk(el);
+  return textDirection(text);
+}
+
 /**
- * Resolve `dir="auto"` and untagged text blocks to explicit `dir="rtl"` when
- * their first strong letter is RTL, so `docx/html` emits `<w:bidi/>`.
+ * Resolve `dir="auto"` and untagged text blocks to explicit `dir="rtl"` /
+ * `dir="ltr"` from their own text so `docx/html` emits `<w:bidi/>` per block
+ * even inside an RTL document or mixed-direction blockquote/callout.
  */
 function resolveExplicitRtl(doc: Document): void {
   const targets = Array.from(
-    doc.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, .note-folder, .contact-role'),
+    doc.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th, figcaption, summary, pre.pn-copybox, .note-folder, .contact-role'),
   );
   for (const el of targets) {
     const current = el.getAttribute('dir');
     if (current === 'rtl' || current === 'ltr') continue;
-    // Inherit an explicit ancestor direction rather than overriding it.
-    if (!current && el.closest('[dir="rtl"], [dir="ltr"]')) continue;
-    const detected = textDirection(el.textContent ?? '');
+    const detected = blockTextDirection(el);
     if (detected === 'rtl') {
       el.setAttribute('dir', 'rtl');
+    } else if (detected === 'ltr') {
+      const ancestorDir = el.parentElement?.closest('[dir="rtl"], [dir="ltr"]')?.getAttribute('dir');
+      if (ancestorDir === 'rtl') {
+        el.setAttribute('dir', 'ltr');
+      } else if (current === 'auto') {
+        el.removeAttribute('dir');
+      }
     } else if (current === 'auto') {
       el.removeAttribute('dir');
     }
+  }
+}
+
+/**
+ * Rewrite CSS logical inline properties to physical left/right before
+ * `docx/html` parses them: docx/html maps logical properties to physical left
+ * regardless of `dir="rtl"`.
+ */
+function resolveLogicalStylesForDocx(doc: Document): void {
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[style]'))) {
+    const raw = el.getAttribute('style') ?? '';
+    if (!/(?:border|padding|margin)-(?:inline|block)/i.test(raw)) continue;
+    const rtl = el.closest('[dir]')?.getAttribute('dir') === 'rtl';
+    const startSide = rtl ? 'right' : 'left';
+    const endSide = rtl ? 'left' : 'right';
+    const nextParts: string[] = [];
+    for (const decl of raw.split(';')) {
+      const trimmed = decl.trim();
+      if (!trimmed) continue;
+      const colon = trimmed.indexOf(':');
+      if (colon < 0) continue;
+      const prop = trimmed.slice(0, colon).trim().toLowerCase();
+      const val = trimmed.slice(colon + 1).trim();
+      if (prop === 'border-inline-start') nextParts.push(`border-${startSide}:${val}`);
+      else if (prop === 'border-inline-end') nextParts.push(`border-${endSide}:${val}`);
+      else if (prop === 'padding-inline-start') nextParts.push(`padding-${startSide}:${val}`);
+      else if (prop === 'padding-inline-end') nextParts.push(`padding-${endSide}:${val}`);
+      else if (prop === 'margin-inline-start') nextParts.push(`margin-${startSide}:${val}`);
+      else if (prop === 'margin-inline-end') nextParts.push(`margin-${endSide}:${val}`);
+      else if (prop === 'padding-inline') {
+        const [a, b = a] = val.split(/\s+/);
+        nextParts.push(`padding-${startSide}:${a}`, `padding-${endSide}:${b}`);
+      } else if (prop === 'padding-block') {
+        const [a, b = a] = val.split(/\s+/);
+        nextParts.push(`padding-top:${a}`, `padding-bottom:${b}`);
+      } else {
+        nextParts.push(trimmed);
+      }
+    }
+    el.setAttribute('style', nextParts.join(';'));
   }
 }
 
@@ -513,6 +588,7 @@ function normalizeDomForDocx(doc: Document): void {
   convertKanbanToTables(doc);
   convertKeyValueListsToTables(doc);
   resolveExplicitRtl(doc);
+  resolveLogicalStylesForDocx(doc);
 }
 
 /**

@@ -36,7 +36,13 @@ import type { useTextViews } from './useTextViews';
 import type { useBodyFocus } from './useBodyFocus';
 import type { useTagRow } from './useTagRow';
 import type { usePaneActions } from './usePaneActions';
+import { textDirection } from '../../textDirection';
 import type { TFunction } from 'i18next';
+
+/** Sync `.pn-title-fade` so only an unfocused, overflowing single-line title fades (#1421). */
+export function syncTitleFade(el: HTMLTextAreaElement, canFade: boolean): void {
+  el.classList.toggle('pn-title-fade', canFade && el.scrollWidth > el.clientWidth + 1);
+}
 
 export function useTitleWrap(args: Pick<NoteEditorPaneProps, 'selected' | 'titleFocused'>
   & Pick<NoteEditorPaneProps['paneRefs'], 'titleInputRef'>) {
@@ -46,7 +52,17 @@ export function useTitleWrap(args: Pick<NoteEditorPaneProps, 'selected' | 'title
   const wrapTitle = phoneLayout && titleFocused && !!title;
   useLayoutEffect(() => {
     const field = titleInputRef.current;
-    if (!field || !wrapTitle) return;
+    if (!field) return;
+    if (!wrapTitle) {
+      field.style.height = '';
+      const sync = () => syncTitleFade(field, !titleFocused);
+      sync();
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver(sync);
+      ro.observe(field);
+      return () => ro.disconnect();
+    }
+    syncTitleFade(field, false);
     const fit = () => {
       const top = field.scrollTop;
       field.style.height = 'auto';
@@ -60,7 +76,7 @@ export function useTitleWrap(args: Pick<NoteEditorPaneProps, 'selected' | 'title
       window.removeEventListener('resize', fit);
       field.style.height = '';
     };
-  }, [wrapTitle, titleInputRef, title]);
+  }, [wrapTitle, titleInputRef, title, titleFocused, selected.id]);
   return { wrapTitle, phoneLayout };
 }
 
@@ -77,7 +93,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
   >
   & Pick<NoteEditorPaneProps,
     'handleCloseEditor' | 'view' | 'selected' | 'userSettings' | 'setTitleFocused' | 'titleLongPress' | 'isNoteLocked' |
-    'titleFocused' | 'auth' | 'setShowNoteOptions' | 'setDeleteConfirm' | 'showShareMenu' | 'setShowShareMenu' |
+    'auth' | 'setShowNoteOptions' | 'setDeleteConfirm' | 'showShareMenu' | 'setShowShareMenu' |
     'exportSingleMarkdown' | 'exportSingleHtml' | 'exportSingleImage' | 'exportSingleDocx' | 'printNote' | 'handleBurnShare' | 'exportDrawing' |
     'exportCanvas' | 'exportDoodle' | 'mutateSettings' | 'toolbarVisible' | 'toggleToolbar' | 'showNoteOptions' | 'onLockProtected' |
     'selectedEditorMode' | 'spellcheck'
@@ -108,6 +124,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     t: TFunction<'notes', undefined>;
     props: NoteEditorPaneProps;
     wrapTitle: boolean;
+    phoneLayout: boolean;
     titleLocked: boolean;
     traits: ReturnType<typeof traitsOf>;
     contactDraftName: string;
@@ -131,10 +148,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     vimMenuDoor?: { on: boolean; onToggle: () => void };
   }) {
   const {
-    wrapTitle, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
+    wrapTitle, phoneLayout, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
     setHistoryAnchor, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
     canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, handleTrackersPatch, titleLongPress, titleSpellcheck,
-    isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
+    isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
     setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share, showShareMenu,
     setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare,
     exportDrawing, exportCanvas, exportDoodle, theme, onCopyShortcut, onCopyNoteLink, pageNumbers, mutateSettings,
@@ -317,11 +334,12 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         }
         disabled={view === 'trash' || titleLocked}
         readOnly={titleLocked}
+        data-title-dir={textDirection(selected.title) ?? undefined}
         // Placeholder inherits the title's font-size/line-height on purpose:
         // under Tailwind 4, placeholder:text-* sets both on ::placeholder,
         // and a smaller line box top-anchors inside the title's taller strut
         // instead of centering. font-normal + muted color keep it quiet.
-        className={`pn-note-title${titleFocused ? '' : ' pn-title-fade'} flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none leading-tight ${wrapTitle ? 'max-h-[3lh] overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto overflow-y-hidden whitespace-nowrap'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
+        className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none leading-tight ${wrapTitle ? 'max-h-[3lh] overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto overflow-y-hidden whitespace-nowrap'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
       />
       {/* Shortcuts into the "..." menu, which keeps every one of these
           rows at every width. They appear only on a header row wide
@@ -616,6 +634,15 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
               ? { spellcheck: { on: !noteSpellOff, onToggle: () => setNoteSpellcheck(selected.id, noteSpellOff) } }
               : {})}
             {...(vimMenuDoor ? { vim: vimMenuDoor } : {})}
+            // On phones (<768px), corner pills scroll away with the top of the
+            // note and there is no Cmd/Ctrl+F, so keep Find reachable in "..." (#1420).
+            {...(phoneLayout && markdownBody && !isNoteLocked(selected)
+              ? {
+                  onFind: selectedEditorMode === 'markdown'
+                    ? () => editorCommands.find?.()
+                    : () => editorRef.current?.toggleFind(),
+                }
+              : {})}
             // Each view has its own replace bar, and the Pro gate sits
             // inside each toggle, shared with the shortcut.
             {...(canSwitchEditorMode

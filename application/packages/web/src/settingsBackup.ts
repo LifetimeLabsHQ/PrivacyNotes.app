@@ -597,7 +597,7 @@ export function applyAccountSettingsBackup(
   const next: UserSettings = { ...prev };
 
   for (const key of SETTINGS_BACKUP_ACCOUNT_SCALARS) {
-    if (Object.hasOwn(parsed.account, key)) {
+    if (key !== 'pwGen' && Object.hasOwn(parsed.account, key)) {
       (next as Record<string, unknown>)[key] = parsed.account[key];
     }
   }
@@ -605,10 +605,22 @@ export function applyAccountSettingsBackup(
   if (prev.autoDeleteTrashDays === 0 || (next.autoDeleteTrashDays > 0 && next.autoDeleteTrashDays < prev.autoDeleteTrashDays)) {
     next.autoDeleteTrashDays = prev.autoDeleteTrashDays;
   }
-  // A file never sets the alias generator's mailbox or domain: someone else's
-  // file would sign this person up under the author's address.
-  if (parsed.account.pwGen) {
-    next.pwGen = { ...parsed.account.pwGen, aliasEmail: prev.pwGen.aliasEmail, aliasDomain: prev.pwGen.aliasDomain };
+  // Only username formatting is portable. A shared file must not choose the
+  // password rules, passphrase strength or destination mailbox.
+  const gen = parsed.account.pwGen;
+  if (gen) {
+    next.pwGen = {
+      ...prev.pwGen,
+      usernameKind: gen.usernameKind,
+      usernameWords: gen.usernameWords,
+      usernameSeparator: gen.usernameSeparator,
+      usernameCapitalize: gen.usernameCapitalize,
+      usernameNumber: gen.usernameNumber,
+      usernameSymbol: gen.usernameSymbol,
+      aliasStyle: gen.aliasStyle,
+      aliasUseSite: gen.aliasUseSite,
+      aliasRandom: gen.aliasRandom,
+    };
   }
   // A file may only make these privacy switches stricter: someone else's file
   // would show Vault and medication names on the lock screen or keep GPS in

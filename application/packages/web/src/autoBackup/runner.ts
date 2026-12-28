@@ -17,6 +17,7 @@ import type { AttachmentStore } from '../attachmentStore';
 import type { UserSettings } from '../userSettings';
 import type { ExportStep } from '../export';
 import { sha256Hex } from '../sha256Hex';
+import { sameBytes } from '../blobUploadRecovery';
 import { backupSettingsKey, carriedSettings } from '../backupRestore';
 import { PUBKEY_OWNER_KEY, currentOwner, ownsLocalData } from '../authStorage';
 import { isDemoMode } from '../demo';
@@ -248,10 +249,10 @@ async function buildChecked(
   // The seal opened again with the key must be the zip that went in, and
   // the zip must list every item. A file that fails either is never placed.
   const opened = decodeZipBackup(sealed, key);
-  if (opened.length !== zip.length || (await sha256Hex(opened)) !== (await sha256Hex(zip))) throw new RunFailure('seal');
-  const { default: JSZip } = await import('jszip');
-  const manifest = (await JSZip.loadAsync(zip)).file('manifest.json');
-  const listed = manifest ? (JSON.parse(await manifest.async('text')) as { noteCount?: number }).noteCount : undefined;
+  if (!sameBytes(opened, zip)) throw new RunFailure('seal');
+  const { inspectZip } = await import('../import/zipOpen');
+  const rawManifest = await (await inspectZip(opened, 64 * 1024 * 1024)).text('manifest.json');
+  const listed = rawManifest ? (JSON.parse(rawManifest) as { noteCount?: number }).noteCount : undefined;
   if (listed !== rows.length) throw new RunFailure('seal');
   return { bytes: sealed, missing };
 }
@@ -494,6 +495,7 @@ export async function runBackup(manual: boolean | 'setup' = false): Promise<bool
         return false;
       }
       const cause = causeOf(err);
+      console.warn('[autoBackup] backup run failed:', cause, err instanceof Error ? `${err.name}: ${err.message}` : String(err));
       const at = Date.now();
       const saved = patchConfig({ lastFailure: at }, undefined, { at, result: 'failed', cause });
       localFailure = { since: performance.now(), savedAt: saved ? at : undefined };

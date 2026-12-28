@@ -151,7 +151,7 @@ function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgra
         <div key={r.label} className="flex items-baseline justify-between gap-2 text-meta py-0.5">
           <span className="text-pn-muted truncate">{r.label}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums text-pn-muted">
-            {formatFileLimit(r.free)} <span aria-hidden="true">{'→'}</span> <span className="text-accent font-medium">{formatFileLimit(r.pro)}</span>
+            {formatFileLimit(r.free)} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">{'→'}</span> <span className="text-accent font-medium">{formatFileLimit(r.pro)}</span>
           </span>
         </div>
       ))}

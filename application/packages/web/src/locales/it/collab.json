@@ -10,7 +10,8 @@
     "invalidLink": "Incolla o scansiona un link valido per un invito a uno Spazio condiviso (#join-space=...) o per un posto Pro (#seat=...).",
     "inviterKeyMissing": "Manca la chiave del dispositivo di chi ti ha invitato. Chiedi a questa persona di generare un nuovo link di invito.",
     "inviteVerificationFailed": "Verifica non riuscita. Non proseguire. Chiedi a chi ti ha invitato un nuovo link di invito.",
-    "approvalVerificationFailed": "Verifica del dispositivo non riuscita. Annulla e richiedi di nuovo l'approvazione."
+    "approvalVerificationFailed": "Verifica del dispositivo non riuscita. Annulla e richiedi di nuovo l'approvazione.",
+    "approvalDenied": "La tua richiesta è stata rifiutata o è scaduta. Richiedi di nuovo l'approvazione."
   },
   "defaults": {
     "myDevice": "Il mio dispositivo",
@@ -208,7 +209,8 @@
     "approvalTampered": "Verifica non riuscita. Rifiuta questa richiesta e ricomincia dal nuovo dispositivo.",
     "approveDevice": "Approva dispositivo",
     "addDevice": "Aggiungi dispositivo",
-    "lostDeviceRotate": "Dispositivo perso (ruota la chiave)",
+    "chooseExistingDevice": "Scegli il dispositivo attuale del membro",
+    "lostDeviceRotate": "Ruota la chiave e rimuovi il dispositivo",
     "removeWarning": "Quando rimuovi un membro, la sua connessione attiva si chiude subito e la chiave dello Spazio viene ruotata. Il membro non riceverà più alcun aggiornamento. Le copie già salvate sul suo dispositivo restano lì.",
     "sectionsHeading": "Sezioni dello Spazio",
     "sectionsOwnerHint": "Vale per tutti i membri dello Spazio",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Approva questo dispositivo per {{spaceName}}",
-    "body": "Le chiavi degli Spazi condivisi restano legate al dispositivo. Né il solo accesso al tuo account né la sola frase di recupero possono sbloccarle. Approva questo dispositivo da uno qualsiasi dei tuoi dispositivi già approvati. Se li hai persi tutti, chiedi l'approvazione al Proprietario dello spazio o all'Amministratore di backup.",
+    "body": "Per sbloccare uno Spazio condiviso non basta accedere al tuo account o usare la frase di recupero. I membri possono usare un altro dispositivo approvato o chiedere l'approvazione al Proprietario dello Spazio o all'Amministratore di backup. Se lo Spazio è tuo, ti serve un altro dispositivo già approvato per il ruolo di Proprietario.",
     "wordsLabel": "Parole di verifica (leggile a chi approva dall'altro dispositivo):",
-    "waitingApproverHint": "Apri «Membri» su un dispositivo già approvato o chiedi al Proprietario dello Spazio o all'Amministratore di backup di farlo. Così entrambi i dispositivi potranno generare le tue 4 parole di verifica.",
+    "confirmWordsButton": "Stesse parole sui due dispositivi",
+    "waitingApproverHint": "Apri «Membri» sul dispositivo da cui verrà approvata la richiesta per confrontare le 4 parole di verifica.",
     "waitingHint": "In attesa di approvazione. Lo Spazio si aprirà automaticamente alla conferma.",
     "requestButton": "Richiedi l'approvazione su un altro dispositivo",
     "backToMySpaces": "Torna a «I miei spazi»"

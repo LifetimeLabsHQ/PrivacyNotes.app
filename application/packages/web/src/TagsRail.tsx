@@ -527,7 +527,7 @@ export function TagsRail(props: TagsRailProps) {
             aria-expanded={!viewsCollapsed}
             className={`flex-1 min-w-0 flex items-center gap-1 text-compact font-bold text-pn-soft hover:text-accent dark:hover:text-accent transition ${TOUCH_ROW}`}
           >
-            <CaretDown className={`transition-transform ${viewsCollapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
+            <CaretDown className={`transition-transform ${viewsCollapsed ? '-rotate-90 rtl:rotate-90' : ''}`} aria-hidden="true" />
             <span>{t('tagsRail.views')}</span>
           </button>
           {!sharedNav && (
@@ -586,8 +586,8 @@ export function TagsRail(props: TagsRailProps) {
                     {t('shell:tagsRail.allItems')}
                   </span>
                   {sectionKey && (
-                    <span dir="ltr" className="hidden [@media(hover:hover)]:group-hover/sec:inline ms-auto me-6 text-small text-pn-muted">
-                      {sectionKey}
+                    <span className="hidden [@media(hover:hover)]:group-hover/sec:inline ms-auto me-6 text-small text-pn-muted">
+                      <span dir="ltr">{sectionKey}</span>
                     </span>
                   )}
                   {homeCount !== undefined && (
@@ -650,8 +650,8 @@ export function TagsRail(props: TagsRailProps) {
               {/* rtl-ok: a key sequence never reorders. The section key shows
                   on hover only, as a menu shows a shortcut. */}
               {sectionKey && (
-                <span dir="ltr" className="hidden [@media(hover:hover)]:group-hover/sec:inline ms-auto me-2 text-small text-pn-muted">
-                  {sectionKey}
+                <span className="hidden [@media(hover:hover)]:group-hover/sec:inline ms-auto me-2 text-small text-pn-muted">
+                  <span dir="ltr">{sectionKey}</span>
                 </span>
               )}
               {lockSlot(r.key, count !== undefined && (

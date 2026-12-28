@@ -1,20 +1,17 @@
 /**
- * Dedicated IndexedDB store for Shared Spaces (`privacynotes-collab`), sealed
- * at rest with a non-extractable WebCrypto AES-GCM-256 key and isolated from
- * private `db.notes` and personal backups.
+ * Shared Spaces use a separate database so private sync and backups never
+ * include shared edits.
  */
 
-import Dexie, { type Table } from 'dexie';
-import {
-  generateCollabDevice,
-  type CollabDeviceIdentity,
-} from '@notes/shared/collab';
-import { isDemoMode } from '../demo';
+import Dexie, { type Table, type Transaction } from 'dexie';
+import { base64ToBytes, bytesToBase64, decryptBytesAad, deriveLocalDataKey, encryptBytesAad } from '@notes/shared';
+import type { CollabDeviceIdentity } from '@notes/shared/collab';
+import { credentialKey, DEMO_PHRASE, isDemoMode } from '../demo';
+import { openWithRing } from '../keyRing';
+import { localDataKeyCopy, onSessionWipe } from '../localKey';
+import { canPersistCollab, COLLAB_DB_NAME, COLLAB_DB_VERSION } from './sharedSpacesIndex';
 
-interface StoredWrapKey {
-  id: 'wrap';
-  key: CryptoKey;
-}
+type Seal = ReturnType<typeof encryptBytesAad>;
 
 interface StoredCollabDevice {
   id: 'self';
@@ -22,17 +19,12 @@ interface StoredCollabDevice {
   signPublic: Uint8Array;
   boxPublic: Uint8Array;
   boxPublicHex: string;
-  sealedSecrets?: Uint8Array;
-  /** Legacy v1 unsealed fields, upgraded on first read. */
-  signSecret?: Uint8Array;
-  boxSecret?: Uint8Array;
+  sealedSecrets: Seal;
 }
 
 interface StoredYDocState {
   spaceId: string;
-  sealedUpdate?: Uint8Array;
-  /** Legacy v1 unsealed field, overwritten on next save. */
-  update?: Uint8Array;
+  sealedUpdate: Seal;
   updatedAt: number;
 }
 
@@ -46,6 +38,8 @@ interface StoredSharedBlob {
 export interface SpaceTrustAnchor {
   spaceId: string;
   pinnedApprovers: string[];
+  ownerDeviceId?: string;
+  ownerDeviceIds?: string[];
   minRevision: number;
   minKeyVersion: number;
   /** Device that wrapped the current keyVersion (stays valid if a Backup Admin is later demoted). */
@@ -53,13 +47,9 @@ export interface SpaceTrustAnchor {
   updatedAt: number;
 }
 
-interface StoredPendingRow {
+interface SealedSpaceRow {
   spaceId: string;
-  sealedDelta: Uint8Array;
-  pendingCount: number;
-  lastKnownRevision: number;
-  lastKnownMemberIds: string[];
-  updatedAt: number;
+  sealed: Seal;
 }
 
 export interface StoredPendingOfflineState {
@@ -87,6 +77,7 @@ export interface StoredInviteSas {
 
 export interface StoredApprovalRequesterSas {
   kind: 'approval-req';
+  confirmedByUser?: boolean;
   approvalId: string;
   spaceId: string;
   requesterDeviceId: string;
@@ -122,21 +113,20 @@ export type StoredCollabSasRecord =
 interface StoredSasRow {
   id: string;
   spaceId: string;
-  sealed: Uint8Array;
+  sealed: Seal;
   expiresAt: number;
 }
 
 class CollabDatabase extends Dexie {
-  keys!: Table<StoredWrapKey, 'wrap'>;
   device!: Table<StoredCollabDevice, 'self'>;
   docs!: Table<StoredYDocState, string>;
   blobs!: Table<StoredSharedBlob, string>;
-  trust!: Table<SpaceTrustAnchor, string>;
-  pending!: Table<StoredPendingRow, string>;
+  trust!: Table<SealedSpaceRow, string>;
+  pending!: Table<SealedSpaceRow, string>;
   sas!: Table<StoredSasRow, string>;
 
-  constructor(name: string) {
-    super(name);
+  constructor(name: string, gen: number) {
+    super(name, { autoOpen: false });
     this.version(1).stores({
       device: 'id',
       docs: 'spaceId, updatedAt',
@@ -159,336 +149,371 @@ class CollabDatabase extends Dexie {
       pending: 'spaceId',
       sas: 'id, spaceId, expiresAt',
     });
+    this.version(COLLAB_DB_VERSION).stores({}).upgrade((tx) => upgradeCollabStore(tx, gen));
   }
 }
 
 let dbInstance: CollabDatabase | null = null;
-let cachedWrapKey: CryptoKey | null = null;
-let wrapKeyPromise: Promise<CryptoKey> | null = null;
 let deviceLoadPromise: Promise<CollabDeviceIdentity> | null = null;
+let collabWriteGen = 0;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+const domain = enc.encode('privacynotes-collab-store:v1');
 
 function collabDbName(): string {
-  return isDemoMode() ? 'privacynotes-collab-demo-v1' : 'privacynotes-collab-v1';
+  return isDemoMode() ? 'privacynotes-collab-demo-v1' : COLLAB_DB_NAME;
 }
 
-function collabDb(): CollabDatabase {
-  if (!dbInstance) {
-    dbInstance = new CollabDatabase(collabDbName());
+function beginCollabWipe(): void {
+  collabWriteGen++;
+  deviceLoadPromise = null;
+  dbInstance?.close();
+  dbInstance = null;
+}
+onSessionWipe(beginCollabWipe);
+
+function current(gen: number): boolean {
+  return gen === collabWriteGen && canPersistCollab();
+}
+
+function requireSession(gen: number): void {
+  if (!current(gen)) throw new Error('Shared Spaces session ended');
+}
+
+export async function openCollabStore(existingOnly = false): Promise<boolean> {
+  const gen = collabWriteGen;
+  if (!canPersistCollab()) return false;
+  if (existingOnly && (!await Dexie.exists(collabDbName()) || !current(gen))) return false;
+  const db = dbInstance ??= new CollabDatabase(collabDbName(), gen);
+  await db.open();
+  return dbInstance === db && current(gen);
+}
+
+// Opening may wait on another tab or a database upgrade. Check again before
+// handing the caller a handle with auto-open disabled (collabStoreIsolation.test.ts).
+async function withStore<T>(run: (db: CollabDatabase, gen: number) => Promise<T>): Promise<T | null> {
+  const gen = collabWriteGen;
+  try {
+    if (!await openCollabStore() || !current(gen) || !dbInstance) return null;
+    const result = await run(dbInstance, gen);
+    return current(gen) ? result : null;
+  } catch (err) {
+    if (!current(gen)) return null;
+    throw err;
   }
-  return dbInstance;
 }
 
-async function getOrCreateWrapKey(): Promise<CryptoKey> {
-  if (cachedWrapKey) return cachedWrapKey;
-  if (!wrapKeyPromise) {
-    wrapKeyPromise = (async () => {
-      const row = await collabDb().keys.get('wrap');
-      if (row?.key) {
-        cachedWrapKey = row.key;
-        return row.key;
-      }
-      const key = await crypto.subtle.generateKey(
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt'],
-      );
-      await collabDb().keys.put({ id: 'wrap', key });
-      cachedWrapKey = key;
-      return key;
-    })().finally(() => {
-      wrapKeyPromise = null;
-    });
+// Reuse the local HKDF-SHA256 branch with a distinct input. Neither the
+// copy nor the derived key needs to survive an await or enter a cache.
+function withStoreKey<T>(apply: (key: Uint8Array) => T, reading = false): T {
+  const local = isDemoMode() ? enc.encode(DEMO_PHRASE) : localDataKeyCopy();
+  if (!local) throw new Error('Shared Spaces locked');
+  function derive(key: Uint8Array): T {
+    const input = new Uint8Array(domain.length + key.length);
+    input.set(domain);
+    input.set(key, domain.length);
+    let derived: Uint8Array | undefined;
+    try {
+      derived = deriveLocalDataKey(input);
+      return apply(derived);
+    } finally {
+      input.fill(0);
+      derived?.fill(0);
+    }
   }
-  return wrapKeyPromise;
+  try {
+    return reading && !isDemoMode() ? openWithRing('local', local, derive) : derive(local);
+  } finally {
+    local.fill(0);
+  }
 }
 
-async function sealAtRest(aad: string, plain: Uint8Array): Promise<Uint8Array> {
-  const key = await getOrCreateWrapKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new Uint8Array(plain);
-  const ct = new Uint8Array(
-    await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv, additionalData: enc.encode(aad) },
-      key,
-      data,
-    ),
-  );
-  const out = new Uint8Array(12 + ct.byteLength);
-  out.set(iv, 0);
-  out.set(ct, 12);
-  return out;
+function sealAtRest(aad: string, plain: Uint8Array): Seal {
+  return withStoreKey((key) => encryptBytesAad(plain, key, aad));
 }
 
-async function openAtRest(aad: string, packed: Uint8Array): Promise<Uint8Array> {
-  if (packed.byteLength < 28) throw new Error('corrupt sealed collab payload');
-  const key = await getOrCreateWrapKey();
-  const iv = packed.slice(0, 12);
-  const ct = packed.slice(12);
-  const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv, additionalData: enc.encode(aad) },
-    key,
-    ct,
-  );
-  return new Uint8Array(plain);
+function openAtRest(aad: string, seal: Seal): Uint8Array {
+  return withStoreKey((key) => decryptBytesAad(seal.ciphertext, seal.nonce, key, aad), true);
 }
 
-/** Load or generate this installation's independent Ed25519 + X25519 collab keys. */
+function sealSpaceRow(spaceId: string, kind: 'trust' | 'pending', value: unknown): SealedSpaceRow {
+  return { spaceId, sealed: sealAtRest(`${kind}:${spaceId}`, enc.encode(JSON.stringify(value))) };
+}
+
+function pendingRow(spaceId: string, state: StoredPendingOfflineState): SealedSpaceRow {
+  return sealSpaceRow(spaceId, 'pending', { ...state, delta: bytesToBase64(state.delta) });
+}
+
+function deviceRow(device: Omit<CollabDeviceIdentity, 'signSecret' | 'boxSecret'>, pair: Uint8Array): StoredCollabDevice {
+  const { deviceId, signPublic, boxPublic, boxPublicHex } = device;
+  try {
+    if (pair.length !== 64) throw new Error('Invalid Shared Spaces identity');
+    return { id: 'self', deviceId, signPublic, boxPublic, boxPublicHex, sealedSecrets: sealAtRest(`device:${deviceId}`, pair) };
+  } finally {
+    pair.fill(0);
+  }
+}
+
+// A version change reserves every table. A lock, failed write or interrupted
+// decrypt must roll back both the rewrites and key removal together.
+async function upgradeCollabStore(tx: Transaction, gen: number): Promise<void> {
+  requireSession(gen);
+  const wrap = await tx.table<{ key: CryptoKey }>('keys').get('wrap');
+  requireSession(gen);
+  async function unpack(aad: string, packed: Uint8Array): Promise<Uint8Array> {
+    requireSession(gen);
+    if (!wrap) throw new Error('Missing Shared Spaces upgrade key');
+    const bytes = await Dexie.waitFor(crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: packed.slice(0, 12), additionalData: enc.encode(aad) },
+      wrap.key, packed.slice(12),
+    ));
+    requireSession(gen);
+    return new Uint8Array(bytes);
+  }
+
+  type LegacyDevice = Omit<StoredCollabDevice, 'sealedSecrets'> & {
+    sealedSecrets?: Uint8Array; signSecret?: Uint8Array; boxSecret?: Uint8Array;
+  };
+  const device = await tx.table<LegacyDevice>('device').get('self');
+  requireSession(gen);
+  if (device) {
+    const pair = device.sealedSecrets
+      ? await unpack(`device:${device.deviceId}`, device.sealedSecrets)
+      : new Uint8Array([...(device.signSecret ?? []), ...(device.boxSecret ?? [])]);
+    requireSession(gen);
+    await tx.table('device').put(deviceRow(device, pair));
+  }
+  type LegacyDoc = Omit<StoredYDocState, 'sealedUpdate'> & { update?: Uint8Array; sealedUpdate?: Uint8Array };
+  const docs = tx.table<LegacyDoc, string>('docs');
+  for (const spaceId of await docs.toCollection().primaryKeys()) {
+    requireSession(gen);
+    const row = await docs.get(spaceId);
+    requireSession(gen);
+    if (!row) continue;
+    const aad = `doc:${spaceId}`;
+    const update = row.sealedUpdate ? await unpack(aad, row.sealedUpdate) : row.update;
+    requireSession(gen);
+    if (update) await tx.table('docs').put({ spaceId, updatedAt: row.updatedAt, sealedUpdate: sealAtRest(aad, update) });
+  }
+  for (const anchor of await tx.table<SpaceTrustAnchor>('trust').toArray()) {
+    requireSession(gen);
+    await tx.table('trust').put(sealSpaceRow(anchor.spaceId, 'trust', anchor));
+  }
+  type LegacyPending = Omit<StoredPendingOfflineState, 'delta'> & { spaceId: string; sealedDelta: Uint8Array };
+  for (const row of await tx.table<LegacyPending>('pending').toArray()) {
+    const { spaceId, sealedDelta, pendingCount, lastKnownRevision, lastKnownMemberIds } = row;
+    const delta = await unpack(`pending:${spaceId}`, sealedDelta);
+    requireSession(gen);
+    await tx.table('pending').put(pendingRow(spaceId, { delta, pendingCount, lastKnownRevision, lastKnownMemberIds }));
+  }
+  type LegacySas = Omit<StoredSasRow, 'sealed'> & { sealed: Uint8Array };
+  for (const row of await tx.table<LegacySas>('sas').toArray()) {
+    const aad = `sas:${row.id}`;
+    const plain = await unpack(aad, row.sealed);
+    requireSession(gen);
+    await tx.table('sas').put({ ...row, sealed: sealAtRest(aad, plain) });
+  }
+  requireSession(gen);
+  await tx.table('keys').delete('wrap');
+}
+
 export async function loadOrCreateCollabDevice(): Promise<CollabDeviceIdentity> {
-  if (!deviceLoadPromise) {
-    deviceLoadPromise = loadOrCreateCollabDeviceImpl().finally(() => {
-      deviceLoadPromise = null;
-    });
+  requireSession(collabWriteGen);
+  if (deviceLoadPromise) return deviceLoadPromise;
+  const loading = loadOrCreateCollabDeviceImpl();
+  deviceLoadPromise = loading;
+  try {
+    return await loading;
+  } finally {
+    if (deviceLoadPromise === loading) deviceLoadPromise = null;
   }
-  return deviceLoadPromise;
 }
 
 async function loadOrCreateCollabDeviceImpl(): Promise<CollabDeviceIdentity> {
-  const existing = await collabDb().device.get('self');
-  if (existing) {
-    if (existing.sealedSecrets) {
+  const device = await withStore(async (db, gen) => {
+    const existing = await db.device.get('self');
+    requireSession(gen);
+    if (existing) {
+      const { deviceId, signPublic, boxPublic, boxPublicHex, sealedSecrets } = existing;
+      const pair = openAtRest(`device:${deviceId}`, sealedSecrets);
       try {
-        const plain = await openAtRest(`device:${existing.deviceId}`, existing.sealedSecrets);
-        if (plain.byteLength === 64) {
-          return {
-            deviceId: existing.deviceId,
-            signSecret: plain.slice(0, 32),
-            signPublic: existing.signPublic,
-            boxSecret: plain.slice(32, 64),
-            boxPublic: existing.boxPublic,
-            boxPublicHex: existing.boxPublicHex,
-          };
-        }
-      } catch {
-        /* fall through to fresh identity if wrap key was wiped */
+        if (pair.length !== 64) throw new Error('Invalid Shared Spaces identity');
+        return { deviceId, signPublic, boxPublic, boxPublicHex, signSecret: pair.slice(0, 32), boxSecret: pair.slice(32) };
+      } finally {
+        pair.fill(0);
       }
-    } else if (existing.signSecret && existing.boxSecret) {
-      const pair = new Uint8Array(64);
-      pair.set(existing.signSecret, 0);
-      pair.set(existing.boxSecret, 32);
-      const sealedSecrets = await sealAtRest(`device:${existing.deviceId}`, pair);
-      await collabDb().device.put({
-        id: 'self',
-        deviceId: existing.deviceId,
-        signPublic: existing.signPublic,
-        boxPublic: existing.boxPublic,
-        boxPublicHex: existing.boxPublicHex,
-        sealedSecrets,
-      });
-      return {
-        deviceId: existing.deviceId,
-        signSecret: existing.signSecret,
-        signPublic: existing.signPublic,
-        boxSecret: existing.boxSecret,
-        boxPublic: existing.boxPublic,
-        boxPublicHex: existing.boxPublicHex,
-      };
     }
-  }
-  const fresh = await generateCollabDevice();
-  const pair = new Uint8Array(64);
-  pair.set(fresh.signSecret, 0);
-  pair.set(fresh.boxSecret, 32);
-  const sealedSecrets = await sealAtRest(`device:${fresh.deviceId}`, pair);
-  await collabDb().device.put({
-    id: 'self',
-    deviceId: fresh.deviceId,
-    signPublic: fresh.signPublic,
-    boxPublic: fresh.boxPublic,
-    boxPublicHex: fresh.boxPublicHex,
-    sealedSecrets,
+    const { generateCollabDevice } = await import('@notes/shared/collab');
+    requireSession(gen);
+    const fresh = await generateCollabDevice();
+    requireSession(gen);
+    const pair = new Uint8Array([...fresh.signSecret, ...fresh.boxSecret]);
+    await db.device.put(deviceRow(fresh, pair));
+    return fresh;
   });
-  return fresh;
+  if (!device) throw new Error('Shared Spaces locked');
+  return device;
+}
+
+export function sharedListPrefsKey(spaceId: string): string {
+  return credentialKey(`privacynotes.sharedListPrefs.${spaceId}`);
 }
 
 export async function deleteStoredSharedSpace(spaceId: string): Promise<void> {
-  await collabDb().transaction(
-    'rw',
-    [collabDb().docs, collabDb().blobs, collabDb().trust, collabDb().pending, collabDb().sas],
-    async () => {
-      await collabDb().docs.delete(spaceId);
-      await collabDb().blobs.where('spaceId').equals(spaceId).delete();
-      await collabDb().trust.delete(spaceId);
-      await collabDb().pending.delete(spaceId);
-      await collabDb().sas.where('spaceId').equals(spaceId).delete();
-    },
-  );
+  try { localStorage.removeItem(sharedListPrefsKey(spaceId)); } catch { /* Storage unavailable. */ }
+  await withStore((db, gen) => db.transaction('rw', [db.docs, db.blobs, db.trust, db.pending, db.sas], async () => {
+    requireSession(gen);
+    await Promise.all([
+      db.docs.delete(spaceId),
+      db.blobs.where('spaceId').equals(spaceId).delete(),
+      db.trust.delete(spaceId),
+      db.pending.delete(spaceId),
+      db.sas.where('spaceId').equals(spaceId).delete(),
+    ]);
+  }));
 }
 
 export async function loadStoredYDocUpdate(spaceId: string): Promise<Uint8Array | null> {
-  const row = await collabDb().docs.get(spaceId);
-  if (!row) return null;
-  if (row.sealedUpdate) {
-    try {
-      return await openAtRest(`doc:${spaceId}`, row.sealedUpdate);
-    } catch {
-      return null;
-    }
-  }
-  return row.update ?? null;
-}
-
-export async function saveStoredYDocUpdate(spaceId: string, update: Uint8Array): Promise<void> {
-  const sealedUpdate = await sealAtRest(`doc:${spaceId}`, update);
-  await collabDb().docs.put({ spaceId, sealedUpdate, updatedAt: Date.now() });
-}
-
-export async function discardStoredDraft(spaceId: string): Promise<void> {
-  const db = collabDb();
-  await db.transaction('rw', db.docs, db.pending, async () => {
-    await db.docs.delete(spaceId);
-    await db.pending.delete(spaceId);
-  });
-}
-
-export async function loadSpaceTrustAnchor(spaceId: string): Promise<SpaceTrustAnchor | null> {
-  return (await collabDb().trust.get(spaceId)) ?? null;
-}
-
-export async function saveSpaceTrustAnchor(anchor: Omit<SpaceTrustAnchor, 'updatedAt'>): Promise<void> {
-  const uniqueApprovers = [...new Set(anchor.pinnedApprovers.filter(Boolean))];
-  await collabDb().trust.put({
-    spaceId: anchor.spaceId,
-    pinnedApprovers: uniqueApprovers,
-    minRevision: Math.max(1, Math.trunc(anchor.minRevision)),
-    minKeyVersion: Math.max(1, Math.trunc(anchor.minKeyVersion)),
-    wrapSender: anchor.wrapSender,
-    updatedAt: Date.now(),
-  });
-}
-
-export async function loadPendingOfflineState(spaceId: string): Promise<StoredPendingOfflineState | null> {
-  const row = await collabDb().pending.get(spaceId);
+  const row = await withStore((db) => db.docs.get(spaceId));
   if (!row) return null;
   try {
-    const delta = await openAtRest(`pending:${spaceId}`, row.sealedDelta);
-    return {
-      delta,
-      pendingCount: row.pendingCount,
-      lastKnownRevision: row.lastKnownRevision,
-      lastKnownMemberIds: row.lastKnownMemberIds,
-    };
+    return openAtRest(`doc:${spaceId}`, row.sealedUpdate);
   } catch {
     return null;
   }
 }
 
-export async function savePendingOfflineState(
-  spaceId: string,
-  state: StoredPendingOfflineState,
-): Promise<void> {
-  const sealedDelta = await sealAtRest(`pending:${spaceId}`, state.delta);
-  await collabDb().pending.put({
-    spaceId,
-    sealedDelta,
-    pendingCount: state.pendingCount,
-    lastKnownRevision: state.lastKnownRevision,
-    lastKnownMemberIds: state.lastKnownMemberIds,
+export async function saveStoredYDocUpdate(spaceId: string, update: Uint8Array): Promise<void> {
+  await withStore((db) => db.docs.put({
+    spaceId, sealedUpdate: sealAtRest(`doc:${spaceId}`, update), updatedAt: Date.now(),
+  }));
+}
+
+export async function discardStoredDraft(spaceId: string): Promise<void> {
+  await withStore((db, gen) => db.transaction('rw', db.docs, db.pending, async () => {
+    requireSession(gen);
+    await Promise.all([db.docs.delete(spaceId), db.pending.delete(spaceId)]);
+  }));
+}
+
+export async function loadSpaceTrustAnchor(spaceId: string): Promise<SpaceTrustAnchor | null> {
+  const row = await withStore((db) => db.trust.get(spaceId));
+  if (!row) return null;
+  try {
+    return JSON.parse(dec.decode(openAtRest(`trust:${spaceId}`, row.sealed)));
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSpaceTrustAnchor(anchor: Omit<SpaceTrustAnchor, 'updatedAt'>): Promise<void> {
+  await withStore((db) => db.trust.put(sealSpaceRow(anchor.spaceId, 'trust', {
+    spaceId: anchor.spaceId,
+    pinnedApprovers: [...new Set(anchor.pinnedApprovers.filter(Boolean))],
+    ownerDeviceId: anchor.ownerDeviceId,
+    ownerDeviceIds: anchor.ownerDeviceIds,
+    minRevision: Math.max(1, Math.trunc(anchor.minRevision)),
+    minKeyVersion: Math.max(1, Math.trunc(anchor.minKeyVersion)),
+    wrapSender: anchor.wrapSender,
     updatedAt: Date.now(),
-  });
+  })));
+}
+
+export async function loadPendingOfflineState(spaceId: string): Promise<StoredPendingOfflineState | null> {
+  const row = await withStore((db) => db.pending.get(spaceId));
+  if (!row) return null;
+  try {
+    const state = JSON.parse(dec.decode(openAtRest(`pending:${spaceId}`, row.sealed)));
+    return { ...state, delta: base64ToBytes(state.delta) };
+  } catch {
+    return null;
+  }
+}
+
+export async function savePendingOfflineState(spaceId: string, state: StoredPendingOfflineState): Promise<void> {
+  await withStore((db) => db.pending.put(pendingRow(spaceId, state)));
 }
 
 export async function clearPendingOfflineState(spaceId: string): Promise<void> {
-  await collabDb().pending.delete(spaceId);
+  await withStore((db) => db.pending.delete(spaceId));
 }
 
 export async function putSharedBlob(spaceId: string, blobId: string, ciphertext: Uint8Array): Promise<void> {
-  await collabDb().blobs.put({ blobId, spaceId, ciphertext, createdAt: Date.now() });
+  await withStore((db) => db.blobs.put({ blobId, spaceId, ciphertext, createdAt: Date.now() }));
 }
 
 export async function getSharedBlob(blobId: string): Promise<Uint8Array | null> {
-  const row = await collabDb().blobs.get(blobId);
+  const row = await withStore((db) => db.blobs.get(blobId));
   return row?.ciphertext ?? null;
 }
 
 export async function deleteSharedBlob(blobId: string): Promise<void> {
-  await collabDb().blobs.delete(blobId);
+  await withStore((db) => db.blobs.delete(blobId));
 }
 
-function collabSasKey(
-  kind: StoredCollabSasRecord['kind'],
-  id: string,
-): string {
+function collabSasKey(kind: StoredCollabSasRecord['kind'], id: string): string {
   return `${kind}:${id}`;
 }
 
 export async function saveCollabSas(record: StoredCollabSasRecord): Promise<void> {
   const id = collabSasKey(record.kind, record.kind === 'invite' ? record.inviteId : record.approvalId);
-  const sealed = await sealAtRest(`sas:${id}`, enc.encode(JSON.stringify(record)));
-  await collabDb().sas.put({ id, spaceId: record.spaceId, sealed, expiresAt: record.expiresAt });
+  const saved = await withStore((db) => db.sas.put({
+    id, spaceId: record.spaceId, expiresAt: record.expiresAt,
+    sealed: sealAtRest(`sas:${id}`, enc.encode(JSON.stringify(record))),
+  }));
+  if (!saved) throw new Error('Shared Spaces locked');
 }
 
-export async function loadCollabSas<T extends StoredCollabSasRecord>(
-  kind: T['kind'],
-  entityId: string,
-): Promise<T | null> {
-  const id = collabSasKey(kind, entityId);
-  const row = await collabDb().sas.get(id);
-  if (!row) return null;
-  if (row.expiresAt <= Date.now()) {
-    await collabDb().sas.delete(id);
-    return null;
-  }
+function readSas<T extends StoredCollabSasRecord>(row: StoredSasRow, kind: T['kind']): T | null {
   try {
-    const parsed = JSON.parse(dec.decode(await openAtRest(`sas:${id}`, row.sealed))) as T;
+    const parsed = JSON.parse(dec.decode(openAtRest(`sas:${row.id}`, row.sealed))) as T;
     return parsed?.kind === kind ? parsed : null;
   } catch {
     return null;
   }
 }
 
+export async function loadCollabSas<T extends StoredCollabSasRecord>(
+  kind: T['kind'],
+  entityId: string,
+): Promise<T | null> {
+  return withStore(async (db, gen) => {
+    const id = collabSasKey(kind, entityId);
+    const row = await db.sas.get(id);
+    if (!row || !current(gen)) return null;
+    if (row.expiresAt > Date.now()) return readSas<T>(row, kind);
+    await db.sas.delete(id);
+    return null;
+  });
+}
+
 export async function loadLatestCollabSasForSpace<T extends StoredCollabSasRecord>(
   kind: T['kind'],
   spaceId: string,
 ): Promise<T | null> {
-  const rows = await collabDb().sas.where('spaceId').equals(spaceId).toArray();
-  const now = Date.now();
-  let best: T | null = null;
-  for (const row of rows) {
-    if (!row.id.startsWith(`${kind}:`)) continue;
-    if (row.expiresAt <= now) {
-      await collabDb().sas.delete(row.id);
-      continue;
-    }
-    try {
-      const parsed = JSON.parse(dec.decode(await openAtRest(`sas:${row.id}`, row.sealed))) as T;
-      if (parsed?.kind === kind && (!best || parsed.expiresAt > best.expiresAt)) {
-        best = parsed;
+  return withStore(async (db, gen) => {
+    const rows = await db.sas.where('spaceId').equals(spaceId).toArray();
+    const now = Date.now();
+    let best: T | null = null;
+    for (const row of rows) {
+      if (!current(gen)) return null;
+      if (!row.id.startsWith(`${kind}:`)) continue;
+      if (row.expiresAt <= now) {
+        await db.sas.delete(row.id);
+        continue;
       }
-    } catch {
-      /* ignore unreadable sas record */
+      const parsed = readSas<T>(row, kind);
+      if (parsed && (!best || parsed.expiresAt > best.expiresAt)) best = parsed;
     }
-  }
-  return best;
+    return best;
+  });
 }
 
-export async function deleteCollabSas(
-  kind: StoredCollabSasRecord['kind'],
-  entityId: string,
-): Promise<void> {
-  await collabDb().sas.delete(collabSasKey(kind, entityId));
+export async function deleteCollabSas(kind: StoredCollabSasRecord['kind'], entityId: string): Promise<void> {
+  await withStore((db) => db.sas.delete(collabSasKey(kind, entityId)));
 }
 
-/** Wipe all local sharing keys, cached Y.Docs, trust anchors, pending edits, SAS state, and shared blobs. */
 export async function clearCollabStore(): Promise<void> {
-  cachedWrapKey = null;
-  wrapKeyPromise = null;
-  deviceLoadPromise = null;
-  const db = collabDb();
-  await db.transaction(
-    'rw',
-    [db.keys, db.device, db.docs, db.blobs, db.trust, db.pending, db.sas],
-    async () => {
-      await db.keys.clear();
-      await db.device.clear();
-      await db.docs.clear();
-      await db.blobs.clear();
-      await db.trust.clear();
-      await db.pending.clear();
-      await db.sas.clear();
-    },
-  );
-  db.close();
-  if (dbInstance === db) dbInstance = null;
+  beginCollabWipe();
+  await Dexie.delete(collabDbName());
 }

@@ -76,6 +76,7 @@ export function IdentityFields({
       <FieldLabel>{t('shell:contacts.middleName')}</FieldLabel>
       <input
         type="text"
+        dir="auto"
         value={data.middleName}
         onChange={(e) => onChange({ middleName: e.target.value })}
         onBlur={onNameBlur}
@@ -92,6 +93,7 @@ export function IdentityFields({
       <FieldLabel>{t('shell:contacts.suffix')}</FieldLabel>
       <input
         type="text"
+        dir="auto"
         value={data.suffix}
         onChange={(e) => onChange({ suffix: e.target.value })}
         onBlur={onNameBlur}
@@ -136,6 +138,7 @@ export function IdentityFields({
         <div className="flex gap-1.5">
           <input
             type={showSsn ? 'text' : 'password'}
+            dir="ltr"
             value={data.ssn}
             onChange={(e) => onChange({ ssn: e.target.value })}
             disabled={disabled}
@@ -167,6 +170,7 @@ export function IdentityFields({
         <div className="flex gap-1.5">
           <input
             type={showPassport ? 'text' : 'password'}
+            dir="ltr"
             value={data.passportNumber}
             onChange={(e) => onChange({ passportNumber: e.target.value })}
             disabled={disabled}
@@ -198,6 +202,7 @@ export function IdentityFields({
         <div className="flex gap-1.5">
           <input
             type="text"
+            dir="ltr"
             value={data.licenseNumber}
             onChange={(e) => onChange({ licenseNumber: e.target.value })}
             disabled={disabled}
@@ -226,6 +231,7 @@ export function IdentityFields({
         <FieldLabel icon={<Envelope />}>{t('shell:contacts.groupEmail')}</FieldLabel>
         <input
           type="email"
+          dir="ltr"
           value={data.email}
           onChange={(e) => onChange({ email: e.target.value })}
           onBlur={onNameBlur}
@@ -240,6 +246,7 @@ export function IdentityFields({
         <FieldLabel icon={<Phone />}>{t('shell:contacts.groupPhone')}</FieldLabel>
         <input
           type="tel"
+          dir="ltr"
           value={data.phone}
           onChange={(e) => onChange({ phone: e.target.value })}
           disabled={disabled}
@@ -258,6 +265,7 @@ export function IdentityFields({
         <FieldLabel icon={<MapPin />}>{t('identityForm.address1')}</FieldLabel>
         <input
           type="text"
+          dir="auto"
           value={data.address1}
           onChange={(e) => onChange({ address1: e.target.value })}
           disabled={disabled}
@@ -271,6 +279,7 @@ export function IdentityFields({
           <FieldLabel>{t('identityForm.address2')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.address2}
             onChange={(e) => onChange({ address2: e.target.value })}
             disabled={disabled}
@@ -283,6 +292,7 @@ export function IdentityFields({
           <FieldLabel>{t('identityForm.address3')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.address3}
             onChange={(e) => onChange({ address3: e.target.value })}
             disabled={disabled}
@@ -297,6 +307,7 @@ export function IdentityFields({
           <FieldLabel>{t('shell:contacts.city')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.city}
             onChange={(e) => onChange({ city: e.target.value })}
             disabled={disabled}
@@ -309,6 +320,7 @@ export function IdentityFields({
           <FieldLabel>{t('shell:contacts.region')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.state}
             onChange={(e) => onChange({ state: e.target.value })}
             disabled={disabled}
@@ -323,6 +335,7 @@ export function IdentityFields({
           <FieldLabel>{t('shell:contacts.postal')}</FieldLabel>
           <input
             type="text"
+            dir="ltr"
             value={data.postalCode}
             onChange={(e) => onChange({ postalCode: e.target.value })}
             disabled={disabled}
@@ -336,6 +349,7 @@ export function IdentityFields({
           <FieldLabel>{t('shell:contacts.country')}</FieldLabel>
           <input
             type="text"
+            dir="auto"
             value={data.country}
             onChange={(e) => onChange({ country: e.target.value })}
             disabled={disabled}
@@ -373,6 +387,7 @@ export function IdentityFields({
             <FieldLabel icon={<User />}>{t('shell:contacts.firstName')}</FieldLabel>
             <input
               type="text"
+              dir="auto"
               value={data.firstName}
               onChange={(e) => onChange({ firstName: e.target.value })}
               onBlur={onNameBlur}
@@ -391,6 +406,7 @@ export function IdentityFields({
             <FieldLabel>{t('shell:contacts.lastName')}</FieldLabel>
             <input
               type="text"
+              dir="auto"
               value={data.lastName}
               onChange={(e) => onChange({ lastName: e.target.value })}
               onBlur={onNameBlur}
@@ -420,6 +436,7 @@ export function IdentityFields({
           <div className="flex gap-1.5">
             <input
               type="text"
+              dir="auto"
               value={data.username}
               onChange={(e) => onChange({ username: e.target.value })}
               onBlur={onNameBlur}
@@ -444,6 +461,7 @@ export function IdentityFields({
             <FieldLabel icon={<Buildings />}>{t('shell:contacts.company')}</FieldLabel>
             <input
               type="text"
+              dir="auto"
               value={data.company}
               onChange={(e) => onChange({ company: e.target.value })}
               onBlur={onNameBlur}
@@ -457,6 +475,7 @@ export function IdentityFields({
             <FieldLabel>{t('shell:contacts.jobTitle')}</FieldLabel>
             <input
               type="text"
+              dir="auto"
               value={data.jobTitle}
               onChange={(e) => onChange({ jobTitle: e.target.value })}
               disabled={disabled}

@@ -610,7 +610,11 @@ pub async fn backup_dest_delete(app: tauri::AppHandle, window: tauri::WebviewWin
 #[tauri::command]
 pub async fn backup_dest_reveal(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
     main_only(&window)?;
-    blocking(move || platform::reveal(&app)).await
+    blocking(move || {
+        #[cfg(desktop)]
+        let _front = crate::gate::opener();
+        platform::reveal(&app)
+    }).await
 }
 
 /// Forgets the destination. No backup file is deleted.

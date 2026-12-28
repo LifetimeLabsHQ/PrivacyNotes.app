@@ -79,7 +79,15 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
   // burn viewer, the export stylesheet in a saved .html, the UA default in
   // neither). So a list that contains an aligned item states its own.
   let gutterPinned = false;
-  const items: string[] = [];
+  interface CollectedItem {
+    isTask: boolean;
+    checked: boolean;
+    body: string;
+    subHtml: string;
+    align: string | null;
+    gap: number;
+  }
+  const collected: CollectedItem[] = [];
   // The blank lines before the next item. The editor writes one between
   // every two items, so the HTML stays tight; `data-gap` (and `--pn-gap`, the
   // lines past the first) only lets a view whose text a person typed (a vault
@@ -164,36 +172,52 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
     const body = wrapped && align
       ? sanitizeEditorHtml(wrapped[2] ?? '')
       : [item.content, ...continuation].map((l) => renderInline(l.replace(/\\$/, ''))).join('<br />');
-    // Same three-part treatment as the editor (ui-patterns.md section 65):
-    // the marker moves inside the content box so it can share the text's
-    // line, the alignment goes on the item, and the gutter it no longer
-    // needs comes back out via a negative margin - without that the item
-    // sits half a gutter right of a centred heading. The wrapper paragraph
-    // is already stripped above, so nothing here has to be made inline.
-    const itemAlign =
-      align === 'center' || align === 'right'
-        ? `;list-style-position:inside;text-align:${align};margin-inline-start:-${LIST_GUTTER}`
-        : align === 'justify' ? ';text-align:justify'
-        : '';
-    if (align === 'center' || align === 'right') gutterPinned = true;
-    const gapAttr = gap ? ` data-gap="${gap}"` : '';
-    const gapStyle = gap > 1 ? `;--pn-gap:${gap - 1}` : '';
+    if (item.isTask) hasTask = true;
+    collected.push({ isTask: item.isTask, checked: item.checked, body, subHtml, align, gap });
     gap = 0;
+  }
 
-    if (item.isTask) {
-      hasTask = true;
-      items.push(
-        `<li${dirAttr(firstLetterOfHtml(body))}${gapAttr} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${gapStyle}${
-          align === 'center' ? ';justify-content:center' : align === 'right' ? ';justify-content:flex-end' : ''
-        }">` +
-          taskCheckboxHtml(item.checked) +
-          taskTextHtml(item.checked, body, subHtml) +
+  // Resolve list direction before building <li> alignment styles so RTL lists
+  // treat `left` as their far edge (moving the marker inside) and `right` as
+  // their natural start, mirroring editor-lists.css.
+  const letter = firstLetterOfHtml(collected.map((c) => `${c.body}${c.subHtml}`).join(''));
+  const listDir = letter ? letterDirection(letter) : null;
+  const listRtl = listDir === 'rtl';
+
+  const items = collected.map((entry) => {
+    const { isTask, checked, body, subHtml, align } = entry;
+    const gapAttr = entry.gap ? ` data-gap="${entry.gap}"` : '';
+    const gapStyle = entry.gap > 1 ? `;--pn-gap:${entry.gap - 1}` : '';
+
+    if (isTask) {
+      const itemLetter = firstLetterOfHtml(body);
+      const itemRtl = (itemLetter ? letterDirection(itemLetter) : listDir) === 'rtl';
+      const justify =
+        align === 'center' ? ';justify-content:center'
+        : align === 'right' ? (itemRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
+        : align === 'left' ? (itemRtl ? ';justify-content:flex-end' : '')
+        : '';
+      return (
+        `<li${dirAttr(itemLetter)}${gapAttr} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${gapStyle}${justify}">` +
+          taskCheckboxHtml(checked) +
+          taskTextHtml(checked, body, subHtml) +
         `</li>`
       );
-    } else {
-      items.push(`<li${gapAttr} style="margin:0.15em 0${itemAlign}${gapStyle}">${body}${subHtml}</li>`);
     }
-  }
+
+    // Same three-part treatment as the editor (ui-patterns.md section 65):
+    // centered or opposite-side items move the marker inside and cancel the
+    // list gutter so they share the text's line without shifting off-axis.
+    const farEdge = align === 'center' || (listRtl ? align === 'left' : align === 'right');
+    if (farEdge) gutterPinned = true;
+    const itemAlign = farEdge
+      ? `;list-style-position:inside;text-align:${align};margin-inline-start:-${LIST_GUTTER}`
+      : align === 'justify' ? ';text-align:justify'
+      : align === 'right' && listRtl ? ';text-align:right'
+      : align === 'left' && !listRtl ? ';text-align:left'
+      : '';
+    return `<li${gapAttr} style="margin:0.15em 0${itemAlign}${gapStyle}">${body}${subHtml}</li>`;
+  });
 
   // `margin-inline-start:0` is not decoration. The export stylesheet indents lists
   // with `margin: 0 0 1em 1.5em` and Tailwind prose has its own; an aligned
@@ -203,7 +227,6 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
   // correct in the editor. Pinned only for a list that holds an aligned
   // item, so ordinary exported lists keep the indent they have always had.
   const body = items.join('');
-  const letter = firstLetterOfHtml(body);
   const dir = dirAttr(letter);
   const styles = gutterPinned ? [`padding-inline-start:${LIST_GUTTER}`, 'margin-inline-start:0'] : [];
   if (isOrdered) {

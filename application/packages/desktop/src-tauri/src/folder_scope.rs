@@ -136,21 +136,23 @@ pub fn allow<R: Runtime>(app: &AppHandle<R>, scope: &Scope, path: &Path, folder:
     Ok(())
 }
 
-// Match the persisted-scope plugin's repair of escaped paths from older
-// installations, including Windows verbatim prefixes.
+// Only a raw wildcard component denotes a folder. Decode literal names once
+// so [*] survives as itself (literal_wildcard_picks_restore_only_the_exact_file).
 fn restore(scope: &Scope, saved: Saved) {
     let escapes = aho_corasick::AhoCorasick::new([
         r"[[]", r"[]]", r"[?]", r"[*]", r"\?\?", r"\\?\\?\", r"\\?\\\?\",
     ]).expect("fixed escape patterns");
     for (paths, allowed) in [(saved.allowed, true), (saved.forbidden, false)] {
-        for mut pattern in paths {
-            while escapes.is_match(&pattern) {
-                pattern = escapes.replace_all(&pattern, &["[", "]", "?", "*", r"\?", r"\\?\", r"\\?\"]);
-            }
+        for pattern in paths {
+            let folder = match pattern.rsplit_once(std::path::is_separator) {
+                Some((_, "**")) => Some(true),
+                Some((_, "*")) => Some(false),
+                _ => None,
+            };
+            let pattern = escapes.replace_all(&pattern, &["[", "]", "?", "*", r"\?", r"\\?\", r"\\?\"]);
             let path = Path::new(&pattern);
-            let result = if path.ends_with("**") || path.ends_with("*") {
+            let result = if let Some(recursive) = folder {
                 let folder = path.parent().unwrap_or(path);
-                let recursive = path.ends_with("**");
                 if allowed { scope.allow_directory(folder, recursive) } else { scope.forbid_directory(folder, recursive) }
             } else if allowed { scope.allow_file(path) } else { scope.forbid_file(path) };
             let _ = result;
@@ -220,6 +222,31 @@ mod tests {
         let scope = tauri::scope::fs::Scope::new(&app, &Default::default()).unwrap();
         scope.allow_directory(folder, true).unwrap();
         scope.allowed_patterns().into_iter().map(|p| p.to_string()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn literal_wildcard_picks_restore_only_the_exact_file() {
+        let app = tauri::test::mock_app();
+        let scope = || Scope::new(&app, &Default::default()).unwrap();
+        let dir = std::env::temp_dir().join(format!("pn-literal-{}", std::process::id()));
+        let file = dir.join(STATE_FILE);
+        app.manage(StateFile(file.clone()));
+        for name in ["*", "**", "[*]", "[*][*]", "[*]/note.md"] {
+            let picked = dir.join(name);
+            allow(app.handle(), &scope(), &picked, None, false).unwrap();
+            let (fs, assets) = (scope(), scope());
+            restore_file(&fs, &file);
+            crate::asset_scope::copy(&fs, &assets);
+            std::fs::remove_file(&file).unwrap();
+            for grants in [fs, assets] {
+                assert!(grants.is_allowed(&picked), "{name}");
+                assert!(!grants.is_allowed(dir.join("other")), "{name}");
+                assert!(!grants.is_allowed(dir.join("nested/other")), "{name}");
+                assert_eq!(grants.is_allowed(dir.join("*")), name == "*");
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -10,7 +10,8 @@
     "invalidLink": "Füge einen gültigen Einladungslink für einen geteilten Bereich (#join-space=...) oder einen gültigen Pro-Platz-Link (#seat=...) ein oder scanne ihn.",
     "inviterKeyMissing": "Der Geräteschlüssel der Person, die dich eingeladen hat, fehlt. Bitte sie, einen neuen Einladungslink zu erstellen.",
     "inviteVerificationFailed": "Prüfung fehlgeschlagen. Fahre nicht fort. Bitte die Person, die dich eingeladen hat, um einen neuen Einladungslink.",
-    "approvalVerificationFailed": "Geräteprüfung fehlgeschlagen. Brich ab und fordere die Freigabe erneut an."
+    "approvalVerificationFailed": "Geräteprüfung fehlgeschlagen. Brich ab und fordere die Freigabe erneut an.",
+    "approvalDenied": "Deine Anfrage wurde abgelehnt oder ist abgelaufen. Fordere die Freigabe erneut an."
   },
   "defaults": {
     "myDevice": "Mein Gerät",
@@ -208,7 +209,8 @@
     "approvalTampered": "Prüfung fehlgeschlagen. Lehne diese Anfrage ab und beginne auf dem neuen Gerät von vorn.",
     "approveDevice": "Gerät freigeben",
     "addDevice": "Gerät hinzufügen",
-    "lostDeviceRotate": "Gerät verloren (Schlüssel rotieren)",
+    "chooseExistingDevice": "Bisheriges Gerät des Mitglieds wählen",
+    "lostDeviceRotate": "Schlüssel rotieren und Gerät entfernen",
     "removeWarning": "Wenn du ein Mitglied entfernst, wird seine Live-Verbindung sofort getrennt und der Bereichsschlüssel rotiert. Das Mitglied erhält dann keine weiteren Aktualisierungen. Bereits auf seinem Gerät gespeicherte Kopien bleiben dort.",
     "sectionsHeading": "Abschnitte in diesem Bereich",
     "sectionsOwnerHint": "Gilt für alle in diesem Bereich",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Dieses Gerät für „{{spaceName}}“ freigeben",
-    "body": "Die Schlüssel geteilter Bereiche bleiben an das jeweilige Gerät gebunden. Deine Kontoanmeldung allein entsperrt sie nie. Auch deine Wiederherstellungsphrase allein reicht dafür nicht aus. Gib dieses Gerät von einem deiner bereits freigegebenen Geräte aus frei. Hast du alle deine Geräte verloren, bitte den Bereichsinhaber oder den Backup-Admin um Freigabe.",
+    "body": "Mit deiner Anmeldung allein kannst du einen geteilten Bereich nicht entsperren. Auch deine Wiederherstellungsphrase allein reicht dafür nicht aus. Mitglieder können ein anderes freigegebenes Gerät nutzen oder den Bereichsinhaber oder den Backup-Admin um Freigabe bitten. Gehört dir der Bereich, brauchst du ein weiteres Gerät, das bereits für dich als Inhaber freigegeben ist.",
     "wordsLabel": "Prüfwörter (zum Abgleich auf dem anderen Gerät vorlesen):",
-    "waitingApproverHint": "Öffne „Mitglieder“ auf einem bereits freigegebenen Gerät oder bitte den Inhaber des Bereichs oder den Backup-Admin darum. So können beide Geräte deine 4 Prüfwörter erzeugen.",
+    "confirmWordsButton": "Gleiche Wörter auf beiden Geräten",
+    "waitingApproverHint": "Öffne „Mitglieder“ auf dem Gerät, das die Freigabe erteilt, um die 4 Prüfwörter zu vergleichen.",
     "waitingHint": "Warten auf Freigabe. Sobald sie bestätigt ist, öffnet sich dieser Bereich automatisch.",
     "requestButton": "Freigabe auf anderem Gerät anfordern",
     "backToMySpaces": "Zurück zu „Meine Bereiche“"

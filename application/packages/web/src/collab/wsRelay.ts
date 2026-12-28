@@ -9,12 +9,13 @@ import { isServerWriteBlocked, subscribeSyncPause } from '../syncPause';
 import type { CollabRelayTransport, RelayServerEvent, RelayWireLogEntry } from './blindRelay';
 import { COLLAB_ORIGIN } from './collabConfig';
 
-const MAX_ROSTER_BUFFER = 16;
-
 export interface RoomTicket {
   spaceId: string;
   deviceId: string;
   role: CollabRole;
+  rosterRevision?: number;
+  keyVersion?: number;
+  activeGrantDeviceIds?: string[];
   exp: number;
   mac: string;
 }
@@ -30,7 +31,7 @@ export interface BlobTicket {
 
 export class WebSocketRelayTransport implements CollabRelayTransport {
   private readonly spaceId: string;
-  private readonly getTicket: () => Promise<RoomTicket>;
+  private readonly getTicket: (reconcile?: boolean) => Promise<RoomTicket>;
   private readonly origin: string;
   private ws: WebSocket | null = null;
   private listener: ((ev: RelayServerEvent) => void) | null = null;
@@ -38,9 +39,8 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
   private openSeq = 0;
   private unsubPause: (() => void) | null = null;
   private reconnectTimer: number | null = null;
+  private needsReconcile = false;
   private backoffMs = 500;
-  /** Only signed roster frames wait here for initial WS open; envelopes never buffer across disconnects. */
-  private rosterBuffer: string[] = [];
   private wireLog: RelayWireLogEntry[] = [];
   private logListeners = new Set<() => void>();
   private seq = 0;
@@ -53,7 +53,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     revokedCount: 0,
   };
 
-  constructor(params: { spaceId: string; getTicket: () => Promise<RoomTicket>; origin?: string }) {
+  constructor(params: { spaceId: string; getTicket: (reconcile?: boolean) => Promise<RoomTicket>; origin?: string }) {
     this.spaceId = params.spaceId;
     this.getTicket = params.getTicket;
     this.origin = (params.origin ?? COLLAB_ORIGIN).replace(/^http/, 'ws').replace(/\/+$/, '');
@@ -87,7 +87,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     this.unsubPause = subscribeSyncPause(() => {
       if (this.closed) return;
       if (isServerWriteBlocked()) {
-        this.suspendForWriteBlock();
+        this.reconnect('write-blocked');
         return;
       }
       if (!this.ws) {
@@ -104,7 +104,6 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       this.closed = true;
       this.openSeq++;
       this.listener = null;
-      this.rosterBuffer = [];
       this.unsubPause?.();
       this.unsubPause = null;
       if (this.reconnectTimer !== null) {
@@ -118,29 +117,22 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     };
   }
 
-  /** Tear down an open relay socket when server writes are blocked so reconnect replays and flushes queued edits (sharedSpaceWorkspace.test.ts). */
-  private suspendForWriteBlock(): void {
+  reconcile(): void {
+    this.needsReconcile = true;
+    this.reconnect('stale-room');
+  }
+
+  private reconnect(reason: string): void {
     if (this.closed) return;
     this.openSeq++;
     const ws = this.ws;
     if (ws) {
       this.ws = null;
       this.state.connectedCount = 0;
-      ws.close(1000, 'write-blocked');
+      ws.close(1000, reason);
       this.listener?.({ type: 'disconnected' });
     }
     this.scheduleReconnect();
-  }
-
-  private flushRosterBuffer(ws: WebSocket): void {
-    while (this.rosterBuffer.length > 0 && ws.readyState === WebSocket.OPEN) {
-      if (isServerWriteBlocked()) {
-        this.suspendForWriteBlock();
-        return;
-      }
-      const next = this.rosterBuffer.shift();
-      if (next) ws.send(next);
-    }
   }
 
   private async openSocket(): Promise<void> {
@@ -153,7 +145,8 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       return;
     }
     try {
-      const t = await this.getTicket();
+      const reconcile = this.needsReconcile;
+      const t = await this.getTicket(reconcile || undefined);
       if (this.closed || seq !== this.openSeq || this.ws) return;
       if (isServerWriteBlocked()) {
         this.listener?.({ type: 'disconnected' });
@@ -168,19 +161,24 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       ws.addEventListener('open', () => {
         if (this.closed || this.ws !== ws) return;
         if (isServerWriteBlocked()) {
-          this.suspendForWriteBlock();
+          this.reconnect('write-blocked');
           return;
         }
-        this.backoffMs = 500;
+        if (!reconcile) this.backoffMs = 500;
+        this.needsReconcile = false;
         this.state.connectedCount = 1;
-        this.listener?.({ type: 'connected' });
-        this.flushRosterBuffer(ws);
+        const connected = {
+          type: 'connected' as const, ticketRosterRevision: t.rosterRevision, ticketKeyVersion: t.keyVersion,
+          ticketGrantDeviceIds: t.activeGrantDeviceIds,
+        };
+        this.listener?.(connected);
       });
 
       ws.addEventListener('message', (ev) => {
         if (this.closed || this.ws !== ws || typeof ev.data !== 'string') return;
         try {
           const msg = JSON.parse(ev.data) as RelayServerEvent;
+          if (msg.type === 'connected' || msg.type === 'disconnected') return;
           if (msg.type === 'roster') {
             this.state.rosterRevision = msg.roster.payload.revision;
             this.state.keyVersion = msg.roster.payload.keyVersion;
@@ -202,7 +200,6 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
         this.ws = null;
         if (ev.code === 4003) {
           this.closed = true;
-          this.rosterBuffer = [];
           this.unsubPause?.();
           this.unsubPause = null;
           this.listener?.({ type: 'booted', reason: ev.reason || 'removed from Shared Space' });
@@ -231,54 +228,13 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     }, delay) as unknown as number;
   }
 
-  publishRoster(params: {
-    roster: SignedCollabRoster;
-    wrappedKeys: WrappedSpaceKey[];
-    revokeDeviceIds?: readonly string[];
-  }): void {
-    if (isServerWriteBlocked()) {
-      this.suspendForWriteBlock();
-      return;
-    }
-    // Evictions happen strictly via server-signed /internal/boot; strip revokeDeviceIds on WS.
-    const frame = JSON.stringify({
-      type: 'roster',
-      roster: params.roster,
-      wrappedKeys: params.wrappedKeys,
-    });
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(frame);
-    } else {
-      if (this.rosterBuffer.length >= MAX_ROSTER_BUFFER) this.rosterBuffer.shift();
-      this.rosterBuffer.push(frame);
-    }
-    this.pushLog({
-      kind: 'roster',
-      actorDeviceId: params.roster.signerDeviceId,
-      keyVersion: params.roster.payload.keyVersion,
-      bytes: frame.length,
-      ciphertextPreview: params.wrappedKeys[0]?.ciphertext.slice(0, 24) ?? '(roster)',
-      note: `Roster rev ${params.roster.payload.revision}`,
-    });
-  }
-
-  publishDeviceGrant(params: { grant: SignedCollabDeviceGrant; wrappedKey: WrappedSpaceKey }): void {
-    if (isServerWriteBlocked()) {
-      this.suspendForWriteBlock();
-      return;
-    }
-    const frame = JSON.stringify({ type: 'device-grant', grant: params.grant, wrappedKey: params.wrappedKey });
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(frame);
-    } else {
-      if (this.rosterBuffer.length >= MAX_ROSTER_BUFFER) this.rosterBuffer.shift();
-      this.rosterBuffer.push(frame);
-    }
-  }
+  // Only the control plane can push committed membership changes (collabClientSecurity.test.ts).
+  publishRoster(_params: { roster: SignedCollabRoster; wrappedKeys: WrappedSpaceKey[]; revokeDeviceIds?: readonly string[] }): void {}
+  publishDeviceGrant(_params: { grant: SignedCollabDeviceGrant; wrappedKey: WrappedSpaceKey }): void {}
 
   publishEnvelope(envelope: CollabWireEnvelope): boolean {
     if (isServerWriteBlocked()) {
-      this.suspendForWriteBlock();
+      this.reconnect('write-blocked');
       return false;
     }
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {

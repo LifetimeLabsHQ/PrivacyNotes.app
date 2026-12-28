@@ -136,7 +136,7 @@ async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec
 fn answer_cap(op: &Op, status: u16) -> usize {
     if !(200..300).contains(&status) { return MAX_ERROR_BYTES; }
     match op {
-        Op::List { .. } | Op::Propfind { .. } | Op::Top { .. } => MAX_LISTING_BYTES,
+        Op::List { .. } | Op::MpList { .. } | Op::Propfind { .. } | Op::Top { .. } => MAX_LISTING_BYTES,
         Op::Get { name: Name::DavPart { .. }, .. }
         | Op::Put { name: Name::DavPart { .. }, .. }
         | Op::Delete { name: Name::DavPart { .. } } => MAX_DAV_PART_BYTES,

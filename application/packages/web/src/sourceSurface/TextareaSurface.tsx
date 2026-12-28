@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { isLinuxNative } from '../devices/platform';
 import { isImeComposing } from '../imeComposing';
 import { APP_KEYS, matchesKey } from '../shortcutMatch';
+import { textDirection } from '../textDirection';
 import { applySourceEdit } from '../markdownSourceFormat';
 import { shouldFocusEditorOnAction, suppressSoftKeyboard } from '../softKeyboard';
 import { lineTops } from '../viewSwitchAnchor';
@@ -348,6 +349,7 @@ export function TextareaSurface({ initialValue, readOnly, spellcheck, numbered, 
   const marks = (
     <div
       ref={marksRef}
+      dir={textDirection(text) ?? undefined}
       aria-hidden="true"
       inert
       style={{ fontSize: 'calc(14px * var(--pn-text-scale))' }}

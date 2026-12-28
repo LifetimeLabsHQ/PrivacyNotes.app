@@ -8,7 +8,9 @@ import { db } from './db';
 import { isDemoMode } from './demo';
 import { currentKeyEpoch, epochOf, holdsEpoch, holdsEveryEpoch, isRingKey, noteKeyRingRotatedAt, openWithRingAt } from './keyRing';
 import { runAtRestSweep } from './localSweep';
+import { onSessionWipe } from './localKey';
 import { BlobError, blobBackend, wholeFileRanges } from './blobStore';
+import { usesOwnStorageNow } from './ownStorageUse';
 import { isBlobDamaged } from './blobDamaged';
 import { isPhraseReplacedRefusal, reportPhraseReplaced } from './phraseReplaced';
 import { setReencryptProgress } from './reencryptProgress';
@@ -26,11 +28,9 @@ const PAGE = 50;
 // What one store listing returns at most (imageStore.ts LIST_PAGE).
 const LIST_PAGE = 1000;
 const WRITERS = 4;
-/** A file first written up to this long after the change can still be
- *  under an earlier key: an upload whose transaction began before the
- *  change committed carries the earlier time. So the pass opens those too.
- *  A file overwritten at or after the change is current: an overwrite is
- *  allowed to a session bound to the current epoch only. */
+/** Allow for in-flight uploads when listing managed storage. The ring's
+ *  write-time cutoff still applies to every open. A managed overwrite
+ *  requires a session bound to the current epoch. */
 const FILE_MARGIN_MS = 10 * 60_000;
 /** A pass that left something starts again at most this often. */
 const RETRY_MS = 10 * 60_000;
@@ -191,8 +191,8 @@ async function countBelow(opts: ReencryptOptions, table: Table, epoch: number): 
 
 type PageCursor = string | { changedAt: string; id: string } | null;
 
-async function pageBelow(opts: ReencryptOptions, table: Table, epoch: number, after: PageCursor, more = ''): Promise<ServerRow[]> {
-  const columns: string = table === 'notes' ? `id, ciphertext, nonce, key_epoch, changed_at, updated_at${more}` : `id, ciphertext, nonce, key_epoch${more}`;
+async function pageBelow(opts: ReencryptOptions, table: Table, epoch: number, after: PageCursor): Promise<ServerRow[]> {
+  const columns: string = table === 'notes' ? 'id, ciphertext, nonce, key_epoch, changed_at, updated_at, in_storage' : 'id, ciphertext, nonce, key_epoch, in_storage';
   let q = opts.supabase.from(table).select(columns).eq('user_pubkey', opts.pubkey).lt('key_epoch', epoch);
   if (table === 'notes') {
     q = q.is('deleted_at', null);
@@ -325,8 +325,7 @@ async function rewritePages(
   let after: { changedAt: string; id: string } | null = null;
   for (;;) {
     await waitTurn(opts, epoch);
-    // Step 3: in the storage the page says which rows are there, behind the literal.
-    const rows = await pageBelow(opts, 'notes', epoch, after, step3 ? ', in_storage' : '');
+    const rows = await pageBelow(opts, 'notes', epoch, after);
     if (rows.length === 0) return;
     const last = rows[rows.length - 1]!;
     if (!last.changed_at) throw new Stop();
@@ -337,7 +336,7 @@ async function rewritePages(
       const key = liveKey(opts.syncKey);
       if (!key) throw new Stop();
       try {
-        const stored = row.in_storage === true;
+        const stored = step3 !== null && row.in_storage === true;
         const next = stored
           ? await rewriteStored(row, key, 'notes', objects, step3, breaker)
           : rewrite(row, key, 'notes');
@@ -419,7 +418,7 @@ async function rewriteVersions(
   try {
     for (;;) {
       await waitTurn(opts, epoch);
-      const rows = await pageBelow(opts, 'note_versions', epoch, after, step3 ? ', in_storage' : '');
+      const rows = await pageBelow(opts, 'note_versions', epoch, after);
       if (rows.length === 0) return true;
       after = rows[rows.length - 1]!.id;
       let missing = false;
@@ -428,7 +427,7 @@ async function rewriteVersions(
         const key = liveKey(opts.syncKey);
         if (!key) throw new Stop();
         try {
-          const stored = row.in_storage === true;
+          const stored = step3 !== null && row.in_storage === true;
           const next = stored
             ? await rewriteStored(row, key, 'note_versions', objects, step3, breaker)
             : rewrite(row, key, 'note_versions');
@@ -473,7 +472,11 @@ async function rewriteVersions(
   }
 }
 
-type Candidate = { name: string };
+type Candidate = { name: string; writtenAt: number; probe?: string };
+
+// A failed clock check stays outstanding, never in the durable completion set.
+let closedProbes = new Set<string>();
+onSessionWipe(() => { closedProbes = new Set(); });
 
 /** The files that may be under an earlier key and that this device has not
  *  found current or rewritten yet. */
@@ -484,12 +487,19 @@ async function fileCandidates(opts: ReencryptOptions, epoch: number, rotatedAt: 
     await waitTurn(opts, epoch);
     const page = await backend.list(after, LIST_PAGE);
     if (!page) throw new Stop();
+    const own = usesOwnStorageNow(opts.pubkey);
     for (const o of page) {
       if (done.has(o.uuid)) continue;
       const created = Date.parse(o.createdAt ?? '');
-      const at = Date.parse(o.updatedAt ?? o.createdAt ?? '');
-      if (rotatedAt !== null && Number.isFinite(at) && Number.isFinite(created) && at > created && at >= rotatedAt) continue;
-      if (rotatedAt === null || !Number.isFinite(at) || at < rotatedAt + FILE_MARGIN_MS) out.push({ name: o.uuid });
+      const updated = Date.parse(o.updatedAt ?? '');
+      const writtenAt = Number.isFinite(updated) ? updated : created;
+      // A provider's clock cannot prove a file is current. If it closes the
+      // ring, a failed open must stay retryable (dmsSyncReencryptSecurity.test.ts).
+      if (!own && rotatedAt !== null && writtenAt >= rotatedAt &&
+          (writtenAt > created || writtenAt >= rotatedAt + FILE_MARGIN_MS)) continue;
+      const probe = own && rotatedAt !== null && writtenAt > rotatedAt
+        ? `${opts.pubkey}:${epoch}:${o.uuid}:${o.size}:${writtenAt}` : undefined;
+      out.push({ name: o.uuid, writtenAt, probe });
     }
     if (page.length < LIST_PAGE) return out;
     after = page[page.length - 1]!.uuid;
@@ -517,6 +527,7 @@ async function saveFilesDone(account: string, epoch: number, names: Set<string>)
 }
 
 async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candidate[], done: Set<string>, t: Tally): Promise<void> {
+  const probes = closedProbes;
   let savedAt = Date.now();
   const remember = async (name: string) => {
     done.add(name);
@@ -525,6 +536,11 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
       await saveFilesDone(opts.pubkey, epoch, done);
     }
   };
+  const unreadable = async (file: Candidate) => {
+    if (file.probe) probes.add(file.probe);
+    if (file.probe || !holdsEveryEpoch()) t.left++;
+    else await remember(file.name);
+  };
   const backend = blobBackend(opts.supabase, opts.pubkey);
   try {
     for (const file of files) {
@@ -532,6 +548,10 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
       const key = liveKey(opts.syncKey);
       if (!key) throw new Stop();
       try {
+        if (file.probe && probes.has(file.probe)) {
+          t.left++;
+          continue;
+        }
         let bytes: Uint8Array | null = null;
         if (backend.getRange) {
           let tail: Awaited<ReturnType<NonNullable<typeof backend.getRange>>>;
@@ -567,6 +587,7 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
                   const source = tail.whole ? wholeFileRanges(backend, file.name, tail.bytes, tail.total) : backend;
                   const res = await reencryptFormat2Object(file.name, trailer, new Uint8Array(last80), key, source, {
                     beforeSend: () => checkPass(opts, epoch),
+                    writtenAt: file.writtenAt,
                   });
                   if (res === 'rewritten') {
                     t.tried++;
@@ -575,8 +596,7 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
                   await remember(file.name);
                 } catch (err) {
                   if (isBlobDamaged(err)) {
-                    if (holdsEveryEpoch()) await remember(file.name);
-                    else t.left++;
+                    await unreadable(file);
                   } else if (err instanceof BlobError) {
                     if (err.kind === 'phrase_replaced') throw stopOn(err.cause);
                     t.tried++;
@@ -612,10 +632,9 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
         }
         let opened: { value: Uint8Array; epoch: number };
         try {
-          opened = openWithRingAt('sync', key, (k) => decryptBlob(bytes, k));
+          opened = openWithRingAt('sync', key, (k) => decryptBlob(bytes, k), undefined, file.writtenAt);
         } catch {
-          if (holdsEveryEpoch()) await remember(file.name);
-          else t.left++;
+          await unreadable(file);
           continue;
         }
         if (opened.epoch === epoch) {

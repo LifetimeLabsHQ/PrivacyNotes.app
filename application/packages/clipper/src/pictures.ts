@@ -69,7 +69,7 @@ export async function savePictures(images: ClipImage[], deps: PictureDeps): Prom
 export function clipboardPictures(clip: Clip): string {
   return replacePictureTokens(clip.markdown, (_whole, alt: string, index: string, title: string | undefined) => {
     const src = clip.images[Number(index)]?.src;
-    return src ? `![${alt}](${destination(src.replace(/\\/g, '%5C'))}${title ?? ''})` : alt;
+    return src ? `![${alt}](${destination(src)}${title ?? ''})` : alt;
   });
 }
 
@@ -78,7 +78,7 @@ export function linkFailedClipPictures(clip: Clip, pictureIds: readonly (string 
   const links = clip.images.flatMap((image, i) => {
     if (pictureIds[i] !== null) return [];
     const url = new URL(image.src);
-    const href = destination(url.href.replace(/\\/g, '%5C'));
+    const href = destination(url.href);
     const link = `- [${escapeAlt(image.caption || image.alt || url.hostname)}](${href})`;
     // The receiving app reserves this prefix even in the path of an ordinary URL.
     return link.includes('pn:img/') || !isSafeMarkdown(link, 'tokens') ? [] : [link];
@@ -133,7 +133,7 @@ function placeEach(markdown: string, images: ClipImage[], outcomes: PictureOutco
     const plainAlt = image?.alt || image?.caption || '';
     const text = escapeAlt(plainAlt ? `${label}: ${plainAlt}` : label);
     if (!image) return `\\[${text}\\]`;
-    return `[${text}](${image.src.replace(/[()]/g, (c) => `\\${c}`)})`;
+    return `[${text}](${destination(image.src)})`;
   });
 }
 

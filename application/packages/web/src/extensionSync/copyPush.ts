@@ -757,20 +757,15 @@ export async function keepLoginsCopy(
   return { copied: sent.length, rekeyed: rekeyed || droppedStale };
 }
 
-/**
- * Write the server half of each fresh browser half for the account's current
- * P, and keep the half in the synced settings so a later removal is noticed.
- * The connection that posted the row names the browser, never the sealed
- * payload. A row of a connection that is gone, or one without logins, goes.
- * One whose key this app has not seen yet, or whose tag moved meanwhile,
- * waits for the next pass. Returns the rows settled.
- */
+// An inbox row cannot establish pairing or replace a current half. Only a
+// recorded browser left on an old tag needs a new server half after rotation.
 export async function takeFreshHalves(deps: ExtensionSyncDeps, state: ExtensionState, halves: FreshHalf[]): Promise<number> {
   if (!deps.store.rehalf) return 0;
+  const recorded = browserHalves(deps.readKeys(), deps.contentKey);
   const done: string[] = [];
   for (const half of halves) {
     const ext = state.extensions.find((e) => e.id === half.tokenId && e.logins && e.client === 'browser');
-    if (!ext || !state.keyTag) {
+    if (!ext?.key_tag || !state.keyTag || ext.key_tag === state.keyTag || !recorded.has(ext.id)) {
       done.push(half.row);
       continue;
     }

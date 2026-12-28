@@ -72,8 +72,7 @@ export function EditorSlotPill({
           rather than to the label. */}
       <span className="max-w-0 overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[min(60vw,20rem)] transition-[max-width] duration-150 ease-out">
         <span className="ps-2.5 pe-1">{label}</span>
-        {/* rtl-ok: a key sequence never reorders */}
-        {keys && <span dir="ltr" className="ps-1 pe-1.5 text-pn-muted">{keys}</span>}
+        {keys && <span className="ps-1 pe-1.5 text-pn-muted"><span dir="ltr">{keys}</span></span>}
       </span>
       <span className="flex h-8 w-8 items-center justify-center shrink-0">
         {children}

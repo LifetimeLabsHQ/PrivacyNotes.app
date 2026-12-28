@@ -167,15 +167,7 @@ async function resumeMac(label: string, value: string): Promise<string> {
 }
 
 /** A part's plaintext digest as the resume row stores it, bound to the upload and the part. */
-async function partDigest(
-  uuid: string,
-  partNumber: number,
-  plainSize: number,
-  chunkSize: number,
-  partChunks: number,
-  readPlainSlice: (start: number, end: number) => Promise<Uint8Array>,
-): Promise<string> {
-  const plain = await hashPartPlaintext(partNumber, plainSize, chunkSize, partChunks, readPlainSlice);
+function partDigest(uuid: string, partNumber: number, plain: string): Promise<string> {
   return resumeMac('part', `${uuid}:${partNumber}:${plain}`);
 }
 
@@ -207,18 +199,9 @@ export interface ChunkedUploadResult {
   resumed: boolean;
 }
 
-/**
- * Encrypt and upload a large file in format 2 resumable parts.
- *
- * Resume safety (spec 8.3):
- * - Every part's plaintext digest (keyed, `partDigest`) is written to
- *   `db.multipartUploads` BEFORE sealing/sending that part.
- * - When resuming an interrupted upload for the same file fingerprint, every
- *   previously recorded part's plaintext is re-hashed and compared against the
- *   stored `plainSha256`. If the file changed on disk, the old upload is aborted
- *   and restarted from scratch with a fresh uuid, salt, and noncePrefix so the
- *   same nonce is never reused over different bytes.
- */
+/** A nonce must never expose two versions of a part. Serialize every
+ *  transfer and check the digest of the exact bytes sealed before any
+ *  ciphertext leaves the device (multipartNonceSecurity.test.ts). */
 export async function uploadChunkedAttachment(
   file: UploadSource,
   meta: AttachmentMeta,
@@ -232,9 +215,7 @@ export async function uploadChunkedAttachment(
   const purpose = opts.repairId ? 'repair:' + opts.repairId : 'file';
   const fingerprint = RESUME_KEY_PREFIX + (await resumeMac(purpose, `${file.name}|${file.size}|${file.lastModified}|${meta.mime}`));
   const run = () => transfer(file, meta, keyCopy, backend, opts, owner, keyEpoch, partChunks, fingerprint);
-  // Two readers of the same WebDAV resume row must never seal different
-  // versions of a part with the same nonce, even after creation has finished.
-  return partChunks === 1 || opts.repairId ? withMultipartLock('pn-mp-transfer:' + fingerprint, run) : run();
+  return withMultipartLock('pn-mp-transfer:' + fingerprint, run);
 }
 
 async function transfer(
@@ -305,13 +286,15 @@ async function transfer(
         state.keyEpoch === currentKeyEpoch();
 
       if (canResume) {
-        // Spec 8.3: verify every previously recorded part's plaintext bytes
-        // match the file currently on disk before reusing salt/noncePrefix.
+        // Acknowledged parts are skipped below. An interrupted part is
+        // checked in the send loop so the picker is never read twice.
         for (const p of state.parts) {
+          if (!p.etag || !p.sealedSha256) continue;
           if (opts.signal?.aborted) throw new DOMException('Upload aborted', 'AbortError');
           checkUploadPolicy();
-          const actualHash = await partDigest(state.uuid, p.partNumber, expectedPlain, chunkSize, partChunks, readPlainSlice);
-          if (actualHash !== p.plainSha256 || (partChunks === 1 && mp.verifyPart && p.sealedSha256 &&
+          const plain = await hashPartPlaintext(p.partNumber, expectedPlain, chunkSize, partChunks, readPlainSlice);
+          const actualHash = await partDigest(state.uuid, p.partNumber, plain);
+          if (actualHash !== p.plainSha256 || (partChunks === 1 && mp.verifyPart &&
             !await send(() => mp.verifyPart!(state!.uuid, state!.uploadId, p.partNumber, p.sealedSha256!, checkUploadPolicy)))) {
             canResume = false;
             break;
@@ -400,22 +383,31 @@ async function transfer(
 
       emitProgress(completedCount, partNumber);
 
-      // WebDAV parts contain at most one plaintext chunk. Digest and seal
-      // the very same bytes, avoiding a second read through the mobile picker.
-      let cached: Uint8Array | undefined;
-      const read = partChunks === 1
-        ? async (a: number, b: number) => cached ??= await readPlainSlice!(a, b)
-        : readPlainSlice!;
-      const plainSha256 = await partDigest(state.uuid, partNumber, state.plainSize, chunkSize, partChunks, read);
+      const hasher = createSha256HexHasher();
+      const passKey = keyCopy();
+      if (!passKey) throw new Error('Sign-out in progress');
+      let sealedPart: Uint8Array;
+      try {
+        sealedPart = await sealChunkedPart(passKey, state.uuid, trailer!, partNumber, async (a, b) => {
+          const chunk = await readPlainSlice!(a, b);
+          requireCurrent();
+          hasher.update(chunk);
+          return chunk;
+        }, partChunks);
+      } finally {
+        passKey.fill(0);
+      }
+      const plainSha256 = await partDigest(state.uuid, partNumber, hasher.digestHex());
       if (done && done.plainSha256 !== plainSha256) {
-        // File modified mid-upload before this part finished: abort and restart with a fresh nonce.
+        sealedPart.fill(0);
         await mp.abort(state.uuid, state.uploadId, checkUploadPolicy).catch(() => {});
         await db.multipartUploads.delete(fingerprint);
         uploadExpired = true;
         break;
       }
 
-      // Spec 8.3: commit the part's plaintext digest BEFORE sealing/sending it.
+      // A lost PUT response can leave the part on the server. Persist its
+      // digest before the first request, even for providers without receipts.
       partsByNum.set(partNumber, { partNumber, plainSha256 });
       state.parts = [...partsByNum.values()].sort((a, b) => a.partNumber - b.partNumber);
       state.updatedAt = Date.now();
@@ -423,15 +415,6 @@ async function transfer(
       await db.multipartUploads.put(state);
       checkUploadPolicy();
 
-      const passKey = keyCopy();
-      if (!passKey) throw new Error('Sign-out in progress');
-      let sealedPart: Uint8Array;
-      try {
-        sealedPart = await sealChunkedPart(passKey, state.uuid, trailer!, partNumber, read, partChunks);
-      } finally {
-        cached = undefined;
-        passKey.fill(0);
-      }
       const sealedSha256 = await sha256Hex(sealedPart);
 
       try {

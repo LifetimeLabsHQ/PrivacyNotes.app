@@ -113,6 +113,13 @@ export function renderImageFrameOverlays({
   handleResizeMove: (e: ReactPointerEvent<HTMLButtonElement>) => void;
   handleResizeEnd: (e: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
+  const isRtl = document.documentElement.dir === 'rtl';
+  // .pn-image-link-badge-wrap sits at inline-start (left in LTR, right in RTL),
+  // while .pn-image-link-badge-right pins physical right in both directions.
+  const linkOnPhysicalRight = textAlign === 'right' || isRtl;
+  // .pn-image-resize sits at inline-end (right in LTR, left in RTL), while
+  // .pn-image-resize-left pins physical left in both directions.
+  const resizeOnPhysicalLeft = textAlign === 'right' || isRtl;
   return (
     <>
             {safeHref && (
@@ -124,7 +131,7 @@ export function renderImageFrameOverlays({
                 <HoverLabel
                   label={t('editor:link.menuOpen')}
                   keys={isMac() ? '⌘-click' : 'Ctrl-click'}
-                  position={(textAlign === 'right') !== (document.documentElement.dir === 'rtl') ? 'start' : 'end'}
+                  position={linkOnPhysicalRight !== isRtl ? 'start' : 'end'}
                 >
                   <button
                     type="button"
@@ -154,7 +161,7 @@ export function renderImageFrameOverlays({
                       stays inside the picture's box; hidden while it drags. */}
                   <HoverLabel
                     label={t('image.resizeHint')}
-                    position={(textAlign === 'right') !== (document.documentElement.dir === 'rtl') ? 'end' : 'start'}
+                    position={resizeOnPhysicalLeft !== isRtl ? 'end' : 'start'}
                     disabled={dragWidth !== null}
                   >
                     <button

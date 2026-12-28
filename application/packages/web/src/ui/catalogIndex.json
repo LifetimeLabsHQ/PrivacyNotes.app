@@ -1,5 +1,5 @@
 {
-  "version": "1.0.17",
+  "version": "1.0.24",
   "scope": "Live source scan of all 679 non-marketing app .tsx files (11 marketing files excluded).",
   "summary": {
     "totalAppFiles": 679,
@@ -884,7 +884,6 @@
       "quickSwitcher/taskCapture.tsx",
       "rateLinks.tsx",
       "scan/ScanEditor.tsx",
-      "search/SearchFilterRow.tsx",
       "search/SmartViewModal.tsx",
       "search/VaultReplaceModal.tsx",
       "security/BiometricTab.tsx",
@@ -2145,6 +2144,7 @@
       "graph/modal/graphPopovers.tsx",
       "notesView/ShareMenu.tsx",
       "plugins/PluginsPane.tsx",
+      "search/SearchFilterRow.tsx",
       "security/PhraseLength.tsx"
     ],
     "DockableWindow": [
@@ -2492,6 +2492,7 @@
       "VaultExpiryFields.tsx",
       "VaultFiles.tsx",
       "WifiForm.tsx",
+      "collab/SharedSpaceModals.tsx",
       "plugins/TranslateSheet.tsx",
       "plugins/VoiceSheet.tsx",
       "security/PasskeysTab.tsx",
@@ -2650,7 +2651,8 @@
       "drawing/DrawingMenu.tsx"
     ],
     "FloppyDisk": [
-      "ThemeBuilder.tsx"
+      "ThemeBuilder.tsx",
+      "search/SearchFilterRow.tsx"
     ],
     "FlowArrow": [
       "LandingShowcase.tsx",
@@ -3129,6 +3131,7 @@
       "quickSwitcher/parts.tsx",
       "quickSwitcher/rowRenderer.tsx",
       "readOnlyNotice.tsx",
+      "search/meaningMerge.tsx",
       "sourcePreviewButtons.tsx",
       "syncOptions/DeviceRows.tsx",
       "syncOptions/StoragePanel.tsx",
@@ -3185,6 +3188,7 @@
       "MonthYearPanel.tsx",
       "NewButton.tsx",
       "NoteOptionsMenu.tsx",
+      "NotesList.tsx",
       "PersonaAvatarPicker.tsx",
       "QuickSwitcher.tsx",
       "StatsModal.tsx",
@@ -3867,6 +3871,7 @@
       "FeedbackModal.tsx",
       "FindBar.tsx",
       "ListSearchInput.tsx",
+      "NoteOptionsMenu.tsx",
       "ReplaceBar.tsx",
       "SettingsWindow.tsx",
       "SourceSearchBar.tsx",
@@ -3874,7 +3879,8 @@
       "markdownFolder/MarkdownFilePane.tsx",
       "newMenuSubpage.tsx",
       "notesView/noteEditorPane/useCornerPills.tsx",
-      "quickSwitcher/rowRenderer.tsx"
+      "quickSwitcher/rowRenderer.tsx",
+      "search/meaningMerge.tsx"
     ],
     "MagnifyingGlassMinus": [
       "MediaViewer.tsx",
@@ -4336,7 +4342,8 @@
       "editorTaskDone.tsx",
       "markdownFolder/MarkdownRail.tsx",
       "notesView/TabStrip.tsx",
-      "search/SmartViewsRailList.tsx"
+      "search/SmartViewsRailList.tsx",
+      "search/meaningMerge.tsx"
     ],
     "Package": [
       "DownloadsPane.tsx",
@@ -4474,6 +4481,7 @@
       "markdownFolder/MarkdownDefaultApp.tsx",
       "notesView/NoteLocationChip.tsx",
       "quickSwitcher/rowRenderer.tsx",
+      "search/SearchFilterRow.tsx",
       "search/SmartViewsRailList.tsx",
       "stats/OverviewTab.tsx",
       "stats/WritingTab.tsx",
@@ -5796,6 +5804,7 @@
       "plugins/PluginsPane.tsx",
       "quickSwitcher/parts.tsx",
       "quickSwitcher/rowRenderer.tsx",
+      "search/meaningMerge.tsx",
       "stats/ExploreSubTab.tsx",
       "stats/PatternsSubTab.tsx",
       "stats/StatsPage.tsx",
@@ -10981,6 +10990,7 @@
         "Info (icons)",
         "ListChecks (icons)",
         "LockSimple (icons)",
+        "MagnifyingGlass (icons)",
         "MapPin (icons)",
         "OptionsMenu (OptionsMenu)",
         "Palette (icons)",
@@ -11092,6 +11102,7 @@
       "kind": "list-card",
       "uiImports": [
         "EmptyState",
+        "IconButton",
         "KindPicker",
         "ListSearchRow",
         "Spinner"
@@ -11163,11 +11174,11 @@
       "lintSamples": [
         {
           "rule": "filled-button",
-          "line": 2286
+          "line": 2275
         },
         {
           "rule": "button-no-icon",
-          "line": 2286
+          "line": 2275
         }
       ],
       "fixedColorCount": 0,
@@ -15324,6 +15335,7 @@
         "Callout",
         "CopyButton",
         "DeleteButton",
+        "FieldLabel",
         "GlyphTile",
         "IconButton",
         "InlineRenameField",
@@ -20446,10 +20458,12 @@
       "domain": "Auth, Security & Sync",
       "kind": "list-card",
       "uiImports": [
-        "Button",
+        "Divider",
         "IconButton"
       ],
       "directImports": [
+        "FloppyDisk (icons)",
+        "PencilSimple (icons)",
         "Swap (icons)"
       ],
       "lintCount": 0,
@@ -20577,9 +20591,14 @@
       "kind": "component",
       "uiImports": [
         "Badge",
+        "HoverLabel",
+        "OverflowTip",
         "SettingsSegmented"
       ],
-      "directImports": [],
+      "directImports": [
+        "MagnifyingGlass (icons)",
+        "Sparkle (icons)"
+      ],
       "lintCount": 0,
       "lintRules": [],
       "lintSamples": [],

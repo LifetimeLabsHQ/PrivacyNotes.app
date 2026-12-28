@@ -248,7 +248,7 @@ fn dialog(window: &tauri::WebviewWindow, title: Option<String>, filters: &[Filte
 }
 
 /// The fs scope and the asset scope take the path the person chose.
-fn allow(window: &tauri::WebviewWindow, chosen: &FilePath, folder: Option<(bool, bool)>) -> Result<(), String> {
+fn allow<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, chosen: &FilePath, folder: Option<(bool, bool)>) -> Result<(), String> {
     let Ok(path) = chosen.clone().into_path() else { return Ok(()) };
     let assets = window.state::<tauri::scope::Scopes>();
     if let Some(scope) = window.try_fs_scope() {
@@ -260,7 +260,7 @@ fn allow(window: &tauri::WebviewWindow, chosen: &FilePath, folder: Option<(bool,
     }
     match folder {
         None => assets.allow_file(&path),
-        Some(_) => assets.allow_directory(&path, true),
+        Some((recursive, _)) => assets.allow_directory(&path, recursive),
     }.map_err(|_| "failed".to_owned())
 }
 
@@ -350,6 +350,23 @@ mod reveal_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(desktop)]
+    #[test]
+    fn folder_pick_limits_both_scopes_to_the_requested_depth() {
+        use tauri::test::{mock_builder, mock_context, noop_assets};
+        let app = mock_builder().plugin(tauri_plugin_fs::init()).build(mock_context(noop_assets())).unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
+        crate::asset_scope::watch(app.handle());
+        let dir = std::env::temp_dir().join("pn-picker-depth");
+        for recursive in [false, true] {
+            allow(&window, &FilePath::Path(dir.clone()), Some((recursive, true))).unwrap();
+            for scope in [app.fs_scope(), app.asset_protocol_scope()] {
+                assert!(scope.is_allowed(dir.join("photo.jpg")));
+                assert_eq!(scope.is_allowed(dir.join("sub/photo.jpg")), recursive);
+            }
+        }
+    }
 
     #[test]
     fn auth_sheet_only_accepts_the_builds_authorize_endpoint() {

@@ -5,6 +5,8 @@
  */
 import { renderAbc, synth, type AbcVisualParams, type TuneObject } from 'abcjs';
 import DOMPurify from 'dompurify';
+import { outsidePaint } from '../drawing/sceneGuards';
+import { PROTOTYPE_KEYS } from '../isRecord';
 
 export type AbcRenderResult = {
   tunes: TuneObject[];
@@ -36,9 +38,63 @@ function buildParams(tab: boolean, responsive: boolean, transpose = 0): AbcVisua
   };
 }
 
+// abcjs treats % as a comment even in quotes. The fullwidth form is outside the color allowlist.
+const ABC_PERCENT = '\uFF05';
+
+// Keep SVG hooks separate from other renderers using DOMPurify.
+const purifier = DOMPurify();
+if (purifier.isSupported) {
+  purifier.addHook('uponSanitizeAttribute', (_node, data) => {
+    if (data.attrName === 'fill' || data.attrName === 'stroke') data.attrValue = data.attrValue.replaceAll(ABC_PERCENT, '%');
+    if (outsidePaint(data.attrValue)) data.keepAttr = false;
+  });
+}
+
+function renderScore(source: string, params: AbcVisualParams) {
+  // abcjs uses this control character internally to start a continued field.
+  const text = source.replaceAll('\x12', ' ').trimEnd();
+  if (!purifier.isSupported || !text) return null;
+
+  // abcjs writes voice properties through a plain object. Both inline
+  // fields and staff groupings can select an inherited entry.
+  const reserved = new Set(PROTOTYPE_KEYS);
+  for (const key of Object.getOwnPropertyNames(Object.prototype)) reserved.add(key.toLowerCase());
+  for (const [, id] of text.matchAll(/(?:^|\[)[^\S\r\n]*V:[ \t]*(?:["'][ \t]*)?([^\s"'%\]\\]+)/gim)) {
+    if (reserved.has(id!.toLowerCase())) return null;
+  }
+  for (const [, ids] of text.matchAll(/(?:^|\[)[^\S\r\n]*(?:%%|I:)[ \t]*(?:score|staves)\b([^%\r\n]*)/gim)) {
+    if (ids!.toLowerCase().match(/\w+/g)?.some(id => reserved.has(id))) return null;
+  }
+
+  // An empty directive keeps the line numbers and avoids a blank line,
+  // which abcjs treats as the end of the tune.
+  const abc = text.replace(/((?:^|\[)[^\S\r\n]*(?:%%|I:))[ \t]*voicecolor\b([^\]\r\n]*)/gim,
+    (_field, prefix: string, value: string) => {
+      const color = /^(["']?)(#[\da-f]+|[a-z]+|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([a-z\d.+,% /-]+\))\1(?:\s*%.*)?$/i.exec(value.trim())?.[2];
+      if (!color || !CSS.supports('color', color)) return prefix + ' ';
+      return prefix + 'voicecolor "' + color.replaceAll('%', ABC_PERCENT) + '"';
+    });
+
+  // Sanitize off the page and in place so playback keeps its SVG node references.
+  const host = document.createElement('div');
+  try {
+    const tunes = renderAbc(host, abc, params);
+    for (const svg of host.querySelectorAll('svg')) {
+      purifier.sanitize(svg, {
+        IN_PLACE: true,
+        USE_PROFILES: { svg: true },
+        FORBID_TAGS: ['style', 'image', 'feImage'],
+      });
+    }
+    return { host, tunes };
+  } catch {
+    return null;
+  }
+}
+
 /** Strip any HTML markup from abcjs warning messages so warnings stay plain text. */
 function cleanWarning(raw: string): string {
-  return DOMPurify.sanitize(raw, { ALLOWED_TAGS: [] }).replace(/\s+/g, ' ').trim();
+  return purifier.sanitize(raw, { ALLOWED_TAGS: [] }).replace(/\s+/g, ' ').trim();
 }
 
 /** Render an ABC string into a live DOM container and return the parsed tunes and plain warnings. */
@@ -47,17 +103,13 @@ export function renderAbcInto(
   source: string,
   options?: { tab?: boolean; transpose?: number },
 ): AbcRenderResult {
-  if (!source.trim()) {
+  const score = renderScore(source, buildParams(Boolean(options?.tab), true, options?.transpose ?? 0));
+  if (!score) {
     container.textContent = '';
     return { tunes: [], warnings: [] };
   }
-  // Keep leading newlines intact so `abcjs` warning line numbers (`Music Line:N`)
-  // match the 1-based line numbers in the source editor gutter.
-  const tunes = renderAbc(
-    container,
-    source.replace(/[ \t\r\n]+$/, ''),
-    buildParams(Boolean(options?.tab), true, options?.transpose ?? 0),
-  );
+  const { host, tunes } = score;
+  container.replaceChildren(host);
   const warnings: string[] = [];
   for (const tune of tunes) {
     if (Array.isArray(tune.warnings)) {
@@ -108,32 +160,18 @@ export function buildAbcMidiBytes(
  */
 export function renderAbcToHtml(source: string, options?: { tab?: boolean }): string | null {
   if (typeof document === 'undefined') return null;
-  const trimmed = source.trim();
-  if (!trimmed) return null;
+  const score = renderScore(source, buildParams(Boolean(options?.tab), false));
+  if (!score) return null;
 
-  const host = document.createElement('div');
-  try {
-    renderAbc(host, trimmed, buildParams(Boolean(options?.tab), false));
-  } catch {
-    return null;
-  }
-
-  const svgs = [...host.querySelectorAll('svg')];
-  if (svgs.length === 0) return null;
-
-  const clean = svgs
+  const clean = [...score.host.querySelectorAll('svg')]
     .map((svg) => {
       svg.setAttribute('style', 'width:100%;height:auto;display:block');
       svg.removeAttribute('width');
       svg.removeAttribute('height');
-      return DOMPurify.sanitize(svg.outerHTML, {
-        USE_PROFILES: { svg: true, svgFilters: true },
-        FORBID_TAGS: ['style'],
-      });
+      return svg.outerHTML;
     })
-    .filter(Boolean)
     .join('');
   if (!clean) return null;
 
-  return `<figure class="pn-abc" style="margin:1em 0;padding:0.75em 1em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.22));border-radius:10px;overflow-x:auto">${clean}</figure>`;
+  return `<figure class="pn-abc" dir="ltr" style="margin:1em 0;padding:0.75em 1em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.22));border-radius:10px;overflow-x:auto">${clean}</figure>`;
 }

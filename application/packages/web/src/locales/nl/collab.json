@@ -10,7 +10,8 @@
     "invalidLink": "Plak of scan een geldige uitnodigingslink voor een Gedeelde ruimte (#join-space=...) of een geldige link voor een Pro-plek (#seat=...).",
     "inviterKeyMissing": "De apparaatsleutel van de afzender ontbreekt. Vraag de afzender om een nieuwe uitnodigingslink te maken.",
     "inviteVerificationFailed": "Verificatie mislukt. Ga niet verder. Vraag degene die je heeft uitgenodigd om een nieuwe uitnodigingslink.",
-    "approvalVerificationFailed": "Apparaatverificatie mislukt. Annuleer en vraag opnieuw om goedkeuring."
+    "approvalVerificationFailed": "Apparaatverificatie mislukt. Annuleer en vraag opnieuw om goedkeuring.",
+    "approvalDenied": "Je verzoek is afgewezen of verlopen. Vraag opnieuw om goedkeuring."
   },
   "defaults": {
     "myDevice": "Mijn apparaat",
@@ -208,7 +209,8 @@
     "approvalTampered": "Verificatie mislukt. Weiger dit verzoek en begin opnieuw op het nieuwe apparaat.",
     "approveDevice": "Apparaat goedkeuren",
     "addDevice": "Apparaat toevoegen",
-    "lostDeviceRotate": "Apparaat kwijt (sleutel roteren)",
+    "chooseExistingDevice": "Kies het huidige apparaat van het lid",
+    "lostDeviceRotate": "Sleutel roteren en apparaat verwijderen",
     "removeWarning": "Als je iemand verwijdert, wordt de live verbinding van die persoon meteen verbroken en wordt de ruimtesleutel geroteerd. Die persoon ontvangt dan geen updates meer. Kopieën die al op het apparaat van die persoon staan, blijven daar.",
     "sectionsHeading": "Secties in deze ruimte",
     "sectionsOwnerHint": "Geldt voor iedereen in deze ruimte",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Dit apparaat goedkeuren voor {{spaceName}}",
-    "body": "De sleutels van Gedeelde ruimtes blijven aan je apparaten gebonden. Alleen aanmelden bij je account of alleen je herstelzin invoeren ontgrendelt deze sleutels nooit. Keur dit apparaat goed vanaf een van je al goedgekeurde apparaten. Ben je al je apparaten kwijt? Vraag dan de Ruimte-eigenaar of de Back-upbeheerder om goedkeuring.",
+    "body": "Om een gedeelde ruimte te ontgrendelen is alleen aanmelden of je herstelzin invoeren niet genoeg. Leden kunnen een ander goedgekeurd apparaat gebruiken of de Ruimte-eigenaar of de Back-upbeheerder om goedkeuring vragen. Ben je zelf de eigenaar? Dan heb je een ander apparaat nodig dat al voor jou als eigenaar is goedgekeurd.",
     "wordsLabel": "Verificatiewoorden (lees ze voor aan degene die je apparaat goedkeurt):",
-    "waitingApproverHint": "Open ‘Leden’ op een al goedgekeurd apparaat of vraag de Ruimte-eigenaar of de Back-upbeheerder om dat te doen. Dan kunnen beide apparaten je 4 verificatiewoorden genereren.",
+    "confirmWordsButton": "Dezelfde woorden op beide apparaten",
+    "waitingApproverHint": "Open ‘Leden’ op het apparaat waarmee het verzoek wordt goedgekeurd en vergelijk de 4 verificatiewoorden.",
     "waitingHint": "Wachten op goedkeuring. Deze ruimte gaat na bevestiging automatisch open.",
     "requestButton": "Goedkeuring vragen op een ander apparaat",
     "backToMySpaces": "Terug naar Mijn ruimtes"

@@ -2,6 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { SupabaseClient } from '@notes/shared';
 import { db, type LocalNote } from '../db';
 import { hasPendingEditorSave } from '../editorMergeGuard';
+import { isRingKey } from '../keyRing';
 import { createNote } from '../notesRepo';
 import { pushConflictAnswer, writeConflictAnswer, type NoteConflict } from '../sync';
 
@@ -105,21 +106,11 @@ export async function resolveQueuedConflict(
     if (!editorUnchanged()) {
       retry = true;
     } else if (resolution === 'local') {
-      if (keySnapshot.every((b) => b === 0)) {
-        // Sign-out already began: the note stays dirty for the next
-        // authenticated pass to re-detect.
-        console.warn('[conflict] sign-out in progress - keep-mine deferred for', noteId);
-        return;
-      }
-      // The chosen body over the merged rest, pushed over the version
-      // the dialog showed (sync.ts pushConflictAnswer), sealed here with
-      // the snapshot. The shared crypto arrives through a dynamic import:
-      // it is the app's only dynamic import of the shared package, and the
-      // bundler's chunk graph forms around it. A build that imports it
-      // statically here folds the auth chunk into the entry and grows the
-      // entry and NotesView chunks past their budgets.
-      const { encryptNote, bytesToBase64 } = await import('@notes/shared');
-      const result = await pushConflictAnswer(supabase, pubkey, conflict, (fields, bind) => {
+      if (keySnapshot.every((b) => b === 0) || isRingKey('sync', keySnapshot)) return;
+      // Enter the push synchronously so its epoch and session belong to this
+      // snapshot. Keep the shared import lazy to preserve the auth chunk split.
+      const result = await pushConflictAnswer(supabase, pubkey, conflict, async (fields, bind) => {
+        const { encryptNote, bytesToBase64 } = await import('@notes/shared');
         const { ciphertext, nonce } = encryptNote(fields, keySnapshot, bind);
         return { ciphertext: bytesToBase64(ciphertext), nonce: bytesToBase64(nonce) };
       }, editorUnchanged);

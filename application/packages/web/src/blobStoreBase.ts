@@ -19,6 +19,7 @@ import { fetchQuotaUsage, recalculateQuota } from './devices';
 import { markIfPending, sameBytes, settleUnlessClaimed } from './blobUploadRecovery';
 import { BlobError, blobBackend, uploadsHeldUntil, type BlobBackend } from './blobStore';
 import { ownStorageNow, usesOwnStorage, usesOwnStorageNow } from './ownStorageUse';
+import { readBlobBytes } from './attachment/readBlob';
 
 export { isBlobQuotaError, isPermanentUploadError } from './blobStore';
 
@@ -261,7 +262,7 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       console.warn(`[${this.logName}] existing blob could not be read back:`, uuid);
       return;
     }
-    const remoteBytes = new Uint8Array(await remote.arrayBuffer());
+    const remoteBytes = await readBlobBytes(remote);
     if (this.uploadStopped()) return;
     // A probe has no ciphertext of its own to compare, only the plaintext.
     let matches = encrypted !== null && sameBytes(remoteBytes, encrypted);

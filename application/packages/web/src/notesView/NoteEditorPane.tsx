@@ -377,10 +377,10 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   return (
     <>
       {renderPaneHeader({
-        wrapTitle, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
+        wrapTitle, phoneLayout, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
         setHistoryAnchor, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
         canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, titleLongPress, titleSpellcheck,
-        isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
+        isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
         handleDuplicate, setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share,
         handleTrackersPatch,
         showShareMenu, setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote,

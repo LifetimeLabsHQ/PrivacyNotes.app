@@ -389,7 +389,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     return option(i, row.expression, null, (
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:gap-x-3 sm:grid-cols-[2fr_3fr_auto]">
         <span className="text-body font-medium text-pn hyphens-auto [overflow-wrap:anywhere]">{t(row.label)}</span>
-        <bdi dir="ltr" className="font-mono text-compact text-pn-soft text-start [overflow-wrap:anywhere] max-sm:row-start-2">
+        <bdi dir="ltr" className="font-mono text-compact text-pn-soft [text-align:-webkit-match-parent] [text-align:match-parent] [overflow-wrap:anywhere] max-sm:row-start-2">
           {row.expression}
         </bdi>
         <bdi dir="ltr" className="inline-flex items-center gap-1.5 sm:gap-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:row-span-2">

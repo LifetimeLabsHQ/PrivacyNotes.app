@@ -4,6 +4,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Inset accent stripe for open/selected list rows without adding border width
+   that shifts the row's icon and title inward (#1422). */
+.pn-row-accent {
+  box-shadow: inset 2px 0 0 0 rgb(var(--pn-accent));
+}
+.pn-row-accent:dir(rtl) {
+  box-shadow: inset -2px 0 0 0 rgb(var(--pn-accent));
+}
+[dir='rtl'] .pn-row-accent {
+  box-shadow: inset -2px 0 0 0 rgb(var(--pn-accent));
+}
+
 .pn-card-preview {
   display: -webkit-box;
   -webkit-line-clamp: 2;

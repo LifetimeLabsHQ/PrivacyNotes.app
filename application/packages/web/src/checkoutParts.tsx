@@ -114,9 +114,9 @@ export function CheckoutSteps() {
   return (
     <ol aria-label={t('checkout.stepsLabel')} className="mt-2.5 flex items-center justify-center gap-1.5 text-small text-[#B5D4F4]">
       <li className="text-white" aria-current="step">1 {t('checkout.stepCheck')}</li>
-      <li aria-hidden="true">›</li>
+      <li aria-hidden="true" className="inline-block rtl:-scale-x-100">›</li>
       <li>2 {t('checkout.stepPay')}</li>
-      <li aria-hidden="true">›</li>
+      <li aria-hidden="true" className="inline-block rtl:-scale-x-100">›</li>
       <li>3 {t('checkout.stepPro')}</li>
     </ol>
   );

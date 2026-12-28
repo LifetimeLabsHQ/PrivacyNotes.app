@@ -35,17 +35,29 @@
   min-height: calc(56px / var(--pn-mac-zoom, 1));
   padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
 }
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-head,
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-head {
+:root[data-mac-titlebar='on'][dir='rtl'] {
+  --pn-rail-w: 52px;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-head,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-mac-drawer .pn-mac-sidebar-head {
   /* The SpaceMenu button carries its own px-1.5 (6px), so 82px + 6px = 88px
      visual start (13px clear of the 75px green dot), leaving room for
      "All spaces" even at the 200px minimum sidebar width. */
   padding-left: calc(var(--pn-mac-tl-w) - 6px); /* rtl-ok: physical macOS traffic lights */
   padding-right: 0.5rem; /* rtl-ok: physical macOS traffic lights */
 }
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-logo,
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-logo {
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-logo,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-mac-drawer .pn-mac-sidebar-logo {
   display: none;
+}
+/* In RTL desktop 3-pane mode, the editor pane sits at the physical top-left
+   under macOS traffic lights while the sidebar sits on the physical right. */
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on'])[dir='rtl'] .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on'])[dir='rtl'] .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'] .pn-mac-editor-tabs {
+  padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
 }
 :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-dock-start:dir(ltr),
 :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-dock-end:dir(rtl),
@@ -108,10 +120,10 @@
 .pn-mac-rail-logo-below {
   display: none;
 }
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-top {
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-top {
   display: none;
 }
-:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-below {
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']):not([dir='rtl']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-below {
   display: flex;
 }
 
@@ -400,6 +412,14 @@
 .pn-list-panel :is(.pn-search-well:not(:focus), button.w-10.h-10.border-divider) {
   border-color: transparent;
   background-color: rgb(var(--pn-track));
+}
+/* A short field needs the magnifier's space for the query. The clear button
+   follows the pane direction even when the typed words run the other way. */
+.pn-list-panel .pn-search-wrap { container: search-field / inline-size; }
+@container search-field (width < 8rem) {
+  .pn-search-wrap:has(> input[dir='auto']) > svg { display: none; }
+  .pn-search-wrap:dir(ltr) > input[dir='auto'] { padding-left: 0.5rem; } /* rtl-ok: opposite the clear button */
+  .pn-search-wrap:dir(rtl) > input[dir='auto'] { padding-right: 0.5rem; } /* rtl-ok: opposite the clear button */
 }
 .pn-today-bar {
   background-color: rgb(var(--pn-track));

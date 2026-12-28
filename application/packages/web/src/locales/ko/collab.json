@@ -10,7 +10,8 @@
     "invalidLink": "유효한 공유 공간 초대 링크(#join-space=...)나 Pro 이용권 링크(#seat=...)를 붙여넣거나 스캔하세요.",
     "inviterKeyMissing": "초대한 사람의 기기 키가 없어요. 새 초대 링크를 만들어 달라고 요청하세요.",
     "inviteVerificationFailed": "검증에 실패했어요. 더 이상 진행하지 마세요. 초대한 사람에게 새 초대 링크를 요청하세요.",
-    "approvalVerificationFailed": "기기 검증에 실패했어요. 취소하고 다시 승인을 요청하세요."
+    "approvalVerificationFailed": "기기 검증에 실패했어요. 취소하고 다시 승인을 요청하세요.",
+    "approvalDenied": "요청이 거부되었거나 만료됐어요. 다시 승인을 요청하세요."
   },
   "defaults": {
     "myDevice": "내 기기",
@@ -205,7 +206,8 @@
     "approvalTampered": "검증에 실패했어요. 이 요청을 거부하고 새 기기에서 처음부터 다시 시작하세요.",
     "approveDevice": "기기 승인",
     "addDevice": "기기 추가",
-    "lostDeviceRotate": "기기 분실 (키 교체)",
+    "chooseExistingDevice": "멤버의 기존 기기 선택",
+    "lostDeviceRotate": "키 교체 및 기기 제거",
     "removeWarning": "멤버를 제거하면 해당 멤버의 실시간 연결이 즉시 끊기고 공간 키가 교체돼요. 그 멤버는 이후 업데이트를 전혀 받지 못해요. 이미 기기에 저장된 사본은 그대로 남아요.",
     "sectionsHeading": "이 공간의 섹션",
     "sectionsOwnerHint": "이 공간의 모든 멤버에게 적용돼요",
@@ -223,9 +225,10 @@
   },
   "approval": {
     "title": "{{spaceName}}에서 이 기기 승인",
-    "body": "공유 공간 키는 기기에 묶여 있어 계정 로그인이나 복구 문구만으로는 잠금을 해제할 수 없어요. 이미 승인된 내 기기 중 하나에서 이 기기를 승인하세요. 모든 기기를 잃어버렸다면 공간 소유자나 백업 관리자에게 승인을 요청하세요.",
+    "body": "로그인이나 복구 문구만으로는 공유 공간의 잠금을 해제할 수 없어요. 멤버는 이미 승인된 다른 기기를 사용하거나 공간 소유자 또는 백업 관리자에게 승인을 요청할 수 있어요. 공간 소유자라면 소유자 기기로 이미 승인된 다른 기기가 필요해요.",
     "wordsLabel": "확인 단어 (승인을 진행하는 쪽에 읽어 주세요):",
-    "waitingApproverHint": "이미 승인된 기기에서 ‘멤버’를 열거나 공간 소유자 또는 백업 관리자에게 ‘멤버’를 열어 달라고 요청하세요. 그러면 두 기기에서 확인 단어 4개를 생성할 수 있어요.",
+    "confirmWordsButton": "두 기기의 확인 단어가 일치해요",
+    "waitingApproverHint": "승인하는 기기에서 ‘멤버’를 열고 확인 단어 4개를 비교하세요.",
     "waitingHint": "승인 대기 중이에요. 승인이 완료되면 이 공간이 자동으로 열려요.",
     "requestButton": "다른 기기에 승인 요청",
     "backToMySpaces": "내 공간으로 돌아가기"

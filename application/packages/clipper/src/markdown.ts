@@ -378,11 +378,10 @@ function linkTarget(raw: string, base: string): string | null {
   return httpAddress(value, base);
 }
 
-/** A link destination Markdown reads as one token. `URL.href` encodes
- *  spaces and angle brackets for http addresses but not inside a mailto
- *  address, so those are encoded here; parentheses are escaped. */
+/** A literal backslash would cancel the escape on a closing parenthesis.
+ *  Mailto addresses can also contain raw spaces and angle brackets. */
 export function destination(href: string): string {
-  return href.replace(/[ <>]/g, (c) => encodeURIComponent(c)).replace(/[()]/g, (c) => `\\${c}`);
+  return href.replace(/[ <>\\]/g, (c) => encodeURIComponent(c)).replace(/[()]/g, (c) => `\\${c}`);
 }
 
 /** The largest size, in pixels, at which a picture the page declares is

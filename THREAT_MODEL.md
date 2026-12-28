@@ -89,7 +89,7 @@ One line per weakness; parties above list what each sees.
 ### Custodial (keep it simple)
 
 - **The server can decrypt:** the operator, or anyone with the database and the server secret, reads the phrase and all data; a legal order could compel it. A database-only breach stays unreadable.
-- **No signature guards the phrase fetch:** without 2FA, a fresh sign-in by anyone who can sign in to the provider account (a copied signed-in profile, an embedded provider page) gets the phrase.
+- **No signature guards the phrase fetch.** Without 2FA, a fresh provider sign-in can get the phrase, including from a stolen provider session. A direct password sign-in cannot.
 - **Releases are shown, not stopped**, and only on devices that are opened.
 - **Sessions have no timebox:** a refreshing copy stays valid until it is signed out or revoked; there is an inactivity timeout of 60 days, and refresh-token rotation ends a copy at the legitimate device's next refresh.
 - **A session more than a day old cannot set a password on its account** without an email code; a younger one can, though that sign-in gets no phrase.
@@ -134,9 +134,10 @@ One line per weakness; parties above list what each sees.
 
 Notes are sealed on the device; disk encryption and a screen lock stay the real boundary. A storage copy yields:
 
-- **A copied localStorage file alone, or a script-level dump,** opens no note or phrase by itself, but holds the PIN or passcode wrap (while the lock is on, or while it keeps no phrase at rest that opens), any biometric enrollment that is not bound, and the sign-in session unless the lock is armed.
+- **A copied localStorage file alone, or a script-level dump,** opens no note or phrase by itself, but holds the PIN or passcode wrap (while the lock is on, or while it keeps no phrase at rest that opens), any biometric enrollment that is not bound, and the sign-in session if the lock is off or an older copy still awaits sealing.
 - **A copy of the whole browser profile or app data folder, without the app lock,** opens phrase and notes in a browser, on a Mac without a Secure Enclave and on a Linux desktop without an unlocked keyring. It also carries the PIN or passcode wrap if a trusted device keeps it outside the sealed settings while its own lock is on or while it keeps no phrase at rest that opens (sealed by a device key where one exists; elsewhere, on such an account, open to offline search), any biometric enrollment that is not bound (no search needed), and the sign-in session.
 - **The same copy with the app lock on** carries no envelope: the phrase is only under the lock's wraps, bounded by the offline search cost of that secret (in the apps whose device keeps the key, also sealed); a legacy unbound biometric sits beside it; the lock is per device.
+- **Shared Spaces.** The phrase-derived local key protects cached content and the Space list. Lock clears the open copy. Sign-out, a duress wipe and startup cleanup after an untrusted session remove the stored copy.
 - **Readable row fields:** which rows exist, when changed, starred, archived, trashed, PIN-protected, folder; old rows' type; the extension's item and bookmark count.
 - **Storage artifacts:** free pages before compaction, dedupe content hashes, undetectable single-row rollback, rows unsealed until the first unlock after the update, a plaintext demo database.
 - **Readable caches:** icon count, sizes and times; pre-unlock settings (lock switches, PIN salt, hash, iterations); theme, layout and custom theme code; pending History ids and times; the day ledger seals its counts of writing but not its days; the account panel (public key, devices, quota, plans); resumable upload records; health sync types, times and deleted ids.
@@ -170,7 +171,7 @@ Notes are sealed on the device; disk encryption and a screen lock stay the real 
 - **Legacy unbound enrollments** keep their key beside the wrap: a storage copy opens the phrase, bypassing even a long passcode.
 - **Secret-wrapped phrase.** Guessing the PIN wrap offline yields the phrase itself, within "PIN protection" and "Local storage at rest".
 
-With the app lock armed, the sign-in session is stored sealed, and a device removed while locked learns it after unlock. With the lock off the session is stored as it is: a copy of the device's storage holds it and can delete or overwrite server notes, not read them; on a custodial account it fetches the phrase only right after sign-in (with 2FA, with a fresh code); a refreshing copy never expires.
+With the app lock armed, the app saves only a sealed session. If sealing fails, you may need to sign in again. A device removed while locked learns it after unlock. With the lock off the session is stored as it is: a copy of the device's storage holds it and can delete or overwrite server notes, not read them; on a custodial account it fetches the phrase only right after sign-in (with 2FA, with a fresh code); a refreshing copy never expires.
 
 ### Phone autofill
 
@@ -194,11 +195,11 @@ With the app lock armed, the sign-in session is stored sealed, and a device remo
 - **The logins copy:** vault items, bookmarks and a single 4 KiB-padded row carrying folder names and tags, under a separate key; the server sees counts, changes, unlocks and pulls, and keeps half the key and a PIN checker.
 - **Drafts** sit in session memory: vault drafts up to 10 minutes, note drafts until the browser exits.
 - **The pairing code is enough:** whoever pastes it first in 10 minutes connects and reads the copy; Remove does not undo what was read, and its sent passkeys and edits still wait for an app.
-- **Removing a browser:** with an app from before fresh key halves, its key plus server halves gives the new key; a too-old browser keeps the old key; a writer of a remaining browser's inbox rows can plant a half and learn the new key.
+- **Removing a browser.** An older app can expose the new key to someone holding the removed browser's key and both server halves. An outdated browser can keep the old key. An inbox writer can substitute a half only while a remaining browser still has the old key tag after removal.
 - **A filled login belongs to the page:** its scripts, injected ones too, read it; Autofill on page load (off by default) hands it over on page open.
 - **The in-field menu** can be disturbed by a compromised renderer, a page rewriting a field inside a trusted event, or an overlay race. Turning it off removes the menu. Sites may still detect the installed extension through its public interface files.
 - **Identity fills** fill every field the page marks, faint or tiny ones too.
-- **Passkey probing:** pages see that the extension offers passkeys; a focused page gets one answer a minute per site on holding a named passkey, no click needed (a yes prompts); an unlocked extension counts as user verification.
+- **Passkey probing.** Pages can detect the extension. A focused site can test for a named passkey without a click (a match prompts). Related sites need authorization before lookup. Silent checks there require a visible, focused page and share a one-minute limit per registrable domain. An unlocked extension counts as user verification.
 - **Script address leak:** an error stack shows the extension's address; in Firefox it is a per-install id, the same on every site.
 - **Lost passkeys:** a save that landed after the page gave up leaves a passkey the site never got.
 
@@ -227,7 +228,8 @@ With the app lock armed, the sign-in session is stored sealed, and a device remo
 - **The storage can refuse, drop, delay or replay** objects, and holds older note versions during clean-up.
 - **Our server still picks the version a device reads**; notes have no rollback counter.
 - **Our copies stay a week** after the move.
-- **The dead man's switch trusts our server**: a false "fired" could have a device empty an armed account's storage.
+- **The dead man's switch trusts our server.** A false signal can make a returning device empty an armed account's storage.
+- **Interrupted S3 uploads** can keep accruing charges until a device cleans them up or the bucket expires them.
 - **Still on our server:** the extension copy and inbox, the command line inbox, burn notes.
 - **Settings risks:** a public-read bucket publishes ciphertext and script-written text; a WebDAV password reaches beyond the folder; a web view script can use (not read) the storage, and a person could confirm a script's proposal or type the secret elsewhere.
 
@@ -243,7 +245,7 @@ With the app lock armed, the sign-in session is stored sealed, and a device remo
 ### Plugins
 
 - **WebAssembly:** the app's pages and its other workers allow no WebAssembly, except on Linux, whose web view (WebKitGTK) does not enforce it, so every worker of the app can compile WebAssembly.
-- **The plugin worker reads the app's storage**, keys included, but sends nothing; compiled code rests on its pinned source and hash; cached files show a plugin was used; Apple learns IP and language on a speech model download.
+- **The plugin worker can read the app's storage**, keys included. Its web policy blocks connections and limits script imports to the app's own assets. The app trusts the pinned code and hash. Cached files reveal plugin use, and Apple learns the IP and language on speech model downloads.
 
 ## Out-of-scope threats
 

@@ -72,13 +72,16 @@ export function isRtlDoc(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
 }
 
-function hasScrolledHorizontalAncestor(el: Element | null, rtl: boolean): boolean {
+function hasScrolledHorizontalAncestor(el: Element | null, _rtl: boolean): boolean {
   let node: Element | null = el;
   while (node && node !== document.body) {
     if (node.scrollWidth > node.clientWidth + 2) {
       const style = window.getComputedStyle(node);
       if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
-        if (rtl ? node.scrollLeft < -1 : node.scrollLeft > 1) return true;
+        // Check this scroller's own direction so LTR islands (e.g. code blocks)
+        // inside an RTL document still block swipe-back when scrolled.
+        const nodeRtl = style.direction === 'rtl';
+        if (nodeRtl ? node.scrollLeft < -1 : node.scrollLeft > 1) return true;
       }
     }
     node = node.parentElement;

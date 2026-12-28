@@ -185,6 +185,7 @@ export function SshKeyForm({
             <FieldLabel icon={<Tag />}>{t('sshKeyForm.label')}</FieldLabel>
             <input
               type="text"
+              dir="auto"
               value={data.label}
               onChange={(e) => updateBody({ label: e.target.value })}
               onBlur={() => deriveTitle(data.label)}
@@ -237,6 +238,7 @@ export function SshKeyForm({
           <FieldLabel icon={<Key />}>{t('sshKeyForm.publicKey')}</FieldLabel>
           <div className="flex gap-1.5 items-start">
             <textarea
+              dir="ltr"
               value={data.publicKey}
               onChange={(e) => updateBody({ publicKey: e.target.value })}
               onBlur={handlePublicKeyBlur}
@@ -284,6 +286,7 @@ export function SshKeyForm({
             <div className="flex-1 min-w-0">
               {showPrivate ? (
                 <textarea
+                  dir="ltr"
                   value={data.privateKey}
                   onChange={(e) => updateBody({ privateKey: e.target.value })}
                   disabled={locked || generating}

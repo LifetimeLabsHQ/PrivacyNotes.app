@@ -265,6 +265,7 @@
     background: rgb(var(--pn-accent) / 0.12);
     color: rgb(var(--pn-accent-strong));
     font-weight: 500;
+    unicode-bidi: isolate;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 
@@ -513,6 +514,14 @@
     color: rgb(var(--pn-accent));
     cursor: pointer;
   }
+  .ProseMirror .pn-fn-back:dir(rtl) {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+  .ProseMirror [dir='rtl'] .pn-fn-back {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
   .ProseMirror .pn-fn-remove {
     color: rgb(var(--pn-text-muted));
   }
@@ -529,6 +538,7 @@
     font-size: var(--fs-compact);
     line-height: 1.45;
     white-space: pre-line;
+    unicode-bidi: plaintext;
     display: -webkit-box;
     -webkit-line-clamp: 6;
     -webkit-box-orient: vertical;

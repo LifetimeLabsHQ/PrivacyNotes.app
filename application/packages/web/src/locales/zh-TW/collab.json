@@ -10,7 +10,8 @@
     "invalidLink": "請貼上或掃描有效的共用空間邀請連結（#join-space=...）或 Pro 席次連結（#seat=...）。",
     "inviterKeyMissing": "缺少邀請人的裝置金鑰。請對方重新產生邀請連結。",
     "inviteVerificationFailed": "驗證失敗。請勿繼續操作，請向邀請人索取新的邀請連結。",
-    "approvalVerificationFailed": "裝置驗證失敗。請取消後重新送出核准要求。"
+    "approvalVerificationFailed": "裝置驗證失敗。請取消後重新送出核准要求。",
+    "approvalDenied": "你的要求已遭拒絕或已過期。請重新送出核准要求。"
   },
   "defaults": {
     "myDevice": "我的裝置",
@@ -205,7 +206,8 @@
     "approvalTampered": "驗證失敗。請拒絕這次要求，然後在新裝置上重新開始。",
     "approveDevice": "核准裝置",
     "addDevice": "新增裝置",
-    "lostDeviceRotate": "裝置遺失（輪替金鑰）",
+    "chooseExistingDevice": "選擇該成員現有的裝置",
+    "lostDeviceRotate": "輪替金鑰並移除裝置",
     "removeWarning": "移除成員會立即中斷對方的即時連線，並輪替空間金鑰，讓對方不再收到任何後續更新。已儲存在對方裝置上的副本仍會保留在該裝置上。",
     "sectionsHeading": "這個空間的區段",
     "sectionsOwnerHint": "適用於這個空間的所有成員",
@@ -223,9 +225,10 @@
   },
   "approval": {
     "title": "核准這台裝置存取「{{spaceName}}」",
-    "body": "共用空間金鑰與裝置綁定。單靠登入帳號或使用復原助憶詞都無法解鎖金鑰。請在你任一台已核准的裝置上核准這台裝置。如果你的裝置全都遺失了，請空間擁有者或備份管理員核准。",
+    "body": "單靠登入帳號或使用復原助憶詞，都無法解鎖共用空間。成員可以使用另一台已核准的裝置，或請空間擁有者或備份管理員核准要求。如果你是空間擁有者，就需要另一台已核准的擁有者裝置。",
     "wordsLabel": "驗證單字（請唸給在另一台裝置上核准的人聽）：",
-    "waitingApproverHint": "請在已核准的裝置上開啟「成員」，也可以請空間擁有者或備份管理員代為開啟。這樣兩台裝置就能產生你的 4 個驗證單字。",
+    "confirmWordsButton": "兩台裝置上的驗證單字相同",
+    "waitingApproverHint": "請在用來核准要求的裝置上開啟「成員」，比對 4 個驗證單字。",
     "waitingHint": "正在等待核准。確認後，這個空間就會自動開啟。",
     "requestButton": "向其他裝置要求核准",
     "backToMySpaces": "返回「我的空間」"

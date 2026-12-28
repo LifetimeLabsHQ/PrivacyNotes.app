@@ -4,6 +4,7 @@ import type { Editor as TipTapEditor } from '@tiptap/react';
 import { Editor, type EditorHandle } from './Editor';
 import { collapseMediaGaps, fixEmptyTaskItems } from './editorExtensions';
 import { OutlinePanel } from './OutlinePanel';
+import { firstBlockDirection } from './editorDirection';
 import { diffMiddle } from './sourceSurface/diffMiddle';
 import { editDelay } from './useDebouncedMarkdownSave';
 import { useCornerPanels, useStickyPillFocusClearance } from './useEditorPanels';
@@ -255,7 +256,10 @@ export function SourcePreviewPane({
     >
       {/* The corner, pinned to the column's top as the formatted view's is
           to the body's. */}
-      <div className="sticky top-0 z-[5] flex h-0 items-start justify-end overflow-visible pointer-events-none">
+      <div
+        dir={editor ? (firstBlockDirection(editor.state.doc) ?? undefined) : undefined}
+        className="sticky top-0 z-[5] flex h-0 items-start justify-end overflow-visible pointer-events-none"
+      >
         <div ref={previewPillsRef} data-pn-pills="" className="flex max-w-full items-start justify-end gap-1.5">
           {findPill}
           {connections?.(connectionsOpen, setConnectionsOpen)}

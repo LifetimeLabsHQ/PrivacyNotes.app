@@ -2545,6 +2545,34 @@
       "sha256": "edccb918d5f20c189a353d75b0e94ab457943185f76564a06db643b1ace41828"
     }
   },
+  "1.0-right-to-left": {
+    "arabic-find": {
+      "w": 780,
+      "h": 672,
+      "bytes": 32078,
+      "sha256": "fb53b868d6211eaf74d8864c6123a52747b5b09e555847e303da01a86a80011a"
+    },
+    "arabic-table": {
+      "w": 1320,
+      "h": 670,
+      "bytes": 18784,
+      "sha256": "0632779c7e0cba12187e2bd4035c802e7a194894a15bb699eb9c9c27504cf962"
+    }
+  },
+  "1.0-search-controls": {
+    "phone-find": {
+      "w": 780,
+      "h": 672,
+      "bytes": 25788,
+      "sha256": "1b17b558c8b1bd27af63a95bfb9e8dc5d1cc6da97705f66e78d12d824fedd1ef"
+    },
+    "search-tools": {
+      "w": 720,
+      "h": 700,
+      "bytes": 20500,
+      "sha256": "aa05fe6027d42358d89f08bfbbe367c74c9b98a1d2bd6547aaf63d2ef0c78158"
+    }
+  },
   "1.0-tasks": {
     "tasks-inbox": {
       "w": 2000,

@@ -1,14 +1,7 @@
 /**
- * Which addresses a download must never reach: a private, loopback,
- * link-local or reserved IP address, and a name only a local network
- * answers. One rule for the three download paths that run in JavaScript:
- * the Worker's /clip-fetch (packages/web/clipFetchRoute.ts, which also looks
- * a name up), and the extension's picture and linked-page downloads
- * (packages/extension/src/publicFetch.ts, which cannot). It imports nothing,
- * so the Worker bundles it without the clip engine. The desktop's
- * `is_blocked` in `clip_fetch.rs` refuses the same ranges, but goes
- * by the resolved address alone (no name list) and reads `::a.b.c.d` as the
- * IPv4 address inside, which this file refuses outright.
+ * The Worker and extension share the desktop clip_fetch.rs address policy.
+ * Only the Worker can also look up hostnames. Keep this module free of
+ * imports so it can run there without bundling the clip engine.
  */
 
 const LOCAL_NAMES = /(?:^|\.)(?:localhost|local|internal|intranet|lan|home|corp|home\.arpa|localdomain)$/i;
@@ -77,19 +70,15 @@ export function isBlockedIp(ip: Ip): boolean {
   }
   const p = ip.parts as [number, number, number, number, number, number, number, number];
   const embedded = (hi: number, lo: number): Ip => ({ v: 4, parts: [hi >> 8, hi & 255, lo >> 8, lo & 255] });
-  if (p.slice(0, 5).every((x) => x === 0) && p[5] === 0xffff) return isBlockedIp(embedded(p[6], p[7]));
-  if (p.slice(0, 6).every((x) => x === 0)) return true; // ::, ::1 and the IPv4-compatible form
-  if (p.slice(0, 4).every((x) => x === 0) && p[4] === 0xffff && p[5] === 0) return isBlockedIp(embedded(p[6], p[7]));
-  if (p[0] === 0x64 && p[1] === 0xff9b && p[2] === 1) return true; // local NAT64 64:ff9b:1::/48, any layout
-  if (p[0] === 0x64 && p[1] === 0xff9b && p.slice(2, 6).every((x) => x === 0)) return isBlockedIp(embedded(p[6], p[7]));
-  if (p[0] === 0x2001 && p[1] === 0) return isBlockedIp(embedded(~p[6] & 0xffff, ~p[7] & 0xffff));
-  if (p[0] === 0x2002) return isBlockedIp(embedded(p[1], p[2]));
+  // Only IPv4-mapped addresses and standard NAT64 can be public outside 2000::/3.
+  const mapped = (p[5] === 0xffff && p.slice(0, 5).every((x) => x === 0)) ||
+    (p[0] === 0x64 && p[1] === 0xff9b && p.slice(2, 6).every((x) => x === 0));
+  if (mapped) return isBlockedIp(embedded(p[6], p[7]));
   return (
-    (p[0] & 0xfe00) === 0xfc00 ||
-    (p[0] & 0xffc0) === 0xfe80 ||
-    (p[0] & 0xffc0) === 0xfec0 ||
-    (p[0] & 0xff00) === 0xff00 ||
-    (p[0] === 0x2001 && p[1] === 0x0db8) ||
-    (p[0] === 0x0100 && p[1] === 0 && p[2] === 0 && p[3] === 0)
+    p[0] < 0x2000 || p[0] > 0x3fff ||
+    (p[0] === 0x2001 && (p[1] < 0x200 || p[1] === 0x0db8)) ||
+    (p[0] === 0x3fff && p[1] < 0x1000) ||
+    ((p[4] === 0 || p[4] === 0x0200) && p[5] === 0x5efe) ||
+    (p[0] === 0x2002 && isBlockedIp(embedded(p[1], p[2])))
   );
 }

@@ -123,7 +123,7 @@ export function PersonaViewBody({
           <DetailRow label={t('common:identityForm.birthDate')} icon={<Calendar />}
             // Copied as the form copies it: numeric, in Settings > Calendar's order, for a site's date field.
             actions={<DetailCopyAction value={/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) ? formatOrderedIsoDay(data.birthDate, effectiveDateOrder()) : data.birthDate} id="birthDate" copied={copied} onCopy={copy} label={tip('birthDate', t('common:identityForm.birthDate'))} />}>
-            <span dir="ltr">{/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) ? formatDay(data.birthDate, 'date') : data.birthDate}</span>
+            <span dir={/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) ? 'auto' : 'ltr'}>{/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) ? formatDay(data.birthDate, 'date') : data.birthDate}</span>
           </DetailRow>
         ),
         row('gender', t('common:personaForm.gender'), <GenderIntersex />, data.gender),

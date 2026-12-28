@@ -429,8 +429,10 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
   const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   const earlierLabel = sideways ? t(rtl ? 'formatBar.moveRight' : 'formatBar.moveLeft') : t('formatBar.moveUp');
   const laterLabel = sideways ? t(rtl ? 'formatBar.moveLeft' : 'formatBar.moveRight') : t('formatBar.moveDown');
-  const EarlierIcon = sideways ? (rtl ? ArrowRight : ArrowLeft) : ArrowUp;
-  const LaterIcon = sideways ? (rtl ? ArrowLeft : ArrowRight) : ArrowDown;
+  // ArrowLeft/ArrowRight from ./icons already mirror in RTL (rtl:-scale-x-100),
+  // so swapping them in RTL double-mirrors them backwards.
+  const EarlierIcon = sideways ? ArrowLeft : ArrowUp;
+  const LaterIcon = sideways ? ArrowRight : ArrowDown;
   const menuAction = (act: () => void) => () => {
     act();
     closeMenu();

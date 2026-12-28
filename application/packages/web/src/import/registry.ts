@@ -123,7 +123,7 @@ export const IMPORTERS: ImporterEntry[] = [
     sourceTag: '',
     parse: async (file, progress) => {
       const parsed = await parsePrivacyNotesBackup(file, progress);
-      if (parsed.settings?.calendarFeeds) parsed.settings.pauseRestoredFeeds = true;
+      if (parsed.settings) parsed.settings.pauseRestoredFeeds = true;
       return parsed;
     },
     group: null,

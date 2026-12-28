@@ -10,7 +10,8 @@
     "invalidLink": "Enganxa o escaneja un enllaç vàlid d'invitació a un Espai compartit (#join-space=...) o de plaça Pro (#seat=...).",
     "inviterKeyMissing": "Falta la clau del dispositiu de qui t'ha convidat. Demana-li que generi un enllaç d'invitació nou.",
     "inviteVerificationFailed": "La verificació ha fallat. No continuïs. Demana a qui t'ha convidat un enllaç d'invitació nou.",
-    "approvalVerificationFailed": "La verificació del dispositiu ha fallat. Cancel·la la sol·licitud i torna a demanar l'aprovació."
+    "approvalVerificationFailed": "La verificació del dispositiu ha fallat. Cancel·la la sol·licitud i torna a demanar l'aprovació.",
+    "approvalDenied": "La teva sol·licitud s'ha denegat o ha caducat. Torna a demanar l'aprovació."
   },
   "defaults": {
     "myDevice": "El meu dispositiu",
@@ -208,7 +209,8 @@
     "approvalTampered": "La verificació ha fallat. Denega aquesta sol·licitud i torna a començar des del dispositiu nou.",
     "approveDevice": "Aprova el dispositiu",
     "addDevice": "Afegeix un dispositiu",
-    "lostDeviceRotate": "Dispositiu perdut (fes rotar la clau)",
+    "chooseExistingDevice": "Tria el dispositiu actual del membre",
+    "lostDeviceRotate": "Fes rotar la clau i elimina el dispositiu",
     "removeWarning": "Quan elimines un membre, se li tanca immediatament la connexió en directe i es fa rotar la clau de l'Espai perquè no rebi cap més actualització. Les còpies que ja té desades al dispositiu s'hi queden.",
     "sectionsHeading": "Seccions d'aquest Espai",
     "sectionsOwnerHint": "S'aplica a tothom de la sala",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Aprova aquest dispositiu per a {{spaceName}}",
-    "body": "Les claus dels Espais compartits estan vinculades al dispositiu. Per desbloquejar-les, no n'hi ha prou d'iniciar la sessió al compte o de fer servir la frase de recuperació. Aprova aquest dispositiu des de qualsevol dels teus dispositius ja aprovats. Si els has perdut tots, demana-ho al propietari de l'Espai o a l'administrador de reserva.",
+    "body": "Per desbloquejar un Espai compartit, no n'hi ha prou d'iniciar la sessió ni de fer servir la frase de recuperació. Els membres poden fer servir un altre dispositiu aprovat o demanar l'aprovació al propietari de l'Espai o a l'administrador de reserva. Si ets el propietari de l'Espai, necessites un altre dispositiu ja aprovat amb el rol de propietari.",
     "wordsLabel": "Paraules de verificació (llegeix-les a qui aprova el dispositiu):",
-    "waitingApproverHint": "Obre «Membres» en un dispositiu ja aprovat o demana-ho al propietari de l'Espai o a l'administrador de reserva. Així tots dos dispositius podran generar les teves 4 paraules de verificació.",
+    "confirmWordsButton": "Les paraules coincideixen",
+    "waitingApproverHint": "Obre «Membres» al dispositiu des d'on s'aprovarà la sol·licitud per comparar les 4 paraules de verificació.",
     "waitingHint": "Pendent d'aprovació. Aquest Espai s'obrirà automàticament quan s'aprovi el dispositiu.",
     "requestButton": "Demana l'aprovació en un altre dispositiu",
     "backToMySpaces": "Torna a «Els meus espais»"

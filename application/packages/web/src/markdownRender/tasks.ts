@@ -14,6 +14,7 @@ import { escapeHtml } from '../escapeHtml';
 import { sanitizeAlign } from './safeValues';
 import { sanitizeEditorHtml, parsedBody } from './htmlBlock';
 import { BELL_ICON_PATH, CALENDAR_ICON_PATH, CHECK_CIRCLE_ICON_PATH, FLAG_ICON_PATH, inlineSvg } from './icons';
+import { letterDirection } from '../textDirection';
 import { firstLetterOfHtml, dirAttr } from './direction';
 
 /**
@@ -88,7 +89,7 @@ export function renderTaskListHtml(block: string): string | null {
   const doc = new DOMParser().parseFromString(`<body>${block}</body>`, 'text/html');
   const list = parsedBody(doc).querySelector('ul[data-type="taskList"]');
   if (!list) return null;
-  const items = [...list.children].map((li) => {
+  const parsedItems = [...list.children].map((li) => {
     const checked = li.getAttribute('data-checked') === 'true';
     const holder = li.querySelector('div');
     const para = holder?.querySelector('p');
@@ -113,13 +114,20 @@ export function renderTaskListHtml(block: string): string | null {
       const content = parsedBody(new DOMParser().parseFromString(pill, 'text/html'));
       span.replaceWith(...content.childNodes);
     }
-    const inner = root.innerHTML;
+    return { checked, align, inner: root.innerHTML };
+  });
+  const listLetter = firstLetterOfHtml(parsedItems.map((it) => it.inner).join(''));
+  const listDir = listLetter ? letterDirection(listLetter) : null;
+  const items = parsedItems.map(({ checked, align, inner }) => {
+    const itemLetter = firstLetterOfHtml(inner);
+    const itemRtl = (itemLetter ? letterDirection(itemLetter) : listDir) === 'rtl';
     const justify =
       align === 'center' ? ';justify-content:center'
-      : align === 'right' ? ';justify-content:flex-end'
+      : align === 'right' ? (itemRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
+      : align === 'left' ? (itemRtl ? ';justify-content:flex-end' : '')
       : '';
     return (
-      `<li${dirAttr(firstLetterOfHtml(inner))} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${justify}">` +
+      `<li${dirAttr(itemLetter)} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${justify}">` +
         taskCheckboxHtml(checked) +
         taskTextHtml(checked, inner, '') +
       `</li>`
@@ -129,5 +137,5 @@ export function renderTaskListHtml(block: string): string | null {
   // item, and the surrounding stylesheet's own list indent would otherwise
   // shift the centring axis (see parseListBlock's closing tags for the long form).
   const body = items.join('');
-  return `<ul${dirAttr(firstLetterOfHtml(body))} style="list-style:none;padding-inline-start:0;margin-inline-start:0">${body}</ul>`;
+  return `<ul${dirAttr(listLetter)} style="list-style:none;padding-inline-start:0;margin-inline-start:0">${body}</ul>`;
 }

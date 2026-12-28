@@ -1,13 +1,6 @@
-// Keeps the app's data out of iCloud and computer backups of the phone, as
-// Android does (`android:allowBackup="false"` and data_extraction_rules.xml).
-// WebKit and the app group hold the local vault and extension data.
-// Library/Caches and tmp are never backed up, so they need no mark.
-//
-// The mark is set when this class loads, before main, and again each time
-// the app becomes active: WebKit creates its folder only when the web view
-// first opens, so on a first launch the folder appears after the first pass.
-// No folder is created here. The share extension creates ShareInbox
-// with complete data protection and marks it too (ios-share/ShareViewController.swift).
+// Keep vault data, device settings and extension files out of phone backups.
+// Recheck on activation because WebKit creates its folder after the first pass.
+// Library/Caches and tmp are already excluded by iOS.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
@@ -32,7 +25,10 @@
   NSFileManager *fm = NSFileManager.defaultManager;
   NSMutableArray<NSURL *> *folders = [NSMutableArray array];
   NSURL *library = [fm URLsForDirectory:NSLibraryDirectory inDomains:NSUserDomainMask].firstObject;
-  if (library) [folders addObject:[library URLByAppendingPathComponent:@"WebKit" isDirectory:YES]];
+  if (library) {
+    [folders addObject:[library URLByAppendingPathComponent:@"WebKit" isDirectory:YES]];
+    [folders addObject:[library URLByAppendingPathComponent:@"Application Support" isDirectory:YES]];
+  }
   NSURL *group = [fm containerURLForSecurityApplicationGroupIdentifier:@"group.app.privacynotes"];
   if (group) {
     [folders addObject:[group URLByAppendingPathComponent:@"ShareInbox" isDirectory:YES]];

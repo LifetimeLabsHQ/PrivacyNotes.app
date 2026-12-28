@@ -37,6 +37,7 @@ export type StorageOp =
   | { kind: 'mpPart'; uuid: string; uploadId: string; partNumber: number }
   | { kind: 'mpComplete'; uuid: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }
   | { kind: 'mpAbort'; uuid: string; uploadId: string }
+  | { kind: 'mpList'; keyMarker?: string; uploadIdMarker?: string; maxUploads: number }
   | { kind: 'list'; startAfter?: string; continuation?: string; maxKeys: number }
   | { kind: 'bucketHead' }
   | { kind: 'mkcol' }
@@ -244,21 +245,23 @@ export async function restoreEnd(): Promise<void> {
 /**
  * The storage and its secret go with the account (rule 10): at sign-out, at
  * an account switch, and when a start finishes a sign-out that did not end.
- * A scoped failure keeps the sign-out mark for the next start. Only an
+ * A failure keeps the sign-out mark for the next start. Only an
  * explicit device wipe can remove a pin without knowing its account.
  */
-export async function forgetStorage(askedAt?: number, expectedAccount?: string | null): Promise<void> {
+export async function forgetStorage(askedAt?: number, expectedAccount?: string | null): Promise<boolean> {
   // Nor anything of it in this page: the web dev build's secret, the store each account's files use (PR 2b).
   // `askedAt` (performance.now() when the sign-out asked) keeps a view of the arriving account that came since.
   forgetOwnStorageMemory(askedAt, expectedAccount);
-  if (!inNativeShell()) return;
+  if (!inNativeShell()) return true;
   if (askedAt === undefined && expectedAccount === undefined) {
-    await command<void>('own_storage_remove').catch(() => {});
+    return command<void>('own_storage_remove').then(() => true, () => false);
   } else if (expectedAccount) {
     try {
       await removeStorage(expectedAccount, askedAt);
     } catch (err) {
       if (!(err instanceof StorageCommandError && err.code === 'cancelled')) throw err;
+      return false;
     }
   }
+  return true;
 }

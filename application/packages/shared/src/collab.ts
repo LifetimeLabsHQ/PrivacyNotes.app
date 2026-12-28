@@ -582,6 +582,8 @@ export async function verifyCollabRoster(params: {
   minRevision: number;
   minKeyVersion?: number;
   allowedSigners: ReadonlySet<string>;
+  previousRoster?: CollabRosterPayload;
+  pinnedOwners?: { ownerDeviceId: string; ownerDeviceIds: readonly string[] };
 }): Promise<CollabRosterPayload> {
   const { signed, expectedSpaceId, minRevision, minKeyVersion = 1, allowedSigners } = params;
   if (signed.payload.v !== COLLAB_PROTOCOL_VERSION) throw new Error('unsupported roster version');
@@ -596,7 +598,7 @@ export async function verifyCollabRoster(params: {
   }
   const seen = new Set<string>();
   for (const m of signed.payload.members) {
-    if (!m || !HEX32_KEY.test(m.deviceId) || !HEX32_KEY.test(m.boxPublicHex)) {
+    if (!m || typeof m.label !== 'string' || !HEX32_KEY.test(m.deviceId) || !HEX32_KEY.test(m.boxPublicHex)) {
       throw new Error('roster member key malformed');
     }
     if (m.role !== 'owner' && m.role !== 'backup' && m.role !== 'member') {
@@ -604,6 +606,27 @@ export async function verifyCollabRoster(params: {
     }
     if (seen.has(m.deviceId)) throw new Error('duplicate member deviceId');
     seen.add(m.deviceId);
+  }
+  const owners = new Set(signed.payload.members.filter(m => m.role === 'owner').map(m => m.deviceId));
+  if (!owners.has(signed.payload.ownerDeviceId) || (signed.payload.revision === 1 && owners.size !== 1)) {
+    throw new Error('invalid roster owner');
+  }
+  const previous = params.previousRoster;
+  let prior = params.pinnedOwners;
+  if (previous) {
+    const signer = previous.members.find(m => m.deviceId === signed.signerDeviceId);
+    if (previous.spaceId !== expectedSpaceId || (signer?.role !== 'owner' && signer?.role !== 'backup')) {
+      throw new Error('roster signer not authorized');
+    }
+    prior = {
+      ownerDeviceId: previous.ownerDeviceId,
+      ownerDeviceIds: previous.members.filter(m => m.role === 'owner').map(m => m.deviceId),
+    };
+  }
+  if (prior && !prior.ownerDeviceIds.includes(signed.signerDeviceId) &&
+      (prior.ownerDeviceId !== signed.payload.ownerDeviceId || owners.size !== prior.ownerDeviceIds.length ||
+        prior.ownerDeviceIds.some(id => !owners.has(id)))) {
+    throw new Error('backup cannot change roster owners');
   }
   if (!HEX32_KEY.test(signed.signerDeviceId) || !allowedSigners.has(signed.signerDeviceId)) {
     throw new Error('roster signer not authorized');
@@ -619,6 +642,7 @@ export async function verifyCollabRoster(params: {
 export interface CollabDeviceGrantPayload {
   v: 1;
   spaceId: string;
+  keyVersion: number;
   sponsorDeviceId: string;
   deviceId: string;
   boxPublicHex: string;
@@ -635,8 +659,9 @@ export interface SignedCollabDeviceGrant {
 function canonicalDeviceGrantBytes(payload: CollabDeviceGrantPayload): Uint8Array {
   const admins = [...payload.trustedAdminIds].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return packStrings([
-    'privacynotes-collab-device-grant:v1',
+    'privacynotes-collab-device-grant:v2',
     payload.spaceId,
+    String(payload.keyVersion),
     payload.sponsorDeviceId,
     payload.deviceId,
     payload.boxPublicHex,
@@ -653,6 +678,7 @@ export async function signCollabDeviceGrant(
   sponsor: CollabDeviceIdentity,
 ): Promise<SignedCollabDeviceGrant> {
   if (!payload.spaceId) throw new Error('spaceId required');
+  assertPositiveInt(payload.keyVersion, 'keyVersion');
   if (payload.sponsorDeviceId !== sponsor.deviceId) throw new Error('sponsor mismatch');
   if (!HEX32_KEY.test(payload.deviceId) || !HEX32_KEY.test(payload.boxPublicHex)) {
     throw new Error('grant device key malformed');
@@ -670,12 +696,15 @@ export async function signCollabDeviceGrant(
 export async function verifyCollabDeviceGrant(params: {
   signed: SignedCollabDeviceGrant;
   expectedSpaceId: string;
+  expectedKeyVersion: number;
   allowedSponsors: ReadonlySet<string>;
 }): Promise<CollabDeviceGrantPayload> {
   const { signed, expectedSpaceId, allowedSponsors } = params;
   const p = signed?.payload;
   if (!p || p.v !== COLLAB_PROTOCOL_VERSION) throw new Error('unsupported grant version');
   if (p.spaceId !== expectedSpaceId) throw new Error('grant spaceId mismatch');
+  assertPositiveInt(p.keyVersion, 'keyVersion');
+  if (p.keyVersion !== params.expectedKeyVersion) throw new Error('grant keyVersion mismatch');
   if (!HEX32_KEY.test(p.sponsorDeviceId) || !HEX32_KEY.test(p.deviceId) || !HEX32_KEY.test(p.boxPublicHex)) {
     throw new Error('grant key malformed');
   }
@@ -695,6 +724,7 @@ export async function verifyCollabDeviceGrant(params: {
 /** Resolve all valid secondary-device grants rooted in active roster members (collapses if root is kicked). */
 export async function resolveVerifiedDeviceGrants(params: {
   expectedSpaceId: string;
+  expectedKeyVersion: number;
   rosterMemberIds: ReadonlySet<string>;
   grants: readonly SignedCollabDeviceGrant[];
 }): Promise<CollabDeviceGrantPayload[]> {
@@ -716,6 +746,7 @@ export async function resolveVerifiedDeviceGrants(params: {
         const ok = await verifyCollabDeviceGrant({
           signed: g,
           expectedSpaceId: params.expectedSpaceId,
+          expectedKeyVersion: params.expectedKeyVersion,
           allowedSponsors: verifiedIds,
         });
         verifiedIds.add(ok.deviceId);

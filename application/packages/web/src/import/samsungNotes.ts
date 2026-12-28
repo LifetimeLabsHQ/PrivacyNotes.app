@@ -3,6 +3,7 @@ import { ImportBudget, ImportTooLargeError, mediaTooLargeWarning, zipEntryBytes,
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
 import { escapeTypedTags } from './importHelpers';
+import { parseOfficeXml, parseOoxmlRels } from './officeCommon';
 import i18n from '../i18n';
 import type { ImportedNote, ParsedImport } from './types';
 
@@ -109,8 +110,7 @@ interface NumDef {
 }
 
 function parseNumbering(xml: string): Map<string, NumDef> {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(xml, 'application/xml');
+  const doc = parseOfficeXml(xml, i18n.t('importLog:documents.invalidXml'));
 
   // Build abstractNum map
   const abstractMap = new Map<string, NumDef>();
@@ -161,22 +161,21 @@ function parseNumbering(xml: string): Map<string, NumDef> {
  * Convert a single Samsung .docx to markdown: run-level formatting, lists by the numbering.xml
  * defs, empty paragraphs collapsed.
  */
-function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
+async function docxToMarkdown(
+  doc: Document,
+  numDefs: Map<string, NumDef>,
+  imageKey: (rId: string) => Promise<string | null>,
+): Promise<{
   body: string;
-  /** Relationship IDs of images found in the document. */
-  imageRIds: string[];
   hadImages: boolean;
   hadFormatting: boolean;
   hadLists: boolean;
   hadCheckboxes: boolean;
-} {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(docXml, 'application/xml');
+}> {
   const body = doc.getElementsByTagName('w:body')[0];
   if (!body) throw new Error(msg('invalidDocx'));
 
   const lines: string[] = [];
-  const imageRIds: string[] = [];
   let hadImages = false;
   let hadFormatting = false;
   let hadLists = false;
@@ -199,11 +198,8 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
         const blips = drawings[di]!.getElementsByTagName('a:blip');
         for (let bi = 0; bi < blips.length; bi++) {
           const rId = blips[bi]!.getAttribute('r:embed');
-          if (rId) {
-            const placeholder = `samsungimg:${rId}`;
-            paraImagePlaceholders.push(`![](${placeholder})`);
-            if (!imageRIds.includes(rId)) imageRIds.push(rId);
-          }
+          const key = rId && await imageKey(rId);
+          if (key) paraImagePlaceholders.push(`![](${key})`);
         }
       }
     }
@@ -322,7 +318,7 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
   result = collapseBlankRuns(result);
   result = trimTrailing(result);
 
-  return { body: result, imageRIds, hadImages, hadFormatting, hadLists, hadCheckboxes };
+  return { body: result, hadImages, hadFormatting, hadLists, hadCheckboxes };
 }
 
 /* ------------------------------------------------------------------ */
@@ -362,27 +358,6 @@ function mimeFromMediaPath(path: string): string {
   return Object.hasOwn(map, ext) ? map[ext]! : 'application/octet-stream';
 }
 
-/**
- * Parse document.xml.rels to build rId -> media target path mapping.
- * Only includes image relationships.
- */
-function parseDocRels(xml: string): Map<string, string> {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(xml, 'application/xml');
-  const map = new Map<string, string>();
-  const rels = doc.getElementsByTagName('Relationship');
-  for (let i = 0; i < rels.length; i++) {
-    const rel = rels[i]!;
-    const type = rel.getAttribute('Type') ?? '';
-    if (type.includes('/image')) {
-      const id = rel.getAttribute('Id') ?? '';
-      const target = rel.getAttribute('Target') ?? '';
-      if (id && target) map.set(id, target);
-    }
-  }
-  return map;
-}
-
 async function parseDocxFile(
   zip: JSZip,
 ): Promise<{
@@ -403,41 +378,32 @@ async function parseDocxFile(
   if (!docFile) {
     throw new Error(msg('invalidDocx'));
   }
-  const docXml = await zipEntryText(docFile);
-  const result = docxToMarkdown(docXml, numDefs);
+  const doc = parseOfficeXml(await zipEntryText(docFile), i18n.t('importLog:documents.invalidXml'));
+  const rels = await parseOoxmlRels(zip, 'word/_rels/document.xml.rels', 'word');
 
-  // Extract image blobs referenced by the document
+  // Relationship IDs are untrusted text. Only generated keys can enter Markdown.
+  const imageKeys = new Map<string, string | null>();
   const blobs = new Map<string, { data: Uint8Array; mime: string; name: string }>();
   let tooLarge = 0;
-  if (result.imageRIds.length > 0) {
-    // Parse rels to resolve rId -> media path
-    const relsFile = zip.file('word/_rels/document.xml.rels');
-    if (relsFile) {
-      const relsXml = await zipEntryText(relsFile);
-      const rIdToPath = parseDocRels(relsXml);
-
-      for (const rId of result.imageRIds) {
-        const target = rIdToPath.get(rId);
-        if (!target) continue;
-
-        // Target is relative to word/ (e.g. "media/image2.png")
-        const zipPath = `word/${target}`;
-        const mediaFile = zip.file(zipPath);
-        if (!mediaFile) continue;
-
-        const data = await zipEntryMedia(mediaFile);
-        if (!data) {
-          tooLarge++;
-          continue;
-        }
-        const name = target.split('/').pop() ?? target;
-        const mime = mimeFromMediaPath(name);
-
-        // Key matches the placeholder in the markdown body
-        blobs.set(`samsungimg:${rId}`, { data, mime, name });
-      }
+  const result = await docxToMarkdown(doc, numDefs, async (rId) => {
+    const rel = rels.get(rId);
+    if (!rel || rel.external || !rel.type.endsWith('/image')) return null;
+    const cached = imageKeys.get(rId);
+    if (cached !== undefined) return cached;
+    const mediaFile = zip.file(rel.target);
+    if (!mediaFile) return null;
+    const data = await zipEntryMedia(mediaFile);
+    if (!data) {
+      tooLarge++;
+      imageKeys.set(rId, null);
+      return null;
     }
-  }
+    const name = rel.target.split('/').pop() ?? rel.target;
+    const key = `samsungimg:rId${blobs.size + 1}`;
+    blobs.set(key, { data, mime: mimeFromMediaPath(name), name });
+    imageKeys.set(rId, key);
+    return key;
+  });
 
   return {
     body: result.body,

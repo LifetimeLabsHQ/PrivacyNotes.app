@@ -117,7 +117,7 @@
        stays right-aligned RTL, and a mixed note resolves block by block.
        Explicit user alignment (the [style*='text-align'] rules elsewhere in
        this layer) is a visual override on top and keeps winning unchanged. */
-    & :where(p, pn-p, h1, h2, h3, h4, h5, h6, li):not(:where([class~='not-prose'] *)) {
+    & :where(p, pn-p, h1, h2, h3, h4, h5, h6, li, [data-callout-title]):not(:where([class~='not-prose'] *)) {
       unicode-bidi: plaintext;
     }
     /* An empty, zero-width inline box keeps WebKit from moving a terminal
@@ -125,7 +125,7 @@
        after Shift+Enter can choose its own direction. Leave ProseMirror's
        trailing break alone or the box can add a blank line. */
     @supports (-webkit-hyphens: none) {
-      & :where(p, pn-p, h1, h2, h3, h4, h5, h6):is([dir='rtl'], :has(> br)):not(:has(> br.ProseMirror-trailingBreak)):not(:where([class~='not-prose'] *))::after {
+      & :where(p, pn-p, h1, h2, h3, h4, h5, h6, [data-callout-title]):is([dir='rtl'], :has(> br)):not(:has(> br.ProseMirror-trailingBreak)):not(:where([class~='not-prose'] *))::after {
         content: '';
         display: inline-block;
         pointer-events: none;
@@ -445,17 +445,25 @@
       border: 1px solid rgb(var(--pn-text) / 0.14);
       border-radius: 10px;
       font-family: inherit;
-      /* The size and leading of a paragraph, not of the prose pre. */
+      /* The size and leading of a paragraph, not of the prose pre.
+         Inherit direction + plaintext so Persian/Arabic copy boxes flow RTL
+         like prose (matching export/noteHtmlCss.ts). */
       font-size: var(--pn-editor-body);
       line-height: var(--pn-line-height);
+      direction: inherit;
+      unicode-bidi: plaintext;
 
       & .pn-codeblock-scroll {
-        padding: 0.6rem 4.5rem 0.6rem 0.9rem;
+        padding-block: 0.6rem;
+        padding-inline: 0.9rem 4.5rem;
         line-height: inherit;
+        direction: inherit;
       }
       & code {
         font-family: inherit;
         color: inherit;
+        direction: inherit;
+        unicode-bidi: plaintext;
       }
       & .pn-codeblock-lang,
       & .pn-codeblock-title {
@@ -465,14 +473,18 @@
          border. They stay shown: the copy button is what the box is for. */
       & .pn-codeblock-head {
         top: calc(0.5rem - 1px);
-        right: calc(0.5rem - 1px); /* rtl-ok: the pre is an LTR island */
+        left: auto; /* rtl-ok: reset physical left from codeblock base */
+        right: auto; /* rtl-ok: reset physical right from codeblock base */
+        inset-inline-end: calc(0.5rem - 1px);
       }
       & .pn-codeblock-tools {
         opacity: 1;
       }
       &.is-empty::after {
         top: 0.6rem;
-        left: 0.9rem; /* rtl-ok: the pre is an LTR island */
+        left: auto; /* rtl-ok: reset physical left from codeblock base */
+        right: auto; /* rtl-ok: reset physical right from codeblock base */
+        inset-inline: 0.9rem;
         color: rgb(var(--pn-text) / 0.4);
       }
     }

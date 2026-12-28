@@ -66,7 +66,7 @@ button { font: inherit; color: inherit; }
 code, kbd, samp { font-family: var(--f-type); font-size: .95em; }
 .num, time, .tabular { font-variant-numeric: tabular-nums; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip { position: absolute; left: var(--s4); top: -60px; z-index: 50; background: var(--tint); color: var(--on-tint); padding: var(--s2) var(--s4); border-radius: 4px; }
+.skip { position: absolute; inset-inline-start: var(--s4); top: -60px; z-index: 50; background: var(--tint); color: var(--on-tint); padding: var(--s2) var(--s4); border-radius: 4px; }
 .skip:focus { top: var(--s4); }
 [hidden] { display: none !important; }
 
@@ -127,9 +127,9 @@ code, kbd, samp { font-family: var(--f-type); font-size: .95em; }
 /* what the server sees */
 .ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 40px; border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; background: var(--sheet); }
 .ledger > div { padding: clamp(20px, 2.6vw, 36px); }
-.ledger > div + div { border-left: 1px solid var(--rule-2); background: var(--paper); }
+.ledger > div + div { border-inline-start: 1px solid var(--rule-2); background: var(--paper); }
 .ledger h3, .ledger .lh { display: flex; font-weight: 800; margin: 0; align-items: center; gap: 10px; font-size: 1.0625rem; letter-spacing: 0; }
-.ledger h3 .label, .ledger .lh .label { color: var(--ink-3); font-weight: 400; margin-left: auto; }
+.ledger h3 .label, .ledger .lh .label { color: var(--ink-3); font-weight: 400; margin-inline-start: auto; }
 .note-ed { margin-top: var(--s4); }
 .note-ed input, .note-ed textarea { width: 100%; border: 0; background: transparent; color: var(--ink); font: inherit; resize: none; padding: 0; }
 .note-ed input { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
@@ -141,14 +141,15 @@ code, kbd, samp { font-family: var(--f-type); font-size: .95em; }
 .record dt { color: var(--ink-3); }
 .record dd { color: var(--ink); overflow-wrap: anywhere; }
 .record .sealed { height: 92px; border-radius: 4px; position: relative; }
-.record .sealed span { position: absolute; left: 10px; bottom: 8px; background: var(--paper); padding: 2px 8px; font-size: .8125rem; color: var(--tint-ink); }
+.record .sealed span { position: absolute; inset-inline-start: 10px; bottom: 8px; background: var(--paper); padding: 2px 8px; font-size: .8125rem; color: var(--tint-ink); }
 .ledger-cap { margin-top: var(--s4); font-size: var(--t-small); color: var(--ink-3); }
 .years { margin-top: var(--s5); display: grid; gap: 10px; }
 .years div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 5.5em; gap: var(--s3); align-items: center; font-size: .9375rem; }
 .years .bar { height: 14px; border-radius: 2px; background: var(--paper-2); overflow: hidden; }
 .years .bar i { display: block; height: 100%; background: var(--cancel); transform-origin: left; transition: width .5s var(--ease-out); }
+:dir(rtl) .years .bar i { transform-origin: right; }
 .years .bar.us i { background: var(--tint); }
-.years output, .years .v { font-family: var(--f-type); font-weight: 700; text-align: right; }
+.years output, .years .v { font-family: var(--f-type); font-weight: 700; text-align: end; }
 .checked { margin-top: var(--s4); font-size: .875rem; color: var(--ink-3); }
 kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--rule-2), inset 0 -2px 0 var(--rule); font-size: .8125rem; text-align: center; color: var(--ink); background: var(--sheet); }
 
@@ -160,7 +161,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 
 .shots a:hover { transform: rotate(0) translateY(-3px); }
 .shots img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; background: var(--paper-2); }
 /* command line page */
-.term { background: #0f1320; color: #dde3f3; border-radius: 14px; padding: var(--s5) var(--s5) var(--s6); font-family: var(--f-type); font-size: .9375rem; line-height: 1.7; box-shadow: var(--shadow-lift); overflow: auto; }
+.term { direction: ltr; unicode-bidi: isolate; background: #0f1320; color: #dde3f3; border-radius: 14px; padding: var(--s5) var(--s5) var(--s6); font-family: var(--f-type); font-size: .9375rem; line-height: 1.7; box-shadow: var(--shadow-lift); overflow: auto; }
 .term .dots3 { display: flex; gap: 6px; margin-bottom: var(--s4); }
 .term .dots3 i { width: 10px; height: 10px; border-radius: 50%; background: #39405a; }
 .term .p { color: #8fa2ef; }
@@ -191,7 +192,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 
 .ver { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid #394d70; border-radius: 24px; background: #192b47; margin-top: 16px; font-size: .875rem; font-weight: 580; line-height: 1.3; }
 .ver:is(:hover, :focus-visible) { background: #243d63; border-color: #6785b7; }
 .ver .icon { width: 16px; height: 16px; }
-.build { display: inline-flex; align-items: center; gap: 7px; color: #c8dbff; font: 500 .85rem/1.05 var(--f-type); padding: .11em 10px 0 0; border-right: 1px solid #486085; margin-right: 2px; }
+.build { display: inline-flex; align-items: center; gap: 7px; color: #c8dbff; font: 500 .85rem/1.05 var(--f-type); padding-block: .11em 0; padding-inline: 0 10px; border-inline-end: 1px solid #486085; margin-inline-end: 2px; }
 .build::before { content: ""; width: 6px; height: 6px; margin-top: -.11em; border-radius: 50%; background: #64e2b3; }
 .foot-col h2 {  font-size: var(--t-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--desk-ink-2); margin-bottom: var(--s3); }
 .foot-col ul { display: grid; gap: 8px; font-size: .9375rem; }
@@ -213,7 +214,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 
 @media (max-width: 720px) {
   :root { --t-body: 1rem; }
   .ledger { grid-template-columns: minmax(0, 1fr); }
-  .ledger > div + div { border-left: 0; border-top: 1px dashed var(--rule-2); }
+  .ledger > div + div { border-inline-start: 0; border-top: 1px dashed var(--rule-2); }
   .foot-top { gap: 28px 16px; }
   .foot-col h2 { font-size: .75rem; margin-bottom: 8px; }
   .foot-col ul { gap: 2px; font-size: .9rem; }

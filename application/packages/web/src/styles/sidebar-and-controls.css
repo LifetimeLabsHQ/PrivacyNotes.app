@@ -308,6 +308,54 @@
   details.pn-callout:dir(rtl) > summary .pn-caret-right { transform: scaleX(-1); }
 }
 
+/* Inputs carrying dir="auto" inside UI-directed wrappers with absolute icons:
+   keep padding pinned to the UI's icon sides instead of flipping when the
+   user types opposite-script text. */
+.pn-input-pad-start {
+  padding-left: 2.25rem; /* rtl-ok: matches UI-anchored leading icon */
+  padding-right: 0.75rem; /* rtl-ok: matches UI-anchored leading icon */
+}
+.pn-input-pad-start-sm {
+  padding-left: 2rem; /* rtl-ok: matches UI-anchored leading icon */
+  padding-right: 0.75rem; /* rtl-ok: matches UI-anchored leading icon */
+}
+:root[dir='rtl'] .pn-input-pad-start {
+  padding-left: 0.75rem; /* rtl-ok: matches UI-anchored leading icon */
+  padding-right: 2.25rem; /* rtl-ok: matches UI-anchored leading icon */
+}
+:root[dir='rtl'] .pn-input-pad-start-sm {
+  padding-left: 0.75rem; /* rtl-ok: matches UI-anchored leading icon */
+  padding-right: 2rem; /* rtl-ok: matches UI-anchored leading icon */
+}
+.pn-settings-search-input {
+  padding-left: 2rem !important; /* rtl-ok: matches UI-anchored search/clear icons */
+  padding-right: 3rem !important; /* rtl-ok: matches UI-anchored search/clear icons */
+}
+.pn-settings-search-input.pn-settings-search-compact {
+  padding-right: 0.75rem !important; /* rtl-ok: matches UI-anchored search icon */
+}
+:root[dir='rtl'] .pn-settings-search-input {
+  padding-left: 3rem !important; /* rtl-ok: matches UI-anchored search/clear icons */
+  padding-right: 2rem !important; /* rtl-ok: matches UI-anchored search/clear icons */
+}
+:root[dir='rtl'] .pn-settings-search-input.pn-settings-search-compact {
+  padding-left: 0.75rem !important; /* rtl-ok: matches UI-anchored search icon */
+}
+.pn-list-search-input {
+  padding-left: 2rem; /* rtl-ok: matches UI-anchored search/cmd icons */
+  padding-right: 0.75rem; /* rtl-ok: matches UI-anchored search/cmd icons */
+}
+.pn-list-search-input.pn-list-search-cmd {
+  padding-right: 2.5rem; /* rtl-ok: matches UI-anchored command button */
+}
+:root[dir='rtl'] .pn-list-search-input {
+  padding-left: 0.75rem; /* rtl-ok: matches UI-anchored search/cmd icons */
+  padding-right: 2rem; /* rtl-ok: matches UI-anchored search/cmd icons */
+}
+:root[dir='rtl'] .pn-list-search-input.pn-list-search-cmd {
+  padding-left: 2.5rem; /* rtl-ok: matches UI-anchored command button */
+}
+
 /* Every scale tile - the mood, a 0 to 10 scale, a custom scale - from one
    rule, so their heights never drift apart. */
 .pn-scale-tile {

@@ -106,7 +106,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
             aria-expanded={spacingExampleOpen}
             className={`inline-flex items-center gap-1 ${TOUCH_HIT_Y} text-small text-accent`}
           >
-            <CaretDown className={`shrink-0 transition-transform ${spacingExampleOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+            <CaretDown className={`shrink-0 transition-transform ${spacingExampleOpen ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
             {t('appearance.lineSpacingExample')}
           </button>
           {spacingExampleOpen && (
@@ -187,7 +187,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
           aria-expanded={numbersExampleOpen}
           className={`inline-flex items-center gap-1 ${TOUCH_HIT_Y} text-small text-accent`}
         >
-          <CaretDown className={`shrink-0 transition-transform ${numbersExampleOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+          <CaretDown className={`shrink-0 transition-transform ${numbersExampleOpen ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
           {t('appearance.lineSpacingExample')}
         </button>
         {numbersExampleOpen && (

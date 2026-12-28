@@ -466,7 +466,7 @@ export function renderAttachmentChip({
                 className="min-w-0 flex-1 bg-transparent border-b border-accent/50 focus:border-accent outline-none text-body font-medium text-pn"
               />
               {nameExt && (
-                <span className="shrink-0 text-body text-pn-muted">
+                <span dir="ltr" className="shrink-0 text-body text-pn-muted">
                   .{nameExt}
                 </span>
               )}

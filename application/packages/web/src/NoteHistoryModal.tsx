@@ -428,7 +428,7 @@ export function NoteHistoryModal({
                   key={v.id}
                   className={`flex items-start border-b border-divider/50 transition ${
                     selectedId === v.id
-                      ? 'bg-accent/10 border-s-2 border-s-accent dark:bg-accent/15'
+                      ? 'pn-row-accent bg-accent/10 dark:bg-accent/15'
                       : 'hover:bg-surface-1/60'
                   }`}
                 >
@@ -445,7 +445,7 @@ export function NoteHistoryModal({
                     <div className="text-compact font-medium tabular-nums">
                       {formatInstant(v.createdAt, 'dateTime')}
                     </div>
-                    <div className="text-meta text-pn-muted mt-0.5 truncate">
+                    <div dir="auto" className="text-meta text-pn-muted mt-0.5 truncate [text-align:-webkit-match-parent] [text-align:match-parent]">
                       {versionName(noteType, v) || t('common:state.untitled')}
                     </div>
                     {isReplacedCopyVersion(v) && (
@@ -503,7 +503,7 @@ export function NoteHistoryModal({
                       </Button>
                     )}
                   </div>
-                  <h3 className="text-title sm:text-heading font-semibold line-clamp-2 break-words mt-0.5">
+                  <h3 dir="auto" className="text-title sm:text-heading font-semibold line-clamp-2 break-words mt-0.5 [text-align:-webkit-match-parent] [text-align:match-parent]">
                     {versionName(noteType, selected) || t('common:state.untitled')}
                   </h3>
                   {selected.tags.length > 0 && (

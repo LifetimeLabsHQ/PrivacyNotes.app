@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Swap } from '../icons';
-import { Button, IconButton } from '../ui';
+import { FloppyDisk, PencilSimple, Swap } from '../icons';
+import { Divider, IconButton } from '../ui';
 import { SMART_VIEW_SCOPES, type SmartViewScope } from '../smartViews';
 import { hasAdvancedQuerySyntax, positiveSearchText, searchQueryModule, useLazySearchVersion } from './lazySearch';
 import { openVaultReplace, type ReplaceSeed } from './replaceDoor';
@@ -36,9 +36,10 @@ export default function SearchFilterRow({ search, results, tabIndex, pro }: {
   const chips = engine ? engine.extractFilterChips(q) : [];
   const scopeView = (SMART_VIEW_SCOPES as readonly string[]).includes(api.view) ? (api.view as SmartViewScope) : undefined;
   const saved = api.activeId ? api.views.find((sv) => sv.id === api.activeId) : undefined;
-  if (!q || !scopeView) return null;
+  if (!q || !scopeView || (api.locked && !results?.length)) return null;
   return (
-    <div data-search-actions="" className="ms-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">
+    <div data-search-actions="" className="ms-auto flex shrink-0 items-center first:[&>[role=separator]]:hidden">
+      <Divider vertical />
       {!!results?.length && (
         <IconButton
           tabIndex={tabIndex}
@@ -55,13 +56,13 @@ export default function SearchFilterRow({ search, results, tabIndex, pro }: {
         </IconButton>
       )}
       {!api.locked && (saved ? (
-        <Button tabIndex={tabIndex} action="edit" data-edit-view="" onClick={() => api.edit(saved)}>
-          {t('search.editView')}
-        </Button>
+        <IconButton tabIndex={tabIndex} label={t('search.editView')} position="above-end" data-edit-view="" onClick={() => api.edit(saved)}>
+          <PencilSimple aria-hidden="true" />
+        </IconButton>
       ) : (
-        <Button tabIndex={tabIndex} action="save" variant="secondary" data-save-view="" onClick={() => api.edit({ query: q, scopeView })}>
-          {t('search.saveView')}
-        </Button>
+        <IconButton tabIndex={tabIndex} label={t('search.saveView')} position="above-end" data-save-view="" onClick={() => api.edit({ query: q, scopeView })}>
+          <FloppyDisk aria-hidden="true" />
+        </IconButton>
       ))}
     </div>
   );

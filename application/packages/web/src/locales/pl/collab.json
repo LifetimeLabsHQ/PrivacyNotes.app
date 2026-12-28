@@ -10,7 +10,8 @@
     "invalidLink": "Wklej lub zeskanuj prawidłowy link z zaproszeniem do Wspólnej przestrzeni (#join-space=...) lub link do stanowiska Pro (#seat=...).",
     "inviterKeyMissing": "Brakuje klucza urządzenia osoby zapraszającej. Poproś ją o wygenerowanie nowego linku z zaproszeniem.",
     "inviteVerificationFailed": "Weryfikacja nie powiodła się. Nie kontynuuj. Poproś osobę, która Cię zaprosiła, o nowy link z zaproszeniem.",
-    "approvalVerificationFailed": "Weryfikacja urządzenia nie powiodła się. Anuluj i ponownie poproś o zatwierdzenie."
+    "approvalVerificationFailed": "Weryfikacja urządzenia nie powiodła się. Anuluj i ponownie poproś o zatwierdzenie.",
+    "approvalDenied": "Twoja prośba została odrzucona lub wygasła. Ponownie poproś o zatwierdzenie."
   },
   "defaults": {
     "myDevice": "Moje urządzenie",
@@ -214,7 +215,8 @@
     "approvalTampered": "Weryfikacja nie powiodła się. Przy tej prośbie wybierz „Odmów” i zacznij od nowa na nowym urządzeniu.",
     "approveDevice": "Zatwierdź urządzenie",
     "addDevice": "Dodaj urządzenie",
-    "lostDeviceRotate": "Utracone urządzenie (rotacja klucza)",
+    "chooseExistingDevice": "Wybierz obecne urządzenie członka",
+    "lostDeviceRotate": "Rotuj klucz i usuń urządzenie",
     "removeWarning": "Usunięcie członka natychmiast zamyka jego połączenie na żywo i powoduje rotację klucza przestrzeni. Usunięty członek nie otrzyma już żadnych aktualizacji. Kopie zapisane wcześniej na jego urządzeniu pozostaną na nim.",
     "sectionsHeading": "Sekcje w tej przestrzeni",
     "sectionsOwnerHint": "Dotyczy wszystkich w tej przestrzeni",
@@ -232,9 +234,10 @@
   },
   "approval": {
     "title": "Zatwierdź to urządzenie dla przestrzeni {{spaceName}}",
-    "body": "Klucze Wspólnych przestrzeni są przypisane do urządzeń. Ani samo zalogowanie się na konto, ani sama fraza odzyskiwania nigdy ich nie odblokują. Zatwierdź to urządzenie na dowolnym ze swoich wcześniej zatwierdzonych urządzeń. Jeśli nie masz już żadnego z nich, poproś o zatwierdzenie Właściciela przestrzeni lub Administratora zapasowego.",
+    "body": "Do odblokowania Wspólnej przestrzeni nie wystarczy samo zalogowanie się ani sama fraza odzyskiwania. Członkowie mogą użyć innego zatwierdzonego urządzenia lub poprosić Właściciela przestrzeni albo Administratora zapasowego o zatwierdzenie urządzenia. Jeśli przestrzeń należy do Ciebie, potrzebujesz innego zatwierdzonego urządzenia Właściciela.",
     "wordsLabel": "Słowa weryfikacyjne (przeczytaj je osobie zatwierdzającej urządzenie):",
-    "waitingApproverHint": "Otwórz sekcję „Członkowie” na wcześniej zatwierdzonym urządzeniu lub poproś o to Właściciela przestrzeni albo Administratora zapasowego. Wtedy oba urządzenia będą mogły wygenerować Twoje 4 słowa weryfikacyjne.",
+    "confirmWordsButton": "Te same słowa na obu urządzeniach",
+    "waitingApproverHint": "Na urządzeniu, na którym prośba ma zostać zatwierdzona, otwórz sekcję „Członkowie” i porównaj 4 słowa weryfikacyjne.",
     "waitingHint": "Oczekiwanie na zatwierdzenie. Gdy urządzenie zostanie zatwierdzone, przestrzeń otworzy się automatycznie.",
     "requestButton": "Poproś o zatwierdzenie na innym urządzeniu",
     "backToMySpaces": "Wróć do widoku „Moje przestrzenie”"

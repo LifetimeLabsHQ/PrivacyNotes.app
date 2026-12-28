@@ -1,5 +1,6 @@
 import { ResultText } from '../search/Highlights';
-import { ITEM_TEXT_ALIGN, tabGestures } from '../listItem';
+import { tabGestures } from '../listItem';
+import { ITEM_TEXT_ALIGN } from '../textDirection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

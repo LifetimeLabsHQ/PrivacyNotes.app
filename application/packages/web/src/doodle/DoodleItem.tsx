@@ -24,6 +24,7 @@ const MAX_UNDO_STEPS = 50;
  */
 export function DoodleItem({
   note,
+  shared,
   readOnly,
   onBodyChange,
   openFullScreenRef,
@@ -31,6 +32,7 @@ export function DoodleItem({
   toolbarSlot,
 }: {
   note: LocalNote;
+  shared?: boolean;
   readOnly: boolean;
   onBodyChange: (id: string, body: string) => void;
   openFullScreenRef?: React.RefObject<(() => void) | null>;
@@ -67,9 +69,9 @@ export function DoodleItem({
     const queue = pendingEchoesRef.current;
     queue.push(serialized);
     if (queue.length > 24) queue.splice(0, queue.length - 24);
-    if (leavingRef.current) stashPendingEdit(id, serialized);
+    if (!shared && leavingRef.current) stashPendingEdit(id, serialized);
     onBodyChangeRef.current(id, serialized);
-  }, []);
+  }, [shared]);
 
   const flush = useCallback(() => {
     if (timerRef.current !== null) {

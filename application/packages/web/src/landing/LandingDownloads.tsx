@@ -296,7 +296,7 @@ export function LandingDownloads({
         <DownloadTile href={APP_STORE_URL} name="iOS" version={platformVersions.iOS} note={t('downloads.appStore')} tileBg="#EDE8D8" iconColor="#1C1917" icon={<AppleLogo size={42} weight="fill" />} />
       </div>
       {linuxOpen && (
-        <div dir="ltr" className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
+        <div className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-start">
           {/* The distro floor sits ABOVE the artifact list, not in debFootnote below it:
               it applies to the AppImage as much as the .deb (both are built against
               libwebkit2gtk-4.1-0), and a floor read after the download has already
@@ -360,7 +360,7 @@ export function LandingDownloads({
         </div>
       )}
       {androidOpen && (
-        <div dir="ltr" className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
+        <div className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-start">
           {/* Zapstore is recommended because it rejects mismatched file hashes and signing certificates before installation. */}
           {/* Google Play leads because it is the store most Android readers already have.
               It is not the Recommended one: Zapstore keeps that word, and the footnote
@@ -525,7 +525,7 @@ export function LandingDownloads({
         </a>
       </p>
       {pkgOpen && (
-        <div dir="ltr" className="mx-auto mt-5 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
+        <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-start">
           <PkgCmd
             icon={<AppleLogo weight="fill" />}
             name="macOS"

@@ -12,7 +12,8 @@ import { recordSyncFault } from '../syncFaults';
 import { ownsLocalData } from '../authStorage';
 import { db, type LocalNote } from '../db';
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
-import { epochOf, keyEpochColumn, KeyEpochUnknown, openWithRing } from '../keyRing';
+import { currentKeyEpoch, epochOf, keyEpochColumn, KeyEpochUnknown, openWithRing } from '../keyRing';
+import { signInStamp, signedOutSince } from '../liveSignIn';
 import { isPhraseReplacedRefusal, PhraseReplacedError, phraseReplacedStop, reportPhraseReplaced } from '../phraseReplaced';
 import {
   buildSyncBase,
@@ -47,7 +48,7 @@ import { addWaiting } from '../waitingVersions';
 import { recordVersionListNotes } from '../ownStorageVersionListState';
 import { canRecordPush, endPush, pushOwnershipLost } from './pushGuard';
 import { isNoteTooLargeError } from './errors';
-import { clientBindColumn, isClientBindMissing, missedRows, noteBaseOf, olderThanSynced, rememberSent, sentBack, sentNonces, withBody, type PassCtx } from './state';
+import { clientBindColumn, isClientBindMissing, missedRows, noteBaseOf, olderThanSynced, rememberSent, sentBack, sentNonces, syncState, withBody, type PassCtx } from './state';
 import {
   archiveUnknownOf,
   copyUnderNewId,
@@ -88,6 +89,8 @@ function answerFields(
   };
 }
 
+type SealedAnswer = { ciphertext: string; nonce: string };
+
 /**
  * "Use mine": push this device's body over the merged rest, only over the
  * version the dialog showed, so a third version pushed while the dialog was
@@ -105,14 +108,21 @@ export async function pushConflictAnswer(
   supabase: SupabaseClient,
   pubkey: string,
   conflict: NoteConflict,
-  seal: (payload: Omit<NoteFields, 'archived'> & { archived?: boolean; editedAt?: string }, bind: NoteBind) => { ciphertext: string; nonce: string },
+  seal: (payload: Omit<NoteFields, 'archived'> & { archived?: boolean; editedAt?: string }, bind: NoteBind) => SealedAnswer | Promise<SealedAnswer>,
   editorUnchanged: () => boolean = () => true,
 ): Promise<'stale' | 'pushed' | 'not-landed' | 'deferred'> {
+  const passEpoch = currentKeyEpoch();
+  const signedInAt = signInStamp();
+  const generation = syncState.syncGeneration;
+  const stillCurrent = () => !syncState.syncSuspended && !syncState.deletingAccount &&
+    syncState.syncGeneration === generation && currentKeyEpoch() === passEpoch &&
+    ownsLocalData(pubkey) && !signedOutSince(signedInAt);
+  if (!stillCurrent()) return 'stale';
   const reportFault = diagnosticWriter(recordSyncFault, pubkey);
   const { noteId } = conflict;
   const serverNonce = conflict.serverRow.nonce;
   const fresh = await db.notes.get(noteId);
-  if (!stillOpen(conflict, fresh) || !editorUnchanged()) return 'stale';
+  if (!stillCurrent() || !stillOpen(conflict, fresh) || !editorUnchanged()) return 'stale';
   const server: MergeSide = {
     fields: serverFieldsOf(conflict),
     updatedAt: conflict.serverUpdatedAt,
@@ -123,42 +133,65 @@ export async function pushConflictAnswer(
   // Step 3: where the notes are, read as the answer goes. A storage this
   // device cannot reach, or one that does not take the answer, keeps it
   // here as a block does, and the next pass puts it there.
-  const at: NotesStore = await (await import('../ownStorageUse')).notesStore(pubkey);
+  const { notesStore } = await import('../ownStorageUse');
+  if (!stillCurrent()) return 'stale';
+  const at = await notesStore(pubkey);
+  if (!stillCurrent()) return 'stale';
   const step3 = at.where === 'storage' ? await import('../ownStorageNotes') : null;
-  const keep = async (): Promise<'deferred' | 'stale'> => {
+  if (!stillCurrent()) return 'stale';
+  // Both a deferred choice and a server acknowledgement belong to this
+  // vault. Losing it mid-transaction must roll the whole local write back.
+  const stale = new Error('Conflict answer expired');
+  const saveLocal = async (sent?: string): Promise<'deferred' | 'stale' | 'pushed'> => {
     const kept = await db.transaction('rw', db.notes, db.replacedCopies, async () => {
       const cur = await db.notes.get(noteId);
-      if (!stillOpen(conflict, cur) || !editorUnchanged()) return false;
-      const now = answerFields(cur, server, 'local', conflict.serverCreatedAt);
+      if (!stillCurrent()) return false;
+      // A later edit stays dirty even when the server accepted the answer.
+      if (!stillOpen(conflict, cur) || !editorUnchanged()) return !!sent;
+      const now = sent ? { fields, createdAt, editedAt } : answerFields(cur, server, 'local', conflict.serverCreatedAt);
       await db.notes.update(noteId, {
         ...localPatchOf(now.fields),
         createdAt: now.createdAt,
         editedAt: now.editedAt,
-        dirty: 1,
-        updatedAt: nextStamp(laterStamp(cur.updatedAt, conflict.serverUpdatedAt)),
-        syncedNonce: serverNonce,
-        syncBase: buildSyncBase(server.fields, serverNonce, conflict.serverUpdatedAt, conflict.serverCreatedAt),
+        dirty: sent ? 0 : 1,
+        updatedAt: sent ? stamp : nextStamp(laterStamp(cur.updatedAt, conflict.serverUpdatedAt)),
+        syncedNonce: sent ?? serverNonce,
+        syncBase: sent ? buildSyncBase(fields, sent, stamp, createdAt)
+          : buildSyncBase(server.fields, serverNonce, conflict.serverUpdatedAt, conflict.serverCreatedAt),
       });
+      if (!stillCurrent()) throw stale;
       if (now.fields.pinProtected) await markCopiesPinProtected([noteId]);
+      if (!stillCurrent()) throw stale;
       return true;
+    }).catch((err: unknown) => {
+      if (err === stale) return false;
+      throw err;
     });
-    return kept ? 'deferred' : 'stale';
+    if (!kept || !stillCurrent()) return 'stale';
+    return sent ? 'pushed' : 'deferred';
   };
-  if (isServerWriteBlocked() || ((at.where === 'unreachable'))) return keep();
+  if (isServerWriteBlocked() || at.where === 'unreachable') return saveLocal();
   const leaveOut = archiveUnknownOf(fresh) && conflict.serverArchiveAbsent === true && !fields.archived;
-  const { ciphertext, nonce } = seal({ ...fields, ...(leaveOut ? { archived: undefined } : {}), editedAt }, { id: noteId, kind: 'note', at: stamp });
-  // Read before the put: the epoch of the key that sealed the answer.
-  const epochColumn = keyEpochColumn();
+  const { ciphertext, nonce } = await seal({ ...fields, ...(leaveOut ? { archived: undefined } : {}), editedAt }, { id: noteId, kind: 'note', at: stamp });
+  if (!stillCurrent() || !editorUnchanged()) return 'stale';
+  if (isServerWriteBlocked()) return saveLocal();
+  const epochColumn = keyEpochColumn(passEpoch);
   if (step3 && at.where === 'storage') {
     if (ciphertext.length > NOTE_MAX_STORED_BYTES) return 'not-landed';
     const object = step3.versionObject(noteId, nonce);
-    const put = object ? await at.objects.put(object, base64ToBytes(ciphertext)).catch(() => null) : null;
+    const put = object ? await at.objects.put(object, base64ToBytes(ciphertext), () => {
+      if (!stillCurrent() || isServerWriteBlocked()) throw stale;
+    }).catch(() => null) : null;
+    if (!stillCurrent()) return 'stale';
     if (put === 'exists') reportFault({ step: 'bucket', code: 'exists', ref: noteId });
-    if (put !== 'created') return keep();
+    if (put !== 'created') return saveLocal();
   }
-  if (!stillOpen(conflict, await db.notes.get(noteId)) || !editorUnchanged()) {
+  const latest = await db.notes.get(noteId);
+  if (!stillCurrent()) return 'stale';
+  if (isServerWriteBlocked()) return saveLocal();
+  if (!stillOpen(conflict, latest) || !editorUnchanged()) {
     const name = step3?.versionName(pubkey, noteId, nonce);
-    if (step3 && name) await step3.queueNames(supabase, pubkey, [name]);
+    if (step3 && name) await step3.queueNames(supabase, pubkey, [name], 'push', undefined, stillCurrent);
     return 'stale';
   }
   rememberSent(noteId, nonce, fresh);
@@ -186,16 +219,22 @@ export async function pushConflictAnswer(
     return write.select(step3 ? 'id, changed_at' : 'id');
   };
   let { data: forced, error: forceErr } = await send();
+  if (!stillCurrent()) return 'stale';
   // A refusal over the bind flag's column (missing, or required after all)
   // sets the flag right, and the answer goes once more at once.
-  if (isClientBindMissing(forceErr)) ({ data: forced, error: forceErr } = await send());
+  if (isClientBindMissing(forceErr)) {
+    if (isServerWriteBlocked()) return saveLocal();
+    ({ data: forced, error: forceErr } = await send());
+    if (!stillCurrent()) return 'stale';
+  }
   if (isPhraseReplacedRefusal(forceErr)) reportPhraseReplaced('write');
   if (step3) {
     // Landed, the version the dialog showed is no row's; refused for sure or
     // matched by no row, the answer's own is not (8.6). A lost answer queues nothing.
     const landed = !forceErr && forced && forced.length > 0;
     const name = landed ? step3.versionName(pubkey, noteId, serverNonce) : !forceErr || step3.refusedForSure(forceErr) ? step3.versionName(pubkey, noteId, nonce) : null;
-    if (name) await step3.queueNames(supabase, pubkey, [name]);
+    if (name && !isServerWriteBlocked()) await step3.queueNames(supabase, pubkey, [name], 'push', undefined, stillCurrent);
+    if (!stillCurrent()) return 'stale';
   }
   if (forceErr || !forced || forced.length === 0) {
     console.error('[conflict] keep-mine push did not land for', noteId, forceErr);
@@ -204,27 +243,11 @@ export async function pushConflictAnswer(
   if (step3) {
     const changedAt = (forced[0] as { changed_at?: unknown }).changed_at;
     if (typeof changedAt === 'string' && changedAt.length > 0) {
-      await recordVersionListNotes([{ id: noteId, nonce, keyEpoch: epochOf(epochColumn.key_epoch), changedAt }]).catch(() => {});
+      await recordVersionListNotes([{ id: noteId, nonce, keyEpoch: passEpoch, changedAt }], { stillCurrent }).catch(() => {});
+      if (!stillCurrent()) return 'stale';
     }
   }
-  await db.transaction('rw', db.notes, db.replacedCopies, async () => {
-    const cur = await db.notes.get(noteId);
-    // An edit that landed during the push stays unsynced, and the next pass
-    // merges it against this generation.
-    if (stillOpen(conflict, cur) && editorUnchanged()) {
-      await db.notes.update(noteId, {
-        ...localPatchOf(fields),
-        createdAt,
-        editedAt,
-        dirty: 0,
-        updatedAt: stamp,
-        syncedNonce: nonce,
-        syncBase: buildSyncBase(fields, nonce, stamp, createdAt),
-      });
-      if (fields.pinProtected) await markCopiesPinProtected([noteId]);
-    }
-  });
-  return 'pushed';
+  return saveLocal(nonce);
 }
 
 // A pull can pass a newer version while a dirty note waits for an answer.

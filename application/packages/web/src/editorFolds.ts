@@ -8,7 +8,7 @@ import { TIP_PILL, observeTip, positionClasses, visibleBox } from './HoverLabel'
 import { activeMatchRange } from './editorSearch';
 import { canPersistNoteFolds, readNoteFolds, writeNoteFolds } from './editorPrefs';
 import { fnv1a } from './noteShortcut';
-import { textDirection } from './textDirection';
+import { nodeDirection } from './editorDirection';
 import { isCompletedFoldCallout } from './calloutKeywords';
 
 /**
@@ -122,7 +122,7 @@ type Placed = { folded: boolean; rtl: boolean; x: number; y: number; w: number; 
 
 type Painted = { x: number; y: number; w: number; h: number; size: number; rtl: boolean; folded: boolean };
 
-type TouchFloat = { fw: number; fh: number; top: number };
+type TouchFloat = { fw: number; fh: number; top: number; side: 'left' | 'right' };
 
 type GutterEntry = {
   btn: HTMLElement;
@@ -337,7 +337,8 @@ class FoldGutter {
         lb = container.getBoundingClientRect();
         listBoxes.set(container, lb);
       }
-      edge = rtl ? lb.right : lb.left;
+      const listRtl = getComputedStyle(container).direction === 'rtl';
+      edge = listRtl ? lb.right : lb.left;
     }
     // A touch screen's gutter is 16px: a chevron there sat on the screen's
     // edge and against the text. It goes to the line's end side instead, as
@@ -346,8 +347,12 @@ class FoldGutter {
     if (this.touch && touchFloat) {
       const tw = TOUCH_W;
       let tx = rtl ? r.left : r.right - tw;
-      if (!rtl && touchFloat.fw > 0 && r.top < touchFloat.top + touchFloat.fh) {
-        tx = Math.min(tx, viewBox.right - touchFloat.fw - tw);
+      if (touchFloat.fw > 0 && r.top < touchFloat.top + touchFloat.fh) {
+        if (!rtl && touchFloat.side === 'right') {
+          tx = Math.min(tx, viewBox.right - touchFloat.fw - tw);
+        } else if (rtl && touchFloat.side === 'left') {
+          tx = Math.max(tx, viewBox.left + touchFloat.fw);
+        }
       }
       return { folded, rtl, w: tw, h: lh, x: tx - origin.left, y: r.top - origin.top, bottom: r.bottom - origin.top, size: Math.min(18, Math.max(13, fontSize * 0.6)) };
     }
@@ -411,11 +416,17 @@ class FoldGutter {
     let touchFloat: TouchFloat | null = null;
     if (this.touch && st.foldables.length > 0) {
       const fl = getComputedStyle(this.view.dom, '::before');
-      const padTop = parseFloat(getComputedStyle(this.view.dom).paddingTop) || 0;
+      const domCs = getComputedStyle(this.view.dom);
+      const padTop = parseFloat(domCs.paddingTop) || 0;
+      const editorRtl = domCs.direction === 'rtl';
+      const side = fl.float === 'left' || (fl.float === 'inline-start' && !editorRtl) || (fl.float === 'inline-end' && editorRtl)
+        ? 'left'
+        : 'right';
       touchFloat = {
         fw: parseFloat(fl.width) || 0,
         fh: parseFloat(fl.height) || 0,
         top: viewBox.top + padTop,
+        side,
       };
     }
     const foldedSet = st.folded.length ? new Set(st.folded) : null;
@@ -618,7 +629,7 @@ function classifyInlineEdit(tr: Transaction, oldDoc: PMNode, nextDoc: PMNode): I
     if (isHeading && $aFrom.parent.attrs['level'] !== $from.parent.attrs['level']) return 'none';
     // A script flip (LTR <-> RTL) moves the fold chevron to the opposite side
     // without changing document height, so let FoldGutter re-measure.
-    if (textDirection($from.parent.textContent) !== textDirection($aFrom.parent.textContent)) return 'none';
+    if (nodeDirection($from.parent) !== nodeDirection($aFrom.parent)) return 'none';
     const isListHeader = $from.depth >= 2 && ITEM_TYPES.has($from.node($from.depth - 1).type.name) && $from.index($from.depth - 1) === 0;
     if (isHeading || isListHeader) {
       const beforeKey = keyText($from.parent);

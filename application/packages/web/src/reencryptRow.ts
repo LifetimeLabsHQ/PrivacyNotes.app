@@ -80,6 +80,8 @@ function withNoteBind(plain: Uint8Array, row: ServerRow): Uint8Array {
  * key opens it and this device holds every epoch's, so nothing can).
  */
 export function rewrite(row: ServerRow, key: Uint8Array, table: Table, stored?: Uint8Array): { ciphertext: string; nonce: string } | 'left' | 'damaged' {
+  // Move Back can still restore this version. There are no bytes here to authenticate.
+  if (row.in_storage && row.ciphertext === null && !stored) return 'left';
   const declared = epochOf(row.key_epoch);
   if (!holdsEpoch(declared)) return 'left';
   try {

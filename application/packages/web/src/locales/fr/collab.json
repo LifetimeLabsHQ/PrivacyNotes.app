@@ -10,7 +10,8 @@
     "invalidLink": "Colle ou scanne un lien valide d'invitation à un espace partagé (#join-space=...) ou de licence Pro (#seat=...).",
     "inviterKeyMissing": "Il manque la clé de l'appareil de la personne qui t'a invité. Demande-lui de générer un nouveau lien d'invitation.",
     "inviteVerificationFailed": "La vérification a échoué. Ne continue pas. Demande un nouveau lien d'invitation à la personne qui t'a invité.",
-    "approvalVerificationFailed": "La vérification de l'appareil a échoué. Annule et demande à nouveau l'approbation."
+    "approvalVerificationFailed": "La vérification de l'appareil a échoué. Annule et demande à nouveau l'approbation.",
+    "approvalDenied": "Ta demande a été refusée ou a expiré. Demande à nouveau l'approbation."
   },
   "defaults": {
     "myDevice": "Mon appareil",
@@ -208,7 +209,8 @@
     "approvalTampered": "La vérification a échoué. Refuse cette demande et recommence depuis le nouvel appareil.",
     "approveDevice": "Approuver l'appareil",
     "addDevice": "Ajouter un appareil",
-    "lostDeviceRotate": "Appareil perdu (renouveler la clé)",
+    "chooseExistingDevice": "Choisir l'appareil actuel du membre",
+    "lostDeviceRotate": "Renouveler la clé et supprimer l'appareil",
     "removeWarning": "Retirer un membre coupe immédiatement sa connexion en direct et renouvelle la clé de l'espace pour qu'il ne reçoive plus aucune mise à jour. Les copies déjà enregistrées sur son appareil y restent.",
     "sectionsHeading": "Sections de cet espace",
     "sectionsOwnerHint": "S'applique à tous les membres",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Approuver cet appareil pour {{spaceName}}",
-    "body": "Les clés des espaces partagés restent liées à chaque appareil. Ni la connexion à ton compte ni ta phrase de récupération ne suffisent à elles seules à les déverrouiller. Approuve cet appareil depuis l'un de tes appareils déjà approuvés. Si tu as perdu tous tes appareils, demande au propriétaire de l'espace ou à l'administrateur de secours de l'approuver.",
+    "body": "Ni la connexion à ton compte ni ta phrase de récupération ne suffisent à elles seules à déverrouiller un espace partagé. Les membres peuvent utiliser un autre appareil approuvé ou demander l'approbation du propriétaire de l'espace ou de l'administrateur de secours. Si l'espace t'appartient, il te faut un autre appareil déjà approuvé pour ton rôle de propriétaire.",
     "wordsLabel": "Mots de vérification à lire à la personne qui approuve ta demande sur l'autre appareil :",
-    "waitingApproverHint": "Ouvre « Membres » sur un appareil déjà approuvé ou demande au propriétaire de l'espace ou à l'administrateur de secours de le faire. Les deux appareils pourront alors générer tes 4 mots de vérification.",
+    "confirmWordsButton": "Mêmes mots sur les deux appareils",
+    "waitingApproverHint": "Ouvre « Membres » sur l'appareil qui servira à approuver la demande pour comparer les 4 mots de vérification.",
     "waitingHint": "En attente d'approbation. L'espace s'ouvrira automatiquement dès confirmation.",
     "requestButton": "Demander l'approbation sur un autre appareil",
     "backToMySpaces": "Retour à Mes espaces"

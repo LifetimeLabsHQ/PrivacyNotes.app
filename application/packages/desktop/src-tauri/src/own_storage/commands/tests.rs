@@ -240,6 +240,34 @@ fn restore_dav() -> RestoreRequest {
     RestoreRequest::Webdav { address: "https://cloud.example.net/dav/notes".into(), user: "anna".into() }
 }
 
+#[test]
+fn multipart_listing_is_bound_to_the_s3_account() {
+    let s3 = RestorePin::parse(&restore_s3()).unwrap().for_account(ACCOUNT).unwrap();
+    let dav = RestorePin::parse(&restore_dav()).unwrap().for_account(ACCOUNT).unwrap();
+    let first = json!({ "kind": "mpList", "maxUploads": 1000 });
+    let op = op_of(first.clone()).unwrap();
+    let built = build(&s3, &op).unwrap();
+    assert_eq!((built.method, built.url.path(), built.body), ("GET", "/privacynotes/", None));
+    assert_eq!(built.url.query(), Some(format!("uploads=&prefix={ACCOUNT}%2F&max-uploads=1000").as_str()));
+    assert_eq!(build(&dav, &op), Err("wrong-kind"));
+    assert_eq!(restore_op_of(first), Err("wrong-kind"));
+    assert!(op_of(json!({ "kind": "mpList", "maxUploads": 1, "prefix": "other/" })).is_err());
+
+    let key = format!("{ACCOUNT}/{UUID}");
+    let page = |key: &str, id: &str| op_of(json!({ "kind": "mpList", "maxUploads": 2, "keyMarker": key, "uploadIdMarker": id })).unwrap();
+    let next = build(&s3, &page(&key, "a+/b=&prefix=x")).unwrap();
+    assert_eq!(next.url.query(), Some(format!("uploads=&prefix={ACCOUNT}%2F&max-uploads=2&key-marker={ACCOUNT}%2F{UUID}&upload-id-marker=a%2B%2Fb%3D%26prefix%3Dx").as_str()));
+    for bad in [
+        page(&format!("{}/{UUID}", "b".repeat(64)), "x"),
+        page(&key, "bad token"),
+        op_of(json!({ "kind": "mpList", "maxUploads": 1, "uploadIdMarker": "x" })).unwrap(),
+        op_of(json!({ "kind": "mpList", "maxUploads": 0 })).unwrap(),
+        op_of(json!({ "kind": "mpList", "maxUploads": 1001 })).unwrap(),
+    ] {
+        assert_eq!(build(&s3, &bad), Err("bad-query"));
+    }
+}
+
 fn dav_part(part: u16) -> serde_json::Value {
     json!({"kind":"davPart", "id":UUID, "generation":"ab".repeat(32), "part":part})
 }
@@ -583,6 +611,15 @@ fn the_file_is_written_whole_and_read_back() {
     write_file(&path, &disk).unwrap();
     assert_eq!(read_file(&path), disk);
     assert!(!path.with_extension("json.partial").exists());
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSArray, NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
+        let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(dir.to_str().unwrap()), true);
+        // SAFETY: Foundation exports the backup exclusion key on every supported macOS version.
+        let key = unsafe { NSURLIsExcludedFromBackupKey };
+        let values = url.resourceValuesForKeys_error(&NSArray::from_slice(&[key])).unwrap();
+        assert!(values.objectForKey(key).and_then(|v| v.downcast::<NSNumber>().ok()).is_some_and(|n| n.boolValue()));
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -609,9 +646,10 @@ fn completed_restore_reads_belong_to_their_original_session() {
 }
 
 #[test]
-fn reload_discards_only_pending_setup_before_the_next_command() {
+fn reload_discards_pending_setup_and_restore_before_the_next_command() {
     let state = State::default();
-    let (mut flow, _) = restore_read(restore_s3(), json!({ "kind": "top" }));
+    let (mut flow, read) = restore_read(restore_s3(), json!({ "kind": "top" }));
+    assert!(flow.restore_watch_begin());
     let now = Instant::now();
     let pin = RestorePin::parse(&restore_s3()).unwrap().for_account(ACCOUNT).unwrap();
     let ask = flow.begin_ask(&pin, now, 0).unwrap();
@@ -622,6 +660,7 @@ fn reload_discards_only_pending_setup_before_the_next_command() {
     let mut slot = flow_of(&state).unwrap();
     let flow = slot.as_mut().unwrap();
     assert!(flow.status(now).pending.is_none());
-    assert!(flow.restoring());
+    assert!(!flow.restore_active(&read));
+    assert!(matches!(flow.restore_watch(now, 0), Watch::Gone));
     assert_eq!(flow.answer(old, |_| Ok(())), Err("no-pin"));
 }

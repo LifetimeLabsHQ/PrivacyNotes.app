@@ -150,6 +150,7 @@ import { useCheckIn } from './notesView/useCheckIn';
 import { useCalendarItems } from './notesView/useCalendarItems';
 import { useQuickAdd } from './notesView/useQuickAdd';
 import { useTrashActions, useEmptyTrash } from './notesView/useTrashActions';
+import { PaneBackContext } from './androidBack';
 import { useBackGestures } from './notesView/useBackGestures';
 import { useStandalone } from './notesView/useStandalone';
 import { useTaskActions } from './notesView/useTaskActions';
@@ -884,27 +885,12 @@ function AuthenticatedView({
 
   useTabPreferences({ shell, tabsShown, openTabs, closeTabs, notes, tabFollowRef });
 
-  // Show the recovery phrase once on first OAuth sign-in. Without it the
-  // user may lose access after losing this device.
   useEffect(() => {
-    let flag: string | null = null;
-    try {
-      // The flag is written through the trust-aware storage, so it is read
-      // back through the same store: on an untrusted device it sits in
-      // sessionStorage, where a localStorage read never finds it.
-      flag = trustAwareStorage.getItem(SHOW_PHRASE_ONCE_KEY);
-    } catch {
-      /* ignore */
-    }
-    if (flag === '1') {
-      try {
-        trustAwareStorage.removeItem(SHOW_PHRASE_ONCE_KEY);
-      } catch {
-        /* ignore */
-      }
-      setShowSecurity({ tab: 'phrase' });
-    }
-  }, []);
+    const owner = trustAwareStorage.getItem(SHOW_PHRASE_ONCE_KEY);
+    if (!owner || (owner !== '1' && owner !== auth.pubkey)) return;
+    trustAwareStorage.removeItem(SHOW_PHRASE_ONCE_KEY);
+    setShowSecurity({ tab: 'phrase' });
+  }, [auth, setShowSecurity]);
 
   // The open item (notesView/useOpenItem.ts)
   const {
@@ -1433,7 +1419,9 @@ function AuthenticatedView({
   );
 
   // Back gestures (notesView/useBackGestures.ts)
-  useBackGestures({
+  const exitSharedSpace = inSharedSpace ? sharedSpaces.closeSharedSpace : null;
+  const { paneBack } = useBackGestures({
+    paneOccupied, isPhoneLayout, exitSharedSpace,
     shell, ctxMenu, selectionMode, clearSelection, fullScreenMode, setFullScreenMode, zenMode, setZenMode,
     userSettings, handleSelectView,
     requestAnimatedClose: (...a) => requestAnimatedClose(...a),
@@ -2189,6 +2177,7 @@ function AuthenticatedView({
     <PersonaLinksContext.Provider value={personaLinks}>
     <PersonaNamesContext.Provider value={personaNames}>
     <LooksContext.Provider value={looks}>
+    <PaneBackContext.Provider value={paneBack}>
     <SharedSpacesContext.Provider value={sharedSpaces}>
     <SpacesContext.Provider value={spacesContextValue}>
     <FormatBarContext.Provider value={formatBarContext}>
@@ -3087,6 +3076,7 @@ function AuthenticatedView({
         </Suspense>
       )}
     </SharedSpacesContext.Provider>
+    </PaneBackContext.Provider>
     </LooksContext.Provider>
     </PersonaNamesContext.Provider>
     </PersonaLinksContext.Provider>

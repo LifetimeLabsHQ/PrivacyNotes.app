@@ -64,6 +64,7 @@
     color: rgb(var(--pn-accent));
     text-decoration: underline;
     text-underline-offset: 2px;
+    unicode-bidi: isolate;
   }
   .prose.prose-pn .pn-inline-tag {
     padding: 0.04em 0.36em;
@@ -71,9 +72,12 @@
     background: rgb(var(--pn-accent) / 0.12);
     color: rgb(var(--pn-accent-hover));
     font-weight: 500;
+    unicode-bidi: isolate;
   }
   .prose.prose-pn .pn-formula-value {
     border-bottom: 1px dotted rgb(var(--pn-text) / 0.35);
+    direction: ltr;
+    unicode-bidi: isolate;
   }
   .prose.prose-pn .pn-task-done .pn-task-reminder,
   .prose.prose-pn .pn-task-done .pn-task-priority {
@@ -120,6 +124,8 @@
     line-height: var(--pn-line-height);
     white-space: pre-wrap;
     overflow-wrap: break-word;
+    direction: inherit;
+    unicode-bidi: plaintext;
   }
   .prose.prose-pn pre.pn-copybox code {
     font-family: inherit;
@@ -127,6 +133,8 @@
     color: inherit;
     background: transparent;
     padding: 0;
+    direction: inherit;
+    unicode-bidi: plaintext;
   }
   .prose.prose-pn details.pn-callout:not([open]) > summary .pn-caret-down {
     display: none !important;

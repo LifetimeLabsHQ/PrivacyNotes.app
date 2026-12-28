@@ -27,6 +27,8 @@ import 'tiptap-markdown';
 import './editorInvisibles';
 import './editorFavicons';
 import './EncryptedImage';
+import { firstBlockDirection } from './editorDirection';
+import type { TextDirection } from './textDirection';
 import { coverInDoc } from './image/cover';
 import './clipboardSpacing';
 import './NoteLink';
@@ -43,7 +45,7 @@ import './SlashSuggestion';
 import type { SlashAction, SlashTemplateCandidate } from './SlashSuggestion';
 import { proUnlocked } from './demo';
 import './footnotes';
-import { useIsMobile } from './useIsMobile';
+import { useIsMobile, useIsPhoneLayout } from './useIsMobile';
 import { ContextMenu } from './ContextMenu';
 import { Plus } from './icons';
 import './editorSpoiler';
@@ -146,6 +148,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   commandPaletteRef.current = commandPalette;
 
   const isMobile = useIsMobile();
+  const isPhone = useIsPhoneLayout();
   const { spellcheck: deviceSpellcheck, invisibles, favicons, customFonts } = useTheme();
   const spellcheck = deviceSpellcheck && !noSpellcheck;
   const barAtBottom = useContext(FormatBarContext).position === 'bottom';
@@ -353,7 +356,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     toggleReplace,
     swapBar,
     swapTerm,
-  } = useEditorPanels({ rootRef, editorRef, editor, readOnly, preview, toolbarVisible, isPro, onOpenUpgrade, idle });
+  } = useEditorPanels({ rootRef, editorRef, editor, readOnly, preview, toolbarVisible, isPro, onOpenUpgrade, idle, pillsSticky: !isPhone });
 
   /**
    * "Add a line at the top": an empty line above the first block, caret on it.
@@ -362,12 +365,14 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
    * above a quote). The zone shows only for those (needsTopLine).
    */
   const [needsTopLine, setNeedsTopLine] = useState(false);
+  const [firstBlockDir, setFirstBlockDir] = useState<TextDirection | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const check = () => {
       const first = editor.state.doc.firstChild?.type.name;
       // Nothing goes above a cover: a line there would take its place (image/cover.ts).
       setNeedsTopLine(first !== undefined && first !== 'paragraph' && first !== 'heading' && !coverInDoc(editor.state.doc));
+      setFirstBlockDir(firstBlockDirection(editor.state.doc));
     };
     check();
     editor.on('update', check);
@@ -413,6 +418,9 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   // The zone needs more room than the body's 16px top gap to hold its label
   // clear of the line above (pn-top-line-pad in index.css).
   const showTopLine = !readOnly && !preview && needsTopLine;
+  // Flip corner pills to block 1's trailing edge only when they float beside
+  // block 1; notice and top-line gaps sit above prose on the UI's own axis.
+  const cornerDir = !notice && !showTopLine ? firstBlockDir : null;
   // Line numbers: the text they count, and the room past the fold chevron
   // where this view draws one at the line's start (not on a touch screen).
   const numberText = !lineNumbers ? null : typeof lineNumbers === 'object' ? lineNumbers.text : value;
@@ -471,6 +479,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       ref={rootRef}
       data-pn-editor-root=""
       data-pn-note-font={noteFont?.family}
+      data-pn-first-dir={cornerDir ?? undefined}
       // pn-editor-topgapped marks a note editor (not the history preview).
       className={`relative flex flex-col min-h-0${preview ? '' : ' flex-1 pn-editor-topgapped'}${showTopLine ? ' pn-top-line-pad' : ''}${notice ? ' pn-editor-noticed' : ''}`}
       style={mergedRootStyle}
@@ -558,8 +567,9 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
           verification pass). */}
       {bar === 'none' && !preview && !hideChrome && editor && audioState === 'idle' && (
         <div
-          className="sticky z-[5] flex h-0 items-start justify-end gap-1.5 overflow-visible pointer-events-none"
-          style={{ top: 'calc(var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px))' }}
+          dir={cornerDir ?? undefined}
+          className={`${isPhone ? 'relative' : 'sticky'} z-[5] flex h-0 items-start justify-end gap-1.5 overflow-visible pointer-events-none`}
+          style={isPhone ? undefined : { top: 'calc(var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px))' }}
         >
           {/* Measured, so the first lines of the note wrap beside the
               pills instead of under them. */}

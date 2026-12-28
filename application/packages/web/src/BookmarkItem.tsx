@@ -262,7 +262,7 @@ export function BookmarkItem({
       >
         <Info className="shrink-0 text-accent" />
         {t('landing:trust.faviconsHeading')}
-        <CaretDown className={`shrink-0 transition-transform ${iconHintOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+        <CaretDown className={`shrink-0 transition-transform ${iconHintOpen ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
       </button>
       {/* No prose cap on the paragraph: it runs to the same edge as the field
           row above it, and the pane already caps its own column width. */}

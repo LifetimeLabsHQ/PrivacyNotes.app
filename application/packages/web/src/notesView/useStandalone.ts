@@ -114,7 +114,7 @@ export function useStandalone(args: Inputs) {
   }
   function begin(which: 'add' | 'inbox' | 'list') {
     if (!scope.access()) return;
-    shell.setTaskSources(false);
+    shell.setTaskPage('rows');
     setIntent({ owner, intent: which });
     setSelectedId(null);
     setDrawerOpen(false);
@@ -199,7 +199,8 @@ export function useStandalone(args: Inputs) {
   }
   const taskPort = { scope, documentScope, accessKey: gatedIdsKey, selection, duplicate, showMoves, canShare, openTasks: openTasks.current,
     setVisibleTasks: shell.setVisibleTasks,
-    browse: () => { shell.setTaskSources(true); setSelectedId(null); },
+    page: shell.taskPage, setPage: shell.setTaskPage,
+    browse: () => { shell.setTaskPage('sources'); setSelectedId(null); },
     controls: { selectedTag, selectedFolder, setSelectedTag, setSelectedFolder, setDrawerOpen },
     settings: { userSettings, listPrefs, showDoneTasks, handleListPrefsChange }, context, begin, inspect, capture, text, change, undo, committed, dismiss,
     feedback: writable && feedback?.session === session && !feedback.rows.some(isNoteLocked) ? feedback : null,

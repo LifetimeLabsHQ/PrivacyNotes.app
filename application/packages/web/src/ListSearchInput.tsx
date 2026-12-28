@@ -176,7 +176,7 @@ export function ListSearchInput({
         autoComplete="off"
         {...NO_TEXT_ASSIST}
         className={`pn-search-well w-full ${compact ? 'pn-search-compact h-8 text-body' : 'h-10 [@media(hover:none)]:h-11 text-row'} rounded-md bg-surface-2 border border-divider ${
-          draft ? 'px-10' : commandsHere && showCmdBtn ? 'ps-8 pe-10' : 'ps-8 pe-3'
+          draft ? 'px-10' : commandsHere && showCmdBtn ? 'pn-list-search-input pn-list-search-cmd' : 'pn-list-search-input'
         } focus:outline-none focus:border-accent placeholder:text-pn-muted`}
       />
       {/* The way into command mode without the ">" key. It shows only on an

@@ -24,7 +24,7 @@
 .kicker { color: var(--tint-ink); font-size: .938rem; margin-bottom: 14px; }
 .kicker .icon { width: 20px; height: 20px; }
 .reference .mast h1 { font-size: clamp(2.65rem, 1.45rem + 3.65vw, 4.5rem); line-height: 1.01; letter-spacing: -.056em; }
-.mast h1 em, .reference h2 em { font: italic 500 1.12em/0.92 Newsreader, Georgia, serif; color: var(--tint); letter-spacing: -.045em; padding-left: .05em; }
+.mast h1 em, .reference h2 em { font: italic 500 1.12em/0.92 Newsreader, Georgia, serif; color: var(--tint); letter-spacing: -.045em; padding-inline-start: .05em; }
 .standfirst { margin-top: 15px; max-width: 46ch; font-size: clamp(1.04rem, .9rem + .35vw, 1.22rem); color: var(--ink-2); }
 .plain, .copybtn { padding: 5px 8px; font-size: .86rem; border: 0; background: transparent; border-radius: 6px; color: var(--ink-3); flex: none; }
 .more, .plain { color: var(--tint-ink); font-size: .92rem; }

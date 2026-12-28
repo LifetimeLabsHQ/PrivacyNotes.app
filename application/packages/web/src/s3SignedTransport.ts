@@ -102,6 +102,19 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
     case 'mpAbort':
       if (!TOKEN.test(op.uploadId)) throw new S3TransportError('bad-query');
       return { method: 'DELETE', key: file(op.uuid), query: `uploadId=${enc(op.uploadId)}`, headers: {} };
+    case 'mpList': {
+      const { keyMarker, uploadIdMarker, maxUploads } = op;
+      const prefix = `${account}/`;
+      if (!Number.isInteger(maxUploads) || maxUploads < 1 || maxUploads > 1000 ||
+        (keyMarker !== undefined && (typeof keyMarker !== 'string' || !keyMarker.startsWith(prefix) || !TOKEN.test(keyMarker))) ||
+        (uploadIdMarker !== undefined && (!keyMarker || typeof uploadIdMarker !== 'string' || !TOKEN.test(uploadIdMarker)))) {
+        throw new S3TransportError('bad-query');
+      }
+      const parts = ['uploads=', `prefix=${enc(prefix)}`, `max-uploads=${maxUploads}`];
+      if (keyMarker) parts.push(`key-marker=${enc(keyMarker)}`);
+      if (uploadIdMarker) parts.push(`upload-id-marker=${enc(uploadIdMarker)}`);
+      return { method: 'GET', key: '', query: parts.join('&'), headers: {} };
+    }
     case 'put': {
       // A step 3 object is only ever created (own-storage.md, S12).
       if ('object' in op && op.cond !== 'create') throw new S3TransportError('bad-header');
@@ -195,7 +208,7 @@ async function signedSend(
         }
         bytes = method === 'HEAD' ? new Uint8Array()
           : !res.ok ? await readRangeBody(res, ERROR_BYTES, 'prefix')
-          : await readRangeBody(res, query.startsWith('list-type=') ? LIST_BYTES : built.restoreFile ? MAX_SEALED_BYTES : undefined);
+          : await readRangeBody(res, query.startsWith('list-type=') || query.startsWith('uploads=&') ? LIST_BYTES : built.restoreFile ? MAX_SEALED_BYTES : undefined);
       } catch (err) {
         if (err instanceof BlobError && err.kind === 'too_large') throw new S3TransportError('too-large');
         // A browser reports a missing CORS rule the same way (T9).

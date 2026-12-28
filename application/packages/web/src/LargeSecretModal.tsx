@@ -368,7 +368,7 @@ export function LargeSecretModal({ title, value, view, onClose }: {
                 />
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div dir="ltr" className="flex shrink-0 items-center gap-0.5">
               <IconButton
                 label={t('editor:find.previousTitle')}
                 keys="←"

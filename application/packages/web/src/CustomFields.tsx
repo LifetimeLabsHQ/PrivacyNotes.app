@@ -8,6 +8,7 @@ import { isPublicField, type LoginField } from './loginExtras';
 import { MASKED_SECRET, PasswordText } from './PasswordText';
 import { useSecretOnScreen } from './privacyScreen';
 import { isValidExpiryDay } from './vaultExpiry';
+import { ITEM_TEXT_ALIGN } from './textDirection';
 
 export { CustomFieldList } from './CustomFieldEditor';
 
@@ -104,11 +105,11 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
           <div className="text-body text-pn break-words" dir="auto">{field.label}</div>
         )}
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 text-body text-pn break-all" dir="ltr" /* rtl-ok: a secret is a code, never reordered */>
+          <div className={`min-w-0 flex-1 text-body text-pn break-words ${ITEM_TEXT_ALIGN}`} dir="auto">
             {visible ? (
-              <span className="font-mono tracking-wider"><PasswordText value={field.value} /></span>
+              <span>{field.value}</span>
             ) : (
-              <span className="font-mono tracking-wider">{field.value ? MASKED_SECRET : ''}</span>
+              <span dir="ltr" className="font-mono tracking-wider" /* rtl-ok: mask symbols only */>{field.value ? MASKED_SECRET : ''}</span>
             )}
           </div>
           {field.value && (
@@ -143,7 +144,7 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
           <PasswordText value={field.value} />
         </span>
       ) : field.type === 'date' ? (
-        <span dir="ltr" className="tabular-nums">
+        <span dir={isValidExpiryDay(field.value) ? 'auto' : 'ltr'} className="tabular-nums">
           {isValidExpiryDay(field.value) ? formatDay(field.value, 'date') : field.value}
         </span>
       ) : (

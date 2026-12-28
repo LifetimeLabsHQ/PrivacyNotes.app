@@ -24,7 +24,7 @@ export function usePhonePanes(args: Pick<ReturnType<typeof useMarkdownPillar>, '
     shell, setEditorAreaEl, isPhoneLayout, listHidden, paneOccupied, localReadDone, ctxMenuStateRef,
     selectionMode, fullScreenMode, zenMode, markdownFile, setMarkdownFile, handleCloseEditor,
   } = args;
-  const { drawerOpen, showSettings, selectedId, view } = shell;
+  const { drawerOpen, showSettings, view } = shell;
 
   const shellPanesRef = useRef<HTMLDivElement | null>(null);
   const listPaneRef = useRef<HTMLElement | null>(null);
@@ -40,7 +40,7 @@ export function usePhonePanes(args: Pick<ReturnType<typeof useMarkdownPillar>, '
     localReadDone,
     blocked: drawerOpen || showSettings,
     isBlocked: () => hasOpenOverlay() || !!ctxMenuStateRef.current,
-    canPredictiveBack: () => !selectionMode && !fullScreenMode && !zenMode && !!selectedId,
+    canPredictiveBack: () => !selectionMode && !fullScreenMode && !zenMode && paneOccupied,
     onCloseImmediate: () => {
       if (view === 'markdown' && markdownFile) {
         setMarkdownFile(null);

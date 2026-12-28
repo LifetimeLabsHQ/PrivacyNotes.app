@@ -238,7 +238,7 @@ export function OrganizeFields({
                 {activeNewFolder
                   ? <FolderPlus aria-hidden="true" className="shrink-0 text-accent" />
                   : <Folder aria-hidden="true" className="shrink-0 text-label" />}
-                <span className="flex-1 min-w-0 truncate text-start" dir="auto">
+                <span className="flex-1 min-w-0 truncate [text-align:-webkit-match-parent] [text-align:match-parent]" dir="auto">
                   {selectedFolder ? (
                     <>
                       {selectedFolder.ancestors.length > 0 && (

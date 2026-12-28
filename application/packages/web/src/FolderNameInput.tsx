@@ -37,6 +37,7 @@ export function FolderNameInput({
     <>
       <input
         autoFocus
+        dir="auto"
         tabIndex={tabIndex}
         value={value}
         onChange={(e) => onChange(e.target.value)}

@@ -5,14 +5,16 @@
 
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { NoteType } from '@notes/shared';
+import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, type NoteType } from '@notes/shared';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import type { BookmarkDraft } from '../BookmarksList';
 import { lazyPart } from '../chunkLoad';
 import { ChipFilterContext } from '../chipFilter';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from '../ContextMenu';
-import { credentialKey } from '../demo';
+import { isDemoMode } from '../demo';
+import { openWithRing } from '../keyRing';
+import { localDataKeyCopy } from '../localKey';
 import {
   Gear,
   UserPlus,
@@ -20,6 +22,8 @@ import {
 } from '../icons';
 import {
   DEFAULT_STORE,
+  hydrateListPrefsStore,
+  hydrateScopedListPrefs,
   prefsScopeOf,
   resolvePrefs,
   scopedPrefs,
@@ -46,8 +50,11 @@ import { IconButton } from '../ui';
 import { ViewModeContext } from '../viewMode';
 import { ViewCountsContext } from '../ViewMenu';
 import type { CanvasFilter, VaultFilter, View } from '../views';
+import { useAndroidPaneBack } from '../androidBack';
 import { useIsPhoneLayout } from '../useIsMobile';
 import { SHARED_PILLAR_VIEWS, sharedHiddenViewsForAllowed } from './sharedSpaceAdapter';
+import { canPersistCollab } from './sharedSpacesIndex';
+import { sharedListPrefsKey } from './collabStore';
 import { buildSharedItemMenu, buildSharedSelectionMore } from './sharedItemMenu';
 import type { useSharedExports } from './useSharedExports';
 
@@ -83,22 +90,40 @@ function matchesCanvasFilter(type: NoteType, filter: CanvasFilter): boolean {
   return type === 'canvas';
 }
 
-function listPrefsKey(spaceId: string): string {
-  return credentialKey(`privacynotes.sharedListPrefs.${spaceId}`);
+const PREFS_AAD = 'pn-local-v1:sharedListPrefs:';
+type SharedListPrefs = { store: ListPrefsStore; scoped: ScopedListPrefsStore };
+
+function persistPrefs(spaceId: string, prefs: SharedListPrefs): boolean {
+  if (!canPersistCollab()) return false;
+  const key = isDemoMode() ? null : localDataKeyCopy();
+  try {
+    if (key) {
+      const { nonce, ciphertext } = encryptJsonAad(prefs, key, PREFS_AAD + spaceId);
+      localStorage.setItem(sharedListPrefsKey(spaceId), JSON.stringify({ n: bytesToBase64(nonce), ct: bytesToBase64(ciphertext) }));
+    } else if (isDemoMode()) {
+      localStorage.setItem(sharedListPrefsKey(spaceId), JSON.stringify(prefs));
+    } else return false;
+    return true;
+  } catch { return false; } finally { key?.fill(0); }
 }
 
-function readPersistedPrefs(spaceId: string): { store: ListPrefsStore; scoped: ScopedListPrefsStore } {
+function readPersistedPrefs(spaceId: string): SharedListPrefs {
+  const key = isDemoMode() ? null : localDataKeyCopy();
   try {
-    const raw = localStorage.getItem(listPrefsKey(spaceId));
+    const name = sharedListPrefsKey(spaceId);
+    const raw = canPersistCollab() && localStorage.getItem(name);
     if (raw) {
-      const parsed = JSON.parse(raw) as { store?: ListPrefsStore; scoped?: ScopedListPrefsStore };
-      return {
-        store: parsed.store ?? DEFAULT_STORE,
-        scoped: parsed.scoped ?? {},
-      };
+      const parsed = JSON.parse(raw);
+      const value = key && parsed.ct ? openWithRing('local', key, k =>
+        decryptJsonAad<SharedListPrefs>(base64ToBytes(parsed.ct), base64ToBytes(parsed.n), k, PREFS_AAD + spaceId)) : parsed;
+      const prefs = { store: hydrateListPrefsStore(value.store), scoped: hydrateScopedListPrefs(value.scoped) };
+      if (key && !parsed.ct && !persistPrefs(spaceId, prefs) && localStorage.getItem(name) === raw) localStorage.removeItem(name);
+      return prefs;
     }
   } catch {
     /* ignore storage errors */
+  } finally {
+    key?.fill(0);
   }
   return { store: DEFAULT_STORE, scoped: {} };
 }
@@ -126,6 +151,7 @@ export function SharedSpaceListPane({
   canInvite,
   mobileOpen,
   hasActiveNote,
+  onBack,
   spaces,
   newButtonDock,
   newOptions,
@@ -185,6 +211,7 @@ export function SharedSpaceListPane({
   canInvite: boolean;
   mobileOpen: boolean;
   hasActiveNote: boolean;
+  onBack: (closeEditor: boolean) => void;
   spaces?: SharedSpaceSwitchInput;
   newButtonDock?: SharedSpaceDockInput;
   newOptions: NewMenuOption[];
@@ -243,7 +270,7 @@ export function SharedSpaceListPane({
   const updateListPrefsStore = useCallback((next: ListPrefsStore) => {
     setPersisted((prev) => {
       const updated = { ...prev, store: next };
-      try { localStorage.setItem(listPrefsKey(spaceId), JSON.stringify(updated)); } catch { /* ignore */ }
+      persistPrefs(spaceId, updated);
       return updated;
     });
   }, [spaceId]);
@@ -251,7 +278,7 @@ export function SharedSpaceListPane({
   const updateScopedListPrefs = useCallback((next: ScopedListPrefsStore) => {
     setPersisted((prev) => {
       const updated = { ...prev, scoped: next };
-      try { localStorage.setItem(listPrefsKey(spaceId), JSON.stringify(updated)); } catch { /* ignore */ }
+      persistPrefs(spaceId, updated);
       return updated;
     });
   }, [spaceId]);
@@ -548,6 +575,18 @@ export function SharedSpaceListPane({
   const hiddenViews = useMemo(() => sharedHiddenViewsForAllowed(allowedViews), [allowedViews]);
   const gridMode = effectiveViewMode === 'grid';
   const paneOccupied = mobileOpen && hasActiveNote;
+  useAndroidPaneBack(() => {
+    if (ctxMenu.state) ctxMenu.close();
+    else if (selectionMode) clearSelection();
+    else if (isPhoneLayout && paneOccupied) onBack(true);
+    else if (search) onSearchChange('');
+    else if (view === 'vault' && vaultFilter !== 'all') setVaultFilter('all');
+    else if (view === 'drawings' && canvasFilter !== 'all') setCanvasFilter('all');
+    else if (folderFilter) onClearFolder();
+    else if (tagFilter) onClearTag();
+    else onBack(false);
+    return true;
+  });
   const calendarExtras = useMemo(() => ({ onExpand: () => onSelectView('calendar') }), [onSelectView]);
 
   // Extract live checkboxes strictly from this Shared Space's active notes for TasksList.

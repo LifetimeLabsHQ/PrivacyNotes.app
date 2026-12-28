@@ -333,8 +333,9 @@ export function SpaceMenu({
         },
       });
     }
+    const rtl = document.documentElement.dir === 'rtl';
     setMenu({
-      x: rail ? rect.right + 8 : rect.left,
+      x: rail ? (rtl ? rect.left - 8 : rect.right + 8) : (rtl ? rect.right : rect.left),
       y: rail ? rect.top : rect.bottom + 4,
       items,
     });

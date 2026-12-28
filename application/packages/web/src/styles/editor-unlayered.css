@@ -234,7 +234,14 @@ img.ProseMirror-separator {
 
 /* Block math sits on its own line, centered, with breathing room matching a
    paragraph. Inline math keeps the surrounding line's metrics untouched.
-   Both wrappers are KaTeX-rendered by @tiptap/extension-mathematics. */
+   Both wrappers are KaTeX-rendered by @tiptap/extension-mathematics and stay
+   isolated LTR so RTL paragraphs/shells never reverse equations. */
+.tiptap [data-type='block-math'],
+.tiptap [data-type='inline-math'],
+.tiptap .pn-math-rendered {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
 .tiptap [data-type='block-math'] {
   display: block;
   margin: 0.75em 0;

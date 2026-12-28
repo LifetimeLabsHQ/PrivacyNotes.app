@@ -14,7 +14,7 @@ import type { CustomIcons } from '../customIcons';
 import type { FactorDef } from '../trackerTypes';
 import type { ImageStore, AttachmentStore, MissingBlob } from './blobs';
 import { downloadBlob, type ExportStep, type BulkExportResult } from './save';
-import { buildFullBackupZip, type BackupSettings } from './backupZip';
+import { buildFullBackupZipBytes, type BackupSettings } from './backupZip';
 
 /**
  * The sealed backups (.pnbackup and .pnbackupz): build, save and open. The
@@ -71,8 +71,7 @@ export async function buildEncryptedFullBackup(
   // clears in place while this awaits the zip. Seal with a copy taken now.
   const key = sealingKeyCopy(encryptionKey);
   try {
-    const { blob, missing } = await buildFullBackupZip(notes, imageStore, attachmentStore, onProgress, folders, settings, signal);
-    const zip = new Uint8Array(await blob.arrayBuffer());
+    const { bytes: zip, missing } = await buildFullBackupZipBytes(notes, imageStore, attachmentStore, onProgress, folders, settings, signal);
     return { sealed: encodeZipBackup(zip, key), zip, missing };
   } finally {
     key.fill(0);

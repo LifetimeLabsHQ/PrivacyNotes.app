@@ -114,7 +114,7 @@ function Composer({ port, today, group, document, inToday, input, onCreated, com
           <Plus aria-hidden="true" className={'pointer-events-none absolute top-1/2 -translate-y-1/2 text-pn-muted transition group-focus-within/add:text-accent ' + (compact ? 'start-2.5' : 'start-3')} />
           <TextField ref={input} data-tasks-add="" size={compact ? 'sm' : undefined}
             aria-label={compact ?? t('standalone.add')} placeholder={compact ?? t('standalone.add')}
-            value={draft} readOnly={busy} aria-busy={busy} className={compact ? 'w-full ps-8' : 'w-full ps-9'}
+            value={draft} readOnly={busy} aria-busy={busy} className={compact ? 'w-full pn-input-pad-start-sm' : 'w-full pn-input-pad-start'}
             onChange={e => update(e.target.value)} onKeyDown={e => {
               if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault();
             }} />

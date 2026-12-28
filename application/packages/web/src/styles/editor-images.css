@@ -527,12 +527,15 @@
   }
 
   .pn-image-caption-field {
-    position: relative;
+    display: flex;
+    align-items: flex-start;
     width: 100%;
   }
 
   .pn-image-caption-input {
     display: block;
+    flex: 1 1 auto;
+    min-width: 0;
     width: 100%;
     text-align: start;
     font-family: inherit;
@@ -547,10 +550,10 @@
     outline: none;
     overflow: hidden;
     &.has-clear {
-      padding-inline: 10px 32px;
+      padding-inline-end: 4px;
     }
     &.is-centered {
-      padding-inline: 32px;
+      padding-inline-start: 32px;
     }
     &::placeholder {
       color: rgb(var(--pn-text-muted));
@@ -558,9 +561,9 @@
   }
 
   .pn-image-caption-clear {
-    position: absolute;
-    inset-inline-end: 4px;
-    top: 4px;
+    flex-shrink: 0;
+    margin-block-start: 4px;
+    margin-inline-end: 4px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -172,6 +172,7 @@ function WikiLinkView({
 
   const span = (
     <span
+      dir="auto"
       role="link"
       tabIndex={0}
       data-link-status={status !== 'active' ? status : undefined}

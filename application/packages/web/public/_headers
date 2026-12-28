@@ -100,35 +100,31 @@
   ! Referrer-Policy
   Referrer-Policy: no-referrer
 
-# The plugin worker (Settings > Plugins), the one script that runs WebAssembly.
-# After /* on purpose: `!` removes only a header an earlier rule set, so this
-# rule replaces the page policy above for the worker's own script. Before /*,
-# or without the `!` line, the file sends two policies, both apply, and
-# WebAssembly is refused. No network at all: the app hands the worker the
-# bytes of every file it checked. `worker-src 'none'` is part of that: without
-# it a nested worker falls under `script-src 'self'`, starts from any script
-# of this site and runs under that script's policy, which has a network.
+# These workers replace the page policy. Both comma-separated policies apply:
+# 'self' pins the origin and the second limits imports to /assets/ on any
+# deployment, keeping /favicon out. Only the plugin needs WebAssembly, which
+# both policies must allow.
 /assets/pluginWorker-*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none', script-src *:*/assets/ 'wasm-unsafe-eval'
 
 # Untrusted PDFs, private text and vectors stay offline. Match PDF_WORKER and
 # OFFLINE_WORKER in script_csp.rs. Each rule must replace the page policy
 /assets/pdf.worker.*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none', script-src *:*/assets/
 
 /assets/semanticWorker-*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none', script-src *:*/assets/
 
 /assets/replaceWorker-*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none', script-src *:*/assets/
 
 /assets/mermaidWorker-*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none', script-src *:*/assets/
 
 # The beta site (beta.privacynotes.app) and every Pages preview host serve the
 # same pages as privacynotes.app, so a search engine that indexed them would

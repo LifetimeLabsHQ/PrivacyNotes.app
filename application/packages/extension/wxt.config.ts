@@ -131,6 +131,13 @@ export default defineConfig({
   },
   vite: () => ({
     plugins: [react(), catalogs(), recordWebSources()],
+    // Match packages/web/vite.config.ts: prevent Vite 8 LightningCSS from
+    // downleveling :dir() into :lang(ae,ar,...,fa) in production builds.
+    css: {
+      lightningcss: {
+        exclude: (1 << 2) | (1 << 19),
+      },
+    },
     // The app's shortcut helper asks which native build it is in; the
     // extension is none (vite-env.d.ts declares the name for the app).
     define: { __PN_BUILD_PLATFORM__: '""', __PN_ENABLE_PHONE_AUTOFILL__: 'false', __PN_ENABLE_HEALTH_SYNC__: 'false' },

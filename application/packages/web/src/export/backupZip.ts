@@ -18,6 +18,7 @@ import { ancestorIds, folderNamePath, type FolderDef } from '../folders';
 import { zipEntryStems } from '../exportNames';
 import { mapPictures, pictureIds } from '../pictureTargets';
 import { type ImageStore, type AttachmentStore, type MissingBlob, readForExport, sniffImageExt } from './blobs';
+import { readImageSizes } from '../imageStore';
 import { extractHtmlAttachmentLinks, attachmentFolder, extensionFromName, safeAttachmentName, uniqueAttachmentName, mdLinkTarget } from './attachments';
 import { saveBulkBlob, type ExportStep, type BulkExportResult } from './save';
 import { calendarFileForBackup } from './formats';
@@ -207,26 +208,50 @@ function backupPaths(notes: LocalNote[], folders: FolderDef[], reading: boolean)
 
 /**
  * True when a ZIP export should stream straight to disk via `client-zip` (ZIP64)
- * instead of buffering the entire archive in JSZip RAM: whenever the attachment
- * store supports streaming AND the vault references format 2 / >50 MB files.
+ * instead of buffering the entire archive in JSZip RAM: whenever the vault
+ * references format 2 attachments or >50 MB of images and files combined.
  */
 async function shouldStreamBackupZip(
   notes: LocalNote[],
   attachmentStore?: AttachmentStore | null,
 ): Promise<boolean> {
-  if (!attachmentStore || typeof attachmentStore.openAttachmentStream !== 'function') return false;
-  const { allAttLinks } = collectBackupMedia(notes);
-  if (allAttLinks.size === 0) return false;
-  let estBytes = 0;
+  const { allImageIds, allAttLinks } = collectBackupMedia(notes);
+  if (allAttLinks.size === 0 && allImageIds.size === 0) return false;
+  if (allAttLinks.size > 0 && (!attachmentStore || typeof attachmentStore.openAttachmentStream !== 'function')) {
+    return false;
+  }
+  let attMetaBytes = 0;
   for (const meta of allAttLinks.values()) {
-    estBytes += parseSizeToBytes(meta.size);
-    if (estBytes > 50 * 1000 * 1000) return true;
+    attMetaBytes += parseSizeToBytes(meta.size);
+    if (attMetaBytes > 50 * 1000 * 1000) return true;
   }
   try {
-    const uuids = [...allAttLinks.keys()];
-    const rows = await db.attachmentDedup.where('uuid').anyOf(uuids).toArray();
-    if (rows.some((r) => r.hash.startsWith('f2:') || (r.encryptedSize ?? 0) > 50 * 1000 * 1000)) {
-      return true;
+    let attDedupBytes = 0;
+    if (allAttLinks.size > 0) {
+      const uuids = [...allAttLinks.keys()];
+      const rows = await db.attachmentDedup.where('uuid').anyOf(uuids).toArray();
+      if (rows.some((r) => r.hash.startsWith('f2:'))) return true;
+      for (const r of rows) attDedupBytes += r.encryptedSize ?? 0;
+    }
+    let totalBytes = Math.max(attMetaBytes, attDedupBytes);
+    if (totalBytes > 50 * 1000 * 1000) return true;
+    if (allImageIds.size > 0) {
+      const uuids = [...allImageIds];
+      const [rows, knownSizes] = await Promise.all([
+        db.imageDedup.where('uuid').anyOf(uuids).toArray(),
+        readImageSizes(),
+      ]);
+      const seen = new Set<string>();
+      for (const r of rows) {
+        if ((r.encryptedSize ?? 0) > 0) {
+          seen.add(r.uuid);
+          totalBytes += r.encryptedSize!;
+        }
+      }
+      for (const uuid of uuids) {
+        if (!seen.has(uuid)) totalBytes += knownSizes[uuid] ?? 0;
+      }
+      if (totalBytes > 50 * 1000 * 1000) return true;
     }
   } catch {
     /* ignore if IndexedDB is unavailable in minimal unit tests */
@@ -272,9 +297,17 @@ async function streamFullBackupZip(
     openFile = gen;
     return new ReadableStream<Uint8Array>({
       async pull(controller) {
-        const next = await gen.next();
-        if (next.done) controller.close();
-        else if (next.value.byteLength > 0) controller.enqueue(next.value);
+        for (;;) {
+          const next = await gen.next();
+          if (next.done) {
+            controller.close();
+            return;
+          }
+          if (next.value.byteLength > 0) {
+            controller.enqueue(next.value);
+            return;
+          }
+        }
       },
       async cancel() {
         await gen.return(undefined);
@@ -394,7 +427,7 @@ async function streamFullBackupZip(
   return saved.ok ? { missing, savedPath: saved.path } : { missing, cancelled: true };
 }
 
-export async function buildFullBackupZip(
+export async function buildFullBackupZipBytes(
   notes: LocalNote[],
   imageStore?: ImageStore | null,
   attachmentStore?: AttachmentStore | null,
@@ -408,7 +441,7 @@ export async function buildFullBackupZip(
   reading = false,
   /** When true, rethrow Format2TooLargeError so the caller can switch to `streamFullBackupZip`. */
   allowStreamFallback = false,
-): Promise<{ blob: Blob; missing: MissingBlob[] }> {
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; missing: MissingBlob[] }> {
   if (reading) notes = notes.map(readingNote);
   // A cancelled export stops at its next step. A read that hangs cannot be
   // interrupted, but the window has already closed and nothing gets saved.
@@ -506,9 +539,9 @@ export async function buildFullBackupZip(
   }
   if (reading) {
     progress({ step: 'zip' });
-    const blob = await zip.generateAsync({ type: 'blob' });
+    const bytes = (await zip.generateAsync({ type: 'uint8array' })) as Uint8Array<ArrayBuffer>;
     signal?.throwIfAborted();
-    return { blob, missing };
+    return { bytes, missing };
   }
 
   // The calendar as one .ics for other apps. A restore reads only the
@@ -524,9 +557,18 @@ export async function buildFullBackupZip(
   // ── 6. Generate and download ────────────────────────────────────────
 
   progress({ step: 'zip' });
-  const blob = await zip.generateAsync({ type: 'blob' });
+  // Emit a Uint8Array directly so encrypted backups never round-trip a >100 MiB
+  // Blob through WebKit's BlobRegistry (`blob.arrayBuffer()` fails with NotReadableError).
+  const bytes = (await zip.generateAsync({ type: 'uint8array' })) as Uint8Array<ArrayBuffer>;
   signal?.throwIfAborted();
-  return { blob, missing };
+  return { bytes, missing };
+}
+
+export async function buildFullBackupZip(
+  ...args: Parameters<typeof buildFullBackupZipBytes>
+): Promise<{ blob: Blob; missing: MissingBlob[] }> {
+  const { bytes, missing } = await buildFullBackupZipBytes(...args);
+  return { blob: new Blob([bytes], { type: 'application/zip' }), missing };
 }
 
 /** Returns the pictures and files the zip could not include. The zip is

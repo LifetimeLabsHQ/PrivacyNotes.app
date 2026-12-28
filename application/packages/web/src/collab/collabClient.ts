@@ -78,10 +78,8 @@ export interface ServerDeviceApprovalRow {
   approver_box_hex?: string | null;
   approver_nonce?: string | null;
   requester_nonce_reveal?: string | null;
-  status: 'pending';
+  status: 'pending' | 'denied';
   expires_at: string;
-  prior_role?: CollabRole | null;
-  prior_device_id?: string | null;
 }
 
 export interface ServerDepartedMemberRow {
@@ -352,7 +350,7 @@ export const collabServerClient = {
     return invoke<{ ok: true }>(cfg, { action: 'reclaim-seat', ...params });
   },
 
-  fetchRoomTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string }) {
+  fetchRoomTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; reconcile?: boolean }) {
     return invoke<{ ticket: RoomTicket } & RoomTicket>(cfg, { action: 'room-ticket', ...params });
   },
 };

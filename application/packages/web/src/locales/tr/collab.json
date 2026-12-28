@@ -10,7 +10,8 @@
     "invalidLink": "Geçerli bir Paylaşılan alan davet bağlantısını (#join-space=...) veya Pro kontenjan bağlantısını (#seat=...) yapıştırın ya da tarayın.",
     "inviterKeyMissing": "Davet eden kişinin cihaz anahtarı eksik. Kendisinden yeni bir davet bağlantısı oluşturmasını isteyin.",
     "inviteVerificationFailed": "Doğrulama başarısız oldu. Devam etmeyin. Sizi davet eden kişiden yeni bir davet bağlantısı isteyin.",
-    "approvalVerificationFailed": "Cihaz doğrulaması başarısız oldu. İptal edip yeniden onay isteyin."
+    "approvalVerificationFailed": "Cihaz doğrulaması başarısız oldu. İptal edip yeniden onay isteyin.",
+    "approvalDenied": "İsteğiniz reddedildi veya süresi doldu. Yeniden onay isteyin."
   },
   "defaults": {
     "myDevice": "Cihazım",
@@ -208,7 +209,8 @@
     "approvalTampered": "Doğrulama başarısız oldu. Bu isteği reddedin ve işlemi yeni cihazdan tekrar başlatın.",
     "approveDevice": "Cihazı onayla",
     "addDevice": "Cihaz ekle",
-    "lostDeviceRotate": "Kayıp cihaz (anahtarı yenile)",
+    "chooseExistingDevice": "Üyenin mevcut cihazını seçin",
+    "lostDeviceRotate": "Anahtarı yenile ve cihazı kaldır",
     "removeWarning": "Birini kaldırdığınızda o kişinin canlı bağlantısı hemen kapanır ve Alan anahtarı yenilenir. Böylece o kişi bundan sonraki hiçbir güncellemeyi almaz. Cihazında zaten kayıtlı olan kopyalar orada kalır.",
     "sectionsHeading": "Bu alandaki bölümler",
     "sectionsOwnerHint": "Tüm üyeler için geçerli",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "{{spaceName}} alanı için bu cihazı onayla",
-    "body": "Paylaşılan alan anahtarları cihaza bağlı kalır. Ne hesabınıza giriş yapmak ne de kurtarma ifadeniz tek başına bu anahtarların kilidini açar. Bu cihazı daha önce onaylanmış cihazlarınızdan birinde onaylayın. Tüm cihazlarınızı kaybettiyseniz Alan Sahibinden veya Yedek Yöneticiden onay isteyin.",
+    "body": "Paylaşılan bir alanın kilidini açmak için tek başına giriş yapmanız veya kurtarma ifadenizi kullanmanız yeterli değildir. Üyeler başka bir onaylı cihaz kullanabilir ya da Alan Sahibinden veya Yedek Yöneticiden onay isteyebilir. Alan size aitse Alan Sahibi rolüyle onaylanmış başka bir cihaza ihtiyacınız vardır.",
     "wordsLabel": "Doğrulama kelimeleri (onay verecek cihazı kullanan kişiye okuyun):",
-    "waitingApproverHint": "Her iki cihazın da 4 doğrulama kelimenizi oluşturabilmesi için daha önce onaylanmış bir cihazda “Üyeler” bölümünü açın veya Alan Sahibinden ya da Yedek Yöneticiden bu bölümü açmasını isteyin.",
+    "confirmWordsButton": "Kelimeler iki cihazda da aynı",
+    "waitingApproverHint": "4 doğrulama kelimesini karşılaştırmak için onay verecek cihazda “Üyeler” bölümünü açın.",
     "waitingHint": "Onay bekleniyor. Onay verildiğinde bu Alan otomatik olarak açılır.",
     "requestButton": "Başka bir cihazdan onay iste",
     "backToMySpaces": "Alanlarıma dön"

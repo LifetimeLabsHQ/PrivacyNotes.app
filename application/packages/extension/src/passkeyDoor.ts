@@ -679,59 +679,40 @@ export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Brows
     });
     if (preBusy) return fail('tab_busy');
 
-    let rpId = requestRpId(msg.kind, msg.options, origin);
-    let relatedOrigin = false;
+    const direct = requestRpId(msg.kind, msg.options, origin);
+    const rpId = direct ?? explicitRpId(msg.kind, msg.options);
+    if (!rpId || (!direct && !isHttpsNonIpOrigin(origin))) return fail('rp_denied');
+    const relatedOrigin = !direct;
+    const needsTopGrant = crossOrigin && !sameSite;
+    const caller = [needsTopGrant ? topOrigin : origin];
     let wellKnownOrigins: Set<string> | null = null;
-    let preloadedPasskeys: Pick<SitePasskey, 'rpId' | 'credentialId'>[] | null | undefined;
-    const unverifiedCallerNames = crossOrigin && !sameSite ? [topOrigin] : [origin];
-
-    if (!rpId) {
-      const candidate = explicitRpId(msg.kind, msg.options);
-      if (!candidate || !isHttpsNonIpOrigin(origin)) return fail('rp_denied');
-      const candidateNames = siteNames({ origin, topOrigin, rpId: candidate });
-      const heldReason = await serial(() => checkHolds(msg.kind, origin, candidate, candidateNames, msg.active === true, msg.options, deps.now()));
+    if (relatedOrigin || needsTopGrant) {
+      // Neither a credential nor a hold on the unverified RP may decide whether the caller sees a fetch.
+      const heldReason = await serial(() => checkHolds(msg.kind, origin, rpId, caller, msg.active === true, msg.options, deps.now()));
       if (heldReason) return fail(heldReason);
-      if (msg.kind === 'get') {
-        preloadedPasskeys = await deps.passkeys();
-        const allow = (msg.options as WireGetOptions).allowCredentials;
-        if (preloadedPasskeys === null) {
-          if ((await deps.count()) === 0) return fail('locked_empty');
-          if (isHardwareOnlyAllow(allow)) return fail('hardware_only_locked');
-        } else if (candidates(preloadedPasskeys, candidate, allow).length === 0) {
-          if (deps.refresh) {
-            waitedAsync = true;
-            await deps.refresh().catch(() => undefined);
-            const cancelledRef = await checkCancelled(unverifiedCallerNames, false, 'refresh');
-            if (cancelledRef) return cancelledRef;
-            preloadedPasskeys = await deps.passkeys();
-          }
-          if (preloadedPasskeys === null || candidates(preloadedPasskeys, candidate, allow).length === 0) {
-            await serial(() => hold(NO_MATCH_KEY, unverifiedCallerNames, deps.now()));
-            return fail('no_match');
-          }
-        }
+      if (needsTopGrant && !isHttpsNonIpOrigin(topOrigin)) {
+        if (msg.kind === 'get') await serial(() => hold(NO_MATCH_KEY, caller, deps.now()));
+        return fail('untrusted_frame');
       }
-      // Run ROR network fetch outside `serial()` with abort support.
       waitedAsync = true;
-      const ror = await fetchRelatedOriginsDetail(candidate, deps.fetchWellKnown, deps.now(), abortCtrl.signal);
-      const cancelledRor = await checkCancelled(unverifiedCallerNames, false, 'late');
+      const ror = await fetchRelatedOriginsDetail(rpId, deps.fetchWellKnown, deps.now(), abortCtrl.signal);
+      const cancelledRor = await checkCancelled(caller, false, 'late');
       if (cancelledRor) return cancelledRor;
-      if (!ror.origins.has(origin)) {
+      const denied = relatedOrigin && !ror.origins.has(origin);
+      if (denied || (needsTopGrant && !ror.origins.has(topOrigin))) {
         if (msg.kind === 'get') {
-          // 1st transient fetch failure records ROR_TRANSIENT_KEY (1 immediate retry); 2nd escalates to NO_MATCH_KEY.
           await serial(() => (ror.transientError
-            ? strikeTo(ROR_TRANSIENT_KEY, NO_MATCH_KEY, unverifiedCallerNames, deps.now())
-            : hold(NO_MATCH_KEY, unverifiedCallerNames, deps.now())));
+            ? strikeTo(ROR_TRANSIENT_KEY, NO_MATCH_KEY, caller, deps.now())
+            : hold(NO_MATCH_KEY, caller, deps.now())));
         }
-        return fail(ror.transientError ? 'ror_fetch_failed' : 'ror_denied');
+        if (denied) return fail(ror.transientError ? 'ror_fetch_failed' : 'ror_denied');
+        return fail(ror.transientError ? 'frame_ror_fetch_failed' : 'untrusted_frame');
       }
       wellKnownOrigins = ror.origins;
-      rpId = candidate;
-      relatedOrigin = true;
     }
 
     const names = siteNames({ origin, topOrigin, rpId });
-    const heldReason = await serial(() => checkHolds(msg.kind, origin, rpId!, names, msg.active === true, msg.options, deps.now()));
+    const heldReason = await serial(() => checkHolds(msg.kind, origin, rpId, names, msg.active === true, msg.options, deps.now()));
     if (heldReason) return fail(heldReason);
 
     if (msg.kind === 'create') {
@@ -740,7 +721,7 @@ export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Brows
     }
     if (msg.kind === 'get') {
       const allow = (msg.options as WireGetOptions).allowCredentials;
-      let stored = preloadedPasskeys !== undefined ? preloadedPasskeys : await deps.passkeys();
+      let stored = await deps.passkeys();
       if (stored === null) {
         if ((await deps.count()) === 0) return fail('locked_empty');
         if (isHardwareOnlyAllow(allow)) return fail('hardware_only_locked');
@@ -753,32 +734,10 @@ export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Brows
           stored = await deps.passkeys();
         }
         if (stored === null || candidates(stored, rpId, allow).length === 0) {
-          await serial(() => hold(NO_MATCH_KEY, crossOrigin && !sameSite ? [topOrigin] : names, deps.now()));
+          await serial(() => hold(NO_MATCH_KEY, relatedOrigin || needsTopGrant ? caller : names, deps.now()));
           return fail('no_match');
         }
       }
-    }
-
-    if (crossOrigin && !sameSite) {
-      if (!isHttpsNonIpOrigin(topOrigin)) {
-        if (msg.kind === 'get') await serial(() => hold(NO_MATCH_KEY, [topOrigin], deps.now()));
-        return fail('untrusted_frame');
-      }
-      if (!wellKnownOrigins) waitedAsync = true;
-      const ror = wellKnownOrigins
-        ? { origins: wellKnownOrigins, transientError: false }
-        : await fetchRelatedOriginsDetail(rpId, deps.fetchWellKnown, deps.now(), abortCtrl.signal);
-      const cancelledFrameRor = await checkCancelled([topOrigin], false, 'late');
-      if (cancelledFrameRor) return cancelledFrameRor;
-      if (!ror.origins.has(topOrigin)) {
-        if (msg.kind === 'get') {
-          await serial(() => (ror.transientError
-            ? strikeTo(ROR_TRANSIENT_KEY, NO_MATCH_KEY, [topOrigin], deps.now())
-            : hold(NO_MATCH_KEY, [topOrigin], deps.now())));
-        }
-        return fail(ror.transientError ? 'frame_ror_fetch_failed' : 'untrusted_frame');
-      }
-      if (!wellKnownOrigins) wellKnownOrigins = ror.origins;
     }
 
     // Atomic commit inside `serial()`: re-verify cancellation, live prefs/tab, holds, and occupancy.
@@ -800,7 +759,7 @@ export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Brows
       }
       if (waitedAsync && !(await deps.inFront(liveTab, msg))) return fail('not_in_front');
       const t = deps.now();
-      const latestHold = await checkHolds(msg.kind, origin, rpId!, names, msg.active === true, msg.options, t);
+      const latestHold = await checkHolds(msg.kind, origin, rpId, names, msg.active === true, msg.options, t);
       if (latestHold) return fail(latestHold);
       const latest = await readRequests(t);
       const evicted = evictStaleForTab(latest, tabId, frameId, topOrigin, documentId);
@@ -814,7 +773,7 @@ export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Brows
         ...(frameId > 0 ? { frameId } : {}),
         origin,
         ...(crossOrigin ? { crossOrigin: true, topOrigin } : {}),
-        rpId: rpId!,
+        rpId,
         ...(relatedOrigin ? { relatedOrigin: true } : {}),
         ...(wellKnownOrigins?.size ? { relatedOrigins: [...wellKnownOrigins] } : {}),
         ...(msg.kind === 'create' && msg.active !== true ? { passiveCreate: true } : {}),

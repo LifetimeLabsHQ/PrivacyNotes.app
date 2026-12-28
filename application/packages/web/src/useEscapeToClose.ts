@@ -7,7 +7,7 @@ import { isImeComposing } from './imeComposing';
  * `inline`: the overlay sits in the page flow (the calendar's day list), so
  * a pane drag has nothing to reposition and leaves it open.
  */
-type EscEntry = { id: symbol; close: () => void; inline: boolean };
+type EscEntry = { id: symbol; close: () => void; inline: boolean; keyboardOnly: boolean };
 
 const escStack: EscEntry[] = [];
 
@@ -19,7 +19,7 @@ const escStack: EscEntry[] = [];
  */
 export function closeTopOverlay(): boolean {
   const top = escStack[escStack.length - 1];
-  if (!top) return false;
+  if (!top || top.keyboardOnly) return false;
   top.close();
   return true;
 }
@@ -40,13 +40,12 @@ export function hasOpenOverlay(): boolean {
 }
 
 /**
- * Puts an overlay on the Escape stack and returns the call that takes it
- * off. The hook below is built on it; plain-DOM overlays call it directly
- * (codeLanguages.ts). `key: false` is for the Android back button only: the
- * overlay keeps Escape itself (the drawing canvas, where it finishes a text box or line).
+ * The canvas handles Escape itself, so false registers only device Back.
+ * The Tasks menu handles device Back separately, so 'keyboard' registers
+ * only Escape. Other overlays share one dismiss action for both.
  */
-export function pushEscapeHandler(onEscape: () => void, inline = false, key = true, id = Symbol('esc')): () => void {
-  escStack.push({ id, close: onEscape, inline });
+export function pushEscapeHandler(onEscape: () => void, inline = false, key: boolean | 'keyboard' = true, id = Symbol('esc')): () => void {
+  escStack.push({ id, close: onEscape, inline, keyboardOnly: key === 'keyboard' });
   if (!key) {
     return () => {
       const i = escStack.findIndex((entry) => entry.id === id);
@@ -79,7 +78,7 @@ export function pushEscapeHandler(onEscape: () => void, inline = false, key = tr
 /** Returns a check that is true while this overlay is the topmost one, so a
  *  gesture that walks it back (the Settings edge swipe) never acts under a
  *  dialog opened on top of it. */
-export function useEscapeToClose(onClose: () => void, enabled = true, inline = false): () => boolean {
+export function useEscapeToClose(onClose: () => void, enabled: boolean | 'keyboard' = true, inline = false): () => boolean {
   // Keep the latest callback in a ref so the effect only re-runs (and
   // re-orders the stack) when `enabled` flips, not on every render.
   const cbRef = useRef(onClose);
@@ -88,7 +87,7 @@ export function useEscapeToClose(onClose: () => void, enabled = true, inline = f
 
   useEffect(() => {
     if (!enabled) return;
-    return pushEscapeHandler(() => cbRef.current(), inline, true, idRef.current);
+    return pushEscapeHandler(() => cbRef.current(), inline, enabled, idRef.current);
   }, [enabled, inline]);
 
   return () => escStack[escStack.length - 1]?.id === idRef.current;

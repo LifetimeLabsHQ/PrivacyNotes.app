@@ -7,10 +7,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
-import type {
-  CollabDeviceIdentity,
-  CollabRosterMember,
-} from '@notes/shared/collab';
+import type { CollabDeviceIdentity } from '@notes/shared/collab';
 import {
   ArrowLeft,
   Check,
@@ -33,7 +30,7 @@ import { isSpaceSection, SPACE_NAME_MAX, SPACE_SECTIONS, type SpaceSection } fro
 import { SETTINGS_CARD, SETTINGS_CARD_GRID, SETTINGS_CARD_ON, SETTINGS_CARD_REST, SETTINGS_HELP } from '../settingsUI';
 import { SharedSpaceGlyph, SpaceIconPicker } from '../SpaceSwitch';
 import { viewRows } from '../viewRows';
-import { Badge, Button, Callout, CopyButton, DeleteButton, GlyphTile, IconButton, InlineRenameField, Modal, ModalFooter, SectionEyebrow, Select, SettingsSegmented, Switch } from '../ui';
+import { Badge, Button, Callout, CopyButton, DeleteButton, FieldLabel, GlyphTile, IconButton, InlineRenameField, Modal, ModalFooter, SectionEyebrow, Select, SettingsSegmented, Switch } from '../ui';
 import type { SharedLandingView } from './sharedSpaceModel';
 import type {
   ServerDepartedMemberRow,
@@ -41,6 +38,7 @@ import type {
   ServerSharedInviteRow,
 } from './collabClient';
 import type { VerifiedApprovalSas, VerifiedInviteSas } from './collabSas';
+import type { EncryptedYjsSessionStatus } from './encryptedYjsSession';
 import { buildSharedSpaceInviteUrl } from './joinLink';
 
 export interface ActiveInviteLink {
@@ -78,7 +76,7 @@ export function SharedSpaceInviteModal({
   pendingInvites: readonly ServerSharedInviteRow[];
   verifiedInvites?: Readonly<Record<string, VerifiedInviteSas>>;
   availableSeatIds?: readonly string[];
-  sasWords: [string, string, string, string];
+  sasWords: [string, string, string, string] | null;
   partnerAdmitted: boolean;
   onCreateInvite: (seatId?: string) => Promise<void>;
   onAdmitServerInvite: (invite: ServerSharedInviteRow, role: 'member' | 'backup') => Promise<void>;
@@ -254,7 +252,7 @@ export function SharedSpaceInviteModal({
           <div className="space-y-2 rounded-lg border border-divider bg-surface-0 p-4">
             <SectionEyebrow icon={Shield}>{t('invite.compareWords')}</SectionEyebrow>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {sasWords.map((word) => (
+              {sasWords?.map((word) => (
                 <div
                   key={word}
                   className="rounded-md border border-divider bg-surface-2 px-2 py-2 text-center font-mono text-compact font-semibold text-pn"
@@ -330,7 +328,7 @@ export function SharedSpacePeopleModal({
   selfPubkey: string | null;
   selfRole: 'owner' | 'backup' | 'member';
   keyVersion: number;
-  members: readonly CollabRosterMember[];
+  members: EncryptedYjsSessionStatus['members'];
   deviceApprovals: readonly ServerDeviceApprovalRow[];
   verifiedApprovals?: Readonly<Record<string, VerifiedApprovalSas>>;
   departedMembers: readonly ServerDepartedMemberRow[];
@@ -343,7 +341,7 @@ export function SharedSpacePeopleModal({
   onSetRole: (deviceId: string, role: 'backup' | 'member') => Promise<void>;
   onRemoveMember: (deviceId: string) => Promise<void>;
   onChallengeDevice: (approval: ServerDeviceApprovalRow) => Promise<void>;
-  onApproveDevice: (approval: ServerDeviceApprovalRow, rotateKey: boolean) => Promise<void>;
+  onApproveDevice: (approval: ServerDeviceApprovalRow, rotateKey: boolean, selectedDeviceId?: string) => Promise<void>;
   onDenyDevice: (approvalId: string) => Promise<void>;
   onInvite?: () => void;
   onExport: () => void;
@@ -358,6 +356,7 @@ export function SharedSpacePeopleModal({
   const [nameDraft, setNameDraft] = useState(spaceName);
   const [pickingIcon, setPickingIcon] = useState(false);
   const [confirmExit, setConfirmExit] = useState<'close' | 'leave' | null>(null);
+  const [selectedDevices, setSelectedDevices] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canManage = selfRole === 'owner' || selfRole === 'backup';
@@ -435,7 +434,7 @@ export function SharedSpacePeopleModal({
                       <div className="font-mono text-meta text-pn-muted">dev:{m.deviceId.slice(0, 12)}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {selfRole === 'owner' && !isSelf && m.role !== 'owner' && (
+                      {selfRole === 'owner' && !isSelf && !m.grantOnly && m.role !== 'owner' && (
                         <Button
                           variant="secondary"
                           icon={<ShieldCheck aria-hidden="true" />}
@@ -494,6 +493,9 @@ export function SharedSpacePeopleModal({
                     const verified = verifiedApprovals[req.id] ?? { status: 'needs-challenge' as const };
                     const words = verified.status === 'ready' ? verified.words : null;
                     const isSelfNewDevice = Boolean(selfPubkey && req.pubkey === selfPubkey);
+                    const candidates = members.filter(m => m.deviceId !== selfDevice.deviceId && m.role !== 'owner');
+                    const selected = candidates.find(m => m.deviceId === selectedDevices[req.id]);
+                    const role = isSelfNewDevice ? selfRole : selected?.role;
                     return (
                       <div key={req.id} className="space-y-2 rounded-lg border border-divider bg-surface-0 p-3">
                         <div className="flex items-center justify-between gap-2">
@@ -517,7 +519,23 @@ export function SharedSpacePeopleModal({
                         ) : verified.status === 'waiting-reveal' ? (
                           <p className="text-help text-pn-muted">{t('people.waitingDeviceWords')}</p>
                         ) : null}
-                        <div className="flex flex-wrap justify-end gap-2">
+                        {words && !isSelfNewDevice && (
+                          <div>
+                            <FieldLabel htmlFor={`approval-device-${req.id}`}>{t('people.chooseExistingDevice')}</FieldLabel>
+                            <Select
+                              id={`approval-device-${req.id}`}
+                              value={selected?.deviceId ?? ''}
+                              onChange={(e) => setSelectedDevices({ ...selectedDevices, [req.id]: e.target.value })}
+                            >
+                              <option value="">{tShell('dashboard.choose')}</option>
+                              {candidates.map(m => (
+                                <option key={m.deviceId} value={m.deviceId}>{m.label} (dev:{m.deviceId.slice(0, 12)})</option>
+                              ))}
+                            </Select>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {words && role && <Badge tone={role === 'member' ? 'neutral' : 'warning'}>{t(`roles.${role}`)}</Badge>}
                           <Button
                             variant="secondary"
                             icon={<X aria-hidden="true" />}
@@ -549,18 +567,18 @@ export function SharedSpacePeopleModal({
                               <Button
                                 variant="secondary"
                                 icon={<Check aria-hidden="true" />}
-                                disabled={busyId === req.id || verified.status !== 'ready'}
-                                onClick={() => void runAction(req.id, () => onApproveDevice(req, false))}
+                                disabled={busyId === req.id || verified.status !== 'ready' || !selected}
+                                onClick={() => void runAction(req.id, () => onApproveDevice(req, false, selected?.deviceId))}
                               >
                                 {t('people.addDevice')}
                               </Button>
                               <Button
                                 variant="primary"
                                 icon={<Key aria-hidden="true" />}
-                                disabled={busyId === req.id || verified.status !== 'ready'}
-                                onClick={() => void runAction(req.id, () => onApproveDevice(req, true))}
+                                disabled={busyId === req.id || verified.status !== 'ready' || !selected}
+                                onClick={() => void runAction(req.id, () => onApproveDevice(req, true, selected?.deviceId))}
                               >
-                                {t('people.lostDeviceRotate')}
+                                {t('people.lostDeviceRotate')}{selected && ` (dev:${selected.deviceId.slice(0, 12)})`}
                               </Button>
                             </>
                           )}
@@ -756,6 +774,8 @@ export function DeviceApprovalGate({
   approvalError,
   approvalPending,
   approvalWords,
+  approvalConfirmed,
+  onConfirmWords,
   onRequestApproval,
   onExit,
 }: {
@@ -763,6 +783,8 @@ export function DeviceApprovalGate({
   approvalError: string | null;
   approvalPending: boolean;
   approvalWords: [string, string, string, string] | null;
+  approvalConfirmed: boolean;
+  onConfirmWords: () => Promise<void>;
   onRequestApproval: () => Promise<void>;
   onExit: () => void;
 }) {
@@ -788,7 +810,11 @@ export function DeviceApprovalGate({
                 </div>
               ))}
             </div>
-            <p className="text-meta text-pn-muted">{t('approval.waitingHint')}</p>
+            {approvalConfirmed ? (
+              <p className="text-meta text-pn-muted">{t('approval.waitingHint')}</p>
+            ) : (
+              <Button action="confirm" onClick={() => void onConfirmWords()}>{t('approval.confirmWordsButton')}</Button>
+            )}
           </div>
         ) : approvalPending ? (
           <Callout tone="info">

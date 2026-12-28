@@ -145,6 +145,7 @@ export function VimrcBox({
             scroll slides under them; wrapper padding clips text and numbers to
             whole rows. */}
         <div
+          dir="ltr"
           className={`relative rounded-md border border-divider bg-surface-1 py-2 focus-within:ring-1 focus-within:ring-accent${locked ? ' opacity-75' : ''}`}
           onClick={locked ? () => onLockedInteract?.() : undefined}
         >

@@ -77,6 +77,8 @@ fn write_file(path: &Path, disk: &Disk) -> Result<(), &'static str> {
     let json = serde_json::to_vec(disk).map_err(|_| "io")?;
     let dir = path.parent().ok_or("io")?;
     fs::create_dir_all(dir).map_err(|_| "io")?;
+    #[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
+    crate::share_inbox::catalog::exclude_from_backup(dir);
     let partial = path.with_extension("json.partial");
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -86,6 +88,8 @@ fn write_file(path: &Path, disk: &Disk) -> Result<(), &'static str> {
         options.mode(0o600);
     }
     let mut file = options.open(&partial).map_err(|_| "io")?;
+    #[cfg(target_os = "ios")]
+    crate::share_inbox::catalog::protect_complete_ios(&file).map_err(|_| "io")?;
     file.write_all(&json).and_then(|_| file.sync_all()).map_err(|_| "io")?;
     drop(file);
     fs::rename(&partial, path).map_err(|_| "io")
@@ -115,7 +119,7 @@ fn use_flow<T>(app: &tauri::AppHandle, work: impl FnOnce(&mut Flow, &AppEnv) -> 
 }
 
 /// Reload and command dispatch share this lock so neither can use a setup
-/// left by an earlier page. A poisoned lock ends both temporary sessions.
+/// or restore left by an earlier page. A poisoned lock ends both sessions.
 fn flow_of(state: &State) -> Result<std::sync::MutexGuard<'_, Option<Flow>>, String> {
     let mut slot = state.flow.lock().map_err(|left| {
         if let Some(flow) = left.into_inner().as_mut() {
@@ -127,6 +131,7 @@ fn flow_of(state: &State) -> Result<std::sync::MutexGuard<'_, Option<Flow>>, Str
     if state.reloaded.swap(false, std::sync::atomic::Ordering::AcqRel) {
         if let Some(flow) = slot.as_mut() {
             flow.cancel();
+            flow.restore_end();
         }
     }
     Ok(slot)

@@ -17,11 +17,10 @@ export function encryptBlob(
   key: Uint8Array,
 ): Uint8Array {
   const nonce = randomBytes(24);
-  const cipher = xchacha20poly1305(key, nonce);
-  const ciphertext = cipher.encrypt(data);
-  const combined = new Uint8Array(24 + ciphertext.length);
+  const combined = new Uint8Array(24 + data.length + 16);
   combined.set(nonce, 0);
-  combined.set(ciphertext, 24);
+  const cipher = xchacha20poly1305(key, nonce);
+  cipher.encrypt(data, combined.subarray(24));
   return combined;
 }
 
@@ -37,8 +36,8 @@ export function decryptBlob(
   if (combined.length < 41) {
     throw new Error('Encrypted blob too short - expected at least 41 bytes (24 nonce + 16 auth tag + 1 ciphertext)');
   }
-  const nonce = combined.slice(0, 24);
-  const ciphertext = combined.slice(24);
+  const nonce = combined.subarray(0, 24);
+  const ciphertext = combined.subarray(24);
   const cipher = xchacha20poly1305(key, nonce);
   return cipher.decrypt(ciphertext);
 }

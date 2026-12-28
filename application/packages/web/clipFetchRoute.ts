@@ -75,7 +75,10 @@ const LIMITS = {
     { name: 'page-minute', window: 60, limit: 30 },
     { name: 'page-day', window: 86_400, limit: 600 },
   ],
-  image: [{ name: 'image-minute', window: 60, limit: 300 }],
+  image: [
+    { name: 'image-minute', window: 60, limit: 300 },
+    { name: 'image-day', window: 86_400, limit: 2_000 },
+  ],
   // Calendars are downloaded by a timer, not a person, so they keep counters
   // of their own. Up to 20 feeds (CALENDAR_FEED_MAX) download on open, then
   // hourly, backing off on failure. The minute rule takes three full rounds at
@@ -202,9 +205,16 @@ async function answer(request: Request, url: URL, env: ClipEnv): Promise<Respons
   if (!isDemo && !(await allowed(env.CLIP_LIMITS, subject, byteRules, false))) return refuse(429, 'limit');
 
   try {
-    const res = await download(body.url, kind);
-    if (!isDemo) await allowed(env.CLIP_LIMITS, subject, byteRules, true, Number(res.headers.get('Content-Length')) || 0);
-    return res;
+    const received = { bytes: 0 };
+    let response: Response;
+    let charged = true;
+    try {
+      response = await download(body.url, kind, received);
+    } finally {
+      // A partial or oversized response still spent the bytes already read.
+      if (!isDemo && received.bytes > 0) charged = await allowed(env.CLIP_LIMITS, subject, byteRules, true, received.bytes);
+    }
+    return charged ? response : refuse(429, 'limit');
   } catch (err) {
     if (err instanceof ClipRefusal) return refuse(err.status, err.code, err.headers);
     if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) return refuse(504, 'timeout');
@@ -250,7 +260,7 @@ export function wideAddress(request: Request): string {
 
 // ── Downloading ────────────────────────────────────────────────
 
-async function download(raw: string, kind: Kind): Promise<Response> {
+async function download(raw: string, kind: Kind, received: { bytes: number }): Promise<Response> {
   const signal = AbortSignal.timeout(DEADLINE_MS);
   let target = checkUrl(raw);
   for (let hop = 0; ; hop++) {
@@ -284,7 +294,7 @@ async function download(raw: string, kind: Kind): Promise<Response> {
       await res.body?.cancel();
       throw new ClipRefusal(422, 'wrong-type');
     }
-    const bytes = await readCapped(res, MAX_BYTES[kind]);
+    const bytes = await readCapped(res, MAX_BYTES[kind], received);
     return new Response(bytes, {
       status: 200,
       headers: {
@@ -355,7 +365,7 @@ function accepts(kind: Kind, contentType: string): boolean {
   return kind === 'page' ? essence === 'text/html' || essence === 'application/xhtml+xml' : essence.startsWith('image/');
 }
 
-export async function readCapped(res: Request | Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readCapped(res: Request | Response, limit: number, received = { bytes: 0 }): Promise<Uint8Array<ArrayBuffer>> {
   const declared = Number(res.headers.get('Content-Length'));
   if (Number.isFinite(declared) && declared > limit) {
     await res.body?.cancel();
@@ -364,18 +374,17 @@ export async function readCapped(res: Request | Response, limit: number): Promis
   const reader = res.body?.getReader();
   if (!reader) return new Uint8Array(0);
   const chunks: Uint8Array[] = [];
-  let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
+    received.bytes += value.byteLength;
+    if (received.bytes > limit) {
       await reader.cancel();
       throw new ClipRefusal(413, 'too-large');
     }
     chunks.push(value);
   }
-  const out = new Uint8Array(size);
+  const out = new Uint8Array(received.bytes);
   let at = 0;
   for (const c of chunks) {
     out.set(c, at);

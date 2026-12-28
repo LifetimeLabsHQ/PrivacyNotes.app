@@ -111,14 +111,14 @@
 .changes { grid-template-columns: 205px minmax(0, 1fr); }
 .hub .rail, .changes .rail { position: sticky; top: 108px; max-height: calc(100dvh - 125px); overflow: auto; scrollbar-width: thin; }
 .changes .toolbar { padding-bottom: 24px; border-bottom: 1px solid var(--rule); }
-.timeline { padding-left: 10px; }
-.release { position: relative; padding: 0 0 52px 34px; border-left: 2px solid var(--rule); }
-.release::before { content: ""; position: absolute; top: 11px; left: -6px; width: 10px; height: 10px; background: var(--tint); border-radius: 50%; box-shadow: 0 0 0 4px var(--sheet), 0 0 0 6px var(--tint-wash); }
+.timeline { padding-inline-start: 10px; }
+.release { position: relative; padding-block: 0 52px; padding-inline: 34px 0; border-inline-start: 2px solid var(--rule); }
+.release::before { content: ""; position: absolute; top: 11px; inset-inline-start: -6px; width: 10px; height: 10px; background: var(--tint); border-radius: 50%; box-shadow: 0 0 0 4px var(--sheet), 0 0 0 6px var(--tint-wash); }
 .release:target::before { box-shadow: 0 0 0 7px var(--tint-wash); }
 .when { display: flex; flex-wrap: wrap; gap: 5px 16px; align-items: center; font-size: .91rem; font-weight: 510; color: var(--ink-3); }
 .version { color: var(--tint-ink); font-weight: 680; font-size: 1.03rem; text-decoration: none; }
 .version:hover, .issue:hover { text-decoration: underline; }
-.when .copybtn { margin-left: auto; }
+.when .copybtn { margin-inline-start: auto; }
 .kind, .latest { background: var(--tint-wash); color: var(--tint-ink); font-size: .8rem; font-weight: 650; padding: 3px 9px; border-radius: 6px; display: inline-flex; line-height: 1.5; }
 .latest { background: var(--green-bg); color: var(--green); align-items: center; gap: 6px; border-radius: 20px; }
 .latest::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
@@ -131,10 +131,10 @@
 .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 182px), 1fr)); gap: 12px; margin: 16px 0 8px; }
 .screens a { position: relative; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--paper); cursor: zoom-in; }
 .screens img { object-fit: contain; width: 100%; max-height: 340px; aspect-ratio: 1.6; }
-.screens .icon { position: absolute; bottom: 10px; right: 10px; padding: 6px; width: 30px; height: 30px; color: var(--ink-2); background: var(--sheet); border-radius: 7px; box-shadow: var(--shadow-lift); }
+.screens .icon { position: absolute; bottom: 10px; inset-inline-end: 10px; padding: 6px; width: 30px; height: 30px; color: var(--ink-2); background: var(--sheet); border-radius: 7px; box-shadow: var(--shadow-lift); }
 .screens a:hover { border-color: var(--tint); }
 .month summary { display: flex; gap: 14px; align-items: center; padding: 20px 0; font-size: 1.18rem; font-weight: 650; border-top: 1px solid var(--rule); }
-.month summary span { margin-left: auto; color: var(--ink-3); font-size: .9rem; font-weight: 460; }
+.month summary span { margin-inline-start: auto; color: var(--ink-3); font-size: .9rem; font-weight: 460; }
 .month[open] summary { margin-bottom: 22px; }
 .month[open] summary .icon { transform: rotate(180deg); }
 @media (max-width: 1060px) {
@@ -188,7 +188,7 @@
   .sheet .s-g { margin-bottom: 38px; }
   .sheet .s-g h2 { font: 700 1.1rem var(--f-text); margin-bottom: 12px; letter-spacing: normal; text-transform: none; color: var(--ink); }
   .sheet .s-row { gap: 12px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule); font-size: .94rem; color: var(--ink); }
-  .sheet .s-keys { margin-left: auto; max-width: 55%; }
+  .sheet .s-keys { margin-inline-start: auto; max-width: 55%; }
   .sheet kbd.s-cap { font: 550 .87rem var(--f-text); background: var(--paper); border-color: var(--rule); color: var(--ink); min-height: 1.6em; }
   .sheet .s-foot { border-color: var(--rule); }
   .sheet .s-foot p { font-size: .9rem; color: var(--ink-2); }
@@ -198,7 +198,7 @@
 .licenses section + section { margin-top: 34px; }
 .licenses h2 { margin-bottom: 18px; }
 .licenses [data-q][href]:hover { color: var(--tint); }
-.licenses :is(summary, [data-q][href]) .icon { margin-left: auto; color: var(--ink-3); }
+.licenses :is(summary, [data-q][href]) .icon { margin-inline-start: auto; color: var(--ink-3); }
 .licenses details[open] summary .icon { transform: rotate(45deg); }
 .licenses small { flex: none; color: var(--ink-3); }
 .licenses details > a { display: inline-flex; gap: 6px; align-items: center; font-size: .92rem; margin-top: 12px; }

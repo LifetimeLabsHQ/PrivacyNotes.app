@@ -12,6 +12,7 @@ import { ListFilterChips } from '../ListFilterChips';
 import { ArrowLeft, ArrowRight, CaretLeft, DotsThree, PILLAR_GLYPHS } from '../icons';
 import { NewButtonDock, type NewMenuOption } from '../NewButton';
 import { Badge, Button, EmptyState, IconButton, ListPaneHeader } from '../ui';
+import { useAndroidPaneBack } from '../androidBack';
 import { useEscapeToClose } from '../useEscapeToClose';
 import { useToday } from '../ListGroupHeader';
 import { useProgressiveReveal } from '../useProgressiveReveal';
@@ -73,7 +74,8 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
   const [view, setView] = useState<TaskView>(() => port.place?.view ??
     (isDemoMode() ? 'today' : index.rows.length || index.groups.size ? 'all' : 'inbox'));
   const [filters, setFilters] = useState<TaskFilters>(() => port.place?.filters ?? { includeDone: settings.showDoneTasks });
-  const [lists, setLists] = useState(false);
+  const { setPage } = port;
+  const lists = port.page === 'lists';
   const [groupEdit, setGroupEdit] = useState<'new' | LocalNote | null>(null);
   const [detail, setDetail] = useState<{ key: string; steps?: boolean } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -108,12 +110,12 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
   }, [resetReveal]);
   function showLists() {
     remember();
-    setLists(true);
+    setPage('lists');
   }
   const returningToRows = useRef(false);
   function hideLists() {
     returningToRows.current = true;
-    setLists(false);
+    setPage('rows');
   }
   const select = useCallback((next: TaskView, push = true) => {
     if (next !== active) {
@@ -121,11 +123,11 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
       reset();
       setView(next);
     }
-    setLists(false);
+    setPage('rows');
     setDetail(null);
     setNotice(null);
     if (selected) port.close();
-  }, [active, reset, selected, port]);
+  }, [active, reset, selected, port, setPage]);
   function history(from: TaskView[], to: TaskView[]) {
     const next = from.pop();
     if (next) { to.push(active); select(next, false); }
@@ -154,12 +156,12 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
     if (selected?.type === 'taskGroup' && !port.gated(selected)) {
       if (index.groups.has(selected.id)) {
         setView(`group/${selected.id}`);
-        setLists(false);
+        setPage('rows');
         setDetail(null);
       }
       port.close();
     }
-    if (port.intent === 'add' && lists) setLists(false);
+    if (port.intent === 'add' && lists) setPage('rows');
     if (port.intent === 'inbox') {
       if (active !== 'inbox' || lists || detail) select('inbox');
       else {
@@ -167,8 +169,18 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
         port.clear();
       }
     }
-  }, [selected, index.groups, port, lists, active, detail, input, select]);
-  useEscapeToClose(hideLists, showingLists);
+  }, [selected, index.groups, port, lists, active, detail, input, select, setPage]);
+  useEscapeToClose(hideLists, showingLists && (phone ? 'keyboard' : true));
+  useAndroidPaneBack(() => {
+    if (current || external || edit) return true;
+    if (filters.search && (showingLists || !phone)) {
+      filter({ ...filters, search: '' });
+      return true;
+    }
+    if (!phone || showingLists) return false;
+    showLists();
+    return true;
+  });
   const open = (row: TaskRow, mode?: 'tab' | 'steps') => {
     focus.current = row.key;
     remember();
@@ -236,7 +248,10 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
       {(!phone && !chromeHidden || showingLists) ? (
         <aside data-drawer-swipe="" data-pane="list" className="pn-list-panel flex w-full md:w-[var(--pn-list-render)] min-h-0 shrink-0 flex-col bg-surface-1">
           <TaskNavigation {...filtering} current={active} index={index} port={port} select={select} onOpenTaskTab={onOpenTaskTab}
-            header={header} filterChips={chips} search={search} create={create} archive={() => onView('archive')} />
+            header={header} filterChips={chips} search={search} create={create} archive={() => {
+              if (phone) setPage('archive');
+              onView('archive');
+            }} />
           {showingLists && (
             <div className="shrink-0 border-t border-divider bg-surface-1 px-4 py-2.5">
               <Button action="back" className="w-full justify-center" onClick={hideLists}>{t('standalone.backToTasks')}</Button>

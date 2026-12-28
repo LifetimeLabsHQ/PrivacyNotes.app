@@ -59,46 +59,44 @@ export async function abortMultipartRow(state: MultipartUploadState, mp: Multipa
   };
   // A sweep owns its current transfer lock. Skip other active uploads
   // without waiting so two simultaneous sweeps cannot block each other.
-  if (!uploadId.startsWith('dav2:') || fingerprint === sweeping) return abort();
+  if (fingerprint === sweeping) return abort();
   return withMultipartLock('pn-mp-transfer:' + fingerprint, abort, sweeping === undefined);
 }
 
-export function openMultipartUpload(
+export async function openMultipartUpload(
   fingerprint: string,
   keyEpoch: number,
   requireCurrent: () => void,
   open: (uuid: string) => Promise<MultipartUploadState>,
   repairId?: string,
 ): Promise<MultipartUploadState> {
-  return withMultipartLock(`pn-mp-create:${fingerprint}`, async () => {
-    // Keep the random name until a receipt survives a lost reply.
-    const pendingKey = `mp-create:${keyEpoch}:${fingerprint}`;
-    const { uuid, marker } = await db.transaction('rw', db.kv, db.multipartUploads, async () => {
-      requireCurrent();
-      // A concurrent attempt may have exchanged the pending name since the first read.
-      if (await db.multipartUploads.get(fingerprint)) throw uploadBusy();
-      const now = Date.now();
-      await db.kv.where('key').startsWith('mp-create:').filter(row => !pendingName(row.value, now)).delete();
-      const saved = (await db.kv.get(pendingKey))?.value;
-      const prior = pendingName(saved, now);
-      if (prior && (repairId ? prior === repairId : isBoundBlobId(prior) === bindFilesNow())) return { uuid: prior, marker: saved };
-      const uuid = repairId ?? newBlobId();
-      const marker = `${uuid}:${now}`;
-      requireCurrent();
-      await db.kv.put({ key: pendingKey, value: marker });
-      return { uuid, marker };
-    });
-
-    const opened = await open(uuid);
+  // Keep the random name until a receipt survives a lost reply.
+  const pendingKey = `mp-create:${keyEpoch}:${fingerprint}`;
+  const { uuid, marker } = await db.transaction('rw', db.kv, db.multipartUploads, async () => {
     requireCurrent();
-    await db.transaction('rw', db.kv, db.multipartUploads, async () => {
-      if ((await db.kv.get(pendingKey))?.value !== marker || await db.multipartUploads.get(fingerprint)) {
-        throw uploadBusy();
-      }
-      requireCurrent();
-      await db.multipartUploads.add(opened);
-      await db.kv.delete(pendingKey);
-    });
-    return opened;
+    // A concurrent attempt may have exchanged the pending name since the first read.
+    if (await db.multipartUploads.get(fingerprint)) throw uploadBusy();
+    const now = Date.now();
+    await db.kv.where('key').startsWith('mp-create:').filter(row => !pendingName(row.value, now)).delete();
+    const saved = (await db.kv.get(pendingKey))?.value;
+    const prior = pendingName(saved, now);
+    if (prior && (repairId ? prior === repairId : isBoundBlobId(prior) === bindFilesNow())) return { uuid: prior, marker: saved };
+    const uuid = repairId ?? newBlobId();
+    const marker = `${uuid}:${now}`;
+    requireCurrent();
+    await db.kv.put({ key: pendingKey, value: marker });
+    return { uuid, marker };
   });
+
+  const opened = await open(uuid);
+  requireCurrent();
+  await db.transaction('rw', db.kv, db.multipartUploads, async () => {
+    if ((await db.kv.get(pendingKey))?.value !== marker || await db.multipartUploads.get(fingerprint)) {
+      throw uploadBusy();
+    }
+    requireCurrent();
+    await db.multipartUploads.add(opened);
+    await db.kv.delete(pendingKey);
+  });
+  return opened;
 }

@@ -102,7 +102,7 @@ function MatchLine({ body, m }: { body: string; m: ReplaceMatch }) {
       {from > lineStart && '…'}
       {body.slice(from, m.start)}
       <del className="rounded-sm bg-danger/15 px-0.5 text-danger">{m.text}</del>
-      {m.replacement && <span aria-hidden="true"> → </span>}
+      {m.replacement && <span aria-hidden="true" className="inline-block mx-1 rtl:-scale-x-100">→</span>}
       <ins className="rounded-sm bg-success/15 px-0.5 text-success no-underline">{m.replacement}</ins>
       {body.slice(m.end, to)}
       {to < (lineEnd === -1 ? body.length : lineEnd) && '…'}

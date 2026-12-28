@@ -224,13 +224,20 @@ export const trustAwareStorage: Storage = {
   },
   getItem(key: string): string | null {
     if (isDemoAuthKey(key)) return demoAuthKeys.get(key) ?? null;
-    const staged = isSessionName(key) ? pendingSession() : undefined;
+    if (!isSessionName(key)) return readEither(key);
+    // A legacy plain session must not start the SDK refresh loop on the
+    // lock screen. A provisional opener still needs it during sign-in.
+    const staged = pendingSession();
     if (staged !== undefined) return staged;
+    if (sealsNow()) {
+      if (!isTrustedDevice()) return tabSecrets.getItem(key);
+      if (!hasSealKey() && !awaitingSessionSeal()) return null;
+    }
     const plain = readEither(key);
-    if (plain !== null || !isSessionName(key)) return plain;
+    if (plain !== null) return plain;
     // The session sealed under the app lock (sessionSeal.ts): opened with a
     // key this page holds, else nothing, and nothing is removed.
-    const sealed = readEither(sealedName(key));
+    const sealed = readSealed(key);
     return sealed === null ? null : openSession(key, sealed);
   },
   setItem(key: string, value: string): void {
@@ -239,7 +246,9 @@ export const trustAwareStorage: Storage = {
     // here, outside the quota-error catch and before removing either copy.
     if (key.startsWith('sb-')) {
       const current = trustAwareStorage.getItem(key);
-      const opaque = current === null && isSessionName(key) ? readEither(sealedName(key)) : null;
+      const opaque = current === null && isSessionName(key)
+        ? readSealed(key) ?? (awaitingSessionSeal() ? null : readShared(key))
+        : null;
       assertSessionWrite(key, current, value, opaque);
     }
     if (isDemoAuthKey(key)) {
@@ -256,11 +265,18 @@ export const trustAwareStorage: Storage = {
         const plain = readShared(key);
         const name = plain === null ? sealedName(key) : key;
         const raw = plain ?? readShared(name);
-        // An older plain session stays in its existing slot until a proven key can seal it.
         const refreshed = raw && (plain === null
           ? sealRefresh(key, raw, value)
           : sameStoredSession(plain, value) ? value : null);
         if (refreshed && raw === readShared(name)) {
+          // Only a live key can seal a legacy rotation. Otherwise keep
+          // the new token pending until adoption and retire the spent one.
+          if (sealing && plain !== null) {
+            const sealed = sealSession(key, value);
+            writeSealed(key, sealed);
+            stageSession(sealed === null ? value : undefined);
+            return;
+          }
           tabSecrets.removeItem(key);
           if (writeOne(true, name, refreshed)) {
             stageSession(undefined);
@@ -271,18 +287,11 @@ export const trustAwareStorage: Storage = {
         stageSession(value);
         return;
       }
-      const sealed = sealing ? sealSession(key, value) : null;
-      if (sealed !== null) {
-        // Both older copies die first, in every store: a sealed write that
-        // then fails leaves no copy, never a stale one beside a fresh one.
-        removeEverywhere(key);
-        removeEverywhere(sealedName(key));
-        if (writeOne(trusted, sealedName(key), sealed)) return;
-        logAuthEvent('storage:session-seal-failed');
-      } else {
-        if (sealing && !hasSealKey()) logAuthEvent('storage:session-seal-no-key');
-        removeEverywhere(sealedName(key));
+      if (sealing) {
+        writeSealed(key, sealSession(key, value));
+        return;
       }
+      removeEverywhere(sealedName(key));
     }
     // The sibling-store copy dies FIRST, in its own try: if the set threw on
     // quota, a shared try would skip the remove and leave a STALE copy in the
@@ -354,24 +363,36 @@ function writeOne(trusted: boolean, key: string, value: string): boolean {
   }
 }
 
+// A later shared rotation supersedes this page's quota fallback.
+function readSealed(key: string): string | null {
+  const name = sealedName(key);
+  const shared = readShared(name);
+  if (shared !== null) tabMemory.delete(name);
+  return shared ?? tabSecrets.getItem(name);
+}
+
+// A spent token cannot survive a refused rotation. Keep only the new seal
+// in page memory on quota failure.
+function writeSealed(key: string, sealed: string | null): void {
+  const name = sealedName(key);
+  removeEverywhere(key);
+  removeEverywhere(name);
+  if (sealed === null) {
+    logAuthEvent('storage:session-seal-no-key');
+  } else if (!writeOne(true, name, sealed)) {
+    logAuthEvent('storage:session-seal-failed');
+    tabSecrets.setItem(name, sealed);
+  }
+}
+
 // The settle of sessionSeal.ts writes in the same stores, and never through
 // the MFA write guard: it writes the value already stored.
 setSessionStore({
   commit: (key, value) => trustAwareStorage.setItem(key, value),
   trusted: isTrustedDevice,
   readPlain: readEither,
-  readSealed: (key) => readEither(sealedName(key)),
+  readSealed,
   writePlain: (key, value) => writeOne(isTrustedDevice(), key, value),
-  writeSealed: (key, value) => {
-    // The other store's sealed copy goes first: a read prefers the tab's.
-    const trusted = isTrustedDevice();
-    try {
-      (trusted ? tabSecrets : localStorage).removeItem(sealedName(key));
-    } catch {
-      /* ignore */
-    }
-    return writeOne(trusted, sealedName(key), value);
-  },
-  removePlain: removeEverywhere,
+  writeSealed,
   removeSealed: (key) => removeEverywhere(sealedName(key)),
 });

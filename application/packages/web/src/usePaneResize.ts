@@ -253,8 +253,9 @@ export function usePaneResize(cfg: {
     }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const dir = (e.key === 'ArrowRight' ? 1 : -1) * (cfg.invert ? -1 : 1);
-    cfg.onCommitWidth(clampWidth(cfg.width + dir * KEY_STEP_PX));
+    const rawStep = inlineDelta((e.key === 'ArrowRight' ? 1 : -1) * KEY_STEP_PX);
+    const delta = cfg.invert ? -rawStep : rawStep;
+    cfg.onCommitWidth(clampWidth(cfg.width + delta));
   };
 
   return {

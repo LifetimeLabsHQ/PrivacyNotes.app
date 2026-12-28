@@ -571,10 +571,8 @@ async function moveIn(deps: MovePass): Promise<NotesMoveEnd> {
 
   const movedNotes = [...movedNotesMap.values()];
   if (stopped()) return endFail('stopped');
-  if (import.meta.env.DEV) {
-    if (movedNotes.length > 0) await recordVersionListNotes(movedNotes).catch(() => {});
-    if (settingsRef && !stopped()) await recordVersionListSettings(settingsRef).catch(() => {});
-  }
+  if (movedNotes.length > 0) await recordVersionListNotes(movedNotes).catch(() => {});
+  if (settingsRef && !stopped()) await recordVersionListSettings(settingsRef).catch(() => {});
 
   return {
     done: true,

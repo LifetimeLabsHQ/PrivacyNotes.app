@@ -7,7 +7,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { firstLetter, letterDirection, listNumerals, writesPersian } from './textDirection';
+import { firstLetter, letterDirection, listNumerals, writesPersian, type TextDirection } from './textDirection';
 
 // Textblocks (paragraph, heading, calloutTitle) get `dir` so WebKit's caret
 // follows the line's own direction. Container blocks get `dir` so their chrome
@@ -25,6 +25,7 @@ const DIRECTED = new Set([
   'blockquote',
   'callout',
   'footnotes',
+  'footnote',
 ]);
 
 /**
@@ -37,11 +38,31 @@ function firstLetterIn(node: PMNode): string | null {
     return node.marks.some((m) => m.type.name === 'code') ? null : firstLetter(node.text ?? '');
   }
   if (node.type.name === 'codeBlock') return null;
+  if (node.type.name === 'wikiLink') {
+    const label = (node.attrs['label'] || node.attrs['target'] || '') as string;
+    return firstLetter(label);
+  }
+  if (node.type.name === 'inlineBadge') {
+    const label = (node.attrs['label'] || '') as string;
+    return firstLetter(label);
+  }
   for (let i = 0; i < node.childCount; i++) {
     const letter = firstLetterIn(node.child(i));
     if (letter) return letter;
   }
   return null;
+}
+
+/** Direction of a block node from its first non-code letter, or null when it has none. */
+export function nodeDirection(node: PMNode): TextDirection | null {
+  const letter = firstLetterIn(node);
+  return letter ? letterDirection(letter) : null;
+}
+
+/** Direction of the document's opening block, or null when it has no strong letter. */
+export function firstBlockDirection(doc: PMNode): TextDirection | null {
+  const first = doc.firstChild;
+  return first ? nodeDirection(first) : null;
 }
 
 function notePersian(doc: PMNode): boolean {

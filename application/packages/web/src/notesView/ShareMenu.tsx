@@ -44,7 +44,7 @@ function FormatTile({
       <span className="shrink-0 text-accent">{icon}</span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate font-medium text-pn">{label}</span>
-        <span className="block truncate font-mono text-meta text-pn-muted">{ext}</span>
+        <span className="block truncate font-mono text-meta text-pn-muted"><bdi dir="ltr">{ext}</bdi></span>
       </span>
     </button>
   );

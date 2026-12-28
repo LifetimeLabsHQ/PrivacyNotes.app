@@ -12,9 +12,9 @@ pub fn markdown_assoc_status(app: tauri::AppHandle) -> crate::file_assoc::AssocS
 /// Make us the default Markdown app. Only ever reached from an explicit click:
 /// nothing claims the association at install time or at launch.
 #[cfg(desktop)]
-#[tauri::command(async)]
-pub fn markdown_assoc_claim(app: tauri::AppHandle) -> Result<(), String> {
-    crate::file_assoc::claim(&app)
+#[tauri::command]
+pub async fn markdown_assoc_claim(app: tauri::AppHandle) -> Result<(), String> {
+    crate::backup_dest::blocking(move || crate::file_assoc::claim(&app)).await
 }
 
 // Omitting kind preserves the plain-text command on older web bundles.
@@ -28,20 +28,24 @@ pub fn text_assoc_status(
 }
 
 #[cfg(desktop)]
-#[tauri::command(async)]
-pub fn text_assoc_claim(
+#[tauri::command]
+pub async fn text_assoc_claim(
     app: tauri::AppHandle,
     kind: Option<crate::file_assoc::ViewerKind>,
 ) -> Result<(), String> {
-    crate::file_assoc::text_claim(&app, kind)
+    crate::backup_dest::blocking(move || crate::file_assoc::text_claim(&app, kind)).await
 }
 
 /// Open the OS screen where the user sets this themselves. Windows only, where
 /// the OS reserves the choice for the user and answers `settable: false` above.
 #[cfg(desktop)]
-#[tauri::command(async)]
-pub fn markdown_assoc_open_os_settings() -> Result<(), String> {
-    crate::file_assoc::open_os_settings()
+#[tauri::command]
+pub async fn markdown_assoc_open_os_settings() -> Result<(), String> {
+    crate::backup_dest::blocking(|| {
+        #[cfg(target_os = "windows")]
+        let _front = crate::gate::opener();
+        crate::file_assoc::open_os_settings()
+    }).await
 }
 
 /// Prints one note from the standalone HTML document the frontend already

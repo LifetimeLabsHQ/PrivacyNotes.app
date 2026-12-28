@@ -26,11 +26,15 @@ export const TextField = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<H
   const fieldId = id ?? auto;
   const descId = error || hint ? `${fieldId}-desc` : undefined;
   const wrapped = Boolean(label || hint || error);
+  const defaultDir =
+    !rest.type || rest.type === 'text' || rest.type === 'search' ? 'auto'
+    : rest.type === 'url' || rest.type === 'email' || rest.type === 'tel' ? 'ltr'
+    : undefined;
   const field = (
     <input
       ref={ref}
       id={fieldId}
-      dir={!rest.type || rest.type === 'text' || rest.type === 'search' ? 'auto' : undefined}
+      dir={defaultDir}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy ?? descId}
       {...rest}
@@ -41,9 +45,9 @@ export const TextField = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<H
   return (
     <div className="min-w-0">
       {label && (
-        <label htmlFor={fieldId} className={LABEL} dir="auto">
+        <label htmlFor={fieldId} className={LABEL}>
           {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
-          {label}
+          <span dir="auto">{label}</span>
         </label>
       )}
       {field}
@@ -119,12 +123,13 @@ export function HotkeyField({ value, os, read, onChange, onInvalid, onFocusChang
         if (next) onChange(next);
         else onInvalid?.();
       }}
+      dir="ltr"
       className={`inline-flex min-w-48 items-center gap-1.5 ${SETTINGS_SELECT}`}
     >
       {mods.map(([cap, on]) => (
         <span key={cap} aria-hidden="true" className={on ? 'text-pn' : 'text-pn-muted/40'}>{cap}</span>
       ))}
-      <span aria-hidden="true" className="ms-1 text-pn">{key}</span>
+      <span aria-hidden="true" className="ml-1 text-pn">{key}</span> {/* rtl-ok: LTR keycap sequence */}
     </button>
   );
 }

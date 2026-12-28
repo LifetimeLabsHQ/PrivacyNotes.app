@@ -31,6 +31,54 @@ export type ChangelogRelease = {
 
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '1.0',
+    slug: '1.0-search-controls',
+    date: '2026-12-28',
+    title: 'Search, filter and sort in one place',
+    items: [
+      { type: 'improved', text: 'Filter and sort right beside the search box in list and grid views, even when the pane is narrow.', shot: 'search-tools' },
+      { type: 'improved', text: 'Vault search keeps the result count and Save button in view without showing Smart, Exact or Replace.' },
+      { type: 'fixed', text: 'On phones, Find scrolls out of the way as you read a long note and stays available in the note menu.', issues: [1420], shot: 'phone-find' },
+    ],
+  },
+  {
+    version: '1.0',
+    slug: '1.0-right-to-left',
+    date: '2026-12-28',
+    title: 'Better right-to-left writing and exports',
+    items: [
+      { type: 'improved', text: 'Sort table columns by numbers written with Arabic or Persian digits.', shot: 'arabic-table' },
+      { type: 'fixed', text: 'Right-to-left text keeps its alignment when you export a note to PDF, Word or HTML.' },
+      { type: 'fixed', text: 'Long right-to-left titles fade at the left edge, and the first line of a note stays clear of the Find button.', issues: [1421, 1420], shot: 'arabic-find' },
+      { type: 'fixed', text: 'Note titles stay in place when you select a row in the list.', issues: [1422] },
+    ],
+  },
+  {
+    version: '1.0',
+    slug: '1.0-device-approval',
+    date: '2026-12-28',
+    title: 'Verify new devices in Shared Spaces',
+    items: [
+      { type: 'improved', text: 'When you open a Shared Space on a new device, confirm that the four words match on both devices.' },
+      { type: 'improved', text: 'When a member loses a device, choose which one to remove as you approve its replacement.' },
+    ],
+  },
+  {
+    version: '1.0',
+    slug: '1.0-large-backups',
+    date: '2026-12-28',
+    title: 'Large backups, Android navigation and other fixes',
+    items: [
+      { type: 'improved', text: 'Full backups use less memory, especially when your notes contain large photos and files.' },
+      { type: 'improved', text: 'If you use your own S3 storage, PrivacyNotes can free up space left by interrupted uploads.' },
+      { type: 'improved', text: 'The browser extension checks whether a related website can use a saved passkey before offering it for sign-in.' },
+      { type: 'fixed', text: 'You can create and restore large encrypted backups on Mac, iPhone and iPad without the previous read error.', issues: [1419] },
+      { type: 'fixed', text: 'On Android, Back returns you to the Tasks menu and clears searches and filters before you leave a category.', issues: [1424] },
+      { type: 'fixed', text: 'App Lock protects your session as soon as you turn it on.' },
+      { type: 'fixed', text: 'If your recovery phrase backup fails during account setup, you can retry with the same phrase.' },
+    ],
+  },
+  {
     version: '1.0.17',
     date: '2026-12-27',
     title: 'Eisenhower matrix board and checklist drag-in',

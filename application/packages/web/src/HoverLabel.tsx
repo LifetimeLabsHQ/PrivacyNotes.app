@@ -288,8 +288,7 @@ export function HoverLabel({
         ) : (
           <>
             <span>{label}</span>
-            {/* rtl-ok: a key sequence never reorders */}
-            {keys && !isTouchOnly() && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
+            {keys && !isTouchOnly() && <span /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}><span dir="ltr">{keys}</span></span>}
             {count != null && <span /* theme-ok: on the dark tooltip pill */ className="text-neutral-400 tabular-nums">{count}</span>}
             {/* Gold in every theme: the pill is dark in every theme, and the
                 theme's own Pro color is bronze on a light one. */}

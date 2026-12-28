@@ -516,6 +516,7 @@ export function useEditorPanels({
   isPro,
   onOpenUpgrade,
   idle = false,
+  pillsSticky = true,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   editorRef: RefObject<TipTapEditor | null>;
@@ -530,6 +531,8 @@ export function useEditorPanels({
   /** The other side of two items side by side: its bars stay, but it takes
    *  no keys and registers no commands, so they reach the focused side only. */
   idle?: boolean;
+  /** False on phones where corner pills scroll away with the top of the note. */
+  pillsSticky?: boolean;
 }) {
   // The find bar (Cmd/Ctrl+F) and the replace bar (Option/Alt+Cmd/Ctrl+F).
   // One value rather than two flags: the bars share the slot and the
@@ -931,7 +934,7 @@ export function useEditorPanels({
     setRootVar(root, '--pn-pills-clear', `${reserve.height}px`, !preview);
   }, [pillsReserve, preview]);
 
-  useStickyPillFocusClearance(rootRef, pillsEl, preview);
+  useStickyPillFocusClearance(rootRef, pillsEl, preview || !pillsSticky);
 
   // Pin the find and replace bars just below the formatting toolbar. The toolbar height
   // varies (one row, or two when the overflow row is expanded), so measure it

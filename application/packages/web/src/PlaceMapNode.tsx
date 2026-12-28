@@ -78,7 +78,8 @@ function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProp
     e.stopPropagation();
     const column = boxRef.current?.parentElement?.getBoundingClientRect().width;
     if (!column) return;
-    drag.current = { x: e.clientX, y: e.clientY, px: (width / 100) * column, h: height, column, dir: document.documentElement.dir === 'rtl' ? -1 : 1 };
+    const isRtl = (boxRef.current ? getComputedStyle(boxRef.current).direction : document.documentElement.dir) === 'rtl';
+    drag.current = { x: e.clientX, y: e.clientY, px: (width / 100) * column, h: height, column, dir: isRtl ? -1 : 1 };
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragSize({ width, height });
   };
@@ -161,7 +162,7 @@ function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProp
                     openExternal(osmUrl(place.lat, place.lng), { browser: true });
                   }}
                 >
-                  {place.label ?? formatCoordinates(place)}
+                  {place.label ?? <bdi dir="ltr">{formatCoordinates(place)}</bdi>}
                 </a>
               </div>
               <div

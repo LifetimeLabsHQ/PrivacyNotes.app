@@ -17,7 +17,7 @@ import type { S3Transport } from './s3Transport';
 // The transport is a leaf of its own, so the setting does not load this module.
 export { nativeS3Transport, S3TransportError, type S3Transport } from './s3Transport';
 
-/** What ListObjectsV2 can return in one answer. */
+/** Both S3 listings answer at most this many entries per page. */
 const MAX_KEYS = 1000;
 /** Answers one listing may take to fill a page: past them, a storage that keeps promising more has failed. */
 const MAX_PAGES = 100;
@@ -111,7 +111,7 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
     }
   }
 
-  return {
+  const backend: BlobBackend = {
     async put(uuid, sealed, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
@@ -308,6 +308,68 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
       },
     },
 
+    async cleanupParts(mode, beforeSend, now) {
+      if (isDemoMode()) return null;
+      if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      const cutoff = mode === 'expired' ? now - (await import('./multipartCreate')).STALE_MULTIPART_MS : undefined;
+      let op: StorageOp = { kind: 'mpList', maxUploads: MAX_KEYS };
+      let left = 0;
+      try {
+        for (let pages = 0; ; pages++) {
+          if (pages >= MAX_PAGES) return null;
+          beforeSend();
+          const a = await transport.send(op, undefined, beforeSend);
+          if (a.status !== 200) return null;
+          const doc = new DOMParser().parseFromString(text(a.body).trim(), 'application/xml');
+          const root = doc.documentElement;
+          if (root.localName !== 'ListMultipartUploadsResult' || doc.getElementsByTagNameNS('*', 'parsererror').length) return null;
+          const allowed = new Set([
+            'Bucket', 'KeyMarker', 'UploadIdMarker', 'NextKeyMarker', 'NextUploadIdMarker',
+            'Delimiter', 'Prefix', 'MaxUploads', 'EncodingType', 'IsTruncated', 'Upload',
+          ]);
+          for (const child of Array.from(root.children)) {
+            if (!allowed.has(child.localName)) return null;
+          }
+          const field = (parent: Element, name: string) => {
+            const nodes = parent.getElementsByTagNameNS('*', name);
+            const node = nodes[0];
+            return nodes.length === 1 && node?.parentElement === parent && !node.childElementCount ? node.textContent : null;
+          };
+          const more = field(root, 'IsTruncated')?.trim();
+          if (more !== 'true' && more !== 'false') return null;
+          const uploads = root.getElementsByTagNameNS('*', 'Upload');
+          if (uploads.length > MAX_KEYS) return null;
+          for (const entry of uploads) {
+            const key = field(entry, 'Key');
+            const id = field(entry, 'UploadId');
+            if (entry.parentElement !== root || !key || !id) return null;
+            if (!key.startsWith(prefix)) continue;
+            const uuid = key.slice(prefix.length);
+            if (!UUID_SHAPE.test(uuid)) continue;
+            if (cutoff !== undefined && !(Date.parse(field(entry, 'Initiated') ?? '') < cutoff)) {
+              left++;
+              continue;
+            }
+            beforeSend();
+            try {
+              await backend.multipart!.abort(uuid, id, beforeSend);
+            } catch {
+              beforeSend();
+              left++;
+            }
+          }
+          if (more === 'false') return left;
+          // Multiple uploads can share a key. Advancing by key alone skips the rest.
+          const keyMarker = field(root, 'NextKeyMarker');
+          const uploadIdMarker = field(root, 'NextUploadIdMarker');
+          if (!keyMarker?.startsWith(prefix) || !uploadIdMarker || (keyMarker === op.keyMarker && uploadIdMarker === op.uploadIdMarker)) return null;
+          op = { kind: 'mpList', maxUploads: MAX_KEYS, keyMarker, uploadIdMarker };
+        }
+      } catch {
+        return null;
+      }
+    },
+
     async remove(uuids, beforeSend) {
       if (uuids.length === 0 || isDemoMode()) return { removed: [], failed: [] };
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
@@ -383,4 +445,5 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
       }
     },
   };
+  return backend;
 }

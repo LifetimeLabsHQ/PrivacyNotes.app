@@ -701,6 +701,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   const alignStyle: CSSProperties | null =
     textAlign === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } // rtl-ok: see above
     : textAlign === 'right' ? { marginLeft: 'auto', marginRight: '0' } // rtl-ok: see above
+    : textAlign === 'left' ? { marginLeft: '0', marginRight: 'auto' } // rtl-ok: explicit left overrides RTL right start
     : null;
 
   const showToolbar = Boolean(

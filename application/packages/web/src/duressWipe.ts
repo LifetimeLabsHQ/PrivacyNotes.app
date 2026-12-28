@@ -263,7 +263,11 @@ async function runDuressWipe(opts?: {
       wipeVim('');
       try { onWiped?.(); } catch { /* best effort */ }
       try {
-        await raceBounded(deleteEntireLocalDatabase(), DB_DELETE_TIMEOUT_MS, undefined);
+        await raceBounded(Promise.allSettled([
+          deleteEntireLocalDatabase(),
+          import('./collab/collabStore').then(m => m.clearCollabStore()),
+          import('./collab/sharedSpacesIndex').then(m => m.clearSharedSpaceList()),
+        ]), DB_DELETE_TIMEOUT_MS, undefined);
       } catch { /* best effort */ }
     } finally {
       doReload();
@@ -340,11 +344,11 @@ async function runDuressWipe(opts?: {
     try { authed?.fpPepper?.fill(0); } catch { /* best effort */ }
     try { dropSessionSeal(); } catch { /* best effort */ }
     clearLocalDataKey();
-    const cleanup = removeAccountKeys(false);
+    const cleanup = raceBounded(removeAccountKeys(false).catch(() => false), EXTRA_CLEANUP_TIMEOUT_MS, false);
     try { onWiped?.(); } catch { /* best effort */ }
 
     // 2. Best-effort bounded teardown of server session and optional/native surfaces.
-    const auxTasks: Promise<unknown>[] = [raceBounded(Promise.resolve(cleanup), EXTRA_CLEANUP_TIMEOUT_MS, undefined)];
+    const auxTasks: Promise<unknown>[] = [];
 
     if (!localOnlyVault) {
       auxTasks.push(raceBounded(revokeLocalServerSession(sessionToken), LOCAL_SIGN_OUT_MS, undefined));
@@ -406,7 +410,7 @@ async function runDuressWipe(opts?: {
       );
     }
 
-    await Promise.all(auxTasks);
+    const [account] = await Promise.all([cleanup, ...auxTasks]);
 
     // 3. Device leftovers (ShareInbox, PhoneAutofill, folders, backups, ownStorage, Cache Storage)
     //    + boot-resident IndexedDB fallback for markdown/backup stores.
@@ -444,7 +448,7 @@ async function runDuressWipe(opts?: {
     clearAllStorageKeys(keepSignOutMarkKey);
     clearVimPrefs();
     wipeVim('');
-    if (leftoversOk && dbDeleted && mark !== null && holdsSignOutMark(mark)) {
+    if (account.value && leftoversOk && dbDeleted && mark !== null && holdsSignOutMark(mark)) {
       endSignOutMark(mark);
     }
     if (!leftoversOk) markPhoneShareInboxPending();

@@ -34,7 +34,7 @@ function renderVaultHtml(vault: VaultContent, locale?: string): string {
       vault.fields
         .map(
           (f) =>
-            `<tr><th>${escapeHtml(f.label)}</th><td${f.mono ? ' class="mono"' : ''}>${escapeHtml(f.value)}</td></tr>`,
+            `<tr><th>${escapeHtml(f.label)}</th><td${f.mono ? ' class="mono" dir="ltr"' : ' dir="auto"'}>${escapeHtml(f.value)}</td></tr>`,
         )
         .join('') +
       '</table>'
@@ -62,7 +62,7 @@ function renderContactHtml(title: string, c: Contact, renderLocale?: string): st
   const labelText = (raw: string) => (raw ? t(`labels.${raw}`, { defaultValue: raw }) : '');
   const row = (label: string, valueHtml: string) =>
     `<div class="contact-row"><dt>${escapeHtml(label)}</dt><dd dir="auto">${valueHtml}</dd></div>`;
-  const link = (href: string, text: string) => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
+  const link = (href: string, text: string) => `<a href="${escapeHtml(href)}"><bdi dir="ltr">${escapeHtml(text)}</bdi></a>`;
   const web = (v: string) => (/^https?:\/\//i.test(v.trim()) ? link(v.trim(), v) : escapeHtml(v));
   const group = (heading: string, rows: string[]) =>
     rows.length === 0
@@ -163,14 +163,14 @@ export function buildNoteHtmlDocument(
   const tagsHtml =
     note.tags.length > 0
       ? `<div class="tags">${note.tags
-          .map((t) => `<span class="tag">#${escapeHtml(t)}</span>`)
+          .map((t) => `<span class="tag" dir="auto">#${escapeHtml(t)}</span>`)
           .join('')}</div>`
       : '';
   // Where the note lived. A printed page that says only "Kyoto" loses the
   // one piece of context the sidebar was giving it for free.
   const folderHtml =
     folderPath.length > 0
-      ? `<div class="note-folder">${escapeHtml(folderPath.join(' / '))}</div>`
+      ? `<div class="note-folder">${folderPath.map((seg) => `<bdi>${escapeHtml(seg)}</bdi>`).join(' / ')}</div>`
       : '';
   // The schedule under the title: an event's, or a dated note's or task
   // list's, and a journal entry's time when it has one. The day of a journal
@@ -198,7 +198,7 @@ export function buildNoteHtmlDocument(
       <dl class="tracker-list">${rows
         .map(
           (r) =>
-            `<div class="tracker-row"><dt>${escapeHtml(r.label)}</dt><dd>${escapeHtml(r.value)}</dd></div>`,
+            `<div class="tracker-row"><dt dir="auto">${escapeHtml(r.label)}</dt><dd dir="auto">${escapeHtml(r.value)}</dd></div>`,
         )
         .join('')}</dl>
     </section>`
@@ -235,7 +235,7 @@ export function buildNoteHtmlDocument(
   ].join('');
 
   return `<!doctype html>
-<html lang="${escapeHtml(locale)}"${isTinted ? ` data-page-bg="${pageBg}"` : ''}>
+<html lang="${escapeHtml(locale)}"${i18n.dir(locale) === 'rtl' ? ' dir="rtl"' : ''}${isTinted ? ` data-page-bg="${pageBg}"` : ''}>
 <head>
 <meta charset="utf-8" />
 <!-- This document leaves every policy the app runs under: the print view is

@@ -20,15 +20,18 @@ export function useBackGestures(args: {
   zenMode: boolean;
   setZenMode: Dispatch<SetStateAction<boolean>>;
   userSettings: UserSettings;
+  paneOccupied: boolean;
+  isPhoneLayout: boolean;
+  exitSharedSpace: (() => void) | null;
   handleSelectView: (next: View) => Promise<void>;
   requestAnimatedClose: () => void;
 }) {
   const {
     shell, ctxMenu, selectionMode, clearSelection, fullScreenMode, setFullScreenMode, zenMode, setZenMode,
-    userSettings, handleSelectView, requestAnimatedClose,
+    userSettings, handleSelectView, requestAnimatedClose, paneOccupied, isPhoneLayout, exitSharedSpace,
   } = args;
   const {
-    selectedId, view, selectedTag, selectedFolder, setSelectedFolder, setSelectedTag,
+    view, selectedTag, selectedFolder, setSelectedFolder, setSelectedTag,
   } = shell;
   // ── Android back button ─────────────────────────────────────
   // MainActivity.kt routes hardware/gesture back presses here via
@@ -36,6 +39,7 @@ export function useBackGestures(args: {
   // the desktop Escape cascade in useKeyboardShortcuts; returning
   // false lets the native side background the app (moveTaskToBack).
   // Ref-per-render so the registered handler always sees fresh state.
+  const paneBack = useRef<(() => boolean) | null>(null);
   const androidBackRef = useRef<() => boolean>(() => false);
   androidBackRef.current = () => {
     // Context menu keeps its own dismiss listeners (not on the Escape
@@ -46,6 +50,12 @@ export function useBackGestures(args: {
     }
     // Topmost modal / popover / sheet / drawer via the shared LIFO stack.
     if (closeTopOverlay()) return true;
+    // While a shared workspace loads or asks for approval, the private
+    // shell underneath must never receive its Back presses.
+    if (exitSharedSpace) {
+      if (!paneBack.current?.()) exitSharedSpace();
+      return true;
+    }
     if (selectionMode) {
       clearSelection();
       return true;
@@ -58,35 +68,51 @@ export function useBackGestures(args: {
       setZenMode(false);
       return true;
     }
-    // Fullscreen editor on a phone: back to the list (same action as the
-    // md:hidden back arrow). Gated on the md boundary, NOT isMobile
-    // (<1024): at 768-1023px the list and editor render side by side and
-    // the auto-select effect would instantly re-select the first note,
-    // turning back into a consumed no-op that can never background the
-    // app.
-    if (selectedId && window.matchMedia('(max-width: 767px)').matches) {
+    if (paneBack.current?.()) return true;
+    // A tablet auto-selects the first row in ordinary lists. Closing it
+    // would consume Back forever. Tasks and Calendar own their detail pane.
+    if (paneOccupied && (isPhoneLayout || view === 'tasks' || view === 'calendar')) {
       requestAnimatedClose();
       return true;
     }
-    // Any list other than the home screen - a pillar, Starred/Trash, or a
-    // tag/folder scope - returns to All Items first, and only the next
-    // press backgrounds the app. Android's start-destination
-    // convention: Back walks the way you came in before it leaves.
-    // The home screen is Home when the person made it the start view.
-    const homeScreen: View = resolveStartView(userSettings.startView, userSettings.hiddenViews) === 'dashboard' ? 'dashboard' : 'home';
-    if (view !== homeScreen || selectedTag || selectedFolder) {
-      void handleSelectView(homeScreen);
-      // handleSelectView deliberately keeps both filters (a tag, a folder
-      // and a view compose), but a Back that lands on a still-filtered list
-      // is not home, so this one caller clears them too.
+    if (shell.search && view !== 'markdown' && view !== 'dashboard' && (view !== 'tasks' || shell.taskPage === 'sources')) {
+      shell.setSearch('');
+      return true;
+    }
+    if (view === 'tasks' && shell.taskPage === 'sources') {
+      shell.setTaskPage('lists');
+      return true;
+    }
+    if (view === 'archive' && shell.taskPage === 'archive') {
+      shell.setTaskPage('lists');
+      void handleSelectView('tasks');
+      return true;
+    }
+    if (view === 'vault' && shell.vaultFilter !== 'all') {
+      shell.setVaultFilter('all');
+      return true;
+    }
+    if (view === 'drawings' && shell.canvasFilter !== 'all') {
+      shell.setCanvasFilter('all');
+      return true;
+    }
+    if (view === 'files' && shell.fileFilter !== 'all') {
+      shell.setFileFilter('all');
+      return true;
+    }
+    if (selectedFolder || selectedTag) {
       setSelectedFolder(null);
       setSelectedTag(null);
       return true;
     }
-    return false;
+    const homeScreen: View = resolveStartView(userSettings.startView, userSettings.hiddenViews) === 'dashboard' ? 'dashboard' : 'home';
+    if (view === homeScreen) return false;
+    void handleSelectView(homeScreen);
+    return true;
   };
   useEffect(() => {
     setAndroidBackHandler(() => androidBackRef.current());
     return () => setAndroidBackHandler(null);
   }, []);
+  return { paneBack };
 }

@@ -10,6 +10,7 @@ import { isDemoMode } from './demo';
 import { signedOutSince, signInStamp } from './liveSignIn';
 import { onLockWipe } from './lockWipe';
 import { localDataLocks } from './localDataLock';
+import { BLOB_READ_CHUNK_BYTES } from './attachment/readBlob';
 
 /**
  * What became of the file. A dismissed Save As dialog is the reader's own
@@ -134,9 +135,22 @@ export async function saveBlob(blob: Blob, filename: string, signal?: SaveSignal
 }
 
 /** The saved path, or null when the reader dismisses the dialog; throws when
- *  the bytes did not all land. */
+ *  the bytes did not all land. Reads the blob in bounded slices so WebKit's
+ *  100 MiB Blob.arrayBuffer() ceiling and single-IPC limits are never hit. */
 async function saveNative(blob: Blob, filename: string, signal?: SaveSignal): Promise<string | null> {
-  return saveStreamNative(filename, async (sink) => sink.write(new Uint8Array(await blob.arrayBuffer())), signal);
+  return saveStreamNative(filename, async (sink) => {
+    if (blob.size === 0) {
+      await sink.write(new Uint8Array(0));
+      return;
+    }
+    for (let offset = 0; offset < blob.size; offset += BLOB_READ_CHUNK_BYTES) {
+      signal?.throwIfAborted();
+      const slice = offset === 0 && blob.size <= BLOB_READ_CHUNK_BYTES
+        ? blob
+        : blob.slice(offset, Math.min(blob.size, offset + BLOB_READ_CHUNK_BYTES));
+      await sink.write(new Uint8Array(await slice.arrayBuffer()));
+    }
+  }, signal);
 }
 
 /** Bytes currently on disk at `path`, or null when the size cannot be read
@@ -326,8 +340,14 @@ async function saveStreamNative(
         async write(chunk) {
           signal?.throwIfAborted();
           if (!chunk.byteLength) return;
-          await invoke('save_export', chunk, { headers: { 'x-export-id': String(id) } });
-          bytes += chunk.byteLength;
+          for (let at = 0; at < chunk.byteLength; at += BLOB_READ_CHUNK_BYTES) {
+            signal?.throwIfAborted();
+            const piece = at === 0 && chunk.byteLength <= BLOB_READ_CHUNK_BYTES
+              ? chunk
+              : chunk.subarray(at, Math.min(chunk.byteLength, at + BLOB_READ_CHUNK_BYTES));
+            await invoke('save_export', piece, { headers: { 'x-export-id': String(id) } });
+            bytes += piece.byteLength;
+          }
         },
       });
       signal?.throwIfAborted();
@@ -363,14 +383,23 @@ async function saveStreamNative(
   try {
     await produce({
       async write(chunk) {
-        if (!wroteFirst) {
+        if (!wroteFirst && chunk.byteLength === 0) {
           await writeFirst(chunk);
           return;
         }
         if (chunk.byteLength === 0) return;
-        signal?.throwIfAborted();
-        await fs.writeFile(path, chunk, { append: true });
-        totalWritten += chunk.byteLength;
+        for (let at = 0; at < chunk.byteLength; at += BLOB_READ_CHUNK_BYTES) {
+          const piece = at === 0 && chunk.byteLength <= BLOB_READ_CHUNK_BYTES
+            ? chunk
+            : chunk.subarray(at, Math.min(chunk.byteLength, at + BLOB_READ_CHUNK_BYTES));
+          if (!wroteFirst) {
+            await writeFirst(piece);
+            continue;
+          }
+          signal?.throwIfAborted();
+          await fs.writeFile(path, piece, { append: true });
+          totalWritten += piece.byteLength;
+        }
       },
     });
 

@@ -155,7 +155,9 @@ export function SpaceTabs({ tabs, open, label, keys, onSwitch }: {
         );
       })}
       {keys && (
-        <Kbd variant="keycap" dir="ltr" aria-hidden="true" className="ms-auto mb-1.5 shrink-0 !h-5 !min-w-5 !rounded !px-1 !text-small max-sm:hidden [@media(hover:none)]:hidden">{keys}</Kbd>
+        <span className="ms-auto mb-1.5 shrink-0 max-sm:hidden [@media(hover:none)]:hidden">
+          <Kbd variant="keycap" dir="ltr" aria-hidden="true" className="!h-5 !min-w-5 !rounded !px-1 !text-small">{keys}</Kbd>
+        </span>
       )}
     </div>
   );
@@ -252,9 +254,11 @@ export function FooterHints({ t, reading, dual, picks, inMenu, tab }: {
         </>
       )}
       {/* The key's memory trick, at the free end of the row. */}
-      <span className="ms-auto inline-flex min-w-0 items-center gap-1.5 self-center ps-2 text-compact font-semibold text-pn-soft" dir="ltr">
-        <Kbd variant="keycap">{KEY_OS === 'mac' ? '⌘K' : 'Ctrl+K'}</Kbd>
-        <span className="truncate">{KATANA_AFTER_KEY}</span>
+      <span className="ms-auto inline-flex min-w-0 items-center self-center ps-2 text-compact font-semibold text-pn-soft">
+        <span className="inline-flex min-w-0 items-center gap-1.5" dir="ltr">
+          <Kbd variant="keycap">{KEY_OS === 'mac' ? '⌘K' : 'Ctrl+K'}</Kbd>
+          <span className="truncate">{KATANA_AFTER_KEY}</span>
+        </span>
       </span>
     </div>
   );

@@ -28,6 +28,8 @@ function prepareDemoData(pubkey: string): Promise<void> {
   return (preparing ??= (async () => {
     if (!demoSessionIsFresh()) return;
     await clearLocalDatabase();
+    await (await import('./collab/collabStore')).clearCollabStore();
+    (await import('./collab/sharedSpacesIndex')).clearSharedSpaceList();
     clearLocalSettings();
     if (localStorage.getItem(settingsLocalKey()) !== null) throw new Error('Demo settings were not cleared');
     await seedOnboardingNotes(pubkey);

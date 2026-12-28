@@ -24,7 +24,7 @@ export function noteDocumentCss({ bodyFontCss, pageBg, isTinted, customFontOverr
     /* The editor's own stacks and light-theme tokens, so an exported or
        printed note reads as the note that was written. The body font follows
        the reader's Note font choice (sans, serif, mono, or custom device font). */
-    --pn-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --pn-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Noto Sans Arabic", "Geeza Pro", Tahoma, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --pn-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --pn-body-font: ${bodyFontCss};
     --pn-page-bg: ${pageBg};
@@ -88,8 +88,9 @@ export function noteDocumentCss({ bodyFontCss, pageBg, isTinted, customFontOverr
   }
   .tag {
     display: inline-block;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     color: var(--pn-muted);
+    unicode-bidi: isolate;
   }
   .content h1, .content h2, .content h3,
   .content h4, .content h5, .content h6 {
@@ -137,12 +138,18 @@ ${customFontOverrides}  .content {
   .content h4, .content h5, .content h6, .content li {
     unicode-bidi: plaintext;
   }
-  /* Code stays LTR always, even inside an RTL note - same as the editor:
-     identifiers and syntax are not bidi text, and isolate keeps a code span
-     from perturbing the surrounding RTL runs. */
-  .content pre, .content code {
+  /* Code and math stay LTR always, even inside an RTL note - same as the
+     editor: identifiers, syntax and formulas are not bidi prose, and isolate
+     keeps inline spans from perturbing surrounding RTL runs. */
+  .content pre, .content code, .content .katex, .content .katex-display, .content math {
     direction: ltr;
     unicode-bidi: isolate;
+  }
+  /* Keep opposite-direction items anchored beside their list marker instead
+     of jumping across the page, while still shaping text via plaintext. */
+  .content li:not([dir]) {
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
   }
   /* The reader's own paragraph gap, so an exported or printed note lays out
      the way it looked on screen. A fixed 1em here reopened every break a
@@ -215,6 +222,7 @@ ${nestedNumbersCss()}  .content blockquote {
     color: var(--pn-accent);
     text-decoration: underline;
     text-underline-offset: 2px;
+    unicode-bidi: isolate;
   }
   /* Inline #tags: accent pill matching the editor and burn viewer. */
   .content .pn-inline-tag {
@@ -223,12 +231,15 @@ ${nestedNumbersCss()}  .content blockquote {
     background: rgba(30, 64, 175, 0.12);
     color: var(--pn-accent);
     font-weight: 500;
+    unicode-bidi: isolate;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
   /* Computed table formula value: subtle dotted underline matching editor. */
   .content .pn-formula-value {
     border-bottom: 1px dotted rgba(10, 10, 10, 0.35);
+    direction: ltr;
+    unicode-bidi: isolate;
   }
   /* Checked task reminder pill follows the checked task style setting (#963). */
 ${checkedTaskReminderCss()}  /* Location map card. */
@@ -445,10 +456,10 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   .content .vault-fields th {
     width: 140px;
     font-weight: 600;
-    text-align: left;
+    text-align: start;
     padding: 8px 12px;
     border: none;
-    border-right: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.18)' : '#d4d4d4'};
+    border-inline-end: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.18)' : '#d4d4d4'};
     background: ${isTinted ? 'rgba(10, 10, 10, 0.05)' : '#f8f8f8'};
     font-family: var(--pn-sans);
     font-size: 0.9em;

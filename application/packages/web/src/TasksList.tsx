@@ -667,7 +667,7 @@ export default function TasksList({
         <div
           key={g.noteId}
           className={`pn-task-group border-b border-divider/50 ${
-            groupActive ? 'bg-accent/10 border-s-2 border-s-accent dark:bg-accent/15' : ''
+            groupActive ? 'pn-row-accent bg-accent/10 dark:bg-accent/15' : ''
           }`}
         >
           <HoverLabel label={tr('tasksList.openNote', { title: g.noteTitle })} position="above">

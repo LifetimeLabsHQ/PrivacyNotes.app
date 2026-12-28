@@ -74,7 +74,8 @@ export function useRestoreFlow({
     const full = file.name.toLowerCase().endsWith('.pnbackupz');
     const backup = IMPORTERS.find((i) => i.restore);
     if (!backup) return null;
-    const zipImporter: ImporterEntry = { ...backup, parse: parsePrivacyNotesBackup };
+    // Only a backup opened by this vault's own key ring can resume feeds.
+    const zipImporter: ImporterEntry = phrase === undefined ? { ...backup, parse: parsePrivacyNotesBackup } : backup;
     const imp = full ? zipImporter : encryptedBackupImporter();
     if (phrase === undefined) setPhase({ kind: 'parsing', importer: imp, status: t('status.decryptingBackup') });
     const open = () => phrase === undefined ? decryptFullBackup(file) : decryptFullBackup(file, phrase);

@@ -189,7 +189,7 @@
     local('Geeza Pro'), local('Geeza Pro Regular'), local('GeezaPro'),
     local('Segoe UI'), local('SegoeUI'),
     local('Noto Naskh Arabic'), local('NotoNaskhArabic');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 130%;
 }
 @font-face {
@@ -202,7 +202,7 @@
     local('Geeza Pro Bold'), local('GeezaPro-Bold'),
     local('Segoe UI Bold'), local('SegoeUI-Bold'),
     local('Noto Naskh Arabic Bold'), local('NotoNaskhArabic-Bold');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 130%;
 }
 @font-face {
@@ -214,7 +214,7 @@
     local('Amiri'), local('Amiri Regular'), local('Amiri-Regular'),
     local('Traditional Arabic'), local('TraditionalArabic'),
     local('Times New Roman'), local('TimesNewRomanPSMT');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 120%;
 }
 @font-face {
@@ -226,7 +226,7 @@
     local('Amiri Bold'), local('Amiri-Bold'), local('Amiri'),
     local('Traditional Arabic Bold'), local('TraditionalArabic-Bold'),
     local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 120%;
 }
 @font-face {
@@ -238,7 +238,7 @@
     local('Noto Sans Arabic'), local('Noto Sans Arabic Regular'), local('NotoSansArabic-Regular'),
     local('Courier New'), local('CourierNewPSMT'),
     local('Noto Naskh Arabic'), local('NotoNaskhArabic');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 130%;
 }
 @font-face {
@@ -250,6 +250,6 @@
     local('Noto Sans Arabic Bold'), local('NotoSansArabic-Bold'), local('Noto Sans Arabic'),
     local('Courier New Bold'), local('CourierNewPS-BoldMT'),
     local('Noto Naskh Arabic Bold'), local('NotoNaskhArabic-Bold');
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
   size-adjust: 130%;
 }

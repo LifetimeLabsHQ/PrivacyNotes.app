@@ -621,7 +621,7 @@ export function ThemeBuilder({
           <label htmlFor="pn-theme-credit" className="text-small font-medium text-pn-muted">
             {t('appearance.custom.credit')}
           </label>
-          <div className="flex min-w-0 items-center rounded-md border border-divider bg-track ps-2.5 text-body text-pn focus-within:ring-2 focus-within:ring-accent/40" dir="ltr">
+          <div className="flex min-w-0 items-center rounded-md border border-divider bg-track pl-2.5 text-body text-pn focus-within:ring-2 focus-within:ring-accent/40" dir="ltr" /* rtl-ok: GitHub @username stays LTR */>
             <span className="text-pn-muted" aria-hidden="true">@</span>
             <input
               id="pn-theme-credit"

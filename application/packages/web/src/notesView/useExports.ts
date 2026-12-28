@@ -20,6 +20,7 @@ import { PUBKEY_OWNER_KEY, currentOwner, ownsLocalData } from '../authStorage';
 import { signInStamp, signedOutSince, type SignInStamp } from '../liveSignIn';
 import { wipeGeneration } from '../lockWipe';
 import type { SaveSignal } from '../saveFile';
+import { readBlobBytes } from '../attachment/readBlob';
 import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
 // Set before the lazy drawing export chunk loads.
 import '../drawing/assetPath';
@@ -287,7 +288,7 @@ export function useExports({
    *  quota preflight and blob restore all reuse. Errors arrive already
    *  translated, the decryptBackup precedent. */
   const decryptFullBackup = async (file: File, foreignPhrase?: string): Promise<File> => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await readBlobBytes(file);
     const ex = await loadExport();
     const zip = foreignPhrase !== undefined
       ? ex.decryptFullBackupZipWithForeignPhrase(bytes, foreignPhrase)
@@ -370,7 +371,7 @@ export function useExports({
     if (gate !== 'open') throw new Error(i18n.t(RESTORE_WAIT_LINE[gate]));
     const releaseLockReload = holdLockReload();
     try {
-      const buf = new Uint8Array(await file.arrayBuffer());
+      const buf = await readBlobBytes(file);
       const ex = await loadExport();
       const backup = foreignPhrase !== undefined
         ? ex.decryptBackupWithForeignPhrase(buf, foreignPhrase)
@@ -408,7 +409,9 @@ export function useExports({
       if (result.errors.length > 0) throw new Error(result.errors.join('\n'));
       // Settings have no undo, so v3 backup folders, looks, custom themes, and
       // trackers merge only after the note transaction succeeds (backupRestore.ts).
-      mutateSettings((prev) => settingsAfterRestore(prev, remapRestoredNotes(backup, result.restoredIds)), session.stamp);
+      const settings = remapRestoredNotes(backup, result.restoredIds);
+      if (foreignPhrase !== undefined) settings.pauseRestoredFeeds = true;
+      mutateSettings((prev) => settingsAfterRestore(prev, settings), session.stamp);
       recordAdminEvent(supabase, 'import', 'encrypted');
       return {
         imported: result.imported,

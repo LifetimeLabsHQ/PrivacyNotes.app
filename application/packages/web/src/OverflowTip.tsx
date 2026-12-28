@@ -49,14 +49,12 @@ export function OverflowTip({
     const el = always ? wrapRef.current : wrapRef.current?.querySelector('.truncate');
     if (!el || (!always && el.scrollWidth <= el.clientWidth)) return;
     const r = el.getBoundingClientRect();
+    const rtl = getComputedStyle(el).direction === 'rtl';
     if (anchor === 'end') {
-      // From the end edge on: in right-to-left that is leftward, so the tip
-      // is drawn back from its point by its own width.
-      const rtl = getComputedStyle(el).direction === 'rtl';
       setPoint({ x: rtl ? r.left + END_OVERLAP_PX : r.right - END_OVERLAP_PX, y: r.bottom + 4, back: rtl });
       return;
     }
-    setPoint({ x: r.left, y: r.bottom + 4 });
+    setPoint({ x: rtl ? r.right : r.left, y: r.bottom + 4, back: rtl });
   };
 
   const cancel = () => {
@@ -106,13 +104,13 @@ export function OverflowTip({
       <span
         ref={tipRef}
         role="tooltip"
+        dir="auto"
         // w-max: its own width, up to the cap. A fixed box near the right
         // edge otherwise shrinks to the room left there and wraps against
         // the edge before the clamp can move it.
         style={{
           top: pos?.top ?? at.y,
           left: pos?.left ?? at.x,
-          translate: at.back ? '-100% 0' : undefined,
           visibility: pos ? 'visible' : 'hidden',
         }}
         className={`fixed ${portal ? 'z-[100]' : 'z-[60]'} pointer-events-none ${TIP_SKIN} w-max max-w-[280px] whitespace-normal break-words`}

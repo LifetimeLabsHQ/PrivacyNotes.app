@@ -1,10 +1,9 @@
 /* Remote cursor and selection styles for @tiptap/extension-collaboration-caret. */
 .collaboration-carets__caret {
   position: relative;
-  margin-left: -1px;
-  margin-right: -1px;
-  border-left: 2.5px solid;
-  border-right: 0;
+  margin-inline: -1px;
+  border-inline-start: 2.5px solid;
+  border-inline-end: 0;
   word-break: normal;
   pointer-events: none;
 }
@@ -12,10 +11,13 @@
 .collaboration-carets__label {
   position: absolute;
   top: -1.45em;
-  left: -2px;
+  inset-inline-start: -2px;
   z-index: 20;
   padding: 1px 6px;
-  border-radius: 4px 4px 4px 0;
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+  border-end-start-radius: 0;
   color: #ffffff;
   font-size: var(--fs-meta);
   font-weight: 600;

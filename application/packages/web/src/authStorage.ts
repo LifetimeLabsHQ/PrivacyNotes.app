@@ -9,7 +9,7 @@ import {
   hasStoredPhrase,
 } from './biometric';
 import { clearPinUnlock, hasDuressPin, hasPin } from './pin';
-import { credentialKey, isDemoMode } from './demo';
+import { credentialKey, isDemoMode, isDemoOwnedKey } from './demo';
 import { clearAutoLocation } from './autoLocation';
 import { clearTabDiagnostics } from './syncDiagnostics';
 import { clearVerifyStamp } from './verifyStamp';
@@ -297,6 +297,12 @@ export function clearAccountScopedUiState(cutoff = Number(signOutMarkLeft()?.spl
     }
     // The space this account had open, and the commands it ran last in ">".
     localStorage.removeItem('privacynotes.ui.activeSpace'); // spaces.ts
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('privacynotes.sharedListPrefs.') && isDemoOwnedKey(key) === isDemoMode()) {
+        localStorage.removeItem(key);
+      }
+    }
     localStorage.removeItem(credentialKey('privacynotes.ninja.recentCommands'));
     localStorage.removeItem(credentialKey('privacynotes.ninja.picks'));
     // The dead man's switch record (the account id, whether it is armed,
@@ -637,4 +643,22 @@ export function sessionBelongsElsewhere(
   if (claim) return claim !== pubkey;
   const provider = session.user?.app_metadata?.provider;
   return provider === 'google' || provider === 'apple' || provider === 'github';
+}
+
+// Tracks a phrase linked before custodial backup failed, so retrying reuses it
+// and Back on the choice screen removes it instead of leaving it resumable.
+const pendingCustodyPhrases = new WeakMap<object, { phrase: string; pubkey: string }>();
+
+export function getPendingCustodyPhrase(auth: object): { phrase: string; pubkey: string } | undefined {
+  return pendingCustodyPhrases.get(auth);
+}
+
+export function setPendingCustodyPhrase(auth: object, phrase: string, pubkey: string): void {
+  pendingCustodyPhrases.set(auth, { phrase, pubkey });
+}
+
+export function takePendingCustodyPhrase(auth: object): { phrase: string; pubkey: string } | undefined {
+  const entry = pendingCustodyPhrases.get(auth);
+  pendingCustodyPhrases.delete(auth);
+  return entry;
 }

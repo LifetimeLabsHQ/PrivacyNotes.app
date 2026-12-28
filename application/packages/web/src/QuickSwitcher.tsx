@@ -752,7 +752,8 @@ export default function QuickSwitcher({
                   // arrow opens a note preview and the back arrow returns to the list.
                   const input = e.currentTarget;
                   const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
-                  const toSecondary = (e.key === 'ArrowLeft') !== (document.dir === 'rtl');
+                  const inputRtl = getComputedStyle(input).direction === 'rtl';
+                  const toSecondary = (e.key === 'ArrowLeft') !== inputRtl;
                   const forward = !toSecondary;
                   if (!selectedDual && atEnd && previewAt(at) && forward !== !!previewNote) {
                     e.preventDefault();

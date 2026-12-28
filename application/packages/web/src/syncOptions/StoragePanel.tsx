@@ -218,7 +218,7 @@ export function StoragePanel({ activeStorageSub, canCheckout, openStoreSettings,
                         };
                         // Cards center the floating badge on the top edge; rows anchor it left.
                         const badgePos = (compact: boolean) =>
-                          compact ? 'left-1/2 -translate-x-1/2' : 'left-3';
+                          compact ? 'left-1/2 -translate-x-1/2' : 'start-3';
                         const badgeFor = (v: PkgView, compact: boolean) =>
                           v.owned ? (
                             <span className={`absolute -top-2 ${badgePos(compact)} text-meta px-2 py-px rounded bg-track text-accent whitespace-nowrap`}>
@@ -230,7 +230,7 @@ export function StoragePanel({ activeStorageSub, canCheckout, openStoreSettings,
                                   best-value copy runs 3x that (fr), so cards get a
                                   numeric badge and rows keep the full string. */}
                               {compact && v.pct > 0
-                                ? `-${v.pct}%`
+                                ? <bdi dir="ltr">{`-${v.pct}%`}</bdi>
                                 : v.pct > 0
                                   ? t('storage.bestValueOff', { pct: v.pct })
                                   : t('storage.bestValue')}
@@ -386,7 +386,7 @@ export function StoragePanel({ activeStorageSub, canCheckout, openStoreSettings,
                                           {t('storage.growthNow', { size: fmtGb(nowGb) })}
                                         </span>
                                         <span className="text-pn-muted">
-                                          {'→ '}
+                                          <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>{' '}
                                           <span className="font-medium">{t('storage.growthAfter', { size: fmtGb(totalAfterGb(v.pkg.gb)) })}</span>
                                         </span>
                                       </span>

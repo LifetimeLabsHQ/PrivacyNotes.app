@@ -214,7 +214,11 @@ function pathLabels(folders: FolderDef[], rootId: string | null): Map<string, st
       names.unshift(current.name);
       current = current.parentId ? byId.get(current.parentId) : undefined;
     }
-    labels.set(id, names.length > 2 ? ['…', ...names.slice(-2)].join(' / ') : names.join(' / '));
+    const shown = names.length > 2 ? ['…', ...names.slice(-2)] : names;
+    // Isolate multi-segment paths containing RTL characters with FSI/PDI so
+    // mixed LTR/RTL hierarchies keep parent-to-child order around `/`.
+    const hasRtl = shown.length > 1 && shown.some((part) => /[\u0591-\u08FF\u200F\uFB1D-\uFDFD\uFE70-\uFEFC]/.test(part));
+    labels.set(id, (hasRtl ? shown.map((part) => `\u2068${part}\u2069`) : shown).join(' / '));
   }
   return labels;
 }

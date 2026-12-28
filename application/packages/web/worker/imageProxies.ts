@@ -12,7 +12,7 @@ const MISS_TTL = 24 * 60 * 60;
  * cached response headers change (e.g. CORS) so stale entries are not served
  * to the native apps, which read the proxy cross-origin from tauri://localhost.
  */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 
 /**
  * The PrivacyTools.io listing badge, carrying our live star rating.
@@ -71,20 +71,20 @@ function hashDomain(domain: string): number {
 async function trySource(
   source: SourceKey,
   domain: string,
-): Promise<{ body: ArrayBuffer; contentType: string } | 'miss' | 'error'> {
+): Promise<{ body: Uint8Array<ArrayBuffer>; contentType: string } | 'miss' | 'error'> {
   try {
     const res = await fetch(SOURCES[source](domain), {
       headers: { 'User-Agent': 'PrivacyNotes-Favicon-Proxy/1.0' },
+      signal: AbortSignal.timeout(5_000),
     });
-    if (res.status === 429 || res.status >= 500) return 'error';
-    const body = await res.arrayBuffer();
     const contentType = rasterType(res.headers.get('content-type') || '');
-    // DDG returns 200 with a tiny 1x1 placeholder for unknown domains.
-    // Google returns small PNGs. Reject anything < 100 bytes or not a raster
-    // image we are willing to put our own name on.
-    if (!res.ok || body.byteLength < 100 || !contentType) {
-      return 'miss';
+    if (!res.ok || !contentType) {
+      await res.body?.cancel();
+      return res.status === 429 || res.status >= 500 ? 'error' : 'miss';
     }
+    const body = await readCapped(res, 256 * 1024);
+    // DDG returns 200 with a tiny 1x1 placeholder for unknown domains.
+    if (body.byteLength < 100) return 'miss';
     return { body, contentType };
   } catch (err) {
     // The source and the error only: the domain is the one thing this proxy
@@ -98,6 +98,12 @@ export async function handleFavicon(request: Request, url: URL, env: Env, ctx: E
   // A lookup only: any other method is refused before it can reach upstream.
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+  }
+  // Module imports can reach the proxy before MIME checks. faviconQueue uses
+  // fetch (empty), and older clients can omit fetch metadata entirely.
+  const dest = request.headers.get('Sec-Fetch-Dest');
+  if (dest !== null && dest !== 'image' && dest !== 'empty') {
+    return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
   const domain = faviconLookupHost(url.searchParams.get('domain') ?? '');
   if (!domain) {
@@ -128,7 +134,7 @@ export async function handleFavicon(request: Request, url: URL, env: Env, ctx: E
   const cache = caches.default;
   // Always a GET key: the edge cache stores and matches GET only, and a HEAD
   // shares the GET's answer.
-  const cacheKey = new Request(`${url.origin}/favicon?domain=${domain}&_cv=${CACHE_VERSION}`, { headers: request.headers });
+  const cacheKey = new Request(`${url.origin}/favicon?domain=${domain}&_cv=${CACHE_VERSION}`);
   const cached = await cache.match(cacheKey);
   if (cached) return keptByEdgeOnly(cached);
 

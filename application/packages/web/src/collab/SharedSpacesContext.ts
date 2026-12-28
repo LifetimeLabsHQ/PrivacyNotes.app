@@ -1,16 +1,18 @@
 /**
- * Zero-crypto React context exposing the Shared Spaces list, active view,
+ * React context exposing the Shared Spaces list, active view,
  * and join-link modal state to `SpaceSwitch`, `CreateSpaceModal`, and `NotesView`.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isDemoMode } from '../demo';
 import i18n from '../i18n';
+import { hasLocalDataKey, onSessionWipe } from '../localKey';
+import { wipeGeneration } from '../lockWipe';
 import type { View } from '../views';
 import { SPACE_SECTIONS, type SpaceSection } from '../spaces';
 import { collabEnabled, MAX_SHARED_SPACES } from './collabConfig';
 import { takePendingCollabLink, type ParsedCollabLink } from './joinLink';
-import { readSharedSpaceList, writeSharedSpaceList, type SharedSpaceSummary } from './sharedSpacesIndex';
+import type { SharedSpaceSummary } from './sharedSpacesIndex';
 
 type SharedSpaceSyncState = 'live' | 'reconnecting' | 'offline' | 'revoked';
 
@@ -97,13 +99,15 @@ export function useSharedSpacesContext(): SharedSpacesContextValue {
   return useContext(SharedSpacesContext);
 }
 
-/** Lightweight hook mounted once inside NotesView (pulls zero Yjs/crypto code). */
+/** Mounted inside NotesView so the sidebar can render without loading Yjs. */
 export function useSharedSpacesShell(authSync?: {
   authenticated: boolean;
   getToken: () => Promise<string | null>;
 }): SharedSpacesContextValue {
-  const enabled = collabEnabled();
-  const [spaces, setSpaces] = useState<SharedSpaceSummary[]>(() => (enabled ? readSharedSpaceList() : []));
+  const [index, setIndex] = useState<typeof import('./sharedSpacesIndex')>();
+  const enabled = !!index;
+  const writeSharedSpaceList = index?.writeSharedSpaceList ?? noop;
+  const [spaces, setSpaces] = useState<SharedSpaceSummary[]>([]);
   const spacesRef = useRef(spaces);
   spacesRef.current = spaces;
   const pendingCreateIdsRef = useRef<Set<string>>(new Set());
@@ -111,6 +115,58 @@ export function useSharedSpacesShell(authSync?: {
   const [activeNav, setActiveNav] = useState<SharedSpaceSidebarNav | null>(null);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [pendingJoinLink, setPendingJoinLink] = useState<ParsedCollabLink | null>(null);
+  const authenticated = authSync?.authenticated;
+  const getToken = authSync?.getToken;
+
+  useEffect(() => {
+    let lock = wipeGeneration();
+    let generation = 0;
+    const load = async () => {
+      if (authenticated === false && !isDemoMode()) return;
+      const start = generation;
+      const current = () => start === generation;
+      const list = await import('./sharedSpacesIndex');
+      if (!current() || !list.canPersistCollab()) return;
+      const cached = list.readSharedSpaceList();
+      if (authenticated && !isDemoMode()) void list.upgradeLegacyCollabStore(current).catch(noop);
+      if (!collabEnabled()) return;
+      setSpaces(cached);
+      setIndex(list);
+      if (!authenticated || !getToken || isDemoMode()) return;
+      const snap = await list.fetchSharedSpaceList(getToken, current);
+      if (!snap || !current()) return;
+      setSpaces((prev) => {
+        if (!current()) return prev;
+        const next = list.mergeSharedSpaceList(prev, snap, pendingCreateIdsRef.current, i18n.t('shell:spaces.sharedDefaultName'));
+        list.writeSharedSpaceList(next);
+        return next;
+      });
+    };
+    const reset = () => {
+      generation++;
+      setIndex(undefined);
+      spacesRef.current = [];
+      setSpaces([]);
+      pendingCreateIdsRef.current.clear();
+      setActiveSpaceId(null);
+      setActiveNav(null);
+      setPendingJoinLink(null);
+      setJoinModalOpen(false);
+    };
+    if (authenticated === false && !isDemoMode()) reset();
+    else void load().catch(noop);
+    const unsubscribe = onSessionWipe(() => {
+      reset();
+      // A curtain lock retains the key until reload. A key replacement must
+      // finish clearing the previous ring before we read the list again.
+      if (lock === wipeGeneration() && hasLocalDataKey()) void load().catch(noop);
+      lock = wipeGeneration();
+    });
+    return () => {
+      generation++;
+      unsubscribe();
+    };
+  }, [authenticated, getToken]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -125,65 +181,6 @@ export function useSharedSpacesShell(authSync?: {
     window.addEventListener('hashchange', check);
     return () => window.removeEventListener('hashchange', check);
   }, [enabled]);
-
-  // Hydrate Shared Spaces list from the control plane on sign-in (lazy-loaded).
-  const isAuthed = Boolean(authSync?.authenticated);
-  const getToken = authSync?.getToken;
-  useEffect(() => {
-    if (!enabled || isDemoMode() || !isAuthed || !getToken) {
-      return;
-    }
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-    if (!supabaseUrl || !anonKey) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [{ collabServerClient }, token] = await Promise.all([
-          import('./collabClient'),
-          getToken(),
-        ]);
-        if (!token || cancelled) return;
-        const snap = await collabServerClient.list({
-          supabaseUrl,
-          anonKey,
-          getToken: async () => token,
-        });
-        if (cancelled) return;
-        setSpaces((prev) => {
-          const prevById = new Map(prev.map((s) => [s.spaceId, s]));
-          const seen = new Set<string>();
-          const next: SharedSpaceSummary[] = snap.spaces.map((sp) => {
-            seen.add(sp.id);
-            const existing = prevById.get(sp.id);
-            const members = sp.signed_roster?.payload?.members ?? [];
-            const mem = snap.memberships.find((m) => m.space_id === sp.id);
-            return {
-              spaceId: sp.id,
-              name: existing?.name ?? i18n.t('shell:spaces.sharedDefaultName'),
-              icon: existing?.icon ?? null,
-              role: mem?.role ?? 'member',
-              memberCount: Math.max(1, members.length),
-              createdAt: existing?.createdAt ?? (Date.parse(sp.created_at) || Date.now()),
-            };
-          });
-          // Keep Spaces whose initial create-space POST is still in flight.
-          for (const local of prev) {
-            if (!seen.has(local.spaceId) && pendingCreateIdsRef.current.has(local.spaceId)) {
-              next.push(local);
-            }
-          }
-          writeSharedSpaceList(next);
-          return next;
-        });
-      } catch {
-        /* offline or control plane not yet deployed */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, isAuthed, getToken]);
 
   const openSharedSpace = useCallback((spaceId: string) => {
     setActiveSpaceId(spaceId);
@@ -229,7 +226,7 @@ export function useSharedSpacesShell(authSync?: {
     setSpaces(next);
     setActiveSpaceId(created.spaceId);
     return created;
-  }, [enabled]);
+  }, [enabled, writeSharedSpaceList]);
 
   const isPendingCreate = useCallback((spaceId: string) => {
     return pendingCreateIdsRef.current.has(spaceId);
@@ -247,7 +244,7 @@ export function useSharedSpacesShell(authSync?: {
       return next;
     });
     setActiveSpaceId(space.spaceId);
-  }, []);
+  }, [writeSharedSpaceList]);
 
   const updateSharedSpaceSummary = useCallback(
     (spaceId: string, patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>>) => {
@@ -257,7 +254,7 @@ export function useSharedSpacesShell(authSync?: {
         return next;
       });
     },
-    [],
+    [writeSharedSpaceList],
   );
 
   const removeSharedSpaceSummary = useCallback((spaceId: string) => {
@@ -268,7 +265,7 @@ export function useSharedSpacesShell(authSync?: {
       return next;
     });
     setActiveSpaceId((cur) => (cur === spaceId ? null : cur));
-  }, []);
+  }, [writeSharedSpaceList]);
 
   const activeSpace = useMemo(
     () => (activeSpaceId ? spaces.find((s) => s.spaceId === activeSpaceId) ?? null : null),

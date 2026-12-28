@@ -487,6 +487,9 @@ mod tests {
     #[test]
     fn every_dialog_that_hands_text_back_and_the_opener_take_the_gate() {
         let shell = include_str!("shell_gate.rs");
+        let commands = include_str!("shell_commands.rs");
+        let assoc = include_str!("file_assoc.rs");
+        let biometric = include_str!("biometric_commands.rs");
         let backup = include_str!("backup_dest.rs");
         let fill = include_str!("fill_copy.rs");
         for (source, name, guard) in [
@@ -499,6 +502,17 @@ mod tests {
             (shell, "open_dialog", "crate::gate::dialog()"),
             (backup, "backup_dest_pick", "pick_folder("),
             (backup, "pick_folder", "crate::gate::activity_dialog("),
+            (backup, "backup_dest_reveal", "crate::gate::opener()"),
+            (include_str!("plugin_files.rs"), "plugin_files_reveal", "crate::gate::opener()"),
+            (commands, "markdown_assoc_open_os_settings", "crate::gate::opener()"),
+            (commands, "markdown_assoc_claim", "blocking("),
+            (commands, "text_assoc_claim", "blocking("),
+            (assoc.split_once("mod apple {").unwrap().1, "claim", "crate::gate::opener()"),
+            (assoc.split_once("mod linux {").unwrap().1, "claim", "crate::gate::dialog()"),
+            (biometric, "biometric_authenticate", "crate::gate::dialog()"),
+            (biometric, "biometric_key_create", "crate::gate::dialog()"),
+            (biometric, "biometric_key_open", "crate::gate::dialog()"),
+            (include_str!("device_key_linux.rs"), "run_prompt", "crate::gate::dialog()"),
             (include_str!("health_sync.rs"), "health_sync_request_permissions", "launch_permissions("),
             (include_str!("health_sync.rs"), "launch_permissions", "crate::gate::activity_dialog("),
             (include_str!("health_sync.rs"), "health_sync_open_settings", "crate::gate::opener()"),

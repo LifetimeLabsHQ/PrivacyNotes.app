@@ -428,7 +428,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
         autoComplete="off"
         {...NO_TEXT_ASSIST}
         enterKeyHint="search"
-        className={`${FIELD_CLASS} pn-search-well !h-9 !bg-surface-1 !ps-8 ${isMobile && !query ? '!pe-3' : '!pe-12'} !py-0 [&::-webkit-search-cancel-button]:appearance-none`}
+        className={`${FIELD_CLASS} pn-search-well pn-settings-search-input${isMobile && !query ? ' pn-settings-search-compact' : ''} !h-9 !bg-surface-1 !py-0 [&::-webkit-search-cancel-button]:appearance-none`}
       />
       {query ? (
         <button

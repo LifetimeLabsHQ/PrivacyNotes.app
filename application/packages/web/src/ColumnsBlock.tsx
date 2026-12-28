@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { nodeDirection } from './editorDirection';
 import { caretAtGap } from './editorGapCaret';
 import { TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -44,10 +45,15 @@ function gapCenterCss(weights: readonly number[], border: number, gapCss: string
  * very start of its first column) drops a gap cursor before the block so text
  * can be typed above it, matching escapeAboveCallout in Callout.tsx.
  */
-function escapeAboveColumns(state: EditorState, view: EditorView, requireStart: boolean): boolean {
+function escapeAboveColumns(state: EditorState, view: EditorView, requireStart: boolean, horizontalDir?: 'left' | 'right'): boolean {
   const sel = state.selection;
   if (!sel.empty) return false;
   const { $from } = sel;
+  if (horizontalDir) {
+    const dir = nodeDirection($from.parent) ?? (getComputedStyle(view.dom).direction === 'rtl' ? 'rtl' : 'ltr');
+    const isStartArrow = dir === 'rtl' ? horizontalDir === 'right' : horizontalDir === 'left';
+    if (!isStartArrow) return false;
+  }
   if (requireStart ? $from.parentOffset !== 0 : !view.endOfTextblock('up')) return false;
   let blockDepth = -1;
   let colDepth = -1;
@@ -360,7 +366,8 @@ export const ColumnsBlock = Node.create({
     return {
       Enter: ({ editor }) => enterAtEndOfColumn(editor.state, editor.view),
       ArrowUp: ({ editor }) => escapeAboveColumns(editor.state, editor.view, false),
-      ArrowLeft: ({ editor }) => escapeAboveColumns(editor.state, editor.view, true),
+      ArrowLeft: ({ editor }) => escapeAboveColumns(editor.state, editor.view, true, 'left'),
+      ArrowRight: ({ editor }) => escapeAboveColumns(editor.state, editor.view, true, 'right'),
     };
   },
 

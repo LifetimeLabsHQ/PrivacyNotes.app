@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
+#[cfg(windows)]
 #[cfg(feature = "semver")]
 use crate::semver_compat::semver_compat_string;
 
+#[cfg(windows)]
 use crate::SingleInstanceCallback;
-use std::ffi::CStr;
+#[cfg(windows)]
 use tauri::{
     AppHandle, Manager, RunEvent, Runtime,
     plugin::{self, TauriPlugin},
 };
+#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM},
     System::{
@@ -27,24 +30,25 @@ use windows_sys::Win32::{
     },
 };
 
+#[cfg(windows)]
 const WMCOPYDATA_SINGLE_INSTANCE_DATA: usize = 1542;
 
+#[cfg(windows)]
 struct MutexHandle(isize);
 
+#[cfg(windows)]
 struct TargetWindowHandle(isize);
 
+#[cfg(windows)]
 struct UserData<R: Runtime> {
     app: AppHandle<R>,
     callback: Box<SingleInstanceCallback<R>>,
 }
 
+#[cfg(windows)]
 impl<R: Runtime> UserData<R> {
     unsafe fn from_hwnd_raw(hwnd: HWND) -> *mut Self {
         unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Self }
-    }
-
-    unsafe fn from_hwnd<'a>(hwnd: HWND) -> &'a mut Self {
-        unsafe { &mut *Self::from_hwnd_raw(hwnd) }
     }
 
     fn run_callback(&mut self, args: Vec<String>, cwd: String) {
@@ -52,6 +56,7 @@ impl<R: Runtime> UserData<R> {
     }
 }
 
+#[cfg(windows)]
 pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin<R> {
     plugin::Builder::new("single-instance")
         .setup(|app, _api| {
@@ -127,6 +132,7 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
         .build()
 }
 
+#[cfg(windows)]
 pub fn destroy<R: Runtime, M: Manager<R>>(manager: &M) {
     if let Some(hmutex) = manager.try_state::<MutexHandle>() {
         unsafe {
@@ -139,6 +145,27 @@ pub fn destroy<R: Runtime, M: Manager<R>>(manager: &M) {
     }
 }
 
+fn parse_copy_data(bytes: &[u8]) -> Option<(String, Vec<String>)> {
+    let data = std::str::from_utf8(bytes.strip_suffix(&[0]).unwrap_or(bytes)).ok()?;
+    let (cwd, args) = data.split_once('|')?;
+    if data.contains('\0') || args.is_empty() || args.starts_with('|') {
+        return None;
+    }
+    Some((cwd.to_owned(), args.split('|').map(str::to_owned).collect()))
+}
+
+#[test]
+fn copy_data_accepts_only_complete_utf8_launches() {
+    let expected = ("C:\\Notes".to_owned(), vec!["app.exe".to_owned(), "café.md".to_owned()]);
+    for data in ["C:\\Notes|app.exe|café.md", "C:\\Notes|app.exe|café.md\0"] {
+        assert_eq!(parse_copy_data(data.as_bytes()).as_ref(), Some(&expected));
+    }
+    for data in [b"".as_slice(), b"cwd", b"cwd|", b"cwd||file", b"cwd|\xff", b"cwd|app\0|extra", b"cwd|app\0\0"] {
+        assert_eq!(parse_copy_data(data), None);
+    }
+}
+
+#[cfg(windows)]
 unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
     hwnd: HWND,
     msg: u32,
@@ -154,17 +181,26 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
         }
 
         WM_COPYDATA => {
-            let cds_ptr = lparam as *const COPYDATASTRUCT;
-            if unsafe { (*cds_ptr).dwData == WMCOPYDATA_SINGLE_INSTANCE_DATA } {
-                let userdata = unsafe { UserData::<R>::from_hwnd(hwnd) };
-
-                let data = unsafe { CStr::from_ptr((*cds_ptr).lpData as _).to_string_lossy() };
-                let mut s = data.split('|');
-                let cwd = s.next().unwrap();
-                let args = s.map(|s| s.to_string()).collect();
-
-                userdata.run_callback(args, cwd.to_string());
+            // SAFETY: Windows supplies a COPYDATASTRUCT for the duration of WM_COPYDATA.
+            let Some(cds) = (unsafe { (lparam as *const COPYDATASTRUCT).as_ref() }) else {
+                return 0;
+            };
+            if cds.dwData != WMCOPYDATA_SINGLE_INSTANCE_DATA
+                || cds.lpData.is_null()
+                || !(1..=64 * 1024).contains(&cds.cbData)
+            {
+                return 0;
             }
+            // SAFETY: WM_COPYDATA keeps cbData bytes readable until return. No terminator is required.
+            let bytes = unsafe { std::slice::from_raw_parts(cds.lpData.cast::<u8>(), cds.cbData as usize) };
+            let Some((cwd, args)) = parse_copy_data(bytes) else {
+                return 0;
+            };
+            // SAFETY: WM_CREATE installs the boxed callback on this window until WM_DESTROY.
+            let Some(userdata) = (unsafe { UserData::<R>::from_hwnd_raw(hwnd).as_mut() }) else {
+                return 0;
+            };
+            userdata.run_callback(args, cwd);
             1
         }
 
@@ -177,6 +213,7 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
     }
 }
 
+#[cfg(windows)]
 fn create_event_target_window<R: Runtime>(
     class_name: &[u16],
     window_name: &[u16],
@@ -236,31 +273,32 @@ fn create_event_target_window<R: Runtime>(
     }
 }
 
+#[cfg(windows)]
 pub fn encode_wide(string: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     std::os::windows::prelude::OsStrExt::encode_wide(string.as_ref())
         .chain(std::iter::once(0))
         .collect()
 }
 
-#[cfg(target_pointer_width = "32")]
+#[cfg(all(windows, target_pointer_width = "32"))]
 #[allow(non_snake_case)]
 unsafe fn SetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX, value: isize) -> isize {
     unsafe { w32wm::SetWindowLongW(hwnd, index, value as _) as _ }
 }
 
-#[cfg(target_pointer_width = "64")]
+#[cfg(all(windows, target_pointer_width = "64"))]
 #[allow(non_snake_case)]
 unsafe fn SetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX, value: isize) -> isize {
     unsafe { w32wm::SetWindowLongPtrW(hwnd, index, value) }
 }
 
-#[cfg(target_pointer_width = "32")]
+#[cfg(all(windows, target_pointer_width = "32"))]
 #[allow(non_snake_case)]
 unsafe fn GetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX) -> isize {
     unsafe { w32wm::GetWindowLongW(hwnd, index) as _ }
 }
 
-#[cfg(target_pointer_width = "64")]
+#[cfg(all(windows, target_pointer_width = "64"))]
 #[allow(non_snake_case)]
 unsafe fn GetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX) -> isize {
     unsafe { w32wm::GetWindowLongPtrW(hwnd, index) }

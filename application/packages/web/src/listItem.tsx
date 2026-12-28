@@ -13,10 +13,7 @@ import { ResultText } from './search/Highlights';
 import { LazyPicture } from './LazyPicture';
 import { ListRowDepthContext } from './folderNames';
 import { MAX_INDENT_LEVEL } from './folderTreeState';
-
-// Resolve start against the row, even when dir="auto" reverses the text and its ellipsis.
-// Chromium still uses the prefixed value.
-export const ITEM_TEXT_ALIGN = '[text-align:-webkit-match-parent] [text-align:match-parent]';
+import { ITEM_TEXT_ALIGN } from './textDirection';
 
 // Capture Alt before the normal click selects the item. Middle-down must
 // suppress autoscroll, but only the completed click opens a tab.
@@ -109,9 +106,9 @@ export interface ItemState {
 export function itemStateClass(s: ItemState, layout: 'row' | 'tile'): string {
   if (layout === 'row') {
     return s.selected
-      ? 'pn-on-tint bg-accent/15 hover:bg-accent/20 active:bg-accent/25 border-s-2 border-s-accent dark:bg-accent/20 dark:hover:bg-accent/25 dark:active:bg-accent/30'
+      ? 'pn-on-tint pn-row-accent bg-accent/15 hover:bg-accent/20 active:bg-accent/25 dark:bg-accent/20 dark:hover:bg-accent/25 dark:active:bg-accent/30'
       : s.open
-        ? 'pn-on-tint bg-accent/10 hover:bg-accent/15 active:bg-accent/20 border-s-2 border-s-accent dark:bg-accent/15 dark:hover:bg-accent/20 dark:active:bg-accent/25'
+        ? 'pn-on-tint pn-row-accent bg-accent/10 hover:bg-accent/15 active:bg-accent/20 dark:bg-accent/15 dark:hover:bg-accent/20 dark:active:bg-accent/25'
         : s.contextTarget
           ? 'pn-on-tint bg-pn/10 hover:bg-pn/10 active:bg-pn/15'
           : 'hover:bg-pn/5 active:bg-pn/12';

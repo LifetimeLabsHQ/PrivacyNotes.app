@@ -124,7 +124,9 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
     prevTagCount.current = tags.length;
     if (!grew) return;
     const el = scrollRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (el) {
+      el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -el.scrollWidth : el.scrollWidth;
+    }
   }, [tags.length]);
 
   useImperativeHandle(
@@ -165,9 +167,11 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
     const rect = inputRef.current.getBoundingClientRect();
     const vw = window.innerWidth;
     const maxW = Math.min(260, vw - 16);
+    const rtl = document.documentElement.dir === 'rtl';
+    const rawLeft = rtl ? rect.right - maxW : rect.left;
     setDropdownPos({
       top: rect.bottom + 4,
-      left: Math.max(8, Math.min(rect.left, vw - maxW - 8)),
+      left: Math.max(8, Math.min(rawLeft, vw - maxW - 8)),
       width: vw < 640 ? vw - 16 : 0,
     });
   }, []);
@@ -403,14 +407,13 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
                container: many labels vs one location. */
             data-tag-chip={tag}
             className="group inline-flex shrink-0 items-center gap-1 text-small px-2.5 py-0.5 [@media(hover:none)]:min-h-[30px] rounded-full bg-accent/10 text-accent-strong hover:bg-accent/20 transition whitespace-nowrap"
-            dir="auto"
           >
             <span
               onClick={onSelectTag ? () => onSelectTag(tag) : undefined}
               className={`relative inline-flex items-center${onSelectTag ? " cursor-pointer [@media(hover:none)]:after:content-[''] [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-y-[7px] [@media(hover:none)]:after:inset-x-0" : ''}`}
             >
               <TagMark tag={tag} size={14} />
-              {tag}
+              <span dir="auto">{tag}</span>
             </span>
             {!readOnly && <button
               type="button"

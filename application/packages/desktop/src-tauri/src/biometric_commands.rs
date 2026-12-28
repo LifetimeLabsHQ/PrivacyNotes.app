@@ -58,6 +58,7 @@ pub async fn biometric_authenticate(
     #[cfg(native_biometric)]
     {
         tauri::async_runtime::spawn_blocking(move || {
+            let _dialog = crate::gate::dialog();
             crate::biometric::authenticate(&app, reason, cancel_label)
         })
         .await
@@ -95,6 +96,7 @@ pub async fn biometric_key_create(
     #[cfg(native_biometric)]
     {
         tauri::async_runtime::spawn_blocking(move || {
+            let _dialog = crate::gate::dialog();
             crate::biometric::key_create(&app, reason, cancel_label)
                 .map(|(handle, secret)| BiometricKey { handle, secret })
                 .map_err(|failure| failure.code().to_owned())
@@ -125,6 +127,7 @@ pub async fn biometric_key_open(
     #[cfg(native_biometric)]
     {
         tauri::async_runtime::spawn_blocking(move || {
+            let _dialog = crate::gate::dialog();
             crate::biometric::key_open(&app, handle, reason, cancel_label)
                 .map_err(|failure| failure.code().to_owned())
         })

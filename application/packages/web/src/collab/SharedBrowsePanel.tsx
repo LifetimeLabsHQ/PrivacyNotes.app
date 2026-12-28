@@ -285,7 +285,7 @@ export function SharedBrowsePanel({
                   onClick={() => expansion.toggle(f.id)}
                   className="inline-flex h-6 w-5 shrink-0 items-center justify-center rounded text-pn-muted hover:text-pn transition"
                 >
-                  <CaretRight size={12} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true" />
+                  <CaretRight size={12} className={`transition-transform ${expanded ? 'rotate-90 rtl:-rotate-90' : ''}`} aria-hidden="true" />
                 </button>
               ) : (
                 <span className="w-5 shrink-0" aria-hidden="true" />

@@ -10,7 +10,7 @@ import { Readability } from '@mozilla/readability';
 import { baseOf, cleanClipText, cleanPage, httpAddress, parsePage } from './clean';
 import { readSite } from './readers';
 import { readMetadata, type ArticleFields } from './metadata';
-import { IMAGE_TOKEN_SCHEME, escapeAlt, escapeText, replacePictureTokens, toMarkdown, type ClipImage } from './markdown';
+import { IMAGE_TOKEN_SCHEME, destination, escapeAlt, escapeText, replacePictureTokens, toMarkdown, type ClipImage } from './markdown';
 import { isSafeInboxMarkdown, isSafeMarkdown, plainMarkdown } from './safety';
 import { CLIP_MAX_BODY_BYTES, bodyFits, fencedText, utf8Length as utf8 } from './noteBody';
 
@@ -133,7 +133,7 @@ export function clipBytesLeft(markdown: string, images: readonly ClipImage[], so
   let stored = size + utf8(source);
   replacePictureTokens(markdown, (whole, _alt, index) => {
     const image = images[Number(index)];
-    const link = image ? utf8(escapeAlt(image.alt || image.caption || '')) + utf8(image.src.replace(/[()]/g, '\\$&')) + 32 : 0;
+    const link = image ? utf8(escapeAlt(image.alt || image.caption || '')) + utf8(destination(image.src)) + 32 : 0;
     size += Math.max(STORED_GROWTH, link);
     stored += 'pn:img/'.length + 36 - IMAGE_TOKEN_SCHEME.length - index.length;
     return whole;
@@ -231,7 +231,7 @@ export interface SourceLineParts {
  * are missing are left out.
  */
 export function clipNoteBody(clip: Clip, url: string, parts: SourceLineParts): string {
-  const line = [`[${escapeText(parts.sourceLabel)}](${url.replace(/[()]/g, (c) => `\\${c}`)})`];
+  const line = [`[${escapeText(parts.sourceLabel)}](${destination(url)})`];
   const host = hostOf(url);
   if (host) line.push(escapeText(host));
   if (clip.byline) line.push(escapeText(clip.byline));

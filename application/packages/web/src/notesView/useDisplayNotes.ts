@@ -407,7 +407,7 @@ export function useDisplayNotes(args: {
   // lets multi-select address rows the user cannot see.
   const opened = view === 'tasks' && shell.selectedId
     ? settingsBag.notes.find(n => n.id === shell.selectedId) : undefined;
-  const taskBrowser = view === 'tasks' && (opened ? !isStandaloneType(opened.type) : shell.taskSources);
+  const taskBrowser = view === 'tasks' && (opened ? !isStandaloneType(opened.type) : shell.taskPage === 'sources');
   const taskContainingNotes = useMemo(
     () =>
       taskBrowser

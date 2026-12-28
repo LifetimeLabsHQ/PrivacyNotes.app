@@ -10,7 +10,8 @@
     "invalidLink": "Cola ou digitaliza um link válido de convite para um Espaço partilhado (#join-space=...) ou de lugar Pro (#seat=...).",
     "inviterKeyMissing": "Falta a chave do dispositivo de quem te convidou. Pede a essa pessoa que gere um novo link de convite.",
     "inviteVerificationFailed": "A verificação falhou. Não continues. Pede a quem te convidou um novo link de convite.",
-    "approvalVerificationFailed": "A verificação do dispositivo falhou. Cancela o pedido e volta a pedir aprovação."
+    "approvalVerificationFailed": "A verificação do dispositivo falhou. Cancela o pedido e volta a pedir aprovação.",
+    "approvalDenied": "O teu pedido foi recusado ou expirou. Volta a pedir aprovação."
   },
   "defaults": {
     "myDevice": "O meu dispositivo",
@@ -208,7 +209,8 @@
     "approvalTampered": "A verificação falhou. Recusa este pedido e recomeça a partir do novo dispositivo.",
     "approveDevice": "Aprovar dispositivo",
     "addDevice": "Adicionar dispositivo",
-    "lostDeviceRotate": "Dispositivo perdido (rodar a chave)",
+    "chooseExistingDevice": "Escolhe o dispositivo atual do membro",
+    "lostDeviceRotate": "Rodar a chave e remover o dispositivo",
     "removeWarning": "Remover um membro fecha de imediato a ligação em direto dessa pessoa e roda a chave do Espaço para que não receba mais atualizações. As cópias já guardadas no dispositivo dela ficam lá.",
     "sectionsHeading": "Secções deste Espaço",
     "sectionsOwnerHint": "Aplica-se a todos os membros",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Aprovar este dispositivo para {{spaceName}}",
-    "body": "As chaves dos Espaços partilhados ficam associadas a cada dispositivo. O início de sessão na tua conta, por si só, nunca as desbloqueia. A frase de recuperação também não basta. Aprova este dispositivo a partir de qualquer um dos teus dispositivos já aprovados. Se perdeste todos os teus dispositivos, pede a aprovação ao Proprietário do Espaço ou ao Administrador de Backup.",
+    "body": "Para desbloqueares um Espaço partilhado, não basta iniciares sessão nem usares a tua frase de recuperação. Os membros podem usar outro dispositivo aprovado ou pedir aprovação ao Proprietário do Espaço ou ao Administrador de Backup. Se o Espaço é teu, precisas de outro dispositivo já aprovado com a função de Proprietário.",
     "wordsLabel": "Palavras de verificação (lê-as a quem vai aprovar o dispositivo):",
-    "waitingApproverHint": "Abre «Membros» num dispositivo já aprovado ou pede ao Proprietário do Espaço ou ao Administrador de Backup que o faça. Assim, os dois dispositivos poderão gerar as tuas 4 palavras de verificação.",
+    "confirmWordsButton": "Palavras iguais nos dois dispositivos",
+    "waitingApproverHint": "Abre «Membros» no dispositivo onde o pedido vai ser aprovado para comparares as 4 palavras de verificação.",
     "waitingHint": "À espera de aprovação. Assim que a aprovação for confirmada, este Espaço abre automaticamente.",
     "requestButton": "Pedir aprovação noutro dispositivo",
     "backToMySpaces": "Voltar a «Os meus espaços»"

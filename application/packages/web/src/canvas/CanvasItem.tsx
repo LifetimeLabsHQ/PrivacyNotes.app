@@ -42,6 +42,7 @@ function useCanvasKeys() {
 
 export function CanvasItem({
   note,
+  shared,
   isProtected,
   readOnly,
   onBodyChange,
@@ -52,6 +53,7 @@ export function CanvasItem({
   toolbarSlot,
 }: {
   note: LocalNote;
+  shared?: boolean;
   isProtected?: boolean;
   readOnly: boolean;
   onBodyChange: (id: string, body: string) => void;
@@ -126,7 +128,7 @@ export function CanvasItem({
 
   const leaving = useRef(false);
   const handleBody = useCallback((noteId: string, body: string) => {
-    if (leaving.current) stashPendingEdit(noteId, body);
+    if (!shared && leaving.current) stashPendingEdit(noteId, body);
     if (noteId === latestId.current) {
       const queue = pendingEchoes.current;
       queue.push(body);
@@ -134,7 +136,7 @@ export function CanvasItem({
       latestBody.current = body;
     }
     onBodyChange(noteId, body);
-  }, [onBodyChange]);
+  }, [shared, onBodyChange]);
 
   useEffect(() => {
     const onLeave = (e: Event) => {
@@ -163,8 +165,8 @@ export function CanvasItem({
         readOnly={readOnly}
         pinProtected={note.pinProtected === 1 || isProtected}
         onBodyChange={handleBody}
-        loadPicture={pictureDataUrl}
-        storePicture={storeDrawingPicture}
+        loadPicture={shared ? undefined : pictureDataUrl}
+        storePicture={shared ? undefined : storeDrawingPicture}
         lookupNote={lookupNote}
         onOpenLink={openLink}
         onEscapeOwnedChange={setCanvasOwnsEscape}

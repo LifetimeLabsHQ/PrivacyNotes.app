@@ -4,6 +4,7 @@
  * No ack (so the page uses the browser) when a guard refuses or the runtime is gone.
  */
 import { browser } from 'wxt/browser';
+import type { ConditionalRelayMessage } from '../src/passkeyConditional';
 import { passkeysReleased } from '../src/passkeyRelease';
 import { checkDocumentIframeAllow } from '../src/passkeyFrameAllow';
 import {
@@ -20,7 +21,6 @@ import {
   type PasskeyAnswerMessage,
   type PasskeyCheckFrameAllowMessage,
   type PasskeyConditionalAbortMessage,
-  type PasskeyConditionalMessage,
   type PasskeyKind,
   type PasskeyRequestMessage,
   type PasskeyResult,
@@ -271,10 +271,12 @@ function relay(): void {
       const topFrame = window.top === window;
       const sameOriginWithAncestors = topFrame || isSameOriginWithAncestors(origin);
       const parentId = topFrame ? undefined : frameId(window.parent);
-      const req: PasskeyConditionalMessage = {
+      const req: ConditionalRelayMessage = {
         type: 'passkey-conditional',
         id: msg.id,
         options: msg.options as WireGetOptions,
+        visible: document.visibilityState === 'visible',
+        focused: readHasFocus(),
         ...(parentId !== undefined ? { parentFrameId: parentId } : {}),
         ...(sameOriginWithAncestors ? {} : { sameOriginWithAncestors: false, intermediateOrigins: intermediateOrigins() }),
       };

@@ -35,7 +35,9 @@ import { wipeVim } from './vim/vimWipe';
 import {
   PHRASE_STORAGE_KEY,
   OAUTH_FLAG_KEY,
+  SHOW_PHRASE_ONCE_KEY,
   ownsLocalData,
+  takePendingCustodyPhrase,
   clearFlushStashKeys,
   clearAccountScopedUiState,
   clearAccountTabState,
@@ -131,10 +133,22 @@ export function buildSignOut(deps: {
       // still the one this status hydrated, so a tab whose account
       // another tab replaced cannot sign that account out.
       if (curAuth.status === 'oauth_custody_choice') {
+        const pending = takePendingCustodyPhrase(curAuth);
         const { data } = await supabase.auth.getSession();
-        if (data.session?.user.id === curAuth.authUid) {
+        const sameSession = data.session?.user.id === curAuth.authUid;
+        if (sameSession) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           clearSupabaseAuthKeys();
+        }
+        if (pending) {
+          await removeMatchingCopies(PHRASE_STORAGE_KEY, async (value) =>
+            (isWrappedEnvelope(value) ? await unwrapStoredEnvelope(value).catch(() => null) : value) === pending.phrase);
+          await removeMatchingCopies(SHOW_PHRASE_ONCE_KEY, (value) => value === pending.pubkey);
+          if (sameSession || (!data.session && ownsLocalData(pending.pubkey))) {
+            clearLocalDataKey();
+            dropSessionSeal();
+            trustAwareStorage.removeItem(OAUTH_FLAG_KEY);
+          }
         }
       }
       // A replaced phrase whose notes are not here: its stored copy would bring
@@ -400,6 +414,9 @@ export function buildSignOut(deps: {
       curAuth.encryptionKey?.fill(0);
       clearLocalDataKey();
     }
+    // Run the lock wipes before deleting Shared Spaces, even if a timed-out
+    // sync still needs the local key.
+    dropMeaningIndex();
 
     // From here the wipe is in progress: block new sync passes and strip an
     // in-flight one of the right to persist its cursor or heal state, or it
@@ -458,8 +475,12 @@ export function buildSignOut(deps: {
         logAuthEvent('auth:signout-wipe-failed', { name: (err as Error | null)?.name });
       });
       await clearPhoneShareInbox('device');
-      await import('./collab/collabStore').then((m) => m.clearCollabStore()).catch(() => {});
-      await import('./collab/sharedSpacesIndex').then((m) => m.clearSharedSpaceList()).catch(() => {});
+      await import('./collab/collabStore').then((m) => {
+        if (!takenOver()) return m.clearCollabStore();
+      }).catch(() => {});
+      await import('./collab/sharedSpacesIndex').then((m) => {
+        if (!takenOver()) m.clearSharedSpaceList();
+      }).catch(() => {});
       if (!localOnlySession && !flushSettled) {
         keepFillOutbox = true;
       }
@@ -467,9 +488,6 @@ export function buildSignOut(deps: {
         .then((m) => m.clearPhoneAutofill({ mode: keepFillOutbox ? 'keep-outbox' : 'all' }))
         .catch(() => {});
       await clearCxpPendingImport();
-      // The Smart connections index is this tab's memory of the leaving
-      // account's notes; the next account's notes view builds its own.
-      dropMeaningIndex();
       // Also clear the cached user-settings blob. Without this, signing
       // in as a different user in the same browser inherits the previous
       // user's `welcomeNoteSeeded: true` flag from localStorage, and the

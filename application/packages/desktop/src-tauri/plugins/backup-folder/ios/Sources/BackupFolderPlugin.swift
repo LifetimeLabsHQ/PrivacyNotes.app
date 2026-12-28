@@ -36,12 +36,18 @@ struct Failure: Error {
 /// Rejections carry one code: `no-destination`, `bad-name`, `gone`,
 /// `denied`, `occupied`, `full` or `io`.
 class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
+  private struct Destination: Codable {
+    let bookmark: Data
+    let label: String
+  }
+
   private static let bookmarkKey = "backup-folder.bookmark"
   private static let labelKey = "backup-folder.label"
 
   private let queue = DispatchQueue(label: "app.privacynotes.backupfolder")
   private let monitor = NWPathMonitor()
-  private let defaults = UserDefaults.standard
+  private let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("backup-folder.plist")
   // Only the folder queue reads the generation. UIKit owns pending on main.
   private var generation = 0
   private var pending: (picker: UIDocumentPickerViewController, invoke: Invoke, generation: Int)?
@@ -50,6 +56,47 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     super.init()
     // `currentPath` is only kept current while the monitor runs.
     monitor.start(queue: DispatchQueue(label: "app.privacynotes.backupfolder.network"))
+    // Retire the backed-up keys even if the person never opens backup settings.
+    queue.async {
+      if UserDefaults.standard.data(forKey: Self.bookmarkKey) != nil {
+        _ = try? self.stored()
+      } else if UserDefaults.standard.string(forKey: Self.labelKey) != nil {
+        self.clearLegacy()
+      }
+    }
+  }
+
+  private func clearLegacy() {
+    UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+    UserDefaults.standard.removeObject(forKey: Self.labelKey)
+  }
+
+  private func save(_ destination: Destination) throws {
+    var directory = file.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    var excluded = URLResourceValues()
+    excluded.isExcludedFromBackup = true
+    try directory.setResourceValues(excluded)
+    var temp = directory.appendingPathComponent(".backup-folder-\(UUID().uuidString)")
+    try PropertyListEncoder().encode(destination).write(to: temp, options: [.withoutOverwriting, .completeFileProtection])
+    defer { try? FileManager.default.removeItem(at: temp) }
+    try temp.setResourceValues(excluded)
+    if rename(temp.path, file.path) != 0 { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+    clearLegacy()
+  }
+
+  private func stored() throws -> Destination? {
+    let legacy = UserDefaults.standard.data(forKey: Self.bookmarkKey)
+    let destination: Destination
+    do {
+      destination = try PropertyListDecoder().decode(Destination.self, from: Data(contentsOf: file))
+    } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+      guard let legacy else { return nil }
+      destination = Destination(bookmark: legacy, label: UserDefaults.standard.string(forKey: Self.labelKey) ?? "")
+    }
+    // An interrupted migration can leave both copies. The atomic file wins.
+    if legacy != nil { try save(destination) }
+    return destination
   }
 
   @objc public func pick(_ invoke: Invoke) {
@@ -99,9 +146,12 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
         invoke.resolve(["picked": false, "label": ""])
         return
       }
-      self.defaults.set(bookmark, forKey: Self.bookmarkKey)
-      self.defaults.set(url.lastPathComponent, forKey: Self.labelKey)
-      invoke.resolve(["picked": true, "label": url.lastPathComponent])
+      do {
+        try self.save(Destination(bookmark: bookmark, label: url.lastPathComponent))
+        invoke.resolve(["picked": true, "label": url.lastPathComponent])
+      } catch {
+        invoke.reject("The folder cannot be kept", code: Self.code(of: error))
+      }
     }
   }
 
@@ -113,16 +163,16 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
 
   @objc public func status(_ invoke: Invoke) {
     queue.async {
-      guard self.defaults.data(forKey: Self.bookmarkKey) != nil else {
-        invoke.resolve(["stored": false])
-        return
+      do {
+        guard let destination = try self.stored() else {
+          invoke.resolve(["stored": false])
+          return
+        }
+        let reachable = (try? self.withFolder(destination) { _ in true }) ?? false
+        invoke.resolve(["stored": true, "label": destination.label, "reachable": reachable])
+      } catch {
+        invoke.reject("Not checked", code: Self.code(of: error))
       }
-      let reachable = (try? self.withFolder { _ in true }) ?? false
-      invoke.resolve([
-        "stored": true,
-        "label": self.defaults.string(forKey: Self.labelKey) ?? "",
-        "reachable": reachable,
-      ])
     }
   }
 
@@ -219,15 +269,16 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   @objc public func clear(_ invoke: Invoke) {
     queue.async {
       self.generation += 1
-      self.defaults.removeObject(forKey: Self.bookmarkKey)
-      self.defaults.removeObject(forKey: Self.labelKey)
+      self.clearLegacy()
+      let cleared = unlink(self.file.path) == 0 || errno == ENOENT
       DispatchQueue.main.async {
         if let picker = self.pending?.picker {
           picker.delegate = nil
           picker.dismiss(animated: false)
           self.documentPickerWasCancelled(picker)
         }
-        invoke.resolve()
+        if cleared { invoke.resolve() }
+        else { invoke.reject("Not cleared", code: "io") }
       }
     }
   }
@@ -239,15 +290,15 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   /// Runs `body` with the stored folder, inside its security scope.
   /// `no-destination` when nothing is stored, `gone` when the bookmark no
   /// longer resolves or the folder cannot be reached now.
-  private func withFolder<T>(_ body: (URL) throws -> T) throws -> T {
-    guard let bookmark = defaults.data(forKey: Self.bookmarkKey) else {
+  private func withFolder<T>(_ destination: Destination? = nil, _ body: (URL) throws -> T) throws -> T {
+    guard let destination = try destination ?? stored() else {
       throw Failure(code: "no-destination")
     }
     let ticket = generation
     var stale = false
     guard
       let folder = try? URL(
-        resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
+        resolvingBookmarkData: destination.bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
     else {
       throw Failure(code: "gone")
     }
@@ -259,7 +310,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
       let fresh = try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil),
       ticket == generation
     {
-      defaults.set(fresh, forKey: Self.bookmarkKey)
+      try? save(Destination(bookmark: fresh, label: destination.label))
     }
     return try body(folder)
   }

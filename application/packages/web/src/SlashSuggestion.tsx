@@ -747,7 +747,7 @@ const SlashMenuList = forwardRef<SlashMenuRef, SlashMenuProps>(
                       ) : item.group === 'ninja' ? (
                         switcherKeys ? <Kbd>{switcherKeys}</Kbd> : undefined
                       ) : item.shortcut ? (
-                        <span className="font-mono">{item.shortcut}</span>
+                        <span dir="ltr" className="font-mono">{item.shortcut}</span>
                       ) : undefined
                     }
                   />

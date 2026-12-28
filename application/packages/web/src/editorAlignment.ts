@@ -1,6 +1,7 @@
 import { TextAlign } from '@tiptap/extension-text-align';
 import { getHTMLFromFragment } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { nodeDirection } from './editorDirection';
 
 /**
  * Alignments the toolbar offers, in display order.
@@ -121,7 +122,8 @@ export function keepInnerRuns(child: ProseMirrorNode, text: string): ProseMirror
  */
 export function serializeAlignedBlock(state: any, node: ProseMirrorNode, parent?: any, index?: number, asHtml = false): boolean {
   const align = node.attrs?.textAlign;
-  if (!asHtml && (!align || align === 'left')) return false;
+  const rtl = nodeDirection(node) === 'rtl';
+  if (!asHtml && !isStoredAlignment(align, rtl)) return false;
   const children: ProseMirrorNode[] = [];
   let lineStart = true;
   node.forEach((child) => {
@@ -142,7 +144,8 @@ export function serializeAlignedBlock(state: any, node: ProseMirrorNode, parent?
   return true;
 }
 
-/** An alignment that has to be written out. Left is what plain text already does. */
-export function isStoredAlignment(align: unknown): boolean {
-  return typeof align === 'string' && align !== '' && align !== 'left';
+/** An alignment that has to be written out: LTR defaults to left, RTL defaults to right. */
+export function isStoredAlignment(align: unknown, rtl = false): boolean {
+  if (typeof align !== 'string' || align === '') return false;
+  return rtl ? align !== 'right' : align !== 'left';
 }

@@ -674,7 +674,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
   // touch-pan-x touch-pan-y keeps native 1-finger scrolling while letting our
   // pinch and double-tap-drag listeners handle zoom without fighting the browser.
   return (
-    <div ref={scrollRef} className="relative h-full overflow-auto touch-pan-x touch-pan-y">
+    <div ref={scrollRef} dir="ltr" className="relative h-full overflow-auto touch-pan-x touch-pan-y">
       {opened.status === 'ready' ? (
         <div ref={pagesRef} className={`flex flex-col items-center w-max min-w-full ${edgeToEdge ? 'gap-2 px-0 pt-[var(--pn-safe-top)] pb-[var(--pn-safe-bottom)]' : 'gap-3 p-3 pb-12'}`}>
           {Array.from({ length: opened.doc.numPages }, (_, i) => (

@@ -21,8 +21,8 @@
   outline: none;
   padding-top: var(--pn-safe-top, 0px);
   padding-bottom: var(--pn-safe-bottom, 0px);
-  padding-inline-start: var(--pn-safe-left, 0px);
-  padding-inline-end: var(--pn-safe-right, 0px);
+  padding-left: var(--pn-safe-left, 0px); /* rtl-ok: physical screen safe-area inset */
+  padding-right: var(--pn-safe-right, 0px); /* rtl-ok: physical screen safe-area inset */
 }
 
 /* theme-ok: Rewind poster */
@@ -48,6 +48,8 @@
 .rw-curtain { position: absolute; inset: 0; z-index: 40; pointer-events: none; will-change: transform; }
 .rw-curtain-next { animation: rw-curtain-next 420ms cubic-bezier(.22, 1, .36, 1) forwards; }
 .rw-curtain-prev { animation: rw-curtain-prev 420ms cubic-bezier(.22, 1, .36, 1) forwards; }
+[dir="rtl"] .rw-curtain-next { animation-name: rw-curtain-prev; }
+[dir="rtl"] .rw-curtain-prev { animation-name: rw-curtain-next; }
 @keyframes rw-curtain-next { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
 @keyframes rw-curtain-prev { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 
@@ -67,8 +69,12 @@
 
 /* Whisper-quiet floating top-right cluster */
 .rw-corner {
-  position: absolute; top: calc(var(--pn-safe-top, 0px) + 14px); inset-inline-end: max(14px, var(--pn-safe-right, 0px));
+  position: absolute; top: calc(var(--pn-safe-top, 0px) + 14px); right: max(14px, var(--pn-safe-right, 0px)); /* rtl-ok: paired with [dir=rtl] left safe-area below */
   z-index: 30; display: flex; align-items: center; gap: 8px;
+}
+[dir="rtl"] .rw-corner {
+  right: auto;
+  left: max(14px, var(--pn-safe-left, 0px)); /* rtl-ok: physical left safe-area inset in RTL */
 }
 .rw-corner-count {
   font-size: var(--fs-meta); font-weight: 700; opacity: 0.72; font-variant-numeric: tabular-nums;

@@ -9,7 +9,7 @@ export const LIGHTBOX_CSS = `.cl-lb{--lb-h:max(200px,calc(100dvh - 40px - var(--
 .cl-lb .lb-fig{display:flex;flex-direction:column;max-width:100%}
 .cl-lb img{display:block;max-width:min(100%,1600px);max-height:var(--lb-h);width:auto;height:auto;border-radius:10px 10px 0 0;background:var(--bg)}
 .cl-lb[style*="--lb-ar"]:not(.lb-zoom) .lb-fig>img{width:min(var(--lb-w),var(--lb-nw),calc(var(--lb-h) * var(--lb-ar)));max-width:none}
-.cl-lb .lb-dock{width:0;min-width:100%;container-type:inline-size;padding:12px 12px 12px 16px;border-radius:0 0 10px 10px;background:#161a20;border-top:1px solid rgba(255,255,255,.08);color:#e7e9ec;text-align:left}
+.cl-lb .lb-dock{width:0;min-width:100%;container-type:inline-size;padding-block:12px;padding-inline:16px 12px;border-radius:0 0 10px 10px;background:#161a20;border-top:1px solid rgba(255,255,255,.08);color:#e7e9ec;text-align:start}
 .cl-lb .lb-in{display:flex;align-items:center;gap:10px 20px}
 .cl-lb .lb-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
 .cl-lb .lb-icon{width:40px;height:40px;flex-shrink:0;padding:3px;border-radius:10px;border:1px solid;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35)}
@@ -31,10 +31,10 @@ export const LIGHTBOX_CSS = `.cl-lb{--lb-h:max(200px,calc(100dvh - 40px - var(--
 .cl-lb .lb-btn:hover{background:rgba(255,255,255,.16);text-decoration:none}
 .cl-lb .lb-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .cl-lb .lb-btn[hidden]{display:none}
-.cl-lb .lb-btn kbd{margin-left:2px;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:5px;background:rgba(255,255,255,.12);box-shadow:none;font:inherit;font-size:var(--fs-small);line-height:17px;color:#f1f5f9;font-variant-numeric:tabular-nums}
+.cl-lb .lb-btn kbd{margin-inline-start:2px;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:5px;background:rgba(255,255,255,.12);box-shadow:none;font:inherit;font-size:var(--fs-small);line-height:17px;color:#f1f5f9;font-variant-numeric:tabular-nums}
 .cl-lb>button{position:absolute;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 .cl-lb>button:hover{background:rgba(255,255,255,.2)}
-.cl-lb .lb-x{top:16px;right:16px}
+.cl-lb .lb-x{top:16px;inset-inline-end:16px}
 .cl-lb .lb-p{left:16px;top:50%;margin-top:-22px}
 .cl-lb .lb-n{right:16px;top:50%;margin-top:-22px}
 .cl-lb>button[hidden]{display:none}

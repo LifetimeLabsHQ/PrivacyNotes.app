@@ -93,7 +93,7 @@ export function Modal({
     <div
       ref={backdropRef}
       {...rest}
-      className={`pn-mac-modal-backdrop fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-center justify-center ${placement === 'end' ? 'pt-[var(--pn-safe-top)] pb-[var(--pn-safe-bottom)] ps-[var(--pn-safe-left)] pe-[var(--pn-safe-right)]' : 'pt-[max(1rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(1rem,calc(var(--pn-safe-bottom)+0.5rem))] ps-[max(1rem,calc(var(--pn-safe-left)+0.5rem))] pe-[max(1rem,calc(var(--pn-safe-right)+0.5rem))] sm:pt-[max(1.5rem,calc(var(--pn-safe-top)+0.5rem))] sm:pb-[max(1.5rem,calc(var(--pn-safe-bottom)+0.5rem))] sm:ps-[max(1.5rem,calc(var(--pn-safe-left)+0.5rem))] sm:pe-[max(1.5rem,calc(var(--pn-safe-right)+0.5rem))]'} ${layer}`}
+      className={`pn-mac-modal-backdrop fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-center justify-center ${placement === 'end' ? 'pt-[var(--pn-safe-top)] pb-[var(--pn-safe-bottom)] pl-[var(--pn-safe-left)] pr-[var(--pn-safe-right)]' : 'pt-[max(1rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(1rem,calc(var(--pn-safe-bottom)+0.5rem))] pl-[max(1rem,calc(var(--pn-safe-left)+0.5rem))] pr-[max(1rem,calc(var(--pn-safe-right)+0.5rem))] sm:pt-[max(1.5rem,calc(var(--pn-safe-top)+0.5rem))] sm:pb-[max(1.5rem,calc(var(--pn-safe-bottom)+0.5rem))] sm:pl-[max(1.5rem,calc(var(--pn-safe-left)+0.5rem))] sm:pr-[max(1.5rem,calc(var(--pn-safe-right)+0.5rem))]'} ${layer}`} /* rtl-ok: physical screen safe-area insets */
       // A selection dragged out of the panel can produce a click on its common ancestor.
       onPointerDownCapture={(e) => {
         backdropPress.current = e.target === e.currentTarget ? { id: e.pointerId, released: false } : null;

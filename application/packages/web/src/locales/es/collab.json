@@ -10,7 +10,8 @@
     "invalidLink": "Pega o escanea un enlace válido de invitación a un Espacio compartido (#join-space=...) o de una plaza Pro (#seat=...).",
     "inviterKeyMissing": "Falta la clave del dispositivo de quien te invitó. Pídele que genere un nuevo enlace de invitación.",
     "inviteVerificationFailed": "La verificación ha fallado. No continúes. Pídele a quien te invitó un nuevo enlace de invitación.",
-    "approvalVerificationFailed": "La verificación del dispositivo ha fallado. Cancela y vuelve a solicitar la aprobación."
+    "approvalVerificationFailed": "La verificación del dispositivo ha fallado. Cancela y vuelve a solicitar la aprobación.",
+    "approvalDenied": "Tu solicitud se ha rechazado o ha caducado. Vuelve a solicitar la aprobación."
   },
   "defaults": {
     "myDevice": "Mi dispositivo",
@@ -208,7 +209,8 @@
     "approvalTampered": "La verificación ha fallado. Rechaza esta solicitud y vuelve a empezar desde el nuevo dispositivo.",
     "approveDevice": "Aprobar dispositivo",
     "addDevice": "Añadir dispositivo",
-    "lostDeviceRotate": "Dispositivo perdido (rotar clave)",
+    "chooseExistingDevice": "Elige el dispositivo actual del miembro",
+    "lostDeviceRotate": "Rotar clave y quitar dispositivo",
     "removeWarning": "Al quitar a un miembro, se cierra de inmediato su conexión en directo y se rota la clave del Espacio para que no reciba más actualizaciones. Las copias ya guardadas en su dispositivo se quedan ahí.",
     "sectionsHeading": "Secciones del Espacio",
     "sectionsOwnerHint": "Se aplica a todos los miembros",
@@ -226,9 +228,10 @@
   },
   "approval": {
     "title": "Aprobar este dispositivo para {{spaceName}}",
-    "body": "Las claves de los Espacios compartidos siguen vinculadas a cada dispositivo. Para desbloquearlas, no basta con iniciar sesión en tu cuenta ni con usar tu frase de recuperación. Aprueba este dispositivo desde cualquiera de tus dispositivos ya aprobados. Si los has perdido todos, pídeselo al propietario del Espacio o al administrador de respaldo.",
+    "body": "Para desbloquear un Espacio compartido, no basta con iniciar sesión ni con usar tu frase de recuperación. Los miembros pueden usar otro dispositivo aprobado o solicitar la aprobación al propietario del Espacio o al administrador de respaldo. Si eres el propietario del Espacio, necesitas otro dispositivo tuyo ya aprobado con ese rol.",
     "wordsLabel": "Palabras de verificación (léelas para compararlas con las del dispositivo que dará la aprobación):",
-    "waitingApproverHint": "Abre «Miembros» en un dispositivo ya aprobado o pídeselo al propietario del Espacio o al administrador de respaldo. Así ambos dispositivos podrán generar tus 4 palabras de verificación.",
+    "confirmWordsButton": "Las palabras coinciden",
+    "waitingApproverHint": "Abre «Miembros» en el dispositivo desde el que se aprobará la solicitud para comparar las 4 palabras de verificación.",
     "waitingHint": "Esperando aprobación. El Espacio se abrirá automáticamente en cuanto se confirme.",
     "requestButton": "Solicitar aprobación en otro dispositivo",
     "backToMySpaces": "Volver a Mis espacios"

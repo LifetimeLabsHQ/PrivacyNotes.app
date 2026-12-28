@@ -77,14 +77,39 @@ export function sanitizeSharedFolderId(doc: Y.Doc, folderId: string | null | und
   return liveSharedFolderIds(doc).has(folderId) ? folderId : null;
 }
 
-/** Sanitize a structured shared item body before writing or exporting.
- *  - Login: strips `personaId` unless it points to a live Persona in this Space.
- *  - Contact: strips private vault `pn:img/` photo references. */
+const PRIVATE_MEDIA_REF = /pn:(?:img|file)\/[\w-]*/gi;
+
+// Drawing files and Canvas cards use src, but all three formats can carry
+// nested extra fields. Decode JSON escapes before matching (sharedSpaceCanvasIsolation.test.ts).
+function sanitizeCanvasBody(body: string) {
+  if (!/pn:|\\u/i.test(body)) return { body, changed: false };
+  let changed = false;
+  try {
+    const parsed = JSON.parse(body, (key, value: unknown) => {
+      if (key.search(PRIVATE_MEDIA_REF) !== -1) {
+        changed = true;
+        return undefined;
+      }
+      if (typeof value !== 'string') return value;
+      const clean = value.replace(PRIVATE_MEDIA_REF, '');
+      if (clean === value) return value;
+      changed = true;
+      return key === 'src' ? undefined : clean;
+    });
+    return { body: changed ? JSON.stringify(parsed) : body, changed };
+  } catch {
+    const clean = body.replace(PRIVATE_MEDIA_REF, '');
+    return { body: clean, changed: clean !== body };
+  }
+}
+
+/** Sanitize a structured shared item body before writing or exporting. */
 export function sanitizeSharedBody(
   doc: Y.Doc,
   kind: SharedItemKind | undefined,
   body: string,
 ): { body: string; changed: boolean } {
+  if (kind === 'drawing' || kind === 'canvas' || kind === 'doodle') return sanitizeCanvasBody(body);
   if (!body || (kind !== 'login' && kind !== 'contact')) return { body, changed: false };
   let parsed: unknown;
   try {

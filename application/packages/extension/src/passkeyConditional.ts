@@ -33,12 +33,14 @@ import {
   type DoorDeps,
   type StoredRequest,
 } from './passkeyDoor';
+import { reserveConditionalRor } from './passkeyHolds';
 import { fetchRelatedOriginsDetail } from './passkeyWellKnown';
 import {
   fromB64url,
   REQUEST_MAX_CHARS,
   type ConditionalDoorReply,
   type PasskeyConditionalMessage,
+  type PasskeyRequestMessage,
   type WireCredential,
   type WireGetOptions,
   type WirePrf,
@@ -102,6 +104,8 @@ export interface ConditionalDeps extends Pick<DoorDeps, 'chrome' | 'logins' | 'o
   onConditionalChange?: (tabId: number) => void;
 }
 
+export type ConditionalRelayMessage = PasskeyConditionalMessage & Partial<Pick<PasskeyRequestMessage, 'visible' | 'focused'>>;
+
 function wellFormedConditional(msg: PasskeyConditionalMessage): boolean {
   if (typeof msg.id !== 'string' || !ABORT_ID_RE.test(msg.id)) return false;
   const o = msg.options as Partial<WireGetOptions> | null;
@@ -141,7 +145,7 @@ function targetFromConditional(req: StoredConditionalRequest): StoredRequest {
 
 /** Register a silent `mediation: 'conditional'` get request for inline autofill. */
 export async function onPasskeyConditional(
-  msg: PasskeyConditionalMessage,
+  msg: ConditionalRelayMessage,
   sender: Browser.runtime.MessageSender,
   deps: ConditionalDeps,
 ): Promise<ConditionalDoorReply> {
@@ -202,13 +206,17 @@ export async function onPasskeyConditional(
     if (!rpId) {
       const candidate = explicitRpId('get', msg.options);
       if (!candidate || !isHttpsNonIpOrigin(origin)) return fail('cond_rp_denied');
-      const stored = await deps.passkeys();
+      if (tab.active !== true || msg.visible !== true || msg.focused !== true) return fail('not_in_front');
+      const reserved = await serial(() => reserveConditionalRor(origin, deps.now()));
       if (isStale()) return fallback;
-      if (!stored || candidates(stored, candidate, msg.options.allowCredentials).length === 0) return fail('cond_ror_no_match');
+      if (!reserved) return fail('held_no_match');
       waitedAsync = true;
       const ror = await fetchRelatedOriginsDetail(candidate, deps.fetchWellKnown, deps.now(), ctrl.signal);
       if (isStale()) return fallback;
       if (!ror.origins.has(origin)) return fail(ror.transientError ? 'cond_ror_fetch_failed' : 'cond_ror_denied');
+      const stored = await deps.passkeys();
+      if (isStale()) return fallback;
+      if (!stored || candidates(stored, candidate, msg.options.allowCredentials).length === 0) return fail('cond_ror_no_match');
       rpId = candidate;
       relatedOrigin = true;
     }

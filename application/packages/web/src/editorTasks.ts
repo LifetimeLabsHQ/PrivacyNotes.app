@@ -10,6 +10,7 @@ import { Plugin, PluginKey, NodeSelection, TextSelection, type Transaction } fro
 import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
 import { isImeComposing } from './editorIndent';
 import { isStoredAlignment } from './editorAlignment';
+import { nodeDirection } from './editorDirection';
 import { createBoardDropController, dragCard, kanbanCardOf, markCardGrip, openCardMenu } from './kanbanDrag';
 import { isPlaceholderTask, syncKanbanCardOnToggle } from './kanban';
 import { scrollParentOf } from './scrollParent';
@@ -1434,7 +1435,8 @@ export const TaskListWithMarkdown = TaskList.extend({
         serialize(this: { editor: TipTapEditor }, state: any, node: ProseMirrorNode) {
           let aligned = false;
           node.forEach((item) => {
-            if (isStoredAlignment(item.firstChild?.attrs?.['textAlign'])) aligned = true;
+            const first = item.firstChild;
+            if (first && isStoredAlignment(first.attrs?.['textAlign'], nodeDirection(first) === 'rtl')) aligned = true;
           });
           if (aligned) {
             state.write(getHTMLFromFragment(Fragment.from(node), node.type.schema));

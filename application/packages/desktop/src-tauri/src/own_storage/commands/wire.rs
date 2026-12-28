@@ -71,6 +71,13 @@ pub(super) enum OpCall {
         uuid: String,
         upload_id: String,
     },
+    MpList {
+        #[serde(default)]
+        key_marker: Option<String>,
+        #[serde(default)]
+        upload_id_marker: Option<String>,
+        max_uploads: u32,
+    },
     List {
         #[serde(default)]
         start_after: Option<String>,
@@ -227,6 +234,7 @@ impl OpCall {
                 name: Name::File { uuid },
                 upload_id,
             },
+            OpCall::MpList { key_marker, upload_id_marker, max_uploads } => Op::MpList { key_marker, upload_id_marker, max_uploads },
             OpCall::List { start_after, continuation, max_keys, folder, everything } => {
                 let scope = match (folder, everything) {
                     (None, None) => Scope::Files,
@@ -320,7 +328,7 @@ impl RestoreOpCall {
 }
 
 /// The kinds of the pinned storage's command that are no read of a restore.
-const NOT_A_RESTORE_READ: [&str; 12] = [
+const NOT_A_RESTORE_READ: [&str; 13] = [
     "put",
     "delete",
     "mkcol",
@@ -333,6 +341,7 @@ const NOT_A_RESTORE_READ: [&str; 12] = [
     "mpPart",
     "mpComplete",
     "mpAbort",
+    "mpList",
 ];
 
 /// A restore's call from the body of its request. A restore sends no bytes,

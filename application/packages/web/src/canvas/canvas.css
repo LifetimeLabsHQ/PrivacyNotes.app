@@ -325,7 +325,7 @@
 }
 
 .pn-canvas-collapse-pill {
-  margin-left: 0.375rem;
+  margin-inline-start: 0.375rem;
   padding: 0.0625rem 0.4375rem;
   border-radius: 999px;
   background: rgb(var(--pn-track));

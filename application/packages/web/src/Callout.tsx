@@ -11,6 +11,7 @@ import { ReactNodeViewRenderer, NodeViewWrapper, NodeViewContent, type NodeViewP
 import { Fragment, Slice, type Node as ProseMirrorNode, type NodeType } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import { nodeDirection } from './editorDirection';
 import { caretAtGap } from './editorGapCaret';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, CaretRight } from './icons';
@@ -49,11 +50,16 @@ declare module '@tiptap/core' {
  * `requireStart` limits ArrowLeft to the very start of the title; ArrowUp fires
  * from anywhere on the title's top visual line.
  */
-function escapeAboveCallout(state: EditorState, view: EditorView, requireStart: boolean): boolean {
+function escapeAboveCallout(state: EditorState, view: EditorView, requireStart: boolean, horizontalDir?: 'left' | 'right'): boolean {
   const sel = state.selection;
   if (!sel.empty) return false;
   const $from = sel.$from;
   if ($from.parent.type.name !== 'calloutTitle') return false;
+  if (horizontalDir) {
+    const dir = nodeDirection($from.parent) ?? (getComputedStyle(view.dom).direction === 'rtl' ? 'rtl' : 'ltr');
+    const isStartArrow = dir === 'rtl' ? horizontalDir === 'right' : horizontalDir === 'left';
+    if (!isStartArrow) return false;
+  }
   if (requireStart ? $from.parentOffset !== 0 : !view.endOfTextblock('up')) return false;
   const calloutDepth = $from.depth - 1;
   const callout = $from.node(calloutDepth);
@@ -749,7 +755,8 @@ export const Callout = Node.create<KanbanOptions>({
       // ArrowLeft from its very start, drops a gap cursor before the callout so
       // content can be added in front of it. Uses tiptap's gap cursor, only falls back to a paragraph if invalid.
       ArrowUp: ({ editor }) => escapeAboveCallout(editor.state, editor.view, false),
-      ArrowLeft: ({ editor }) => escapeAboveCallout(editor.state, editor.view, true),
+      ArrowLeft: ({ editor }) => escapeAboveCallout(editor.state, editor.view, true, 'left'),
+      ArrowRight: ({ editor }) => escapeAboveCallout(editor.state, editor.view, true, 'right'),
       // Select all in a title (a callout's, or a Kanban column's) selects the
       // title first and the note on a second press, as in a code block
       // (editorCodeBlock.ts): one press and a keystroke must not replace the

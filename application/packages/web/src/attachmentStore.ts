@@ -32,6 +32,7 @@ import { encodeAttachmentHeaderPrefix, MAX_ATTACHMENT_HEADER_BYTES } from './att
 import { attachmentHeaderFits, newBlobId } from './blobBind';
 import { FILE_SIZE_LIMIT_PRO_APP, FILE_SIZE_LIMIT_WHOLE } from './attachmentLimits';
 import { saveBlob, saveStreamToDisk, type SaveResult, type SaveSignal } from './saveFile';
+import { readBlobBytes } from './attachment/readBlob';
 import { mediaWipeSignal } from './mediaWipe';
 
 /** Files strictly above 50 MB use format 2 resumable multipart uploads when the backend supports them. */
@@ -451,7 +452,7 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
       if (this.ownershipLost() || !result) return null;
       // Backfilled format 1 objects can exceed the single-upload ceiling.
       if (result.size > MAX_SEALED_BYTES) throw new BlobError('too_large', 'too_large');
-      encrypted = new Uint8Array(await result.arrayBuffer());
+      encrypted = await readBlobBytes(result, signal);
       signal?.throwIfAborted();
       if (this.ownershipLost()) return null;
     }
@@ -536,7 +537,7 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
     }
     if (staged) {
       signal?.throwIfAborted();
-      return { kind: 'format1', wholeBytes: new Uint8Array(await staged.arrayBuffer()) };
+      return { kind: 'format1', wholeBytes: await readBlobBytes(staged, signal) };
     }
     return { kind: 'format1', ...(tail.whole ? { wholeBytes: tail.bytes } : {}) };
   }

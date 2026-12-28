@@ -10,7 +10,8 @@
     "invalidLink": "Vlož nebo naskenuj platný odkaz s pozvánkou do Sdíleného prostoru (#join-space=...) nebo odkaz na licenci Pro (#seat=...).",
     "inviterKeyMissing": "Chybí klíč zařízení toho, kdo tě pozval. Požádej ho o vytvoření nového odkazu s pozvánkou.",
     "inviteVerificationFailed": "Ověření selhalo. Nepokračuj. Požádej toho, kdo tě pozval, o nový odkaz s pozvánkou.",
-    "approvalVerificationFailed": "Ověření zařízení selhalo. Zruš žádost a požádej o schválení znovu."
+    "approvalVerificationFailed": "Ověření zařízení selhalo. Zruš žádost a požádej o schválení znovu.",
+    "approvalDenied": "Žádost byla zamítnuta nebo vypršela její platnost. Požádej o schválení znovu."
   },
   "defaults": {
     "myDevice": "Moje zařízení",
@@ -214,7 +215,8 @@
     "approvalTampered": "Ověření selhalo. Zamítni tuto žádost a začni znovu na novém zařízení.",
     "approveDevice": "Schválit zařízení",
     "addDevice": "Přidat zařízení",
-    "lostDeviceRotate": "Ztracené zařízení (obměnit klíč)",
+    "chooseExistingDevice": "Vyber stávající zařízení člena",
+    "lostDeviceRotate": "Obměnit klíč a odebrat zařízení",
     "removeWarning": "Odebráním člena se okamžitě ukončí jeho živé připojení a obmění se klíč prostoru, takže už nedostane žádné další aktualizace. Kopie, které už má uložené na zařízení, mu zůstanou.",
     "sectionsHeading": "Sekce v tomto prostoru",
     "sectionsOwnerHint": "Platí pro všechny v tomto prostoru",
@@ -232,9 +234,10 @@
   },
   "approval": {
     "title": "Schválit toto zařízení pro prostor {{spaceName}}",
-    "body": "Klíče Sdílených prostorů zůstávají vázané na zařízení. Samotné přihlášení k účtu ani samotná obnovovací fráze je nikdy neodemknou. Schval toto zařízení z kteréhokoli ze svých už schválených zařízení. Pokud se všechna tvoje zařízení ztratila, požádej o schválení vlastníka prostoru nebo záložního správce.",
+    "body": "K odemknutí Sdíleného prostoru nestačí samotné přihlášení ani samotná obnovovací fráze. Členové můžou použít jiné schválené zařízení nebo požádat vlastníka prostoru či záložního správce o schválení zařízení. Pokud prostor vlastníš, potřebuješ jiné schválené zařízení vlastníka.",
     "wordsLabel": "Ověřovací slova (přečti je tomu, kdo zařízení schvaluje):",
-    "waitingApproverHint": "Na už schváleném zařízení otevři sekci „Členové“ nebo o to požádej vlastníka prostoru či záložního správce. Obě zařízení tak budou moct vygenerovat tvoje 4 ověřovací slova.",
+    "confirmWordsButton": "Slova na obou zařízeních se shodují",
+    "waitingApproverHint": "Na zařízení, na kterém se žádost schvaluje, otevři sekci „Členové“ a porovnej 4 ověřovací slova.",
     "waitingHint": "Čeká se na schválení. Po potvrzení se prostor automaticky otevře.",
     "requestButton": "Požádat o schválení na jiném zařízení",
     "backToMySpaces": "Zpět na Moje prostory"

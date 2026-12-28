@@ -10,7 +10,8 @@
     "invalidLink": "Vlož alebo naskenuj platný odkaz na pozvánku do zdieľaného priestoru (#join-space=...) alebo na licenciu Pro (#seat=...).",
     "inviterKeyMissing": "Chýba kľúč zariadenia osoby, ktorá ťa pozvala. Požiadaj ju o vytvorenie nového odkazu na pozvánku.",
     "inviteVerificationFailed": "Overenie zlyhalo. Nepokračuj. Požiadaj osobu, ktorá ťa pozvala, o nový odkaz na pozvánku.",
-    "approvalVerificationFailed": "Overenie zariadenia zlyhalo. Zruš žiadosť a znova požiadaj o schválenie."
+    "approvalVerificationFailed": "Overenie zariadenia zlyhalo. Zruš žiadosť a znova požiadaj o schválenie.",
+    "approvalDenied": "Žiadosť bola zamietnutá alebo jej vypršala platnosť. Znova požiadaj o schválenie."
   },
   "defaults": {
     "myDevice": "Moje zariadenie",
@@ -211,7 +212,8 @@
     "approvalTampered": "Overenie zlyhalo. Zamietni túto žiadosť a začni odznova na novom zariadení.",
     "approveDevice": "Schváliť zariadenie",
     "addDevice": "Pridať zariadenie",
-    "lostDeviceRotate": "Stratené zariadenie (obmeniť kľúč)",
+    "chooseExistingDevice": "Vyber existujúce zariadenie člena",
+    "lostDeviceRotate": "Obmeniť kľúč a odobrať zariadenie",
     "removeWarning": "Odobratím člena sa okamžite ukončí jeho živé pripojenie a obmení sa kľúč priestoru, takže člen už nedostane žiadne ďalšie aktualizácie. Kópie, ktoré už má uložené na zariadení, tam zostanú.",
     "sectionsHeading": "Sekcie v tomto priestore",
     "sectionsOwnerHint": "Platí pre všetkých v tomto priestore",
@@ -229,9 +231,10 @@
   },
   "approval": {
     "title": "Schváliť toto zariadenie pre priestor {{spaceName}}",
-    "body": "Kľúče zdieľaných priestorov zostávajú viazané na zariadenie. Na ich odomknutie nikdy nestačí samotné prihlásenie do účtu ani samotná obnovovacia fráza. Schváľ toto zariadenie z ktoréhokoľvek svojho už schváleného zariadenia. Ak už nemáš žiadne zo svojich zariadení, požiadaj o schválenie vlastníka priestoru alebo záložného správcu.",
+    "body": "Na odomknutie zdieľaného priestoru nestačí samotné prihlásenie ani samotná obnovovacia fráza. Členovia môžu použiť iné schválené zariadenie alebo požiadať vlastníka priestoru či záložného správcu o schválenie zariadenia. Ak priestor vlastníš, potrebuješ iné schválené zariadenie vlastníka.",
     "wordsLabel": "Overovacie slová (prečítaj ich osobe, ktorá schvaľuje zariadenie):",
-    "waitingApproverHint": "Na už schválenom zariadení otvor sekciu „Členovia“ alebo o to požiadaj vlastníka priestoru či záložného správcu. Potom budú môcť obe zariadenia vygenerovať tvoje 4 overovacie slová.",
+    "confirmWordsButton": "Slová sa na oboch zariadeniach zhodujú",
+    "waitingApproverHint": "Na zariadení, na ktorom sa žiadosť schvaľuje, otvor sekciu „Členovia“ a porovnaj 4 overovacie slová.",
     "waitingHint": "Čaká sa na schválenie. Po potvrdení sa tento priestor automaticky otvorí.",
     "requestButton": "Požiadať o schválenie na inom zariadení",
     "backToMySpaces": "Späť na Moje priestory"

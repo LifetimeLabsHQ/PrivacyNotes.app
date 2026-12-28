@@ -5,6 +5,7 @@
  */
 import { browser } from 'wxt/browser';
 import { getDomain } from 'tldts';
+import { normalizeNeverDomain } from './notifyDecision';
 import { COOLDOWN_MS, type PasskeyKind, type PasskeyTraceReason, type WireCreateOptions, type WireGetOptions } from './passkeyWire';
 import { cachedWellKnownOrigins, collectAndClearWellKnownForOrigin } from './passkeyWellKnown';
 
@@ -13,12 +14,13 @@ export const ABORTED_KEY = 'passkeyAborted';
 export const ABORTED_CREATE_KEY = 'passkeyAbortedCreate';
 export const NO_MATCH_KEY = 'passkeyNoMatch';
 export const ROR_TRANSIENT_KEY = 'passkeyRorTransient';
+const CONDITIONAL_ROR_KEY = 'passkeyConditionalRor';
 export const SIGN_IN_KEY = 'passkeySignIn';
 export const RETRY_KEY = 'passkeyRetry';
 export const PASSIVE_CREATE_KEY = 'passkeyPassiveCreate';
 export const MAX_DISMISS_RETRIES = 3;
 
-const ALL_HOLD_KEYS = [COOLDOWN_KEY, ABORTED_KEY, ABORTED_CREATE_KEY, NO_MATCH_KEY, ROR_TRANSIENT_KEY, SIGN_IN_KEY, PASSIVE_CREATE_KEY] as const;
+const ALL_HOLD_KEYS = [COOLDOWN_KEY, ABORTED_KEY, ABORTED_CREATE_KEY, NO_MATCH_KEY, ROR_TRANSIENT_KEY, CONDITIONAL_ROR_KEY, SIGN_IN_KEY, PASSIVE_CREATE_KEY] as const;
 
 export interface RetryEntry {
   until: number;
@@ -36,15 +38,29 @@ export async function readHeld(key: string, now: number): Promise<Record<string,
   return Object.fromEntries(Object.entries(all).filter(([, until]) => until > now));
 }
 
+function holdNames(key: string, names: readonly string[]): readonly string[] {
+  if (key !== NO_MATCH_KEY && key !== ROR_TRANSIENT_KEY && key !== CONDITIONAL_ROR_KEY) return names;
+  // Even labels the site preferences reject (such as "_login") must share the hold.
+  return names.map((name) => normalizeNeverDomain(name) ?? getDomain(name, { allowPrivateDomains: true, validateHostname: false }) ?? name);
+}
+
 async function isHeld(key: string, names: readonly string[], now: number): Promise<boolean> {
   const held = await readHeld(key, now);
-  return names.some((n) => held[n] !== undefined);
+  return holdNames(key, names).some((n) => held[n] !== undefined);
 }
 
 export async function hold(key: string, names: readonly string[], now: number): Promise<void> {
   const held = await readHeld(key, now);
-  for (const n of names) held[n] = now + COOLDOWN_MS;
+  for (const n of holdNames(key, names)) held[n] = now + COOLDOWN_MS;
   await browser.storage.session.set({ [key]: held });
+}
+
+// Reserve before fetching so concurrent tabs share one attempt. A silent check
+// must leave the site's interactive sign-in available.
+export async function reserveConditionalRor(origin: string, now: number): Promise<boolean> {
+  if (await isHeld(CONDITIONAL_ROR_KEY, [origin], now) || await isHeld(NO_MATCH_KEY, [origin], now)) return false;
+  await hold(CONDITIONAL_ROR_KEY, [origin], now);
+  return true;
 }
 
 /** One strike is free under `strikeKey`; a second within cooldown escalates to `escalateKey`. */
@@ -112,7 +128,7 @@ export async function clearHoldsPatch(
 ): Promise<Record<string, unknown>> {
   const patch: Record<string, unknown> = {};
   const noMatchExact = rpIdForNoMatch
-    ? new Set([...names, rpIdForNoMatch, ...cachedWellKnownOrigins(rpIdForNoMatch), ...(extraOrigins ?? [])])
+    ? new Set(holdNames(NO_MATCH_KEY, [...names, rpIdForNoMatch, ...cachedWellKnownOrigins(rpIdForNoMatch), ...(extraOrigins ?? [])]))
     : null;
   const noMatchDomain = rpIdForNoMatch ? getDomain(rpIdForNoMatch, { allowPrivateDomains: true }) : null;
   for (const key of ALL_HOLD_KEYS) {
@@ -126,7 +142,7 @@ export async function clearHoldsPatch(
         }
       }
     } else {
-      for (const n of names) {
+      for (const n of holdNames(key, names)) {
         if (n in held) {
           delete held[n];
           changed = true;
@@ -176,9 +192,10 @@ export async function clearSiteHoldsInner(origin: string, now: number): Promise<
   const patch: Record<string, Record<string, number>> = {};
   for (const key of ALL_HOLD_KEYS) {
     const held = await readHeld(key, now);
+    const scoped = holdNames(key, [...names]);
     let changed = false;
     for (const name of Object.keys(held)) {
-      if (names.has(name) || (domain && (name === domain || name.endsWith(`.${domain}`)))) {
+      if (scoped.includes(name) || (domain && (name === domain || name.endsWith(`.${domain}`)))) {
         delete held[name];
         changed = true;
       }

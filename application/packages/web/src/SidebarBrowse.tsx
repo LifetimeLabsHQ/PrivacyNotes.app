@@ -605,6 +605,7 @@ export function SidebarBrowse({
               </span>
               <input
                 autoFocus
+                dir="auto"
                 tabIndex={mobileTabIndex}
                 value={renameBuffer}
                 autoComplete="off"
@@ -647,7 +648,7 @@ export function SidebarBrowse({
               >
                 <TagGlyph tag={tag} favorite={isFavorite} size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} />
               </span>
-              <span className="truncate">{tag}</span>
+              <span dir="auto" className="truncate">{tag}</span>
             </button>
           )}
           {!isRenaming && (
@@ -756,6 +757,7 @@ export function SidebarBrowse({
                     <Hash size={SIDEBAR_ICON_PX} />
                   </span>
                   <input
+                    dir="auto"
                     tabIndex={mobileTabIndex}
                     value={newTagDraft}
                     autoComplete="off"

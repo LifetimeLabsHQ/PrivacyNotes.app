@@ -338,6 +338,7 @@ mod apple {
     pub fn claim(app: &tauri::AppHandle, uti: &str) -> Result<(), String> {
         let uti = NSString::from_str(uti);
         let bundle_id = NSString::from_str(&app.config().identifier);
+        let _front = crate::gate::opener();
         // SAFETY: both strings outlive the call and the function copies what it
         // needs. It returns an OSStatus rather than writing through a pointer.
         // The call returns as soon as macOS shows its confirmation dialog, and
@@ -483,6 +484,7 @@ mod linux {
         }
         let mut args = vec!["default", id.as_str()];
         args.extend_from_slice(mimes);
+        let _dialog = crate::gate::dialog();
         let status = Command::new("xdg-mime")
             .args(&args)
             .status()

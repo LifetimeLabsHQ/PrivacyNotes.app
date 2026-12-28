@@ -11,6 +11,8 @@
  * No imports, so the burn viewer's chunk stays small.
  */
 
+import { textDirection } from './textDirection';
+
 /** Marks a joined paragraph and the break that stands for each paragraph
  *  boundary inside it, so a copy pasted back into the app splits again. */
 export const LINES_ATTR = 'data-pn-lines';
@@ -28,6 +30,27 @@ function sameAttributes(a: Element, b: Element): boolean {
   return own(a) === own(b);
 }
 
+/** First strong letter direction of a paragraph, ignoring inline code spans. */
+function paragraphDir(el: Element): 'rtl' | 'ltr' | null {
+  const explicit = el.getAttribute('dir');
+  if (explicit === 'rtl' || explicit === 'ltr') return explicit;
+  let text = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) { text += node.nodeValue ?? ''; return; }
+    if (node.nodeType === 1 && (node as Element).tagName !== 'CODE') {
+      for (const child of Array.from(node.childNodes)) walk(child);
+    }
+  };
+  walk(el);
+  return textDirection(text);
+}
+
+function sameParagraphGroup(a: Element, b: Element, runDir: 'rtl' | 'ltr' | null): boolean {
+  if (!sameAttributes(a, b)) return false;
+  const bDir = paragraphDir(b);
+  return !runDir || !bDir || runDir === bDir;
+}
+
 /** An empty line. The editor's is a paragraph with no content, the only
  *  form a copy may drop, because a copy pastes back exactly; a rendered one
  *  is a paragraph of a non-breaking space. */
@@ -37,19 +60,19 @@ function isBlankLine(p: Element, marked: boolean): boolean {
 }
 
 /**
- * Joins every run of sibling paragraphs under `root` into one paragraph.
- * Paragraphs with different attributes (alignment) stay apart, and a list
- * item or a table cell keeps one paragraph each. `marked` adds the markers
- * the editor's paste reads back; a page that is only read goes without.
+ * Joins sibling paragraphs into one `<p>` separated by `<br>`, keeping
+ * different attributes or opposite text directions in separate blocks.
  */
 export function joinParagraphLines(root: ParentNode, marked: boolean): void {
   for (const first of Array.from(root.querySelectorAll('p'))) {
     if (!first.parentNode || first.hasAttribute(LINES_ATTR) || first.closest('li, td, th')) continue;
+    let runDir = paragraphDir(first);
     const prev = first.previousElementSibling;
-    if (prev && prev.nodeName === 'P' && sameAttributes(prev, first)) continue;
+    if (prev && prev.nodeName === 'P' && sameParagraphGroup(prev, first, paragraphDir(prev))) continue;
     const run: HTMLParagraphElement[] = [first];
     let next = first.nextElementSibling;
-    while (next && next.nodeName === 'P' && sameAttributes(first, next)) {
+    while (next && next.nodeName === 'P' && sameParagraphGroup(first, next, runDir)) {
+      runDir ??= paragraphDir(next);
       run.push(next as HTMLParagraphElement);
       next = next.nextElementSibling;
     }

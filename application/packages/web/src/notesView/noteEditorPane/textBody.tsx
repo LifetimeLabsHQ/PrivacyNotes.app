@@ -216,7 +216,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             // this note shows no format bar (barHasHistory); pointer devices
             // use Ctrl+Z. They go through editorRef; in the Markdown view they
             // step this pane's text surface (handleHistory in useEditorChrome).
-            <div className="ml-auto flex items-center gap-0.5 shrink-0">
+            <div className="ms-auto flex items-center gap-0.5 shrink-0">
               <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
                 <button
                   type="button"

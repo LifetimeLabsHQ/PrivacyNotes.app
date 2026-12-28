@@ -598,6 +598,9 @@ export function readPwGen(value: unknown): PwGen {
   if (typeof pg.avoidAmbiguous === 'boolean') out.avoidAmbiguous = pg.avoidAmbiguous;
   if (typeof pg.excludeChars === 'string') out.excludeChars = pg.excludeChars.slice(0, CUSTOM_CHARS_MAX);
   if (typeof pg.includeChars === 'string') out.includeChars = pg.includeChars.slice(0, CUSTOM_CHARS_MAX);
+  // Hidden saved filters must not shrink the alphabet below 16 choices
+  // (or the unfiltered groups, if smaller). Live edits and PINs stay independent.
+  if (out.excludeChars && !isPinOptions(out) && resolvePasswordPools(out).combined.length < 16) out.excludeChars = '';
   if (pg.mode === 'password' || pg.mode === 'passphrase') out.mode = pg.mode;
   if (typeof pg.words === 'number' && Number.isInteger(pg.words) && pg.words >= PASSPHRASE_WORDS.min && pg.words <= PASSPHRASE_WORDS.max) out.words = pg.words;
   if (SEPARATORS.includes(pg.separator as PwGen['separator'])) out.separator = pg.separator as PwGen['separator'];

@@ -151,6 +151,7 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
         <input
           ref={searchRef}
           type="text"
+          dir="auto"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onSearchKeyDown}
@@ -193,7 +194,7 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
         <ReplaceRow
           replaceRef={replaceRef} replacement={replacement} setReplacement={setReplacement}
           onKeyDown={onReplaceKeyDown} replaceOne={replaceOne} replaceEvery={replaceEvery}
-          total={total}
+          total={total} dir="auto"
         />
       )}
     </div>

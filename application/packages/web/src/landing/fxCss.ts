@@ -86,7 +86,7 @@ export const FX_CSS = `
 .pn-fx-track{transition:letter-spacing .2s ease,padding .2s ease}
 .pn-fx-track:hover{letter-spacing:.14em;padding-left:1.1rem;padding-right:1.1rem}
 .pn-fx-navlink{position:relative}
-.pn-fx-navlink::after{content:"";position:absolute;left:0;bottom:-2px;height:2px;width:0;background:var(--pn-fx-underline,rgb(var(--pn-accent)));transition:width .2s ease}
+.pn-fx-navlink::after{content:"";position:absolute;inset-inline-start:0;bottom:-2px;height:2px;width:0;background:var(--pn-fx-underline,rgb(var(--pn-accent)));transition:width .2s ease}
 .pn-fx-navlink:hover::after{width:100%}
 .pn-fx-shake:hover{animation:pn-headshake .4s ease;background:#fef2f2;border-color:#dc2626;color:#dc2626}
 @keyframes pn-headshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
@@ -95,6 +95,8 @@ export const FX_CSS = `
 .pn-fx-peek{position:relative;transition:background-color .15s ease,color .15s ease}
 .pn-fx-peek::after{content:attr(data-peek);position:absolute;bottom:calc(100% + 5px);inset-inline-start:0;transform-origin:bottom left;transform:translateY(6px) scale(.92);opacity:0;background:var(--wl-ink);color:var(--wl-bg);font-size:var(--fs-meta);font-weight:600;line-height:1;padding:5px 9px;border-radius:7px;white-space:nowrap;pointer-events:none;z-index:2;transition:opacity .15s ease,transform .2s cubic-bezier(.34,1.56,.64,1)}
 .pn-fx-peek-end::after{inset-inline-start:auto;inset-inline-end:0;transform-origin:bottom right}
+:dir(rtl) .pn-fx-peek::after{transform-origin:bottom right}
+:dir(rtl) .pn-fx-peek-end::after{transform-origin:bottom left}
 @media (hover:hover){
 .pn-fx-peek:hover::after{opacity:1;transform:translateY(0) scale(1)}
 .pn-fx-peek:hover{background:var(--wl-ink);color:var(--wl-bg)}
@@ -127,7 +129,7 @@ export const FX_CSS = `
 .pn-fx-hand:hover .pn-fx-hand-chip{transform:translateY(-4px) rotate(-2deg);border-color:var(--wl-emerald);box-shadow:0 8px 16px rgba(0,0,0,.12)}
 .pn-fx-hand:hover .pn-fx-hand-chip:nth-child(2){transform:translateY(-4px) rotate(2deg);transition-delay:.08s}
 .pn-fx-stamp{position:relative}
-.pn-fx-stamp::after{content:attr(data-stamp);position:absolute;top:14px;right:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:800;letter-spacing:.1em;white-space:nowrap;color:#dc2626;border:2px solid currentColor;padding:2px 8px;border-radius:4px;transform:rotate(8deg) scale(3);opacity:0;pointer-events:none;transition:transform .18s cubic-bezier(.34,1.56,.64,1),opacity .12s}
+.pn-fx-stamp::after{content:attr(data-stamp);position:absolute;top:14px;inset-inline-end:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:800;letter-spacing:.1em;white-space:nowrap;color:#dc2626;border:2px solid currentColor;padding:2px 8px;border-radius:4px;transform:rotate(8deg) scale(3);opacity:0;pointer-events:none;transition:transform .18s cubic-bezier(.34,1.56,.64,1),opacity .12s}
 .pn-fx-stamp:hover::after{transform:rotate(-6deg) scale(1);opacity:1}
 .pn-fx-stamp-bright::after{color:#ef4444}
 .pn-fx-invert{transition:background-color .2s ease,box-shadow .2s ease}
@@ -158,7 +160,7 @@ export const FX_CSS = `
 .pn-fx-cal-week{display:flex;gap:3px;position:relative}
 .pn-fx-cal-week>span{flex:1;height:20px;border-radius:5px;background:color-mix(in srgb,var(--wl-teal) 14%,transparent);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);line-height:20px;text-align:center;color:var(--wl-teal)}
 .pn-fx-cal-week>.pn-fx-cal-today{background:var(--wl-teal);color:var(--wl-tint-teal);font-weight:700}
-.pn-fx-cal-week>.pn-fx-cal-pill{position:absolute;top:-8px;left:calc((100% - 18px) / 7 + 3px);width:calc((100% - 18px) / 7);height:5px;border-radius:3px;background:var(--wl-teal);flex:none;transition:width .45s cubic-bezier(.22,1,.36,1)}
+.pn-fx-cal-week>.pn-fx-cal-pill{position:absolute;top:-8px;inset-inline-start:calc((100% - 18px) / 7 + 3px);width:calc((100% - 18px) / 7);height:5px;border-radius:3px;background:var(--wl-teal);flex:none;transition:width .45s cubic-bezier(.22,1,.36,1)}
 .pn-fx-cal:hover .pn-fx-cal-pill{width:calc((100% - 18px) / 7 * 3 + 6px)}
 .pn-fx-cal-bell{transform-origin:50% 0}
 .pn-fx-cal:hover .pn-fx-cal-bell{animation:pn-ring .6s ease}
@@ -219,6 +221,7 @@ export const FX_CSS = `
 .pn-fx-type:hover .pn-fx-icons svg:nth-child(4){animation-delay:.8s}
 @keyframes pn-icon-type{from{opacity:0}to{opacity:1}}
 .pn-fx-arrow::after{content:"\\2192";width:0;overflow:hidden;display:inline-block;transition:width .2s ease}
+:dir(rtl) .pn-fx-arrow::after{content:"\\2190"}
 .pn-fx-arrow:hover::after{width:1.1em}
 .pn-sticky{animation:pn-sticky-in .22s ease}
 @keyframes pn-sticky-in{from{transform:translateY(-100%)}to{transform:translateY(0)}}
