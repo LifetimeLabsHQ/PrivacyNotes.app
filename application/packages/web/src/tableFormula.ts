@@ -168,7 +168,13 @@ export const FORMULA_NAMES: readonly string[] = [
   ...Object.keys(CONSTANTS),
 ];
 
-export type FormulaResult = { value: number } | { error: true };
+export type FormulaCurrency = { symbol: string; position: 'prefix' | 'suffix'; space: boolean };
+type FormulaValue = { value: number; currency?: FormulaCurrency };
+export type FormulaResult = FormulaValue | { error: true };
+
+function amount(value: number, currency?: FormulaCurrency): FormulaValue {
+  return currency ? { value, currency } : { value };
+}
 
 /** A cell's text is a formula when it starts with `=` and carries something after it. */
 export function isFormulaText(text: string): boolean {
@@ -176,17 +182,30 @@ export function isFormulaText(text: string): boolean {
   return trimmed.length > 1 && trimmed.startsWith('=');
 }
 
-/**
- * Read a cell's text as a number, or null when it is not one.
- *
- * Exported because the aggregate rule ("skip what is not a number") is the
- * same question the callers ask about a plain cell.
- */
-export function cellNumber(text: string): number | null {
-  const cleaned = text.trim().replace(CURRENCY, '$1');
+// Keep number recognition and currency inference on the same input grammar.
+function cellAmount(text: string): FormulaValue | null {
+  const raw = text.trim();
+  const cleaned = raw.replace(CURRENCY, '$1');
   if (!NUMBER_RE.test(cleaned)) return null;
   const value = Number(cleaned.replace(/,/g, ''));
-  return Number.isFinite(value) ? value : null;
+  if (!Number.isFinite(value)) return null;
+  if (cleaned === raw) return { value };
+  const marks = raw.match(CURRENCY);
+  if (marks?.length !== 1) return { value };
+  const mark = marks[0]!;
+  return amount(value, {
+    symbol: mark.replace('-', '').trim(),
+    position: raw.startsWith(mark) ? 'prefix' : 'suffix',
+    space: /\s/.test(mark),
+  });
+}
+
+export function cellNumber(text: string): number | null {
+  return cellAmount(text)?.value ?? null;
+}
+
+export function cellCurrency(text: string): FormulaCurrency | null {
+  return cellAmount(text)?.currency ?? null;
 }
 
 /** Bijective base 26: A is 0, Z is 25, AA is 26. */
@@ -196,11 +215,94 @@ function columnIndex(letters: string): number {
   return index - 1;
 }
 
+export function columnLetters(index: number): string {
+  let letters = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  }
+  return letters;
+}
+
 const MAX_SOURCE = 8192;
 const MAX_TOKENS = 2048;
 const MAX_ARGS = 256;
 const MAX_DEPTH = 64;
 const MAX_VISITS = 100_000;
+
+export type TableStructureEdit =
+  | { kind: 'insertRow'; at: number }
+  | { kind: 'deleteRow'; at: number; count: number }
+  | { kind: 'insertCol'; at: number }
+  | { kind: 'deleteCol'; at: number; count: number };
+
+type Reference = { row: number; col: number };
+
+// Keep the spelling of untouched coordinates, including spaces around a colon.
+function mapReferences(source: string, change: (a: Reference, b?: Reference) => void): string {
+  const reference = /"[^"]*"|\b([a-z]+)(\d+)\b(?:(\s*:\s*)([a-z]+)(\d*)\b)?(?!\s*\()/gi;
+  const write = ({ row, col }: Reference, letters: string, digits: string) => {
+    if (col !== columnIndex(letters) && Number.isSafeInteger(col)) {
+      const next = columnLetters(col);
+      letters = letters === letters.toLowerCase() ? next.toLowerCase() : next;
+    }
+    if (digits && row !== Number(digits) - 1 && Number.isSafeInteger(row)) digits = String(row + 1);
+    return letters + digits;
+  };
+  return source.replace(reference, (match, col, row, colon, endCol, endRow) => {
+    if (!col) return match;
+    const a = { row: Number(row) - 1, col: columnIndex(col) };
+    const b = colon ? { row: endRow ? Number(endRow) - 1 : Infinity, col: columnIndex(endCol) } : undefined;
+    change(a, b);
+    return write(a, col, row) + (b ? colon + write(b, endCol, endRow) : '');
+  });
+}
+
+export function rewriteFormulaForEdit(source: string, edit: TableStructureEdit): string {
+  if (!isFormulaText(source) || source.length > MAX_SOURCE) return source;
+  const rows = edit.kind === 'insertRow' || edit.kind === 'deleteRow';
+  const axis = rows ? 'row' : 'col';
+  const { at } = edit;
+  return mapReferences(source, (a, b) => {
+    if (!b) {
+      if ('count' in edit) {
+        if (a[axis] >= at + edit.count) a[axis] -= edit.count;
+      } else if (a[axis] >= at) a[axis]++;
+      return;
+    }
+    const [lo, hi] = a[axis] <= b[axis] ? [a, b] : [b, a];
+    if ('count' in edit) {
+      const end = at + edit.count;
+      if (at <= lo[axis] && end > hi[axis]) return;
+      if (lo[axis] >= at) lo[axis] = lo[axis] >= end ? lo[axis] - edit.count : at;
+      if (hi[axis] >= at) hi[axis] = hi[axis] >= end ? hi[axis] - edit.count : at - 1;
+    } else {
+      // A row total must stay on one row when the next row is added, and vice versa.
+      const other = rows ? 'col' : 'row';
+      const extend = lo[axis] < hi[axis] || a[other] === b[other];
+      if (at <= lo[axis]) lo[axis]++;
+      if (at <= hi[axis] || (at === hi[axis] + 1 && extend)) hi[axis]++;
+    }
+  });
+}
+
+export function carryRowFormulas(sourceRowCells: readonly string[], fromRow: number, toRow: number): (string | null)[] {
+  const result = Array<string | null>(sourceRowCells.length).fill(null);
+  for (const [index, source] of sourceRowCells.entries()) {
+    if (!isFormulaText(source)) continue;
+    if (source.length > MAX_SOURCE) return result.fill(null);
+    let referenced = false;
+    let summary = false;
+    const next = mapReferences(source, (a, b) => {
+      referenced = true;
+      if (a.row !== fromRow || (b && b.row !== fromRow)) summary = true;
+      a.row = toRow;
+      if (b) b.row = toRow;
+    });
+    if (summary) return result.fill(null);
+    if (referenced) result[index] = next;
+  }
+  return result;
+}
 
 type Token = { kind: 'num'; value: number } | { kind: 'ref'; row: number; col: number } | { kind: 'name'; value: string } | { kind: 'op'; value: string };
 
@@ -251,6 +353,12 @@ class FormulaFailure extends Error {}
 class FormulaLimit extends Error {}
 class CycleError extends Error {}
 
+// A conflict must survive later inputs in the same sum, even if their symbols agree.
+function combineCurrency(left: FormulaCurrency | null | undefined, right?: FormulaCurrency) {
+  if (left === null || (left && right && left.symbol !== right.symbol)) return null;
+  return left ?? right;
+}
+
 /**
  * Recursive-descent parser and evaluator in one pass.
  *
@@ -263,13 +371,13 @@ class Evaluator {
 
   constructor(
     private readonly tokens: Token[],
-    private readonly scalar: (row: number, col: number) => number,
-    private readonly range: (a: { row: number; col: number }, b: { row: number; col: number }) => number[],
+    private readonly scalar: (row: number, col: number) => FormulaValue,
+    private readonly range: (a: Reference, b: Reference) => FormulaValue[],
     private readonly random: () => number,
     private readonly budget: { depth: number },
   ) {}
 
-  run(): number {
+  run(): FormulaValue {
     const value = this.expression();
     if (this.pos !== this.tokens.length) throw new FormulaFailure();
     return value;
@@ -288,34 +396,43 @@ class Evaluator {
     return false;
   }
 
-  private expression(): number {
-    let left = this.term();
+  private expression(): FormulaValue {
+    const first = this.term();
+    let value = first.value;
+    let currency: FormulaCurrency | null | undefined = first.currency;
     for (;;) {
-      if (this.eatOp('+')) left += this.term();
-      else if (this.eatOp('-')) left -= this.term();
-      else return left;
+      const subtract = this.eatOp('-');
+      if (!subtract && !this.eatOp('+')) return amount(value, currency ?? undefined);
+      const right = this.term();
+      value = subtract ? value - right.value : value + right.value;
+      currency = combineCurrency(currency, right.currency);
     }
   }
 
-  private term(): number {
+  private term(): FormulaValue {
     let left = this.factor();
     for (;;) {
-      if (this.eatOp('*')) left *= this.factor();
-      else if (this.eatOp('/')) {
+      if (this.eatOp('*')) {
+        const right = this.factor();
+        left = amount(left.value * right.value, left.currency && right.currency ? undefined : left.currency ?? right.currency);
+      } else if (this.eatOp('/')) {
         const divisor = this.factor();
         // A division by zero has no number to show, so the cell falls back to
         // its own text rather than printing Infinity.
-        if (divisor === 0) throw new FormulaFailure();
-        left /= divisor;
+        if (divisor.value === 0) throw new FormulaFailure();
+        left = amount(left.value / divisor.value, divisor.currency ? undefined : left.currency);
       } else return left;
     }
   }
 
-  private factor(): number {
+  private factor(): FormulaValue {
     if (this.budget.depth >= MAX_DEPTH) throw new FormulaLimit();
     this.budget.depth++;
     try {
-      if (this.eatOp('-')) return -this.factor();
+      if (this.eatOp('-')) {
+        const operand = this.factor();
+        return amount(-operand.value, operand.currency);
+      }
       if (this.eatOp('+')) return this.factor();
       return this.power();
     } finally {
@@ -324,17 +441,17 @@ class Evaluator {
   }
 
   /** `^` binds tighter than `*` and to the right: `2^3^2` is 2^9. */
-  private power(): number {
+  private power(): FormulaValue {
     const base = this.primary();
-    return this.eatOp('^') ? base ** this.factor() : base;
+    return this.eatOp('^') ? amount(base.value ** this.factor().value) : base;
   }
 
-  private primary(): number {
+  private primary(): FormulaValue {
     const token = this.peek();
     if (!token) throw new FormulaFailure();
     if (token.kind === 'num') {
       this.pos++;
-      return token.value;
+      return amount(token.value);
     }
     if (token.kind === 'ref') {
       this.pos++;
@@ -355,32 +472,37 @@ class Evaluator {
     throw new FormulaFailure();
   }
 
-  private call(name: string): number {
+  private call(name: string): FormulaValue {
     const constant = Object.hasOwn(CONSTANTS, name) ? CONSTANTS[name] : undefined;
     if (constant !== undefined) {
       // `PI` and `PI()` are the same thing. An argument is not.
       if (this.eatOp('(') && !this.eatOp(')')) throw new FormulaFailure();
-      return constant;
+      return amount(constant);
     }
 
     const aggregate = Object.hasOwn(AGGREGATES, name) ? AGGREGATES[name] : undefined;
     if (aggregate) {
       if (!this.eatOp('(')) throw new FormulaFailure();
       const values: number[] = [];
+      let currency: FormulaCurrency | null | undefined;
       if (!this.eatOp(')')) {
         let count = 0;
         do {
           if (++count > MAX_ARGS) throw new FormulaLimit();
-          for (const value of this.argument()) values.push(value);
+          for (const input of this.argument()) {
+            values.push(input.value);
+            currency = combineCurrency(currency, input.currency);
+          }
         } while (this.eatOp(','));
         if (!this.eatOp(')')) throw new FormulaFailure();
       }
-      return this.finish(aggregate(values));
+      return this.finish(aggregate(values), name === 'COUNT' || name === 'PRODUCT' ? undefined : currency ?? undefined);
     }
 
     const scalar = Object.hasOwn(SCALARS, name) ? SCALARS[name] : undefined;
     if (!scalar || !this.eatOp('(')) throw new FormulaFailure();
     const args: number[] = [];
+    let currency: FormulaCurrency | undefined;
     if (!this.eatOp(')')) {
       do {
         if (args.length >= scalar.max) throw new FormulaFailure();
@@ -388,25 +510,27 @@ class Evaluator {
         // A range inside ABS or ROUND is a mistake, not a shorthand for its
         // first cell. Failing here shows the formula, which says so.
         if (values.length !== 1) throw new FormulaFailure();
-        args.push(values[0]!);
+        if (!args.length) currency = values[0]!.currency;
+        args.push(values[0]!.value);
       } while (this.eatOp(','));
       if (!this.eatOp(')')) throw new FormulaFailure();
     }
     if (args.length < scalar.min || args.length > scalar.max) throw new FormulaFailure();
-    return this.finish(scalar.fn(args, this.random));
+    const keepsCurrency = name === 'ABS' || name === 'ROUND' || name === 'CEIL' || name === 'FLOOR';
+    return this.finish(scalar.fn(args, this.random), keepsCurrency ? currency : undefined);
   }
 
   /**
    * A function with no answer (MIN of nothing numeric, SQRT of a negative)
    * fails the whole formula, so the cell shows the text the user wrote.
    */
-  private finish(result: number | null): number {
+  private finish(result: number | null, currency?: FormulaCurrency): FormulaValue {
     if (result === null || !Number.isFinite(result)) throw new FormulaFailure();
-    return result;
+    return amount(result, currency);
   }
 
   /** One argument: a range, which contributes many numbers, or an expression, which contributes one. */
-  private argument(): number[] {
+  private argument(): FormulaValue[] {
     const span = this.span();
     return span ? this.range(span.a, span.b) : [this.expression()];
   }
@@ -415,7 +539,7 @@ class Evaluator {
    * `B2:B7`, or `B2:B` for the column down to the table's last row, which
    * keeps covering rows added later. Null when the next tokens are no range.
    */
-  private span(): { a: { row: number; col: number }; b: { row: number; col: number } } | null {
+  private span(): { a: Reference; b: Reference } | null {
     const first = this.peek();
     const second = this.tokens[this.pos + 1];
     if (first?.kind !== 'ref' || second?.kind !== 'op' || second.value !== ':') return null;
@@ -445,10 +569,10 @@ export function evaluateTable(
   const budget = { depth: 0 };
   // A workbook supplies the same allowance across sheets and passes.
   const ranges = visits ?? { remaining: MAX_VISITS };
-  const cached = new Map<string, number | null>();
+  const cached = new Map<string, FormulaValue | null>();
   // Repeated totals over the same inputs need one walk. RAND and a range
   // that skips its own cell give a result specific to its position.
-  const totals = new Map<string, number>();
+  const totals = new Map<string, FormulaValue>();
   let selfSkips = 0;
   const visiting = new Set<string>();
   // Every path through a known cycle fails. Remember it so column totals
@@ -463,14 +587,14 @@ export function evaluateTable(
   const textAt = (row: number, col: number): string | undefined => grid[row]?.[col];
 
   /** The numeric value of one cell, or null when it has none. */
-  const valueAt = (row: number, col: number): number | null => {
+  const valueAt = (row: number, col: number): FormulaValue | null => {
     const key = `${row}:${col}`;
     if (visiting.has(key) || cycled.has(key)) throw new CycleError();
     const memo = cached.get(key);
     if (memo !== undefined) return memo;
     const text = textAt(row, col);
     if (text === undefined) return null;
-    let result: number | null;
+    let result: FormulaValue | null;
     if (isFormulaText(text)) {
       visiting.add(key);
       chain.push(key);
@@ -484,7 +608,7 @@ export function evaluateTable(
         chain.pop();
       }
     } else {
-      result = cellNumber(text);
+      result = cellAmount(text);
     }
     cached.set(key, result);
     return result;
@@ -496,18 +620,18 @@ export function evaluateTable(
    * fails the whole formula. Inside a range both are skipped instead, which is
    * the rule that lets a column with a header and a note in it still total.
    */
-  const scalar = (row: number, col: number): number => {
+  const scalar = (row: number, col: number): FormulaValue => {
     if (visits && --visits.remaining < 0) throw new FormulaLimit();
     const text = textAt(row, col);
     if (text === undefined) throw new FormulaFailure();
-    if (text.trim() === '') return 0;
+    if (text.trim() === '') return amount(0);
     const value = valueAt(row, col);
     if (value === null) throw new FormulaFailure();
     return value;
   };
 
-  const range = (a: { row: number; col: number }, b: { row: number; col: number }): number[] => {
-    const values: number[] = [];
+  const range = (a: Reference, b: Reference): FormulaValue[] => {
+    const values: FormulaValue[] = [];
     // A range skips the cell that wrote it. `=SUM(B2:B99)` in B5, to leave
     // room for rows the user has not added yet, covers B5 itself, and reading
     // that as a cycle would break the most natural way to write a running
@@ -536,7 +660,7 @@ export function evaluateTable(
     return values;
   };
 
-  const compute = (text: string, cellKey: string): number | null => {
+  const compute = (text: string, cellKey: string): FormulaValue | null => {
     if (text.length > MAX_SOURCE) throw new FormulaLimit();
     const previous = totals.get(text);
     if (previous !== undefined) return previous;
@@ -548,7 +672,7 @@ export function evaluateTable(
     const random = () => stableRandom(`${cellKey}|${text}|${roll++}`);
     try {
       const value = new Evaluator(tokens, scalar, range, random, budget).run();
-      if (!Number.isFinite(value)) return null;
+      if (!Number.isFinite(value.value)) return null;
       if (!visits && remaining !== ranges.remaining && before === selfSkips && roll === 0) totals.set(text, value);
       return value;
     } catch (err) {
@@ -562,7 +686,7 @@ export function evaluateTable(
       if (!isFormulaText(text)) return null;
       try {
         const value = valueAt(rowIndex, colIndex);
-        return value === null ? { error: true } : { value };
+        return value ?? { error: true };
       } catch {
         // Neither a cycle nor an interrupted range can contribute a partial total.
         return { error: true } as const;
@@ -585,7 +709,11 @@ export function evaluateTable(
  *
  * Formatting for the reader's language is safe for the same reason.
  */
-export function formatFormulaValue(value: number, locale?: string): string {
+export function formatFormulaValue(value: number, locale?: string, currency?: FormulaCurrency): string {
   const rounded = Number(value.toFixed(10));
-  return rounded.toLocaleString(locale, { maximumFractionDigits: 4 });
+  const number = (currency ? Math.abs(rounded) : rounded).toLocaleString(locale, { maximumFractionDigits: 4 });
+  if (!currency) return number;
+  const sign = rounded < 0 ? '-' : '';
+  const gap = currency.space ? ' ' : '';
+  return sign + (currency.position === 'prefix' ? currency.symbol + gap + number : number + gap + currency.symbol);
 }

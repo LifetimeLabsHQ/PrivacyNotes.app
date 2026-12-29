@@ -516,6 +516,10 @@
         "label": "Lorem ipsum",
         "detail": "Du texte de remplissage, prêt à copier ou à insérer"
       },
+      "templatesGallery": {
+        "label": "Galerie de modèles",
+        "detail": "Modèles prêts à l’emploi hors ligne, avec formules dynamiques et aperçu en direct"
+      },
       "themes": {
         "detail": "Thèmes de couleur pour le mode clair et le mode sombre"
       }

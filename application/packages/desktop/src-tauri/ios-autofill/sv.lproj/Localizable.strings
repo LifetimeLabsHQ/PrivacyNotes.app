@@ -15,6 +15,11 @@
 "notSetUpBody" = "Öppna PrivacyNotes > Inställningar > Den här enheten > Autofyll på telefonen för att slå på Autofyll på telefonen.";
 "unencryptedPage" = "Okrypterad HTTP-sida. Sök för att fylla i en inloggning eller kod.";
 "forThisSite" = "För den här webbplatsen";
+"allMatches" = "Alla träffar";
+"sharedSpaceLabel" = "Delat · {{space}}";
+"confirmSharedSave" = "Spara i ett delat utrymme?";
+"confirmSharedLogin" = "Alla i {{space}} kan använda den här inloggningen.";
+"confirmSharedChanges" = "Alla i {{space}} kan använda den här inloggningen. Spara ändringarna?";
 "allLogins" = "Alla inloggningar";
 "searchPlaceholder" = "Sök inloggningar...";
 "noMatches" = "Inga matchande inloggningar";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Lösenfraser kräver PrivacyNotes Pro. Öppna PrivacyNotes för att uppgradera.";
 "wrongPasscodeRemaining_one" = "Fel lösenkod - {{count}} försök kvar";
 "wrongPinRemaining_one" = "Fel PIN - {{count}} försök kvar";
+"spaceLabel" = "Utrymme";
+"personalSpace" = "Privat";
+"sharedSpace" = "Delat";
 "title" = "PrivacyNotes";
 "cancel" = "Avbryt";
 "done" = "Klar";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Lösenord";
 "usePinInstead" = "Använd PIN";
 "usePasscodeInstead" = "Använd lösenkod";
-"enterPin" = "Ange din PIN";
-"enterPasscode" = "Ange din lösenkod";
+"enterPin" = "PIN-kod för PrivacyNotes";
+"enterPasscode" = "Lösenkod för PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA-kod kopierad";
 "createPasskeyButton" = "Spara passkey";

@@ -1,5 +1,6 @@
 // The props of the note editor (`Editor.tsx`) and the handle it gives its pane.
 // Types only: nothing here reaches the bundle.
+import type { SharedMediaHost } from './image/sharedMediaBridge';
 import type { ReactNode } from 'react';
 import type { AnyExtension } from '@tiptap/core';
 import type { Editor as TipTapEditor } from '@tiptap/react';
@@ -56,6 +57,7 @@ export type EditorProps = {
   onOpenUpgrade?: (trigger: 'replace' | 'alerts' | null) => void;
   /** Hides the encrypted image / attachment / audio group - see Toolbar. */
   hideEncryptedMedia?: boolean;
+  sharedMedia?: SharedMediaHost;
   /** Takes the picture and file buttons' files when that group is hidden - see Toolbar. */
   onInsertFiles?: (files: File[]) => void;
   /**

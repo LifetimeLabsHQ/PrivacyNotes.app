@@ -6,7 +6,8 @@ import i18n from '../i18n';
 import { storedImageExtension } from '../imageProcessing';
 import { IMAGE_FORMAT_MIME, sniffImageFormat } from '../imageMetadata';
 import type { ImageStore } from '../imageStore';
-import { FILE_REF_PREFIX } from '../mediaRefs';
+import { getActiveSharedMedia, onSharedMediaReset } from './sharedMediaBridge';
+import { FILE_REF_PREFIX, parseSharedMediaRef, SHARED_IMAGE_REF_PREFIX, SHARED_FILE_REF_PREFIX } from '../mediaRefs';
 import { saveBlob, type SaveResult } from '../saveFile';
 
 /** Prefix for our custom image URIs. */
@@ -46,6 +47,15 @@ function clearImageUrlCache(): void {
 }
 const replaceStore = onMediaWipe(clearImageUrlCache);
 
+let sharedUrls = new Map<string, string>();
+function clearSharedUrls() {
+  for (const url of sharedUrls.values()) URL.revokeObjectURL?.(url);
+  sharedUrls = new Map();
+  for (const id of pendingRetryIds) if (id.startsWith('s')) pendingRetryIds.delete(id);
+}
+onSharedMediaReset(clearSharedUrls);
+onMediaWipe(clearSharedUrls);
+
 function imageSessionCurrent(started = generation): boolean {
   if (started !== generation) return false;
   if (!_imageStore?.ownershipLost?.()) return true;
@@ -55,7 +65,8 @@ function imageSessionCurrent(started = generation): boolean {
 
 /** A source that names one of our encrypted blobs, as opposed to a path. */
 export function isBlobRef(src: string): boolean {
-  return src.startsWith(IMAGE_URI_PREFIX) || src.startsWith(FILE_REF_PREFIX);
+  return src.startsWith(IMAGE_URI_PREFIX) || src.startsWith(FILE_REF_PREFIX)
+    || src.startsWith(SHARED_IMAGE_REF_PREFIX) || src.startsWith(SHARED_FILE_REF_PREFIX);
 }
 
 /**
@@ -63,9 +74,12 @@ export function isBlobRef(src: string): boolean {
  * is an upload's attachment blob, which a picture placed from Files points at
  * so the one upload is stored once however many notes show it.
  */
-type BlobSource = { store: 'img' | 'file'; uuid: string };
+type BlobSource = { store: 'img' | 'file' | 'simg' | 'sfile'; uuid: string };
 
 export function blobSource(src: string): BlobSource | null {
+  const shared = parseSharedMediaRef(src);
+  if (shared) return { store: shared.kind, uuid: src };
+  if (src.startsWith('pn:img/pn:') || src.startsWith('pn:file/pn:')) return null;
   if (src.startsWith(IMAGE_URI_PREFIX)) return { store: 'img', uuid: src.slice(IMAGE_URI_PREFIX.length) };
   if (src.startsWith(FILE_REF_PREFIX)) return { store: 'file', uuid: src.slice(FILE_REF_PREFIX.length) };
   return null;
@@ -73,6 +87,7 @@ export function blobSource(src: string): BlobSource | null {
 
 export function cachedSourceUrl(source: BlobSource | null): string | null {
   if (!source || (source.store === 'img' && !imageSessionCurrent())) return null;
+  if (source.store === 'simg') return sharedUrls.get(source.uuid) ?? null;
   return source.store === 'img'
     ? (blobUrlCache.get(source.uuid) ?? null)
     : cachedAttachmentUrl(source.uuid);
@@ -94,7 +109,18 @@ function pictureObjectUrl(drawable: { bytes: Uint8Array; mime?: string }): strin
  * and a BlobDamagedError is bytes that arrived and do not open.
  */
 export async function fetchSourceUrl(source: BlobSource): Promise<string | null> {
-  if (source.store === 'file') return readAttachmentUrl(source.uuid);
+  if (source.store === 'file' || source.store === 'sfile') return readAttachmentUrl(source.uuid);
+  if (source.store === 'simg') {
+    const cache = sharedUrls;
+    const ref = parseSharedMediaRef(source.uuid);
+    const file = ref && await getActiveSharedMedia()?.readBlob(ref.blobId);
+    if (!file || cache !== sharedUrls) return null;
+    const drawable = await drawablePicture(file.bytes);
+    if (cache !== sharedUrls) return null;
+    const url = cache.get(source.uuid) ?? pictureObjectUrl(drawable);
+    cache.set(source.uuid, url);
+    return url;
+  }
   const store = getImageStore();
   if (!store) throw new Error(i18n.t('media:image.storeUnavailable'));
   const started = generation;
@@ -157,12 +183,22 @@ export function inOwnStorage(): boolean {
  * Null when the picture cannot be read.
  */
 export async function saveStoredImage(uuid: string, alt: string): Promise<SaveResult | null> {
-  const store = getImageStore();
-  if (!store) return null;
-  const started = generation;
   const signal = mediaWipeSignal();
-  const bytes = await store.getImage(uuid);
-  if (!bytes || !imageSessionCurrent(started)) return null;
+  const shared = parseSharedMediaRef(uuid);
+  let bytes: Uint8Array | null;
+  if (shared) {
+    const cache = sharedUrls;
+    const file = await getActiveSharedMedia()?.readBlob(shared.blobId);
+    if (!file || cache !== sharedUrls) return null;
+    bytes = file.bytes;
+    alt ||= file.name;
+  } else {
+    const store = getImageStore();
+    if (!store) return null;
+    const started = generation;
+    bytes = await store.getImage(uuid);
+    if (!bytes || !imageSessionCurrent(started)) return null;
+  }
   const name = alt || uuid || 'image';
   const format = isAvifBytes(bytes) ? 'avif' : sniffImageFormat(bytes);
   if (format !== 'unknown') {
@@ -185,7 +221,9 @@ export async function loadStoredImageBytes(uuid: string): Promise<Uint8Array | n
   const store = getImageStore();
   if (!store) return null;
   try {
-    return await store.getImage(uuid);
+    const started = generation;
+    const bytes = await store.getImage(uuid);
+    return imageSessionCurrent(started) ? bytes : null;
   } catch {
     return null;
   }
@@ -203,6 +241,9 @@ export async function loadEncryptedImageUrl(uuid: string): Promise<string | null
 
 /** As loadEncryptedImageUrl, except that a read that failed throws: the viewer tells a storage that did not answer from a picture not there (fig 9). */
 export async function readEncryptedImageUrl(uuid: string): Promise<string | null> {
+  if (uuid.startsWith(SHARED_IMAGE_REF_PREFIX)) {
+    return sharedUrls.get(uuid) ?? fetchSourceUrl({ store: 'simg', uuid });
+  }
   if (!imageSessionCurrent()) return null;
   const cached = blobUrlCache.get(uuid);
   if (cached) return cached;
@@ -217,9 +258,11 @@ export async function readEncryptedImageUrl(uuid: string): Promise<string | null
  */
 export function refForObjectUrl(url: string): string | null {
   if (!url.startsWith('blob:')) return null;
+  for (const [ref, cached] of sharedUrls) if (cached === url) return ref;
   if (imageSessionCurrent()) {
     for (const [uuid, cached] of blobUrlCache) if (cached === url) return `${IMAGE_URI_PREFIX}${uuid}`;
   }
   const file = attachmentIdForUrl(url);
+  if (file?.startsWith(SHARED_FILE_REF_PREFIX)) return file;
   return file ? `${FILE_REF_PREFIX}${file}` : null;
 }

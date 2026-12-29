@@ -15,6 +15,11 @@
 "notSetUpBody" = "Відкрийте PrivacyNotes > Налаштування > Цей пристрій > Автозаповнення на телефоні, щоб увімкнути автозаповнення на телефоні.";
 "unencryptedPage" = "Незашифрована сторінка HTTP. Знайдіть логін або код, щоб підставити його.";
 "forThisSite" = "Для цього сайту";
+"allMatches" = "Усі збіги";
+"sharedSpaceLabel" = "Спільний · {{space}}";
+"confirmSharedSave" = "Зберегти в спільному просторі?";
+"confirmSharedLogin" = "Усі учасники простору «{{space}}» зможуть користуватися цим логіном.";
+"confirmSharedChanges" = "Усі учасники простору «{{space}}» зможуть користуватися цим логіном. Зберегти зміни?";
 "allLogins" = "Усі логіни";
 "searchPlaceholder" = "Пошук логінів...";
 "noMatches" = "Немає відповідних логінів";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Для парольних фраз потрібен PrivacyNotes Pro. Відкрийте PrivacyNotes, щоб перейти на Pro.";
 "wrongPinRemaining_other" = "Неправильний PIN - залишилося {{count}} спроб";
 "wrongPasscodeRemaining_other" = "Неправильний код доступу - залишилося {{count}} спроб";
+"spaceLabel" = "Простір";
+"personalSpace" = "Особисте";
+"sharedSpace" = "Спільний";
 "title" = "PrivacyNotes";
 "cancel" = "Скасувати";
 "done" = "Готово";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Пароль";
 "usePinInstead" = "Використати PIN";
 "usePasscodeInstead" = "Використати код доступу";
-"enterPin" = "Введіть свій PIN";
-"enterPasscode" = "Введіть свій код доступу";
+"enterPin" = "PIN PrivacyNotes";
+"enterPasscode" = "Код доступу PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Код 2FA скопійовано";
 "createPasskeyButton" = "Зберегти ключ доступу";

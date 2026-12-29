@@ -72,7 +72,7 @@ export async function rowsNotTakenIn(deps: AdoptDeps): Promise<number> {
         waiting += 1;
         continue;
       }
-      if (EDIT_KINDS.has(row.kind) ? await db.appliedInbox.get(row.id) : await db.notes.get(got.itemId)) continue;
+      if (row.kind === 'spacefill' || EDIT_KINDS.has(row.kind) ? await db.appliedInbox.get(row.id) : await db.notes.get(got.itemId)) continue;
       waiting += 1;
     }
     pass.done();
@@ -142,6 +142,21 @@ async function adoptPage(
     pass.done();
   }
 
+  let adopted = 0;
+  const settled: string[] = [];
+  for (const [id, entry] of opened) {
+    if (entry.row.kind !== 'spacefill') continue;
+    opened.delete(id);
+    const serverTime = await pass.clock();
+    if (serverTime !== null && serverTime - Date.parse(entry.row.created_at) > EDIT_WAIT_MS) {
+      refuse.push(id);
+      continue;
+    }
+    const { adoptSpaceRequest } = await import('../collab/browserAutofill');
+    const outcome = await adoptSpaceRequest(deps, entry, serverTime).catch(() => 'wait');
+    if (outcome !== 'wait') settled.push(id);
+    if (outcome === 'applied') adopted += 1;
+  }
   for (const [id, { row, plain }] of opened) {
     if (row.kind !== 'picture') continue;
     const p = parsePicture(plain, id);
@@ -258,8 +273,6 @@ async function adoptPage(
   const applying = [...edits].filter(([, plan]) => plan.step === 'apply').map(([id]) => id);
   const mine = new Set(await deps.store.claimInbox([...unbuilt, ...applying], deps.deviceId));
 
-  let adopted = 0;
-  const settled: string[] = [];
   const decode = decodeJson;
   for (const [id, { row, plain, itemId }] of opened) {
     if (row.kind === 'picture' || row.kind === 'keyhalf') continue;
@@ -399,7 +412,12 @@ async function adoptPage(
       const body = serializeLoginBody({ url: login.url, username: login.username, password: login.password, totp: login.totp, notes: login.notes });
       const tags = [...new Set(login.tags.map(normalizeTag).filter(Boolean))];
       const trackers = buildInboxLoginTrackers(login);
-      await createNote(login.name || login.url || login.username, body, tags, login.pinned, 'login', resolveInboxFolderTarget(login.folder, login.newFolder, deps), {
+      const folder = resolveInboxFolderTarget(login.folder, login.newFolder, deps);
+      const spaces = login.spaceId ? await import('../security/autofillSpaces') : undefined;
+      if (!deps.isCurrent()) break;
+      const destination = spaces && login.spaceId ? spaces.loginDestination(login.spaceId, !!deps.foldersUnlocked?.(), folder) : folder;
+      if (destination === false || !deps.isCurrent()) continue;
+      await createNote(login.name || login.url || login.username, body, tags, login.pinned, 'login', destination, {
         id: itemId,
         counted: false,
         pinProtected: login.pinProtected && canPinProtect(),

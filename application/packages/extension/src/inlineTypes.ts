@@ -4,6 +4,33 @@
  * payloads, only display metadata, short-lived codes, or a fresh candidate password.
  */
 
+import type { AutofillSpace } from '@notes/shared/extension';
+
+export interface InlineSpaces {
+  label: string;
+  all: string;
+  private: string;
+  shared: string;
+  options: (AutofillSpace & { confirm?: string })[];
+}
+
+export function spacePicker(spaces: InlineSpaces, selected: string, filter = false): HTMLSelectElement {
+  const picker = document.createElement('select');
+  picker.className = 'pn-select';
+  picker.setAttribute('aria-label', spaces.label);
+  if (filter) picker.append(new Option(spaces.all, ''));
+  for (const shared of [false, true]) {
+    const group = document.createElement('optgroup');
+    group.label = shared ? spaces.shared : spaces.private;
+    for (const s of spaces.options) {
+      if (s.shared === shared) group.append(new Option(s.name, s.id));
+    }
+    if (group.children.length) picker.append(group);
+  }
+  picker.value = selected;
+  return picker;
+}
+
 export type InlineFieldRole = 'login' | 'totp' | 'newPassword' | 'card' | 'identity' | 'alias' | 'custom';
 export type InlineTheme = 'light' | 'dark';
 type InlineDir = 'ltr' | 'rtl';
@@ -44,6 +71,7 @@ export interface InlinePasskeyItem {
 }
 
 export interface InlineLoginItem {
+  spaceId?: string;
   itemId: string;
   name: string;
   username: string;
@@ -115,6 +143,8 @@ export interface InlineListLabels {
 }
 
 export interface InlineNotifyCandidate {
+  spaceId?: string;
+  canMoveShared?: boolean;
   itemId: string;
   name: string;
   username: string;
@@ -169,6 +199,7 @@ export type InlineNotifyRender =
   | (InlineWarning & { labels: InlineNotifyLabels; host: string; requestId: string; confirm: string })
   | {
       mode: 'add' | 'unlock';
+      spaces?: InlineSpaces;
       theme: InlineTheme;
       dir: InlineDir;
       insecureHttp: boolean;
@@ -181,6 +212,7 @@ export type InlineNotifyRender =
     }
   | {
       mode: 'update';
+      spaces?: InlineSpaces;
       guided?: boolean;
       theme: InlineTheme;
       dir: InlineDir;
@@ -225,6 +257,7 @@ export type InlineListRender =
     }
   | {
       mode: 'logins';
+      spaces?: InlineSpaces;
       requestId: string;
       customLabel?: string;
       theme: InlineTheme;
@@ -373,10 +406,9 @@ export type InnerCommand =
   | { cmd: 'listNavigation'; guardUntilMs: number }
   | { cmd: 'redirectFocus'; direction: 'next' | 'prev' }
   | { cmd: 'pointerState'; over: boolean; down?: boolean }
-  | { cmd: 'notifySave' }
-  | { cmd: 'notifyUpdate' | 'notifyConfirmChange'; itemId: string; requestId: string }
-  | { cmd: 'notifySaveAsNew' }
-  | { cmd: 'notifyEdit'; itemId?: string; requestId?: string }
+  | { cmd: 'notifySave' | 'notifySaveAsNew'; spaceId?: string; shareConfirmed?: boolean }
+  | { cmd: 'notifyUpdate' | 'notifyConfirmChange'; itemId: string; requestId: string; spaceId?: string; shareConfirmed?: boolean }
+  | { cmd: 'notifyEdit'; itemId?: string; requestId?: string; spaceId?: string }
   | { cmd: 'notifyUnlock' }
   | { cmd: 'notifyNever' }
   | { cmd: 'notifyClose' }

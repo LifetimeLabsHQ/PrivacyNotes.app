@@ -842,6 +842,58 @@
         "Open [Canvas](/help/canvas) in the sidebar. Each drawing takes its title from the file name and keeps its subfolder from the .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Export your Lunatask data",
+      "metaTitle": "How to export your Lunatask data - PrivacyNotes",
+      "lead": "In the Lunatask desktop app, open Settings and select Export to move your data to PrivacyNotes. You can choose which parts of your account to include.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Lunatask Settings with the six data types selected and the Export data button.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Choose what to export",
+          "steps": [
+            "If you want to keep your Quick Note, turn it into a regular note first.",
+            "In Lunatask on your computer, click the gear and select Export.",
+            "Leave all six switches on for a full export. Journal entries, habit tracker data and mood tracker data have separate switches.",
+            "Click Export data. Enter your Lunatask master password in Lunatask and click Export.",
+            "Save the .zip and leave it intact. The CSV files contain the names and dates. The matching Markdown files hold the text."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes showing the number of notes, tasks, contacts and journal entries in a Lunatask ZIP.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Check the preview",
+          "p": [
+            "In PrivacyNotes, choose Lunatask under Notes and select the ZIP. Check the counts before you import. People appear as contacts. Habit and mood readings go into journal entries, so they have no separate count.",
+            "Pick a destination folder if you want to keep everything together. Each notebook becomes a folder. Notes keep their tags and creation dates. A date you assigned to a note appears above its text. Links between notes become note-links when the target has a unique title."
+          ]
+        },
+        {
+          "h": "Where your tasks and people go",
+          "p": [
+            "Open Tasks to find completed and open tasks, their steps and scheduled dates. Areas and goals become tags. Task notes keep details such as status, priority and progress. Check any repeats and time estimates against Lunatask.",
+            "Open Contacts to find birthdays, email addresses and other details. The Lunatask section on a contact card shows relationship details and reconnect dates. Set any reminders you need yourself. The export we tested left out notes about people and shared memories."
+          ]
+        },
+        {
+          "h": "Check your journal and protect your data",
+          "p": [
+            "Entries from the same day stay separate. The first entry holds that day’s check-in. A day with readings alone gets its own entry. Habit counts stay in the text, and a positive count checks off the habit. If you already customized your check-in, you can choose which habits to show in Settings > Trackers.",
+            "Compare a few older days before deleting anything. Our export from a free account included fewer moods than we recorded. PrivacyNotes can only bring across the readings in the ZIP.",
+            "Set up locks and pins again and check any linked pictures. The ZIP contains readable personal data. Keep it private and delete it when you finish checking the import."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Import Markdown files",

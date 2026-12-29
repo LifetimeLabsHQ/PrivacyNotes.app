@@ -15,6 +15,11 @@
 "notSetUpBody" = "Otwórz PrivacyNotes > Ustawienia > To urządzenie > Autouzupełnianie na telefonie, aby włączyć Autouzupełnianie na telefonie.";
 "unencryptedPage" = "Niezaszyfrowana strona HTTP. Wyszukaj, aby wypełnić login lub kod.";
 "forThisSite" = "Dla tej strony";
+"allMatches" = "Wszystkie wyniki";
+"sharedSpaceLabel" = "Wspólna · {{space}}";
+"confirmSharedSave" = "Zapisać we Wspólnej przestrzeni?";
+"confirmSharedLogin" = "Wszyscy w przestrzeni „{{space}}” mogą używać tego loginu.";
+"confirmSharedChanges" = "Wszyscy w przestrzeni „{{space}}” mogą używać tego loginu. Zapisać zmiany?";
 "allLogins" = "Wszystkie loginy";
 "searchPlaceholder" = "Szukaj loginów...";
 "noMatches" = "Brak pasujących loginów";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Frazy hasłowe wymagają PrivacyNotes Pro. Otwórz PrivacyNotes, aby przejść na Pro.";
 "wrongPinRemaining_other" = "Nieprawidłowy PIN - zostało {{count}} prób";
 "wrongPasscodeRemaining_other" = "Nieprawidłowy kod dostępu - zostało {{count}} prób";
+"spaceLabel" = "Przestrzeń";
+"personalSpace" = "Osobiste";
+"sharedSpace" = "Wspólna";
 "title" = "PrivacyNotes";
 "cancel" = "Anuluj";
 "done" = "Gotowe";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Hasło";
 "usePinInstead" = "Użyj PIN-u";
 "usePasscodeInstead" = "Użyj kodu dostępu";
-"enterPin" = "Wpisz swój PIN";
-"enterPasscode" = "Wpisz swój kod dostępu";
+"enterPin" = "PIN PrivacyNotes";
+"enterPasscode" = "Kod dostępu PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Skopiowano kod 2FA";
 "createPasskeyButton" = "Zapisz passkey";

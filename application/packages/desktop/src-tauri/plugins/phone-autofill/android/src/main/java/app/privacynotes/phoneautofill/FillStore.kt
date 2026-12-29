@@ -389,9 +389,12 @@ class FillStore(
         }.getOrNull()
     }
 
-    fun loadUnlockedLogins(fillKey: ByteArray, account: String): List<FillLoginEntry> = synchronized(STORE_LOCK) {
+    fun loadUnlockedLogins(fillKey: ByteArray, account: String): List<FillLoginEntry> =
+        loadUnlockedPayload(fillKey, account).items
+
+    fun loadUnlockedPayload(fillKey: ByteArray, account: String): FillCopyPayload = synchronized(STORE_LOCK) {
         openedGeneration = null
-        if (!copyFile.isFile) return emptyList()
+        if (!copyFile.isFile) return FillCopyPayload(account = account, updatedAt = 0, items = emptyList())
         val main = FillCrypto.openFillCopy(copyFile.readBounded(COPY_LIMIT), fillKey, account, pending = false)
         openedGeneration = copyGeneration
         val merged = main.items.toMutableList()
@@ -402,6 +405,12 @@ class FillStore(
             if (pending != null && pending.updatedAt >= main.updatedAt) {
                 for (item in pending.items) {
                     val idx = merged.indexOfFirst { it.item == item.item }
+                    if (item.spaceId != "personal" && main.spaces.none { it.id == item.spaceId }) continue
+                    // A move keeps the original item ID until the app applies the signed row.
+                    if (item.touchesShared && idx < 0) {
+                        if (!item.shared || !item.item.startsWith("pending:") ||
+                            !FillCrypto.isValidUuid(item.item.substringAfter(':'))) continue
+                    }
                     if (idx >= 0) merged[idx] = item else merged.add(item)
                 }
             }
@@ -414,7 +423,7 @@ class FillStore(
         if (!hasPasskeyRpIdTagsFor(account, main.updatedAt)) {
             writePasskeyRpIdTags(account, main.updatedAt, merged)
         }
-        return merged
+        return main.copy(items = merged)
     }
 
     // Autofill activities can hold different store instances in the same process.

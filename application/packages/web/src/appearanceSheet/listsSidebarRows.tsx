@@ -37,7 +37,7 @@ export function listsSidebarRows({ t, tShell, hiddenViews, hiddenInAll, archived
 }) {
   const sidebarRows = (
     <>
-      <div data-setting="appearance.sidebar" className="py-3">
+      <div data-setting="appearance.sidebar" className="@container py-3">
         {/* The heading names the two columns using the two glyphs the column
             headers carry, so the words below are already recognisable. Each
             glyph is bound to its word by a Trans tag rather than dropped in
@@ -67,20 +67,20 @@ export function listsSidebarRows({ t, tShell, hiddenViews, hiddenInAll, archived
             </Callout>
           </div>
         )}
-        <table className="mt-2.5 w-full text-body">
+        <table className="mt-2.5 w-full border-separate border-spacing-0 text-body">
           <thead>
             {/* Let translated headers size their columns and wrap below lg to fit the pane. */}
             <tr className="align-bottom text-small font-semibold text-accent">
-              <th className="text-start pb-1.5 w-full" />
+              <th className="sticky top-0 z-10 bg-surface-2 border-b border-divider text-start pt-1.5 pb-1.5 w-full" />
               {/* The dots stay legible at sizes where the sidebar divider disappears. */}
-              <th className="pb-1.5 px-2 lg:whitespace-nowrap">
-                <span className="inline-flex items-center justify-center gap-1.5">
+              <th className="sticky top-0 z-10 bg-surface-2 border-b border-divider pt-1.5 pb-1.5 px-1.5 sm:px-2 lg:whitespace-nowrap">
+                <span className="inline-flex items-center justify-center gap-1 sm:gap-1.5">
                   <DotsThreeOutlineVertical className="shrink-0" aria-hidden="true" />
                   {t('settings:appearance.custom.seed.sidebar')}
                 </span>
               </th>
-              <th className="pb-1.5 px-2 lg:whitespace-nowrap">
-                <span className="inline-flex items-center justify-center gap-1.5">
+              <th className="sticky top-0 z-10 bg-surface-2 border-b border-divider pt-1.5 pb-1.5 px-1.5 sm:px-2 lg:whitespace-nowrap">
+                <span className="inline-flex items-center justify-center gap-1 sm:gap-1.5">
                   <PILLAR_GLYPHS.all className="shrink-0" aria-hidden="true" />
                   {t('shell:tagsRail.allItems')}
                 </span>

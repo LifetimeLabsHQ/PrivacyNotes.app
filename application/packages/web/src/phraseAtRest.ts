@@ -13,6 +13,7 @@ import {
   aesGcmDecrypt,
   hasBiometricCredential,
   hasPinWrappedPhrase,
+  hasStoredPhrase,
   invokeTauri,
 } from './biometric';
 import { keyFromPrf } from './webauthn';
@@ -320,26 +321,23 @@ export function hasLockWrap(): boolean {
 }
 
 /**
- * True when the app lock is the only door: setting on AND a PIN or biometric
- * wrap exists. Sign-ins check it, as arming strips the phrase envelope. Not
- * inside persistStoredPhrase: pinRecovery.ts and BiometricTab.tsx write the
- * phrase back while removing a lock factor, so a guard there strands them.
+ * Arming strips the phrase envelope, so a wrap alone still signals a lock
+ * if settings are lost. Check at sign-in, not inside persistStoredPhrase:
+ * pinRecovery.ts and BiometricTab.tsx restore the phrase when disarming.
  */
 export function appLockArmed(): boolean {
   if (!hasLockWrap()) return false;
   // Raw read of the cached settings blob rather than loadLocalSettings,
   // following bumpNotesCreated: the userSettings import chain reads
   // browser globals at module load, and this module is imported by the
-  // OAuth path, which must stay light. Only one boolean is needed, and
-  // anything other than a stored true answers "not armed", which is the
-  // safe side here - the write it gates is what restores a lost session.
+  // OAuth path, which must stay light.
   try {
     const raw = localStorage.getItem(settingsLocalKey());
-    if (!raw) return false;
+    if (!raw) return !hasStoredPhrase();
     const cache = JSON.parse(raw) as { settings?: { appLockEnabled?: unknown } };
     return cache.settings?.appLockEnabled === true;
   } catch {
-    return false;
+    return !hasStoredPhrase();
   }
 }
 

@@ -289,9 +289,93 @@ export function RaceSlide({ story, runKey }: { story: RewindStory; runKey: strin
   );
 }
 
+export const BOOK_CYCLE_MS = 2400;
+const BOOK_REST_START = 0.16;
+const BOOK_REST_END = 0.84;
+const BOOK_SPINE_X = 210;
+const BOOK_PAGE_Y = 28;
+const BOOK_PAGE_W = 170;
+const BOOK_PAGE_H = 194;
+const BOOK_MAX_LIFT_DEG = 5.5;
+
+const LEFT_BOOK_LINES = [
+  { y: 58, w: 128, op: 0.65 },
+  { y: 76, w: 128, op: 0.25 },
+  { y: 94, w: 96, op: 0.25 },
+  { y: 112, w: 128, op: 0.25 },
+  { y: 130, w: 128, op: 0.25 },
+  { y: 148, w: 96, op: 0.25 },
+  { y: 166, w: 128, op: 0.25 },
+  { y: 184, w: 128, op: 0.25 },
+] as const;
+
+const RIGHT_BOOK_LINES = [
+  { y: 58, w: 130, op: 0.22 },
+  { y: 76, w: 104, op: 0.22 },
+  { y: 94, w: 130, op: 0.22 },
+  { y: 112, w: 104, op: 0.22 },
+  { y: 130, w: 130, op: 0.22 },
+  { y: 148, w: 104, op: 0.22 },
+  { y: 166, w: 130, op: 0.22 },
+] as const;
+
+export interface BookPageFrame {
+  side: 'idle' | 'front' | 'back';
+  scaleX: number;
+  skewYDeg: number;
+  transform: string;
+  lift: number;
+  shadowOpacity: number;
+  shadowX: number;
+  shadowWidth: number;
+  outerX: number;
+}
+
+/** Pure SVG user-space page-turn frame anchored to the book spine (avoids WebKitGTK CSS transform-origin drift on SVG groups). */
+export function bookPageTurnFrame(phase: number): BookPageFrame {
+  const p = ((phase % 1) + 1) % 1;
+  if (p <= BOOK_REST_START || p >= BOOK_REST_END) {
+    return {
+      side: 'idle',
+      scaleX: 1,
+      skewYDeg: 0,
+      transform: `translate(${BOOK_SPINE_X} ${BOOK_PAGE_Y})`,
+      lift: 0,
+      shadowOpacity: 0,
+      shadowX: BOOK_SPINE_X,
+      shadowWidth: 0,
+      outerX: BOOK_SPINE_X + BOOK_PAGE_W,
+    };
+  }
+  const raw = (p - BOOK_REST_START) / (BOOK_REST_END - BOOK_REST_START);
+  const u = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+  const angle = u * Math.PI;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const side: 'front' | 'back' = cos >= 0 ? 'front' : 'back';
+  const scaleX = Math.max(0.004, Math.abs(cos));
+  const skewYDeg = (side === 'front' ? -1 : 1) * BOOK_MAX_LIFT_DEG * sin;
+  const shadowWidth = BOOK_PAGE_W * scaleX;
+  const shadowX = side === 'front' ? BOOK_SPINE_X : BOOK_SPINE_X - shadowWidth;
+  return {
+    side,
+    scaleX,
+    skewYDeg,
+    transform: `translate(${BOOK_SPINE_X} ${BOOK_PAGE_Y}) skewY(${skewYDeg.toFixed(3)}) scale(${scaleX.toFixed(4)} 1)`,
+    lift: sin,
+    shadowOpacity: 0.16 * sin,
+    shadowX,
+    shadowWidth,
+    outerX: side === 'front' ? BOOK_SPINE_X + shadowWidth : BOOK_SPINE_X - shadowWidth,
+  };
+}
+
 export function BookSlide({ story, runKey }: { story: RewindStory; runKey: string }) {
   const { t } = useTranslation('stats');
-  const { elapsed } = useRewindClock(1700, runKey);
+  const { elapsed, reduced } = useRewindClock(1700, runKey, true);
+  const turn = bookPageTurnFrame(reduced ? 0 : (elapsed % BOOK_CYCLE_MS) / BOOK_CYCLE_MS);
+  const edgeOpacity = Math.min(0.85, turn.lift * 2.4);
+
   const fmt = (n: number) => n.toLocaleString(intlLocale());
   const shown = tweenInt(story.words, elapsed, 120, 1250);
   const readLine = story.minutes >= 120
@@ -315,26 +399,39 @@ export function BookSlide({ story, runKey }: { story: RewindStory; runKey: strin
       <div className="rw-book-stage">
         <svg aria-hidden="true" className="rw-book-svg" viewBox="0 0 420 264" preserveAspectRatio="xMidYMid meet">
           <rect x="24" y="42" width="372" height="196" rx="16" fill="#041913" stroke="#6EE7B7" strokeOpacity="0.42" strokeWidth="2" />
-          <rect x="34" y="34" width="174" height="194" rx="8" fill="#D5ECE0" />
-          <rect x="212" y="34" width="174" height="194" rx="8" fill="#CFE8DA" />
-          <rect x="38" y="28" width="170" height="194" rx="7" fill="#F7F3E8" />
-          <rect x="212" y="28" width="170" height="194" rx="7" fill="#F1EBDC" />
-          {[58, 76, 94, 112, 130, 148, 166, 184].map((y, i) => (
-            <rect key={y} x="58" y={y} width={i % 3 === 2 ? 96 : 128} height="6" rx="3" fill="#0D4833" opacity={i === 0 ? 0.65 : 0.25} />
+          <path d="M236 218 H258 V258 L247 248 L236 258 Z" fill="#F08A5D" />
+          <rect x="35" y="34" width="175" height="194" rx="8" fill="#D5ECE0" />
+          <rect x="210" y="34" width="175" height="194" rx="8" fill="#CFE8DA" />
+          <rect x="40" y={BOOK_PAGE_Y} width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#F7F3E8" />
+          <rect x={BOOK_SPINE_X} y={BOOK_PAGE_Y} width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#F1EBDC" />
+          {LEFT_BOOK_LINES.map(({ y, w, op }) => (
+            <rect key={y} x="58" y={y} width={w} height="6" rx="3" fill="#0D4833" opacity={op} />
           ))}
-          {[58, 76, 94, 112, 130, 148, 166].map((y, i) => (
-            <rect key={y} x="232" y={y} width={i % 2 === 1 ? 104 : 130} height="6" rx="3" fill="#0D4833" opacity={0.22} />
+          {RIGHT_BOOK_LINES.map(({ y, w, op }) => (
+            <rect key={y} x="232" y={y} width={w} height="6" rx="3" fill="#0D4833" opacity={op} />
           ))}
-          {[0, 1, 2].map((idx) => (
-            <g key={idx} className="rw-book-page" style={{ animationDelay: `${idx * 780}ms` }}>
-              <rect x="210" y="28" width="170" height="194" rx="7" fill="#FFFDF7" stroke="#A7D7C2" strokeWidth="1.4" />
-              {[62, 82, 102, 122, 142, 162].map((y, j) => (
-                <rect key={y} x="230" y={y} width={j % 2 === 0 ? 124 : 92} height="5.5" rx="3" fill="#0F5132" opacity={0.28} />
+          {turn.shadowOpacity > 0.002 && (
+            <rect x={turn.shadowX} y={BOOK_PAGE_Y} width={turn.shadowWidth} height={BOOK_PAGE_H} rx="7" fill="#082A20" opacity={turn.shadowOpacity} />
+          )}
+          {turn.side === 'front' && (
+            <g transform={turn.transform}>
+              <rect x="0" y="0" width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#F1EBDC" stroke="#A7D7C2" strokeWidth="1.4" strokeOpacity={edgeOpacity} />
+              <rect x="0" y="0" width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#FFFDF7" opacity={0.72 * turn.lift} />
+              {RIGHT_BOOK_LINES.map(({ y, w, op }) => (
+                <rect key={y} x="22" y={y - BOOK_PAGE_Y} width={w} height="6" rx="3" fill="#0D4833" opacity={op} />
               ))}
             </g>
-          ))}
-          <rect x="206" y="28" width="8" height="196" fill="#082A20" opacity="0.24" />
-          <path d="M236 28 H258 V94 L247 82 L236 94 Z" fill="#F08A5D" />
+          )}
+          {turn.side === 'back' && (
+            <g transform={turn.transform}>
+              <rect x={-BOOK_PAGE_W} y="0" width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#F7F3E8" stroke="#A7D7C2" strokeWidth="1.4" strokeOpacity={edgeOpacity} />
+              {LEFT_BOOK_LINES.map(({ y, w, op }) => (
+                <rect key={y} x={58 - BOOK_SPINE_X} y={y - BOOK_PAGE_Y} width={w} height="6" rx="3" fill="#0D4833" opacity={op} />
+              ))}
+              <rect x={-BOOK_PAGE_W} y="0" width={BOOK_PAGE_W} height={BOOK_PAGE_H} rx="7" fill="#082A20" opacity={0.09 * turn.lift} />
+            </g>
+          )}
+          <rect x="206" y={BOOK_PAGE_Y} width="8" height={BOOK_PAGE_H} fill="#082A20" opacity="0.24" />
         </svg>
       </div>
       <div className="rw-book-foot rw-reveal">

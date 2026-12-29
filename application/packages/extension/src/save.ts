@@ -44,6 +44,9 @@ import { serverClock } from './api';
 import { readConnection, type Connection } from './connection';
 import { acceptedAt, flashBadge, LOGINEDIT_MAX_AGE_MS, postNow, type Queued } from './queue';
 import { allEntries, countPasskeys, lastPullAt, loginsKey, readReadyFollowUps } from './logins';
+import { writeLiveLogin } from './liveSpaces';
+import { isSharedSpace } from './loginSpaces';
+import { isSpaceId } from '@web/spaceIds';
 import {
   cardEditBase,
   identityEditBase,
@@ -192,6 +195,9 @@ async function saveConnectedClip(req: SaveRequest, connection: Connection, incog
 export type LoginRequest = Omit<InboxLogin, 'v' | 'id'>;
 
 export async function saveLogin(req: LoginRequest): Promise<SaveResult> {
+  if (isSharedSpace(req.spaceId)) {
+    return await writeLiveLogin({ kind: 'login', row: req }).catch(() => false) ? { state: 'sent', failedPictures: 0 } : { state: 'failed' };
+  }
   const connection = await readConnection();
   if (!connection) return { state: 'notConnected' };
   if (!connection.logins) return { state: 'notAllowed' };
@@ -232,6 +238,7 @@ export async function saveLogin(req: LoginRequest): Promise<SaveResult> {
             kind: 'login',
             item: null,
             pendingNew: true,
+            ...(payload.spaceId ? { spaceId: payload.spaceId } : {}),
             at: acceptedAt(id) ?? Date.now(),
             set: {
               name: payload.name,
@@ -261,6 +268,7 @@ export async function saveLogin(req: LoginRequest): Promise<SaveResult> {
 }
 
 export type LoginEditRequest = Omit<InboxLoginEdit, 'v' | 'id' | 'queuedAt'> & {
+  sourceFingerprint?: string;
   /** A site passkey: the row must reach the server now, or nothing is made
    *  (P24); never left in the queue. */
   mustSend?: boolean;
@@ -271,8 +279,9 @@ export type LoginEditRequest = Omit<InboxLoginEdit, 'v' | 'id' | 'queuedAt'> & {
  * `loginedit`, logins permission. Once sent (an edit without a passkey:
  * queued) it enters the pending store; the popup shows it before the next pull.
  */
-function loginEditSetExtras(src: Pick<InboxLoginEdit, 'setSignIn' | 'setExtraUrls' | 'setExtraUsernames'>) {
+function loginEditSetExtras(src: Pick<InboxLoginEdit, 'spaceId' | 'setSignIn' | 'setExtraUrls' | 'setExtraUsernames'>) {
   return {
+    ...(src.spaceId ? { spaceId: src.spaceId } : {}),
     ...(src.setSignIn !== undefined ? { setSignIn: src.setSignIn } : {}),
     ...(src.setExtraUrls !== undefined ? { setExtraUrls: src.setExtraUrls } : {}),
     ...(src.setExtraUsernames !== undefined ? { setExtraUsernames: src.setExtraUsernames } : {}),
@@ -290,6 +299,15 @@ async function isExistingAppBoundLogin(item: string): Promise<boolean> {
 
 export async function saveLoginEdit(req: LoginEditRequest, replaceRow?: Promotion): Promise<LoginEditResult> {
   const pendingRow = req.item ? pendingRowId(req.item) : null;
+  if (req.item?.startsWith('shared:') || isSharedSpace(req.spaceId)) {
+    if (!req.item || replaceRow || pendingRow || req.mustSend || req.addPasskeys?.length || req.pinProtected ||
+        req.setFields || req.addFields) return { state: 'invalid' };
+    if (req.item.startsWith('shared:')) {
+      if (req.spaceId !== undefined && !isSpaceId(req.spaceId) && !(isSharedSpace(req.spaceId) && req.item.startsWith(req.spaceId + ':'))) return { state: 'invalid' };
+    }
+    return await writeLiveLogin({ kind: 'loginedit', row: req }).catch(() => false) ? { state: 'sent' } : { state: 'failed' };
+  }
+  if (req.sourceFingerprint !== undefined) return { state: 'invalid' };
   if (pendingRow) {
     if (req.mustSend || req.addPasskeys?.length) return { state: 'invalid' };
     const { mustSend: _m, ...fields } = req;

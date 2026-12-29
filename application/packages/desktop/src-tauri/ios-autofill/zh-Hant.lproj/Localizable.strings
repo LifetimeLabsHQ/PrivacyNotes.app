@@ -15,6 +15,11 @@
 "notSetUpBody" = "開啟「PrivacyNotes > 設定 > 此裝置 > 手機自動填入」以開啟手機自動填入。";
 "unencryptedPage" = "未加密的 HTTP 網頁。請搜尋以填入登入資訊或驗證碼。";
 "forThisSite" = "適用於這個網站";
+"allMatches" = "所有符合項目";
+"sharedSpaceLabel" = "共用 · {{space}}";
+"confirmSharedSave" = "要儲存到共用空間嗎？";
+"confirmSharedLogin" = "「{{space}}」的所有成員都能使用這筆登入資訊。";
+"confirmSharedChanges" = "「{{space}}」的所有成員都能使用這筆登入資訊。要儲存變更嗎？";
 "allLogins" = "所有登入資訊";
 "searchPlaceholder" = "搜尋登入資訊...";
 "noMatches" = "沒有符合的登入資訊";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "密碼短語需要 PrivacyNotes Pro。請開啟 PrivacyNotes 升級方案。";
 "wrongPinRemaining_one" = "PIN 碼錯誤 - 還剩 {{count}} 次機會";
 "wrongPasscodeRemaining_one" = "通行碼錯誤 - 還剩 {{count}} 次機會";
+"spaceLabel" = "空間";
+"personalSpace" = "個人";
+"sharedSpace" = "共用";
 "title" = "PrivacyNotes";
 "cancel" = "取消";
 "done" = "完成";
@@ -77,8 +85,8 @@
 "passwordLabel" = "密碼";
 "usePinInstead" = "改用 PIN 碼";
 "usePasscodeInstead" = "改用通行碼";
-"enterPin" = "輸入你的 PIN 碼";
-"enterPasscode" = "輸入你的通行碼";
+"enterPin" = "PrivacyNotes PIN 碼";
+"enterPasscode" = "PrivacyNotes 通行碼";
 "badgeTotp" = "2FA";
 "totpCopied" = "已複製 2FA 驗證碼";
 "createPasskeyButton" = "儲存密碼金鑰";

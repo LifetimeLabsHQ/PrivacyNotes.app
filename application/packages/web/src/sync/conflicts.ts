@@ -40,6 +40,10 @@ import { markCopiesPinProtected, nextStamp } from '../notesRepo';
 import { pendingBase, discardAttempt, trackBody } from './pendingBody';
 import { isTextMergeableType } from '../noteTypes';
 import { normalizeSchedule } from '../schedule';
+import { isStandaloneType } from '../tasks/standaloneType';
+import { projectRecord, standaloneOf } from '../tasks/standaloneProjection';
+import { canonical } from '../trackerTypes';
+import { carryAlertId } from '../tasks/standaloneSchedule';
 import { isServerWriteBlocked } from '../syncPause';
 import { keepCurrentText } from '../replacedCopies';
 import { recordUnopenedRows } from '../unopenedRows';
@@ -77,16 +81,41 @@ function answerFields(
   serverCreatedAtValue?: string,
 ) {
   const local = localSide(row);
-  const answer = resolveConflictFields(noteBaseOf(row), local, server, choice);
+  let { fields, sameAsServer } = resolveConflictFields(noteBaseOf(row), local, server, choice);
+  if (isStandaloneType(fields.type)) {
+    fields = fieldsOfLocal(projectRecord({ ...row, ...localPatchOf(fields) }, true));
+    sameAsServer = fieldsEqual(fields, server.fields);
+  }
   const createdAt = mergedCreatedAt(noteBaseOf(row), row, { createdAt: serverCreatedAtValue, updatedAt: server.updatedAt });
-  const rawEditedAt = mergedEditedAt(local, server, answer.fields);
+  const rawEditedAt = mergedEditedAt(local, server, fields);
   const editedAt = compareStamps(createdAt, rawEditedAt) > 0 ? createdAt : rawEditedAt;
   return {
-    ...answer,
-    sameAsServer: answer.sameAsServer && !editStampMoves(editedAt, server.editedAt) && !createdStampMoves(createdAt, serverCreatedAtValue),
+    fields,
+    sameAsServer: sameAsServer && !editStampMoves(editedAt, server.editedAt) && !createdStampMoves(createdAt, serverCreatedAtValue),
     editedAt,
     createdAt,
   };
+}
+
+function conflictPatch(current: LocalNote, fields: NoteFields) {
+  const patch = localPatchOf(fields);
+  if (current.type !== 'taskItem' && fields.type !== 'taskItem') return patch;
+  const next: LocalNote = { ...current, ...patch, taskAlertId: undefined };
+  carryAlertId(next, current.taskAlertId ? current : undefined);
+  // Dexie needs an explicit undefined to remove a canceled alert.
+  return { ...patch, taskAlertId: next.taskAlertId };
+}
+
+function conflictLabels(note: LocalNote, server: NoteFields, fields: string[]) {
+  if (!isStandaloneType(note.type) || !fields.includes('body')) return fields;
+  const local = standaloneOf(note);
+  const other = standaloneOf({ ...note, ...localPatchOf(server) });
+  if ((local.kind !== 'task' && local.kind !== 'group') || other.kind !== local.kind) return fields;
+  const a = local.value, b = other.value;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const changed = [...keys].filter(key => canonical(Reflect.get(a, key)) !== canonical(Reflect.get(b, key)));
+  // The task state and space trackers repeat fields in the body.
+  return changed.length ? [...fields.filter(key => key !== 'body' && key !== 'trackers'), ...changed] : fields;
 }
 
 type SealedAnswer = { ciphertext: string; nonce: string };
@@ -150,7 +179,7 @@ export async function pushConflictAnswer(
       if (!stillOpen(conflict, cur) || !editorUnchanged()) return !!sent;
       const now = sent ? { fields, createdAt, editedAt } : answerFields(cur, server, 'local', conflict.serverCreatedAt);
       await db.notes.update(noteId, {
-        ...localPatchOf(now.fields),
+        ...conflictPatch(cur, now.fields),
         createdAt: now.createdAt,
         editedAt: now.editedAt,
         dirty: sent ? 0 : 1,
@@ -307,14 +336,14 @@ export async function writeConflictAnswer(
   const written = await db.transaction('rw', db.notes, db.replacedCopies, async () => {
     const cur = await db.notes.get(noteId);
     if (!stillOpen(conflict, cur) || !editorUnchanged()) return false;
+    const { fields, sameAsServer, editedAt, createdAt } = answerFields(cur, server, choice, server.createdAt);
     if (keepCopy) await keepCopy(cur);
     // "Use the other version" writes the server's text over a text this
     // device never sent, so no History version holds it: it goes to the
     // note's replaced copies for 30 days first (beta #197 item 3).
     if (choice === 'server') await keepCurrentText(cur);
-    const { fields, sameAsServer, editedAt, createdAt } = answerFields(cur, server, choice, server.createdAt);
     await db.notes.update(noteId, {
-      ...localPatchOf(fields),
+      ...conflictPatch(cur, fields),
       createdAt,
       editedAt,
       syncedNonce: server.nonce,
@@ -421,7 +450,7 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
         if (!current || !unchangedSince(current, note) || !ownsNow()) return;
         await db.notes.add(copyUnderNewId(current));
         await db.notes.update(note.id, {
-          ...localPatchOf(serverFields),
+          ...conflictPatch(current, serverFields),
           createdAt: existing.created_at,
           editedAt: serverPayload.editedAt ?? existing.updated_at,
           dirty: 0,
@@ -516,7 +545,7 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
           serverBody: serverFields.body,
           serverTags: serverFields.tags,
           serverTrackers: serverFields.trackers,
-          ...(fieldMerge.fieldConflicts && { fieldConflicts: fieldMerge.fieldConflicts }),
+          ...(fieldMerge.fieldConflicts && { fieldConflicts: conflictLabels(note, serverFields, fieldMerge.fieldConflicts) }),
           serverStarred: serverFields.starred,
           serverTrashed: serverFields.trashed,
           serverLocked: serverFields.locked,
@@ -565,7 +594,7 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
           if (bodyAutoMerged && current.body !== fields.body) await keepCurrentText(current);
           if (!ownsNow()) return;
           await db.notes.update(note.id, {
-            ...localPatchOf(fields),
+            ...conflictPatch(current, fields),
             createdAt,
             editedAt,
             dirty: 0,

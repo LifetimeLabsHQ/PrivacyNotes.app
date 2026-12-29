@@ -1,9 +1,9 @@
 /** The glyph of each Home widget: its card head, the catalog row, the menus. */
 import {
-  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, FilmStrip, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash, ShieldCheck,
+  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, FilmStrip, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash, Heartbeat, Hourglass, HourglassMedium, ShieldCheck,
   Lightning, ListBullets, ListMagnifyingGlass, MapPin, NotePencil, PenNib, Pill, Pulse, PushPin, Smiley, Sparkle, SquaresFour, Tag, PILLAR_GLYPHS, type Icon,
 } from '../icons';
-import type { WidgetGroup, WidgetKind } from './dashboardLayout';
+import type { LayoutId, WidgetGroup, WidgetKind } from './dashboardLayout';
 
 export const WIDGET_GLYPH: Record<WidgetKind, Icon> = {
   checkIn: Smiley,
@@ -13,6 +13,8 @@ export const WIDGET_GLYPH: Record<WidgetKind, Icon> = {
   upcoming: CalendarCheck,
   today: PenNib,
   tasks: CheckFat,
+  countdown: Hourglass,
+  countdowns: HourglassMedium,
   recent: ClockCounterClockwise,
   pinned: PushPin,
   note: NotePencil,
@@ -77,5 +79,18 @@ export const GROUP_KEY: Record<WidgetGroup, string> = {
 
 export function WidgetGlyph({ kind }: { kind: WidgetKind }) {
   const Glyph = WIDGET_GLYPH[kind];
+  return <Glyph aria-hidden="true" />;
+}
+
+const LAYOUT_GLYPH: Record<LayoutId, Icon> = {
+  everyday: PILLAR_GLYPHS.dashboard,
+  journal: PenNib,
+  planner: CalendarCheck,
+  writer: NotePencil,
+  wellness: Heartbeat,
+};
+
+export function LayoutGlyph({ id }: { id: LayoutId }) {
+  const Glyph = LAYOUT_GLYPH[id];
   return <Glyph aria-hidden="true" />;
 }

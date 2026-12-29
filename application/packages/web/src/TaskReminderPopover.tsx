@@ -17,7 +17,6 @@ import { MonthGrid } from './MonthGrid';
 import { RepeatIntervalFields } from './RepeatIntervalFields';
 import { TimeInput } from './TimeInput';
 import { formatDay, toLocalIso } from './intlFormat';
-import { taskDoneNow } from './taskDoneSyntax';
 import { timeLabel } from './timeLabel';
 import { askForRemindersOnce } from './notesView/useReminders';
 import { dayNumber, isTime, type RepeatUnit } from './schedule';
@@ -108,12 +107,14 @@ export default function TaskReminderPopover({
   const [startFrom, setStartFrom] = useState<'quick' | 'custom'>('quick');
   const [alertFrom, setAlertFrom] = useState<'quick' | 'custom'>('quick');
   const [repeatFrom, setRepeatFrom] = useState<'quick' | 'custom'>('quick');
-  const [undated, setUndated] = useState(singleSave && !current);
+  const [dueSource, setDueSource] = useState<'none' | 'alert' | 'date'>(current ? 'date' : 'none');
+  const undated = dueSource === 'none';
   const [customRepeat, setCustomRepeat] = useState(false);
   const [draftDay, setDraftDay] = useState(defaultDay);
   const [draftStart, setDraftStart] = useState<string | undefined>(current?.start);
   const [draftTime, setDraftTime] = useState<string | undefined>(current?.time);
   const [draftAlertDay, setDraftAlertDay] = useState<string | undefined>(current?.alertDay);
+  const explicitAlertDay = draftAlertDay ?? (dueSource === 'alert' ? draftDay : undefined);
   const [alertInputDay, setAlertInputDay] = useState<string | undefined>(current?.alertDay);
   const defaultAlertTime = () => defaultAllDayAlertAt(loadLocalSettings().calendar);
   const [alertInputTime, setAlertInputTime] = useState(() => current?.time ?? defaultAlertTime());
@@ -144,7 +145,7 @@ export default function TaskReminderPopover({
     setStartFrom('quick');
     setAlertFrom('quick');
     setRepeatFrom('quick');
-    setUndated(singleSave && !current);
+    setDueSource(current ? 'date' : 'none');
     setCustomRepeat(false);
     setDraftDay(current?.day ?? nowDay);
     setDraftStart(current?.start);
@@ -202,7 +203,7 @@ export default function TaskReminderPopover({
 
   function commitTaskDate(next: TaskReminder | null) {
     if (singleSave) {
-      setUndated(!next);
+      setDueSource(source => !next ? 'none' : source === 'none' ? 'date' : source);
       setDraftDay(next?.day ?? todayIso);
       setDraftStart(next?.start);
       setDraftTime(next?.time);
@@ -226,16 +227,19 @@ export default function TaskReminderPopover({
 
   function moveDue(day: string) {
     const moved = moveTaskReminderToDay(draft, day, null);
-    setUndated(false);
+    // The first explicit deadline replaces a suggestion. Only subsequent
+    // moves should shift the alert by the established offset.
+    const alertDay = dueSource === 'alert' ? draftAlertDay ?? draftDay : moved.alertDay;
+    setDueSource('date');
     setDraftDay(day);
-    setDraftAlertDay(moved.alertDay);
+    setDraftAlertDay(alertDay === day ? undefined : alertDay);
     // A newly picked start still needs a later deadline.
     if (!draftStart || draftStart < draftDay) setDraftStart(moved.start);
   }
 
   function applyQuickDay(day: string) {
     if (singleSave) moveDue(day);
-    else commitTaskDate(buildTaskDate(day, draftStart, draftTime, draftAlertDay, draftRepeat));
+    else commitTaskDate(buildTaskDate(day, draftStart, draftTime, explicitAlertDay, draftRepeat));
   }
 
   function resolvedAlertTime(): string {
@@ -265,7 +269,7 @@ export default function TaskReminderPopover({
       setScreen('quick');
       return;
     }
-    if (singleSave) setUndated(false);
+    if (undated) setDueSource('date');
     if (picked < draftDay) {
       setDraftStart(picked);
       if (startFrom === 'custom') {
@@ -277,7 +281,8 @@ export default function TaskReminderPopover({
     }
     // Start picked on or after the current due date: move due along and let the user pick a later due date.
     setDraftStart(picked);
-    if (singleSave) setDraftAlertDay(moveTaskReminderToDay(draft, picked, null).alertDay);
+    if (dueSource === 'alert') setDraftAlertDay(draftAlertDay ?? draftDay);
+    else if (singleSave) setDraftAlertDay(moveTaskReminderToDay(draft, picked, null).alertDay);
     setDraftDay(picked);
     setScreen('custom');
   }
@@ -289,13 +294,14 @@ export default function TaskReminderPopover({
       return;
     }
     setAlertFrom(origin);
-    setAlertInputDay(draftAlertDay);
+    setAlertInputDay(explicitAlertDay);
     setAlertInputTime(draftTime ?? defaultAlertTime());
     setTypedTime(null);
     setScreen('alert');
   }
 
   function clearAlert() {
+    if (dueSource === 'alert') setDueSource('date');
     setDraftTime(undefined);
     setDraftAlertDay(undefined);
     setAlertInputDay(undefined);
@@ -312,9 +318,12 @@ export default function TaskReminderPopover({
   }
 
   function applyAlert(alertDay: string | undefined, time: string) {
-    if (singleSave) setUndated(false);
-    const normalizedAlertDay = alertDay && alertDay !== draftDay ? alertDay : undefined;
+    const proposed = dueSource !== 'date' && alertDay;
+    const day = proposed || draftDay;
+    setDueSource(proposed ? 'alert' : 'date');
+    const normalizedAlertDay = alertDay && alertDay !== day ? alertDay : undefined;
     if (alertFrom === 'custom') {
+      setDraftDay(day);
       setDraftTime(time);
       setDraftAlertDay(normalizedAlertDay);
       setAlertInputDay(normalizedAlertDay);
@@ -323,7 +332,7 @@ export default function TaskReminderPopover({
       setScreen('custom');
       return;
     }
-    commitTaskDate(buildTaskDate(draftDay, draftStart, time, normalizedAlertDay, draftRepeat));
+    commitTaskDate(buildTaskDate(day, draftStart, time, normalizedAlertDay, draftRepeat));
   }
 
   function openRepeatFrom(origin: 'quick' | 'custom') {
@@ -337,7 +346,7 @@ export default function TaskReminderPopover({
       setScreen(repeatFrom);
       return;
     }
-    if (singleSave) setUndated(false);
+    if (undated) setDueSource('date');
     setDraftRepeat(repeat);
     if (repeatFrom === 'custom') {
       setScreen('custom');
@@ -373,7 +382,7 @@ export default function TaskReminderPopover({
 
   const invalidRange = !!draftStart && (draftStart >= draftDay || dayNumber(draftDay) - dayNumber(draftStart) > MAX_TASK_SPAN_DAYS);
   const draft = buildTaskDate(draftDay, draftStart, draftTime, draftAlertDay, draftRepeat);
-  const pastAlert = singleSave && taskAlertPassed(draft, taskDoneNow());
+  const pastAlert = singleSave && taskAlertPassed(draft);
   const previous = calendarTask?.previous ?? current;
   const removing = undated && (previous?.start || previous?.time || previous?.repeat);
   const next = singleSave && draftRepeat && nextTaskReminderDay(draft, todayIso);
@@ -385,10 +394,9 @@ export default function TaskReminderPopover({
       ? `${formatDay(draftAlertDay, 'weekdayDate')}, ${timeLabel(draftAlertDay, draftTime)}`
       : timeLabel(draftDay, draftTime)
     : t('eventCard.noAlert');
-  const alertDateValue =
-    alertInputDay && alertInputDay !== draftDay
-      ? formatDay(alertInputDay, 'weekdayDate')
-      : t('taskReminder.onDueDate');
+  const alertDateValue = undated || (alertInputDay && alertInputDay !== draftDay)
+    ? formatDay(alertInputDay ?? draftDay, 'weekdayDate')
+    : t('taskReminder.onDueDate');
   const backFromCurrent = () => {
     if (screen === 'alertDate') setScreen('alert');
     else if (screen === 'start') setScreen(startFrom);
@@ -436,7 +444,8 @@ export default function TaskReminderPopover({
                   ? t('monthGrid.nextWeek')
                   : taskReminderDayLabel(p.day, todayIso);
               const weekday = formatDay(p.day, 'weekdayShort');
-              const right = draftTime && !draftAlertDay ? `${weekday}, ${timeLabel(p.day, draftTime)}` : weekday;
+              const right = draftTime && !explicitAlertDay
+                ? `${weekday}, ${timeLabel(p.day, draftTime)}` : weekday;
               return (
                 <ActionItem
                   key={p.key}
@@ -509,6 +518,8 @@ export default function TaskReminderPopover({
               initialMonth={draftDay}
               onPick={(day) => {
                 if (singleSave) return moveDue(day);
+                setDueSource('date');
+                if (dueSource === 'alert') setDraftAlertDay(draftAlertDay ?? draftDay);
                 setDraftDay(day);
                 if (draftStart && day <= draftStart) setDraftStart(undefined);
               }}
@@ -643,7 +654,7 @@ export default function TaskReminderPopover({
               range={activeRange}
               initialMonth={alertInputDay ?? draftDay}
               onPick={(day) => {
-                setAlertInputDay(day === draftDay ? undefined : day);
+                setAlertInputDay(day);
                 setScreen('alert');
               }}
             />

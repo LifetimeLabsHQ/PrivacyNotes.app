@@ -25,6 +25,7 @@ import {
   KindChips,
   Popover,
   SectionEyebrow,
+  SettingsSegmented,
   type KindChip,
 } from '../ui';
 import { DockableWindow } from '../ui/DockableWindow';
@@ -37,8 +38,11 @@ import {
 import { readDefaultTemplateId, type DefaultTemplatesSetting } from './defaultTemplates';
 import { listTemplateTokenLabels } from './templateEngine';
 import { STARTER_TEMPLATES, type StarterTemplateDef } from './starterTemplates';
+import type { GalleryTemplate } from './templateGallery';
+import { TemplateGalleryTab } from './TemplateGalleryTab';
 
 type FilterKind = 'all' | TemplateTargetType;
+type ModalTab = 'my' | 'gallery';
 
 const GROUP_LABEL_KEYS: Record<TemplateTargetType, string> = {
   note: 'shell:calendar.kinds.note',
@@ -51,6 +55,8 @@ export interface TemplatesModalProps {
   mode: 'create' | 'insert';
   /** Optional pre-selected target-type filter (e.g. from a pillar's `+ New` menu). */
   initialFilter?: TemplateTargetType;
+  /** Optional starting tab (`my` by default; `gallery` from Ninja's Templates Gallery door). */
+  initialTab?: ModalTab;
   /** Render inside SettingsShell without the DockableWindow frame. */
   embedded?: boolean;
   templates: readonly LocalNote[];
@@ -58,7 +64,10 @@ export interface TemplatesModalProps {
   isPro: boolean;
   onSelectTemplate: (template: LocalNote, opts?: { keepOpen?: boolean }) => void;
   onNewTemplate: (targetType?: TemplateTargetType, opts?: { keepOpen?: boolean }) => void;
+  onImportTemplates: (files: File[], opts?: { keepOpen?: boolean }) => void;
   onAddStarter: (starter: StarterTemplateDef, opts?: { keepOpen?: boolean }) => void;
+  onUseGalleryTemplate?: (tpl: GalleryTemplate, opts?: { keepOpen?: boolean }) => void;
+  onSaveGalleryTemplate?: (tpl: GalleryTemplate, opts?: { keepOpen?: boolean }) => void;
   onEditTemplate: (template: LocalNote, opts?: { keepOpen?: boolean }) => void;
   onDuplicateTemplate: (template: LocalNote, opts?: { keepOpen?: boolean }) => void;
   onToggleDefault: (template: LocalNote, makeDefault: boolean) => void;
@@ -202,13 +211,17 @@ function TemplateRow({
 export function TemplatesModal({
   mode,
   initialFilter,
+  initialTab,
   embedded = false,
   templates,
   defaultTemplates,
   isPro,
   onSelectTemplate,
   onNewTemplate,
+  onImportTemplates,
   onAddStarter,
+  onUseGalleryTemplate,
+  onSaveGalleryTemplate,
   onEditTemplate,
   onDuplicateTemplate,
   onToggleDefault,
@@ -216,9 +229,11 @@ export function TemplatesModal({
   onClose,
 }: TemplatesModalProps) {
   const { t } = useTranslation('notes');
+  const [tab, setTab] = useState<ModalTab>(initialTab ?? 'my');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKind>(initialFilter ?? 'all');
   const searchRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const enriched = useMemo(() => {
     return templates
@@ -277,6 +292,16 @@ export function TemplatesModal({
 
   const renderContent = ({ docked, wide }: { docked: boolean; wide: boolean }) => {
     const keepOpts = docked ? { keepOpen: true } : undefined;
+    const actions = (
+      <>
+        <Button action="add" variant="primary" pro={atFreeCap} onClick={() => onNewTemplate(filter === 'all' ? 'note' : filter, keepOpts)}>
+          {t('templates.newTemplate')}
+        </Button>
+        <Button action="import" variant="secondary" pro={atFreeCap} onClick={() => (atFreeCap ? onImportTemplates([], keepOpts) : importRef.current?.click())}>
+          {t('templates.importMd')}
+        </Button>
+      </>
+    );
     const renderRow = ({ tpl, targetType }: (typeof filtered)[number]) => {
       const isDef = activeDefaults.get(targetType) === tpl.id;
       return (
@@ -295,8 +320,43 @@ export function TemplatesModal({
     };
     const wrapClass = wide ? 'mx-auto w-full max-w-3xl' : 'w-full';
     const padX = embedded ? 'px-6' : 'px-5';
+    const tabBar = onUseGalleryTemplate ? (
+      <div className={`shrink-0 border-b border-divider ${padX} py-2.5`}>
+        <div className={`${tab === 'gallery' ? 'w-full' : wrapClass} flex flex-wrap items-center justify-between gap-2`}>
+          <SettingsSegmented<ModalTab>
+            value={tab}
+            onChange={setTab}
+            label={t('templates.title')}
+            options={[
+              { value: 'my', label: t('templates.myTemplatesTab') },
+              { value: 'gallery', label: t('editor:toolbar.pictureFromFiles') },
+            ]}
+          />
+          {embedded && freeBadge}
+        </div>
+      </div>
+    ) : null;
+
+    if (tab === 'gallery' && onUseGalleryTemplate) {
+      return (
+        <>
+          {tabBar}
+          <TemplateGalleryTab
+            mode={mode}
+            docked={docked}
+            wide={wide}
+            embedded={embedded}
+            atFreeCap={atFreeCap}
+            onUseGalleryTemplate={(tpl) => onUseGalleryTemplate(tpl, keepOpts)}
+            onSaveGalleryTemplate={onSaveGalleryTemplate ? (tpl) => onSaveGalleryTemplate(tpl, keepOpts) : undefined}
+          />
+        </>
+      );
+    }
+
     return (
       <>
+        {tabBar}
         <div className={`shrink-0 border-b border-divider ${padX} py-3`}>
           <div className={`${wrapClass} flex flex-wrap items-center gap-2`}>
             <div className="min-w-[11rem] flex-1">
@@ -308,15 +368,20 @@ export function TemplatesModal({
                 ariaLabel={t('templates.searchPlaceholder')}
               />
             </div>
-            {embedded && freeBadge}
-            <Button
-              action="add"
-              variant="primary"
-              pro={atFreeCap}
-              onClick={() => onNewTemplate(filter === 'all' ? 'note' : filter, keepOpts)}
-            >
-              {t('templates.newTemplate')}
-            </Button>
+            {embedded && !tabBar && freeBadge}
+            {actions}
+            <input
+              ref={importRef}
+              hidden
+              type="file"
+              accept=".md,.markdown,.txt,text/markdown,text/plain"
+              multiple
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = '';
+                if (files.length) onImportTemplates(files, keepOpts);
+              }}
+            />
           </div>
         </div>
 
@@ -342,11 +407,7 @@ export function TemplatesModal({
                 <EmptyState
                   icon={<ClipboardText weight="duotone" />}
                   title={t('templates.emptyTitle')}
-                  actions={
-                    <Button action="add" variant="primary" onClick={() => onNewTemplate(filter === 'all' ? 'note' : filter, keepOpts)}>
-                      {t('templates.newTemplate')}
-                    </Button>
-                  }
+                  actions={actions}
                 >
                   {t('templates.emptyHint')}
                 </EmptyState>
@@ -443,7 +504,7 @@ export function TemplatesModal({
       icon={<ClipboardText />}
       headerExtra={freeBadge ?? undefined}
       onClose={onClose}
-      normalClassName="max-w-3xl h-[min(85vh,46rem)]"
+      normalClassName={tab === 'gallery' ? 'max-w-5xl h-[min(88vh,50rem)]' : 'max-w-3xl h-[min(85vh,46rem)]'}
       backdropTone="subtle"
       noAppMenu
     >

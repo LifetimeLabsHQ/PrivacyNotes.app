@@ -9,8 +9,11 @@ import { useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import { CHUNKED_UPLOAD_THRESHOLD } from '../attachmentStore';
+import type { SharedBlobTransport } from './sharedChunkedBlob';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
+import type { SharedMediaHost } from '../image/sharedMediaBridge';
 import { Editor, type EditorHandle } from '../Editor';
 import { TagInput, type TagInputHandle } from '../TagInput';
 import { WordCount } from '../WordCount';
@@ -23,12 +26,15 @@ import type { ContactEdit } from '../useNoteEditing';
 import { parseNoteLinkTarget } from '../noteLinks';
 import { setWikiLinkNavigator } from '../NoteLink';
 import { setWikiLinkNoteContext, setWikiLinkNoteTitles, type NoteTitleEntry } from '../NoteLinkSuggestion';
-import { noteLinkName } from '../notesViewUtils';
+import { entryDayOf, noteLinkName, type JournalDays } from '../notesViewUtils';
+import { applyScheduleEdit, SCHEDULE_KEYS } from '../schedule';
+import { isTemplateTargetType, readTemplateMeta } from '../templates/templateMeta';
+import type { useSharedTemplates } from './useSharedTemplates';
 import { NoteOptionsMenu, type NoteOptionsView } from '../NoteOptionsMenu';
 import { ShareMenu } from '../notesView/ShareMenu';
 import { HoverLabel } from '../HoverLabel';
 import { bindingKeyText } from '../shortcutMatch';
-import { NOTE_FONT_KEY, readNoteFont, serializeNoteFont } from '../noteFont';
+import { NOTE_FONT_KEY, readHeadingSizes, readNoteFont, serializeNoteFont } from '../noteFont';
 import { setNoteSpellcheck, useNoteFullWidth, useNoteSpellcheckOff, useTheme } from '../theme';
 import { textDirection } from '../textDirection';
 import { syncTitleFade } from '../notesView/noteEditorPane/paneHeader';
@@ -66,8 +72,6 @@ import {
   isMarkdownSharedKind,
   openSharedFile,
   readSharedFields,
-  sealSharedFile,
-  writeSharedField,
 } from './sharedSpaceModel';
 import { noteTypeToSharedKind } from './sharedSpaceAdapter';
 import {
@@ -75,31 +79,35 @@ import {
   sharedXmlTaskStats,
   uncheckAllSharedXmlTasks,
 } from './sharedTaskDoc';
+import { useSharedFileUpload, type UploadSharedBlob } from './useSharedItemActions';
 import type { useSharedExports } from './useSharedExports';
 import './collabCarets.css';
 
 const VaultItemLazy = lazyPart(() => import('../VaultItem').then((m) => m.VaultItem));
+const TemplateEditorBanner = lazyPart(() => import('../templates/TemplateEditorBanner').then(m => m.TemplateEditorBanner));
 const ContactItemLazy = lazyPart(() => import('../ContactItem').then((m) => m.ContactItem));
 const BookmarkItemLazy = lazyPart(() => import('../BookmarkItem').then((m) => m.BookmarkItem));
 const CanvasItemLazy = lazyPart(() => import('../canvas/CanvasItem').then((m) => m.CanvasItem));
 const DoodleItemLazy = lazyPart(() => import('../doodle/DoodleItem').then((m) => m.DoodleItem));
 
 function SharedFileBody({
+  sharedMedia,
   session,
   note,
   readOnly,
+  blobTransport,
   onUploadBlob,
   onDownloadBlob,
   onDeleteBlob,
-  onTitleChange,
 }: {
+  sharedMedia?: SharedMediaHost;
   session: EncryptedYjsSession;
   note: LocalNote;
   readOnly: boolean;
-  onUploadBlob?: (blobId: string, ciphertext: Uint8Array) => Promise<void>;
+  blobTransport?: SharedBlobTransport;
+  onUploadBlob?: UploadSharedBlob;
   onDownloadBlob?: (blobId: string) => Promise<Uint8Array | null>;
   onDeleteBlob?: (blobId: string) => Promise<void>;
-  onTitleChange: (id: string, title: string) => void;
 }) {
   const { t } = useTranslation(['collab', 'shell', 'media']);
   const [fields, setFields] = useState<Record<string, string>>(() => readSharedFields(session.doc, note.id));
@@ -129,10 +137,19 @@ function SharedFileBody({
       return;
     }
     void (async () => {
+      if (fields.format === '2') {
+        setPreviewUrl(null);
+        const result = await sharedMedia?.readBlob(blobId).catch(() => null);
+        if (active && result) {
+          url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: mime }));
+          setPreviewUrl(url);
+        }
+        return;
+      }
       let ct = await getSharedBlob(blobId);
       if (!ct && onDownloadBlob) {
         ct = await onDownloadBlob(blobId).catch(() => null);
-        if (ct) await putSharedBlob(session.spaceId, blobId, ct);
+        if (ct && ct.length <= CHUNKED_UPLOAD_THRESHOLD) await putSharedBlob(session.spaceId, blobId, ct);
       }
       if (!ct || !active) return;
       try {
@@ -147,30 +164,17 @@ function SharedFileBody({
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [fields.blobId, fields.fileKeyB64, fields.mime, onDownloadBlob, session.spaceId]);
+  }, [fields.blobId, fields.fileKeyB64, fields.format, fields.mime, sharedMedia, onDownloadBlob, session.spaceId]);
 
+  const uploadFiles = useSharedFileUpload(session, onUploadBlob, onDeleteBlob, note.id, readOnly, blobTransport);
   const handleUpload = async (file: File) => {
     setBusy(true);
     setStatusNote(null);
     try {
-      const prevBlobId = fields.blobId;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const { ciphertext, fileKeyB64 } = sealSharedFile(bytes);
-      const blobId = crypto.randomUUID();
-      await putSharedBlob(session.spaceId, blobId, ciphertext);
-      if (onUploadBlob) await onUploadBlob(blobId, ciphertext);
-      session.doc.transact(() => {
-        writeSharedField(session.doc, note.id, 'blobId', blobId);
-        writeSharedField(session.doc, note.id, 'fileKeyB64', fileKeyB64);
-        writeSharedField(session.doc, note.id, 'fileName', file.name);
-        writeSharedField(session.doc, note.id, 'mime', file.type || 'application/octet-stream');
-        writeSharedField(session.doc, note.id, 'size', String(bytes.byteLength));
+      const saved = await uploadFiles([file], null, (err) => {
+        setStatusNote(err instanceof Error ? err.message : t('errors.actionFailed'));
       });
-      if (prevBlobId && prevBlobId !== blobId) void onDeleteBlob?.(prevBlobId).catch(() => {});
-      onTitleChange(note.id, file.name);
-      setStatusNote(t('editor.fileSealed', { size: bytes.byteLength.toLocaleString() }));
-    } catch (err) {
-      setStatusNote(err instanceof Error ? err.message : t('errors.actionFailed'));
+      if (saved) setStatusNote(t('editor.fileSealed', { size: file.size.toLocaleString() }));
     } finally {
       setBusy(false);
     }
@@ -181,10 +185,17 @@ function SharedFileBody({
     setBusy(true);
     setStatusNote(null);
     try {
+      const filename = fields.fileName || note.title || 'shared-file';
+      if (fields.format === '2') {
+        const saved = await sharedMedia?.saveToDisk?.(fields.blobId, filename);
+        if (!saved) setStatusNote(t('editor.blobUnavailable'));
+        else if (!saved.ok && saved.reason === 'failed') setStatusNote(saveFailureText(saved, t('media:attachment.downloadFailed')));
+        return;
+      }
       let ct = await getSharedBlob(fields.blobId);
       if (!ct && onDownloadBlob) {
         ct = await onDownloadBlob(fields.blobId);
-        if (ct) await putSharedBlob(session.spaceId, fields.blobId, ct);
+        if (ct && ct.length <= CHUNKED_UPLOAD_THRESHOLD) await putSharedBlob(session.spaceId, fields.blobId, ct);
       }
       if (!ct) {
         setStatusNote(t('editor.blobUnavailable'));
@@ -192,7 +203,7 @@ function SharedFileBody({
       }
       const plain = openSharedFile(ct, fields.fileKeyB64);
       const blob = new Blob([new Uint8Array(plain)], { type: fields.mime || 'application/octet-stream' });
-      const saved = await saveBlob(blob, fields.fileName || note.title || 'shared-file');
+      const saved = await saveBlob(blob, filename);
       if (!saved.ok && saved.reason === 'failed') setStatusNote(saveFailureText(saved, t('media:attachment.downloadFailed')));
     } catch (err) {
       setStatusNote(err instanceof Error ? err.message : t('errors.actionFailed'));
@@ -206,7 +217,7 @@ function SharedFileBody({
       <div className={`${DETAIL_COLUMN} space-y-4 rounded-xl border border-divider bg-surface-0 p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-title font-semibold text-pn">{fields.fileName || note.title}</div>
+            <div dir="auto" className="truncate text-title font-semibold text-pn">{fields.fileName || note.title}</div>
             <div className="text-meta text-pn-muted">
               {fields.size ? t('editor.fileSizeBytes', { size: Number(fields.size).toLocaleString() }) : t('editor.perFileKeyHint')}
             </div>
@@ -249,6 +260,10 @@ function SharedFileBody({
 
 export function SharedSpaceEditorPane({
   session,
+  sharedMedia,
+  templates,
+  journalDays,
+  onSetJournalDate,
   note,
   allNotes,
   notesById,
@@ -279,11 +294,16 @@ export function SharedSpaceEditorPane({
   onTrash,
   onRestore,
   onDeleteForever,
+  blobTransport,
   onUploadBlob,
   onDownloadBlob,
   onDeleteBlob,
 }: {
   session: EncryptedYjsSession;
+  sharedMedia?: SharedMediaHost;
+  templates?: ReturnType<ReturnType<typeof useSharedTemplates>['editorProps']>;
+  journalDays?: JournalDays;
+  onSetJournalDate?: (id: string, day: string) => void;
   note: LocalNote;
   allNotes: readonly LocalNote[];
   notesById: ReadonlyMap<string, LocalNote>;
@@ -314,7 +334,8 @@ export function SharedSpaceEditorPane({
   onTrash: () => void;
   onRestore: () => void;
   onDeleteForever: () => void;
-  onUploadBlob?: (blobId: string, ciphertext: Uint8Array) => Promise<void>;
+  blobTransport?: SharedBlobTransport;
+  onUploadBlob?: UploadSharedBlob;
   onDownloadBlob?: (blobId: string) => Promise<Uint8Array | null>;
   onDeleteBlob?: (blobId: string) => Promise<void>;
 }) {
@@ -336,7 +357,8 @@ export function SharedSpaceEditorPane({
     ro.observe(field);
     return () => ro.disconnect();
   }, [note.title, titleFocused, note.id]);
-  const [editorInstance, setEditorInstance] = useState<TipTapEditor | null>(null);
+  const [editorState, setEditorState] = useState<{ noteId: string; editor: TipTapEditor } | null>(null);
+  const editorInstance = editorState?.noteId === note.id ? editorState.editor : null;
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [tagRowToggled, setTagRowToggled] = useState(false);
   const [pendingTagFocus, setPendingTagFocus] = useState(false);
@@ -344,13 +366,13 @@ export function SharedSpaceEditorPane({
   const [showNoteOptions, setShowNoteOptions] = useState(false);
   const [optionsStartView, setOptionsStartView] = useState<NoteOptionsView>('main');
   const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
-  const editorRef = useRef<EditorHandle | null>(null);
+  const localEditorRef = useRef<EditorHandle | null>(null);
+  const editorRef = templates?.editorRef ?? localEditorRef;
   const tagInputRef = useRef<TagInputHandle | null>(null);
   const noteOptionsButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setDraftName('');
-    setEditorInstance(null);
     setTagRowToggled(false);
     setShowShareMenu(false);
     setShowNoteOptions(false);
@@ -386,6 +408,7 @@ export function SharedSpaceEditorPane({
   const column = !isRichText && !isCanvasFamily ? detailColumn(note.type) : 'pn-content-col';
   const itemLocked = note.locked === 1 && !readOnly;
   const effectiveReadOnly = readOnly || isTrash || note.locked === 1;
+  const insert = !effectiveReadOnly && isTemplateTargetType(note.type) ? templates : undefined;
   const noteFont = readNoteFont(note.trackers as Record<string, unknown> | undefined);
   const activeFolder = note.folderId ? folders.find((f) => f.id === note.folderId)?.name ?? null : null;
   const hasTagOrFolder = note.tags.length > 0 || activeFolder !== null;
@@ -489,37 +512,39 @@ export function SharedSpaceEditorPane({
               <ArrowLeft size={HEADER_ICON} aria-hidden="true" />
             </button>
           )}
-          <textarea
-            ref={titleInputRef}
-            dir="auto"
-            data-title-dir={textDirection(note.title) ?? undefined}
-            aria-label={t('editor.itemTitleAria')}
-            value={note.title}
-            placeholder={draftName || t('common:state.untitled')}
-            maxLength={TITLE_MAX_LENGTH}
-            rows={1}
-            wrap="off"
-            disabled={effectiveReadOnly}
-            readOnly={effectiveReadOnly}
-            onFocus={() => setTitleFocused(true)}
-            onBlur={(e) => {
-              e.currentTarget.scrollLeft = 0;
-              setTitleFocused(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
-                e.preventDefault();
-                return;
-              }
-              if (e.key === 'Tab' && !e.shiftKey && canToggleTagRow) {
-                e.preventDefault();
-                if (tagInputRef.current) tagInputRef.current.focus();
-                else openAndFocusTags();
-              }
-            }}
-            onChange={(e) => onTitleChange(note.id, e.target.value.replace(/\n/g, ''))}
-            className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${effectiveReadOnly ? ' select-none' : ''}`}
-          />
+          <div className="flex min-w-0 flex-1 me-1.5">
+            <textarea
+              ref={titleInputRef}
+              dir="auto"
+              data-title-dir={textDirection(note.title) ?? undefined}
+              aria-label={t('editor.itemTitleAria')}
+              value={note.title}
+              placeholder={draftName || t('common:state.untitled')}
+              maxLength={TITLE_MAX_LENGTH}
+              rows={1}
+              wrap="off"
+              disabled={effectiveReadOnly}
+              readOnly={effectiveReadOnly}
+              onFocus={() => setTitleFocused(true)}
+              onBlur={(e) => {
+                e.currentTarget.scrollLeft = 0;
+                setTitleFocused(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  return;
+                }
+                if (e.key === 'Tab' && !e.shiftKey && canToggleTagRow) {
+                  e.preventDefault();
+                  if (tagInputRef.current) tagInputRef.current.focus();
+                  else openAndFocusTags();
+                }
+              }}
+              onChange={(e) => onTitleChange(note.id, e.target.value.replace(/\n/g, ''))}
+              className={`pn-note-title flex-1 min-w-0 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${effectiveReadOnly ? ' select-none' : ''}`}
+            />
+          </div>
 
           {onlinePeers.length > 0 && !isTrash && (
             <span
@@ -664,6 +689,7 @@ export function SharedSpaceEditorPane({
               <NoteOptionsMenu
                 shared
                 allowFullWidth={isRichText}
+                coverEditor={isRichText && !effectiveReadOnly && editorInstance ? editorInstance.view : undefined}
                 note={note}
                 isPro={true}
                 onClose={() => setShowNoteOptions(false)}
@@ -674,6 +700,17 @@ export function SharedSpaceEditorPane({
                 onDeleteForever={!readOnly ? onDeleteForever : undefined}
                 onToggleStar={!readOnly && !isTrash ? () => onToggleStar(note.id, note.starred !== 1) : undefined}
                 onDuplicate={!readOnly && !isTrash ? () => onDuplicate(note.id) : undefined}
+                onSaveAsTemplate={insert?.onSaveAsTemplate}
+                onSetJournalDate={!effectiveReadOnly && note.type === 'journal' && onSetJournalDate
+                  ? day => onSetJournalDate(note.id, day) : undefined}
+                journalDays={journalDays}
+                schedule={!effectiveReadOnly && note.type === 'journal' ? {
+                  occurrence: null,
+                  onEdit: edit => {
+                    const next = applyScheduleEdit(note.trackers, 'journal', entryDayOf(note), edit);
+                    onTrackersPatch(note.id, Object.fromEntries(SCHEDULE_KEYS.map(key => [key, next[key]])));
+                  },
+                } : undefined}
                 onTrash={!readOnly && !isTrash ? onTrash : undefined}
                 onSetLocked={!readOnly && !isTrash ? (locked) => onToggleLocked(note.id, locked) : () => {}}
                 onSetPinProtected={() => {}}
@@ -681,7 +718,7 @@ export function SharedSpaceEditorPane({
                 onOpenUpgrade={() => {}}
                 onSetPin={() => {}}
                 onMoveToFolder={!readOnly && !isTrash ? () => onOpenFolderPicker(note.id) : undefined}
-                onConvertType={!readOnly && !isTrash && isRichText ? (target) => onConvertType(note.id, target) : undefined}
+                onConvertType={!effectiveReadOnly && isTemplateTargetType(note.type) ? (target) => onConvertType(note.id, target) : undefined}
                 noteFont={isRichText ? noteFont : undefined}
                 onSetNoteFont={
                   isRichText && !effectiveReadOnly
@@ -733,6 +770,20 @@ export function SharedSpaceEditorPane({
       {isRichText ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+            {note.type === 'template' && templates && !effectiveReadOnly && (
+              <Suspense fallback={null}>
+                <TemplateEditorBanner
+                  noteId={note.id}
+                  meta={readTemplateMeta(note.trackers)}
+                  isDefaultForType={templates.isDefaultForType}
+                  onChangeMeta={templates.onChangeMeta}
+                  onToggleDefault={templates.onToggleDefault}
+                  onOpenTemplates={templates.onOpenTemplates}
+                  onUseTemplate={templates.onUseTemplate}
+                  onInsertBodyToken={token => editorRef.current?.insertPlainText(token)}
+                />
+              </Suspense>
+            )}
             <div className="pn-content-col flex min-h-full flex-col px-4 pt-2 sm:px-6">
               {tagInput}
               <div className="pn-collab-editor flex min-h-0 flex-1 flex-col">
@@ -746,9 +797,14 @@ export function SharedSpaceEditorPane({
                   noSpellcheck={noteSpellOff}
                   toolbarVisible={toolbarVisible && !effectiveReadOnly}
                   isPro={true}
-                  hideEncryptedMedia={true}
+                  hideEncryptedMedia={!sharedMedia}
+                  sharedMedia={sharedMedia}
                   noteTitle={note.title}
                   noteFont={noteFont}
+                  headingSizes={readHeadingSizes(note.trackers)}
+                  onInsertTemplate={insert?.onOpenInsertPicker}
+                  templateCandidates={insert?.candidates}
+                  onPickSlashTemplate={insert?.onPickSlashTemplate}
                   onSetNoteFont={
                     !effectiveReadOnly
                       ? (font) => onTrackersPatch(note.id, { [NOTE_FONT_KEY]: serializeNoteFont(font) })
@@ -756,7 +812,17 @@ export function SharedSpaceEditorPane({
                   }
                   allTags={tagCounts.tags}
                   onSelectTag={onSelectTag}
-                  onReady={setEditorInstance}
+                  onReady={editor => {
+                    setEditorState({ noteId: note.id, editor });
+                    if (effectiveReadOnly || !templates?.hasPendingInit) return;
+                    void import('../templates/editorTemplateInsert').then(({ insertTemplateMarkdownInEditor }) => {
+                      if (!session.canEdit() || editor.isDestroyed || !editor.isEditable || editorRef.current?.getEditor() !== editor) return;
+                      const markdown = templates.consumePendingInit(note.id);
+                      if (markdown && !session.doc.getXmlFragment(bodyFragmentName(note.id)).length) {
+                        insertTemplateMarkdownInEditor(editor, markdown);
+                      }
+                    });
+                  }}
                   collab={collabBinding}
                 />
               </div>
@@ -810,10 +876,11 @@ export function SharedSpaceEditorPane({
           session={session}
           note={note}
           readOnly={effectiveReadOnly}
+          blobTransport={blobTransport}
+          sharedMedia={sharedMedia}
           onUploadBlob={onUploadBlob}
           onDownloadBlob={onDownloadBlob}
           onDeleteBlob={onDeleteBlob}
-          onTitleChange={onTitleChange}
         />
       ) : (
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">

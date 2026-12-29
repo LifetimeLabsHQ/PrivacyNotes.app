@@ -151,6 +151,7 @@ export function useLockGateWrappers(args: {
   exportAllDocxZip: (ns: LocalNote[], fileStem?: string) => Promise<void>;
   exportAllJson: (ns: LocalNote[]) => Promise<void>;
   exportVault: (ns: LocalNote[]) => Promise<void>;
+  exportVaultZip: (ns: LocalNote[]) => Promise<void>;
   exportVaultCxf: (ns: LocalNote[]) => Promise<void>;
   exportVaultCxp: (ns: LocalNote[]) => Promise<void>;
   exportBookmarks: (ns: LocalNote[]) => Promise<void>;
@@ -164,7 +165,7 @@ export function useLockGateWrappers(args: {
   const {
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
     editingBodyRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing,
-    exportCanvas, exportDoodle, exportAllMarkdownZip, isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault,
+    exportCanvas, exportDoodle, exportAllMarkdownZip, isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultZip,
     exportVaultCxf, exportVaultCxp, exportBookmarks, exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup,
     exportEncryptedFullBackup,
   } = args;
@@ -226,6 +227,7 @@ export function useLockGateWrappers(args: {
     exportAllDocxZip: gateExportAll(freshAll(exportAllDocxZip), isItemProtected, requestPinGate),
     exportAllJson: gateExportAll(freshAll(exportAllJson), isItemProtected, requestPinGate),
     exportVault: gateExportAll(freshAll(exportVault), isItemProtected, requestPinGate),
+    exportVaultZip: gateExportAll(freshAll(exportVaultZip), isItemProtected, requestPinGate),
     exportVaultCxf: gateExportAll(freshAll(exportVaultCxf), isItemProtected, requestPinGate),
     exportVaultCxp: gateExportAll(freshAll(exportVaultCxp), isItemProtected, requestPinGate),
     exportBookmarks: gateExportAll(freshAll(exportBookmarks), isItemProtected, requestPinGate),

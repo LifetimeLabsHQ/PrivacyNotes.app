@@ -30,6 +30,7 @@ export type InboxKind =
   | 'clip'
   | 'picture'
   | 'tabs'
+  | 'spacefill'
   | 'login'
   | 'loginplus'
   | 'note'
@@ -57,7 +58,7 @@ export const LOGINEDIT_INBOX_VERSION = 2;
 
 /** The version a row of `kind` is sealed as. */
 function sealVersion(kind: InboxKind): number {
-  return EDIT_INBOX_KINDS.has(kind) ? LOGINEDIT_INBOX_VERSION : INBOX_VERSION;
+  return kind === 'spacefill' || EDIT_INBOX_KINDS.has(kind) ? LOGINEDIT_INBOX_VERSION : INBOX_VERSION;
 }
 
 /**
@@ -70,6 +71,7 @@ export const SIGNED_INBOX_VERSION = 3;
 /** True when this app opens a row of `kind` sealed as `version`; any other row
  *  waits for a newer app. A signed row opens only through inboxSigned.ts. */
 export function inboxVersionKnown(kind: string, version: number | null): boolean {
+  if (kind === 'spacefill') return version === LOGINEDIT_INBOX_VERSION || version === SIGNED_INBOX_VERSION;
   return version === INBOX_VERSION || version === SIGNED_INBOX_VERSION || (EDIT_INBOX_KINDS.has(kind) && version === LOGINEDIT_INBOX_VERSION);
 }
 

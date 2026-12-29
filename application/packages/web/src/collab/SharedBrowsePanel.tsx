@@ -175,7 +175,7 @@ export function SharedBrowsePanel({
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <Hash size={SIDEBAR_ICON_PX} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
-                          <span className="truncate">{tag}</span>
+                          <span dir="auto" className="truncate">{tag}</span>
                         </span>
                         <span className="text-small tabular-nums text-pn-muted">{count}</span>
                       </button>
@@ -323,7 +323,7 @@ export function SharedBrowsePanel({
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Folder size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
-                      <span className="truncate">{f.name}</span>
+                      <span dir="auto" className="truncate">{f.name}</span>
                     </span>
                     <span className="text-small tabular-nums text-pn-muted">{count}</span>
                   </button>

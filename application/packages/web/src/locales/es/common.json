@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Texto de relleno, listo para copiar o insertar"
       },
+      "templatesGallery": {
+        "label": "Galería de plantillas",
+        "detail": "Plantillas listas para usar sin conexión, con fórmulas dinámicas y vista previa en vivo"
+      },
       "themes": {
         "detail": "Temas de color para modo claro y oscuro"
       }

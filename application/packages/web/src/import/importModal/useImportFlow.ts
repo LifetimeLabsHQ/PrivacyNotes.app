@@ -6,15 +6,20 @@ import { isOversizeImport } from '../../noteSplit';
 import { importerIdToSource, sourceLabel } from '../registry';
 import { createSupabaseQuotaPort, prepareImportPreview, type PhotoEstimate, type QuotaCheck } from '../importPreflight';
 import { runImport } from '../importRun';
+import { isLocalQuotaError } from '../../attachmentLimits';
 import type { ImporterEntry } from '../types';
 import type { useAuth } from '../../auth';
 import { recordAdminEvent } from '../../adminEvents';
 import { missingItemsLabel } from '../../export';
-import type { ImportDestination } from '../destination';
+import { claimBackupFile, releaseBackupFile } from '../../export/encryptedBackup';
+import { onSessionWipe } from '../../localKey';
+import { existingImportFolder, type ImportDestination } from '../destination';
+import type { SpaceId } from '../../spaces';
 import { proUnlocked } from '../../demo';
 import { RESTORE_WAIT_LINE, restoreGateNow, useRestoreGate } from '../../pullState';
 import { formatBytes } from '../../formatBytes';
 import { ImportFileError } from '../zipEntry';
+import { ImportTextTooLargeError } from '../markdownFile';
 import { restoreEffects, sameEffects, tryRestoreSettings, type PendingRestore } from './restoreEffects';
 import { reLockGeneration } from '../../appReLock';
 import { holdBlobIds } from '../../imageGC';
@@ -31,7 +36,12 @@ import type { ImportModalProps, Phase } from './types';
  * sentence, and its own text stays as the technical detail for a bug report.
  */
 function importFailure(err: unknown, imp: ImporterEntry, size: number | undefined, t: TFunction): { message: string; detail?: string } {
+  if (isLocalQuotaError(err)) return { message: t('upload.deviceFull') };
   if (err instanceof ImportFileError) return { message: err.message, detail: err.detail };
+  if (err instanceof ImportTextTooLargeError) {
+    const retry = t('errors.smallerExport', { defaultValue: 'Export smaller files and import them one at a time.' });
+    return { message: `${err.message} ${retry}` };
+  }
   const builtIn =
     err instanceof SyntaxError ||
     err instanceof TypeError ||
@@ -68,6 +78,7 @@ export function useImportFlow({
 } & Pick<ImportModalProps, 'importTarget' | 'onCreateImportFolder' | 'onImportFolders' | 'onUndoImportFolders' | 'onImportSettings' | 'onImportTagColors' | 'onBlobsRestored' | 'onImported' | 'onOpenImportResult' | 'onClose'>) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   useLayoutEffect(() => {
+    if (phase.kind === 'error') cancelPreview();
     if (phase.kind === 'preview' && phase.parsed.cachedMedia) {
       return holdBlobIds(phase.parsed.cachedMedia.map((file) => file.id));
     }
@@ -79,11 +90,16 @@ export function useImportFlow({
   const startedInitialRestore = useRef(false);
   const [activeImporter, setActiveImporter] = useState<ImporterEntry | null>(null);
   const [autoTag, setAutoTag] = useState(true);
-  // Outside Personal, an import goes into a new folder in that space: an
-  // unfiled item is always in Personal, so otherwise it would seem to vanish.
-  const [destination, setDestination] = useState<ImportDestination>(
-    importTarget?.openSpace && importTarget.openSpace !== 'personal' ? 'new' : 'none',
-  );
+  const [{ destination, space }, setSelection] = useState<{
+    destination: ImportDestination;
+    space?: SpaceId | null;
+  }>({ destination: 'none' });
+  function setDestination(value: ImportDestination) {
+    const into = typeof value === 'string'
+      ? importTarget?.openSpace
+      : importTarget?.spaceOf?.get(value.folderId) ?? 'personal';
+    setSelection({ destination: value, space: into });
+  }
   /** Obsidian only: also add each folder name as a tag. Folders are
    *  rebuilt regardless; this is extra tag-based navigation. Defaults on
    *  for free (folder actions are locked for them) and off for Pro. */
@@ -110,21 +126,38 @@ export function useImportFlow({
   const mounted = useRef(true);
   const behindLock = useRef(false);
   const active = useRef<ReturnType<typeof importSession> | null>(null);
+  const preview = useRef<AbortController | null>(null);
+  function cancelPreview(keep?: File) {
+    if (!preview.current) return;
+    preview.current.abort();
+    preview.current = null;
+    if (selectedFileRef.current !== keep) {
+      releaseBackupFile(selectedFileRef.current);
+      selectedFileRef.current = null;
+    }
+  }
   useLayoutEffect(() => {
     mounted.current = true;
     const locks = reLockGeneration();
+    const unsubscribe = onSessionWipe(cancelPreview);
     return () => {
       mounted.current = false;
       behindLock.current = locks !== reLockGeneration();
+      unsubscribe();
+      // Strict Mode immediately remounts the same dialog after its one-time file handoff.
+      queueMicrotask(() => { if (!mounted.current) cancelPreview(); });
     };
   }, []);
   const [bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged] = useState(false);
 
-  function startSession() {
+  function startSession(keep?: File) {
+    cancelPreview(keep);
+    const controller = new AbortController();
+    preview.current = controller;
     const session = importSession(auth.status === 'authenticated' ? auth.pubkey : undefined,
       () => (mounted.current || behindLock.current) && active.current === session);
     active.current = session;
-    return session;
+    return { ...session, signal: controller.signal };
   }
   const quotaCheck = useMemo(() => {
     if (!fullQuota || importPhotos || !photoEstimate?.fits || photoEstimate.available === null) return fullQuota;
@@ -156,9 +189,15 @@ export function useImportFlow({
    *  file; the .pnbackupz restore enters with the DECRYPTED zip, so the
    *  sealed backup reuses the whole flow, blob restore included. */
   async function runParseFlow(importer: ImporterEntry, file: File, session = startSession(), recover = false) {
-    if (!session.current()) return;
+    if (session.signal.aborted || !session.current()) return;
     selectedFileRef.current = file;
     setBookmarkArchiveAcknowledged(false);
+    // Unfiled items land in Personal. Pin the default folder before parsing,
+    // including the existing folder that the picker displays in place of New.
+    if (importTarget?.openSpace && importTarget.openSpace !== 'personal' && !importer.restore) {
+      const folderId = existingImportFolder(importTarget, sourceLabel(importer, t));
+      setDestination(folderId ? { folderId } : 'new');
+    } else setDestination('none');
 
     setPhase({
       kind: 'parsing',
@@ -184,12 +223,14 @@ export function useImportFlow({
         },
         isPro,
         check: session.check,
+        signal: session.signal,
         onProgress: (msg) => {
-          if (importer.restore) session.check();
-          if (session.current()) setPhase(prev => prev.kind === 'parsing' ? { ...prev, status: msg } : prev);
+          session.signal.throwIfAborted();
+          session.check();
+          setPhase(prev => prev.kind === 'parsing' ? { ...prev, status: msg } : prev);
         },
       });
-      if (!session.current()) return;
+      if (session.signal.aborted || !session.current()) return;
       setPhotoEstimate(prepared.photoEstimate);
       setImportPhotos(prepared.importPhotos);
       setQuotaCheck({ quotaCheck: prepared.quotaCheck, splitQuota: prepared.splitQuota });
@@ -206,28 +247,37 @@ export function useImportFlow({
           : {}),
       });
     } catch (err) {
-      if (!session.current()) return;
+      if (session.signal.aborted || !session.current()) return;
       setPhase({ kind: 'error', importer, ...importFailure(err, importer, file.size, t) });
     }
   }
 
-  /** The "Add to" folder; a new one it makes goes into `made`. */
+  // A missing target means folder access is locked. It differs from an
+  // available target with no space filter (All).
+  const destinationUnavailable = phase.kind === 'preview' && !phase.importer.restore && (
+    (space != null && importTarget?.liveIds && !importTarget.liveIds.includes(space))
+    || (typeof destination === 'string'
+      ? importTarget?.openSpace !== space
+      : !importTarget?.folders.some((f) => f.id === destination.folderId)
+        || (importTarget.spaceOf?.get(destination.folderId) ?? 'personal') !== space)
+  );
+
   function resolveDestination(importer: ImporterEntry, made: string[]): string | null | false {
-    if (!importTarget || destination === 'none') return null;
+    if (destination === 'none') return null;
     if (destination === 'new') {
       const folder = onCreateImportFolder?.(sourceLabel(importer, t)) ?? null;
       if (folder?.created) made.push(folder.id);
       return folder?.id ?? false;
     }
-    return importTarget.folders.some((f) => f.id === destination.folderId) ? destination.folderId : null;
+    return destination.folderId;
   }
 
-  const bookmarkArchiveBlocked = phase.kind === 'preview'
-    && phase.parsed.confirmBookmarkArchive === true && !bookmarkArchiveAcknowledged;
+  const confirmBlocked = destinationUnavailable || (phase.kind === 'preview'
+    && phase.parsed.confirmBookmarkArchive === true && !bookmarkArchiveAcknowledged);
 
   function setRecovery(enabled: boolean) {
     if (phase.kind === 'preview' && phase.importer.restore && selectedFileRef.current && active.current?.current()) {
-      void runParseFlow(phase.importer, selectedFileRef.current, startSession(), enabled);
+      void runParseFlow(phase.importer, selectedFileRef.current, startSession(selectedFileRef.current), enabled);
     }
   }
 
@@ -235,7 +285,7 @@ export function useImportFlow({
 
   async function handleConfirm() {
     const session = active.current;
-    if (phase.kind !== 'preview' || !session?.current() || bookmarkArchiveBlocked || quotaCheck?.exceeds) return;
+    if (phase.kind !== 'preview' || !preview.current || !session?.current() || confirmBlocked || quotaCheck?.exceeds) return;
     const { importer, parsed } = phase;
     if (parsed.recovery && !parsed.notes.length) return;
     if ((phase.alreadyImported ?? 0) > 0 && phase.newNotes && phase.newNotes.length === 0) return;
@@ -274,13 +324,16 @@ export function useImportFlow({
     };
     // The import runs on behind the lock: the lock reloads the page only when it ends (lockReload.ts).
     // Take over the preview hold before React cleans up that phase.
-    const releaseMedia = parsed.cachedMedia && holdBlobIds(parsed.cachedMedia.map((file) => file.id));
+    const releaseCache = parsed.cachedMedia && holdBlobIds(parsed.cachedMedia.map((file) => file.id));
+    const releaseMedia = importer.restore ? () => { releaseBackupFile(file); releaseCache?.(); } : releaseCache;
     const releaseLockReload = holdLockReload();
     try {
       // A restore keeps the backup's own folders, so the row is for other apps.
       const restore = importer.restore === true;
       const target = restore ? null : resolveDestination(importer, madeFolders);
       if (target === false) return;
+      preview.current = null;
+      if (restore) claimBackupFile(file, session.check);
       setPhase({ kind: 'applying', importer });
       // Every step of the import, in its one order (importRun.ts). A restore
       // puts notes back as the backup holds them, and its preview counts no
@@ -293,7 +346,7 @@ export function useImportFlow({
         splitOversize,
         dropContactPhotos: !!photoEstimate && (!importPhotos || !photoEstimate.fits),
         sourceTag: autoTag && importer.sourceTag ? importer.sourceTag : undefined,
-        space: restore ? 'personal' : undefined,
+        space: restore ? 'personal' : space ?? undefined,
       }, {
         mergeFolders: onImportFolders,
         undoFolders: onUndoImportFolders,
@@ -384,9 +437,7 @@ export function useImportFlow({
           // a restore, and the user has to be told.
           if (!session.current()) return;
           console.warn('Blob restore failed:', err);
-          mediaError ??= (err as { name?: unknown } | null)?.name === 'QuotaExceededError'
-            ? t('upload.deviceFull')
-            : importFailure(err, importer, file.size, t).message;
+          mediaError ??= importFailure(err, importer, file.size, t).message;
         }
       }
 
@@ -469,6 +520,7 @@ export function useImportFlow({
   }
 
   function handleBackToPick() {
+    cancelPreview();
     setActiveImporter(null);
     active.current = null;
     selectedFileRef.current = null;
@@ -476,11 +528,18 @@ export function useImportFlow({
     setPhase({ kind: 'pick' });
   }
 
+  let visiblePhase = phase;
+  if (destinationUnavailable && phase.kind === 'preview') {
+    const warning = t('destination.unavailable', {
+      defaultValue: 'The import destination is unavailable. Choose another folder or reopen the import.',
+    });
+    visiblePhase = { ...phase, parsed: { ...phase.parsed, warnings: [warning, ...phase.parsed.warnings] } };
+  }
   return {
-    phase, effects, setPhase, restoreGate, fileInputRef, startedInitialRestore, activeImporter, startSession, mounted,
+    phase: visiblePhase, effects, setPhase, restoreGate, fileInputRef, selectedFileRef, startedInitialRestore, activeImporter, startSession, mounted,
     autoTag, setAutoTag, destination, setDestination, folderTags, setFolderTags, browserTags, setBrowserTags,
     splitOversize, setSplitOversize, oversizeCount, importPhotos, setImportPhotos, photoEstimate, quotaCheck,
-    bookmarkArchiveBlocked, bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged,
+    bookmarkArchiveBlocked: confirmBlocked, bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged,
     handlePickImporter, handleFileSelected, runParseFlow, setRecovery, handleConfirm, handleBackToPick,
   };
 }

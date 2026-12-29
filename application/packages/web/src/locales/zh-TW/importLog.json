@@ -1,4 +1,17 @@
 {
+  "lunatask": {
+    "invalid": "選取從 Lunatask 匯出的原始 .zip 檔，裡面至少要有 1 個項目。CSV 檔案和 Markdown 資料夾要放在一起。",
+    "table": "{{file}} 的欄位與 Lunatask 匯出格式不符，已略過。",
+    "untitledTask": "未命名的 Lunatask 任務",
+    "longTitle": "已縮短過長的任務標題。完整標題保留在各自的任務備註中。",
+    "skipped_other": "已略過 {{count}} 列無效或重複的資料。",
+    "links_other": "因為找不到目標筆記或有多則同名筆記，已原樣保留 {{count}} 個 Lunatask 連結。",
+    "text": "部分追蹤項目的數值只會以文字顯示在日誌紀錄中。",
+    "people": "上次和下次聯絡日期會保留在聯絡人卡片上，不會自動設定提醒。",
+    "omissions": "Lunatask 不會匯出釘選和鎖定設定。匯入後，記得重新保護敏感項目。",
+    "bodies": "有些表格沒有對應的 Markdown 檔案。如果這些項目應該有內文，匯入前先檢查原始 ZIP 檔。",
+    "orphan": "已略過沒有對應資料列的 Markdown 檔案。檢查 ZIP 檔是否包含原始 CSV 檔案。"
+  },
   "authenticator": {
     "invalid": "請選擇所選驗證器應用程式的有效匯出檔。",
     "protected": "這個檔案已加密。請匯出一份不含密碼的暫時副本，並妥善保管它。",

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exemptOpts } from './i18nExempt';
-import { CalendarX, Certificate, Clock, CreditCard, GlobeSimple, Fingerprint, IdentificationCard, Key, Repeat, Shield, ShieldWarning, SignIn, SquaresFour, Terminal, UserCircleDashed, WifiHigh, Warning, type Lock } from './icons';
+import { CalendarX, Certificate, Clock, CreditCard, GlobeSimple, Fingerprint, IdentificationCard, Key, Paperclip, Repeat, Shield, ShieldWarning, SignIn, SquaresFour, Terminal, UserCircleDashed, WifiHigh, Warning, type Lock } from './icons';
 import { passkeysReleased } from './passkeysRelease';
 import { subscribeWeakLogins, vaultRatingStatus } from './passwordStrength';
 import { personaChipShown } from './personaLaunch';
@@ -22,6 +22,7 @@ const VAULT_KINDS: { key: VaultFilter; label: string; Icon: typeof Lock | null; 
   { key: 'passkey', group: 'signIn', label: 'vaultFilter.passkeys', Icon: Fingerprint },
   { key: 'totp', group: 'signIn', label: 'vaultFilter.totp', Icon: Shield },
   { key: 'oauth', group: 'signIn', label: 'auth:loginForm.oauth', Icon: SignIn },
+  { key: 'files', group: 'files', label: 'vaultFilter.withFiles', Icon: Paperclip },
   { key: 'weak', group: 'health', label: 'vaultFilter.weak', Icon: Warning, iconClass: 'text-danger' }, // not kinds: shown only while some match
   { key: 'leaked', group: 'health', label: 'vaultFilter.leaked', Icon: ShieldWarning, iconClass: 'text-danger' },
   { key: 'reused', group: 'health', label: 'vaultFilter.reused', Icon: Repeat, iconClass: 'text-warning' },

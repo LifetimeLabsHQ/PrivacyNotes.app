@@ -15,6 +15,11 @@
 "notSetUpBody" = "打开“PrivacyNotes > 设置 > 此设备 > 手机自动填充”，开启手机自动填充。";
 "unencryptedPage" = "未加密的 HTTP 页面。搜索以填充登录信息或验证码。";
 "forThisSite" = "适用于此网站";
+"allMatches" = "所有匹配项";
+"sharedSpaceLabel" = "共享 · {{space}}";
+"confirmSharedSave" = "保存到共享空间？";
+"confirmSharedLogin" = "“{{space}}”中的所有成员都能使用这条登录信息。";
+"confirmSharedChanges" = "“{{space}}”中的所有成员都能使用这条登录信息。保存更改？";
 "allLogins" = "所有登录信息";
 "searchPlaceholder" = "搜索登录信息……";
 "noMatches" = "没有匹配的登录信息";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "密码短语需要 PrivacyNotes Pro。打开 PrivacyNotes 即可升级。";
 "wrongPinRemaining_one" = "PIN 码错误，还可尝试 {{count}} 次";
 "wrongPasscodeRemaining_one" = "解锁密码错误，还可尝试 {{count}} 次";
+"spaceLabel" = "空间";
+"personalSpace" = "个人";
+"sharedSpace" = "共享";
 "title" = "PrivacyNotes";
 "cancel" = "取消";
 "done" = "完成";
@@ -77,8 +85,8 @@
 "passwordLabel" = "密码";
 "usePinInstead" = "改用 PIN 码";
 "usePasscodeInstead" = "改用解锁密码";
-"enterPin" = "输入你的 PIN 码";
-"enterPasscode" = "输入你的解锁密码";
+"enterPin" = "PrivacyNotes PIN 码";
+"enterPasscode" = "PrivacyNotes 解锁密码";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA 验证码已复制";
 "createPasskeyButton" = "保存通行密钥";

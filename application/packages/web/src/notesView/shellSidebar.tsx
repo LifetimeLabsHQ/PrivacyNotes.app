@@ -49,6 +49,7 @@ type CollapsedInputs = RailInputs & Pick<ReturnType<typeof useShellLayout>, 'cho
     sidebarPanels: ReturnType<typeof useSidebarPanels>;
     view: ReturnType<typeof useShellState>['view'];
     sectionLockControls: ReturnType<typeof useSectionLock>['sectionLockControls'];
+    onOpenViewTab?: (view: import('../views').View) => void;
     spacesRail: ReturnType<typeof useSpaceMoves>['spacesRail'];
     handleSelectView: ReturnType<typeof useSelectionActions>['handleSelectView'];
     setSideNewSlot: ReturnType<typeof useEditorChrome>['setSideNewSlot'];
@@ -60,7 +61,7 @@ type CollapsedInputs = RailInputs & Pick<ReturnType<typeof useShellLayout>, 'cho
 
 export function renderCollapsedSidebar(args: CollapsedInputs) {
   const {
-    chromeHidden, sidebarCollapsed, sideNewDock, sidebarPanels, view, sectionLockControls, spacesRail, handleSelectView,
+    chromeHidden, sidebarCollapsed, sideNewDock, sidebarPanels, view, sectionLockControls, onOpenViewTab, spacesRail, handleSelectView,
     setSideNewSlot, setQuickSwitcherQuery, chooseSidebarCollapsed, effectiveBrowseMode, handleBrowseChange,
     markdownDir, markdownDirFilter, markdownTagFilter, markdownTags, setMarkdownDirFilter, setMarkdownTagFilter,
     setNotesListCollapsed, railCounts, trashedNotes, userSettings,
@@ -71,6 +72,7 @@ export function renderCollapsedSidebar(args: CollapsedInputs) {
       <NewButtonDock.Provider value={sideNewDock}>
         <CollapsedSidebar
           sectionLock={sectionLockControls}
+          onOpenViewTab={onOpenViewTab}
           spaces={spacesRail}
           view={view}
           logoTargetView={logoTargetView}
@@ -78,7 +80,6 @@ export function renderCollapsedSidebar(args: CollapsedInputs) {
           handleSelectView={handleSelectView}
           newSlotRef={setSideNewSlot}
           onJump={() => setQuickSwitcherQuery('')}
-          onExpand={() => chooseSidebarCollapsed(false)}
           onExpandToTags={() => {
             chooseSidebarCollapsed(false);
             if (effectiveBrowseMode !== 'tags') handleBrowseChange('tags');

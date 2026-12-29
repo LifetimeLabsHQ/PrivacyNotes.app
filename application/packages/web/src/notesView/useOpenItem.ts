@@ -77,7 +77,7 @@ export function useOpenItem(args: {
   // The strip shows once two tabs, or a pinned one, exist; one open item alone
   // draws no strip, and the note gets the row.
   const tabStripShown = tabsShown
-    && (spaceTabs.tabs.length > 1 || spaceTabs.tabs.some((n) => openTabs.pinnedIds.has(n.id)));
+    && (spaceTabs.orderedIds.length > 1 || spaceTabs.orderedIds.some(id => openTabs.pinnedIds.has(id)));
   const tabsPane = gridMode && !paneOccupied && view !== 'dashboard' && view !== 'markdown'
     && tabStripShown;
   return { selected, navigateList, bookmarkFocusSignal, setBookmarkFocusSignal, paneOccupied, tabStripShown, tabsPane };

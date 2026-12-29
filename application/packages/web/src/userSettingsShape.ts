@@ -14,6 +14,7 @@ import type { CustomThemes } from './customThemes';
 import type { CustomIcons } from './customIcons';
 import type { GraphViews } from './graphViews';
 import type { SmartViews } from './smartViews';
+import type { DateCounters } from './dateCounters/model';
 import type { CalendarFeeds } from './calendarFeeds';
 import type { FormatBarSetting } from './formatBar';
 import type { DashboardSetting } from './dashboard/dashboardLayout';
@@ -593,6 +594,11 @@ export type UserSettings = {
    */
   smartViews: SmartViews;
   /**
+   * Custom "time until" and "time since" date counters (GitHub #815): merged
+   * per counter at every sync point and sealed at rest like `smartViews`.
+   */
+  dateCounters: DateCounters;
+  /**
    * The calendars a person subscribes to (#619), one address per feed id.
    * Merged per feed at every sync point; sealed in the device cache, since
    * a private calendar address is a secret. Each device downloads them
@@ -849,6 +855,7 @@ export function defaultSettings(): UserSettings {
     themeIcons: {},
     graphViews: {},
     smartViews: {},
+    dateCounters: {},
     calendarFeeds: {},
     formatBar: {},
     dashboard: {},

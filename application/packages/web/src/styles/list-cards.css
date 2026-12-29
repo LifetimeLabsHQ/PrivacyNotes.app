@@ -239,6 +239,11 @@
   .pn-notes-grid .pn-card-head {
     display: block;
   }
+  /* Only the clamped title needs a boxless slot. A flex box here takes
+     a line of its own even though the glyphs are absolutely positioned. */
+  .pn-notes-grid .pn-card-title > [data-slot='icon'] {
+    display: contents;
+  }
   .pn-notes-grid .pn-card-glyph {
     /* Absolutely positioned (not inline) so a long unbreakable title can't shove the
        glyph onto a line of its own - the title's first line is indented to leave room
@@ -565,8 +570,8 @@
 .pn-row[data-tree-depth] {
   position: relative;
 }
-.pn-list-group[data-tree-depth] > button {
-  padding-inline-start: calc(16px + var(--pn-tree-depth) * 12px);
+.pn-list-group[data-tree-depth] {
+  padding-inline-start: calc(var(--pn-tree-depth) * 12px);
 }
 .pn-row[data-tree-depth] {
   padding-inline-start: calc(16px + var(--pn-tree-depth) * 12px);

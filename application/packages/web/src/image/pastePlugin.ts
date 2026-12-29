@@ -3,10 +3,8 @@ import { Plugin, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { isGenericClipboardImageName, nextPastedImageName, splitFileName } from '../fileNames';
 import i18n from '../i18n';
-import { currentImageOptions } from '../imageProcessing';
 import { PENDING_PREFIX, archiveFile, bigEnough, dropLastReport, fetchLocalPicture, fileName, htmlBeatsFiles, imageFilesOf, pendingSources, readPasteboardPictures, releaseLastReport, settleReport, type PendingSource } from './htmlPaste';
-import { IMAGE_URI_PREFIX } from './store';
-import { calloutEdgeTarget, findPlaceholderPos, handleImageUpload, imageUploadPluginKey, invalidatePictureSession, looksLikeImage, nextPlaceholderId, pictureSession, placeImage, plaintextViews, removePlaceholder, storePicture } from './upload';
+import { calloutEdgeTarget, findPlaceholderPos, handleImageUpload, imageUploadPluginKey, invalidatePictureSession, looksLikeImage, nextPlaceholderId, pictureSession, placeImage, plaintextViews, removePlaceholder, uploadViewPicture } from './upload';
 
 /** Note title lookup per editor view, used to name pasted clipboard images. */
 const viewNoteTitle = new WeakMap<EditorView, () => string>();
@@ -85,13 +83,14 @@ async function resolvePending(view: EditorView, items: PendingItem[]): Promise<v
       counted = false;
     }
 
-    let stored: { uuid: string; name: string } | null = null;
+    let stored: Awaited<ReturnType<typeof uploadViewPicture>> = null;
+    let placed = false;
     let release = () => {};
     try {
       if (file && current() && !plaintextViews.has(view)) {
         const named = !source.alt ? reservePastedImageFile(view, file) : { file, release };
         release = named.release;
-        stored = await storePicture(named.file, currentImageOptions(), undefined, false, current);
+        stored = await uploadViewPicture(view, named.file, current);
         // storePicture already told the reader why it refused.
         counted = false;
       }
@@ -99,11 +98,12 @@ async function resolvePending(view: EditorView, items: PendingItem[]): Promise<v
         const pos = findPlaceholderPos(view, id);
         removePlaceholder(view, id);
         if (current() && stored && pos !== null) {
-          placeAtPlaceholder(view, `${IMAGE_URI_PREFIX}${stored.uuid}`, source.alt || stored.name, pos);
+          placed = placeAtPlaceholder(view, stored.src, source.alt || stored.name, pos);
         }
       }
     } finally {
       release();
+      if (!placed) await stored?.rollback?.();
     }
     if (!current()) continue;
     if (!stored && counted) source.report.leftOut += 1;
@@ -118,19 +118,17 @@ async function resolvePending(view: EditorView, items: PendingItem[]): Promise<v
  * would move it. A position that later edits pushed into text falls back
  * to those rules.
  */
-function placeAtPlaceholder(view: EditorView, src: string, alt: string, pos: number): void {
+function placeAtPlaceholder(view: EditorView, src: string, alt: string, pos: number): boolean {
   // Read-only since the paste: see placeImage.
-  if (!view.editable) return;
+  if (!view.editable) return false;
   const { schema, doc } = view.state;
   const imageNode = schema.nodes['image'];
-  if (!imageNode) return;
+  if (!imageNode) return false;
   const at = Math.min(pos, doc.content.size);
   const $pos = doc.resolve(at);
-  if ($pos.parent.inlineContent) {
-    placeImage(view, src, alt, at);
-    return;
-  }
+  if ($pos.parent.inlineContent) return placeImage(view, src, alt, at);
   view.dispatch(view.state.tr.insert(at, imageNode.create({ src, alt })));
+  return view.state.doc !== doc;
 }
 
 /** True when a transaction inserts content that holds a pending picture. */

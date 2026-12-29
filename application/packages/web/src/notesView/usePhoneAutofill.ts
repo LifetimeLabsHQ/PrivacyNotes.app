@@ -1,4 +1,5 @@
-import { useRef, useMemo, useEffect } from 'react';
+import { useRef, useMemo, useEffect, useEffectEvent } from 'react';
+import { folderLookKey } from '../itemStyles';
 import type { LocalNote } from '../db';
 import type { UserSettings } from '../userSettings';
 import type { Authed } from './shellTypes';
@@ -27,9 +28,11 @@ export function usePhoneAutofill(args: {
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
   firstSyncDone: boolean;
+  onNewRoot: () => void;
   userSettings?: UserSettings;
+  sharedSpaceList?: readonly { spaceId: string; autofillDevice?: string }[];
 }) {
-  const { allNotes, auth, refresh, runSync, firstSyncDone, userSettings } = args;
+  const { allNotes, auth, refresh, runSync, firstSyncDone, userSettings, sharedSpaceList, onNewRoot } = args;
   const pwGen = userSettings?.pwGen;
   // Drains the outbox of logins saved from OS autofill and refreshes the offline copy after clean sync
   // (at once in local-only / sync-paused vaults). Rapid login changes debounce (1.5 s).
@@ -40,11 +43,21 @@ export function usePhoneAutofill(args: {
   const phoneFillLoginsSig = useMemo(() => {
     const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
     if (platform !== 'ios' && platform !== 'android') return '';
-    return phoneFillCopySig(allNotes, pwGen);
-  }, [allNotes, pwGen]);
+    return phoneFillCopySig(allNotes, pwGen) + JSON.stringify([
+      userSettings?.spaceSlots, userSettings?.spaces,
+      userSettings?.folders.map(f => [f.id, f.parentId, userSettings.itemStyles[folderLookKey(f.id)]?.space]),
+      sharedSpaceList?.filter(s => s.autofillDevice),
+    ]);
+  }, [allNotes, pwGen, userSettings, sharedSpaceList]);
+  const onAutofillRoot = useEffectEvent(onNewRoot);
+  const onBrowserSync = useEffectEvent(() => { void runSync(); });
   useEffect(() => {
+    window.addEventListener('pn-autofill-new-root', onAutofillRoot);
+    window.addEventListener('pn-autofill-browser-sync', onBrowserSync);
     phoneFillSessionGenRef.current += 1;
     return () => {
+      window.removeEventListener('pn-autofill-new-root', onAutofillRoot);
+      window.removeEventListener('pn-autofill-browser-sync', onBrowserSync);
       phoneFillSessionGenRef.current += 1;
     };
   }, [auth.pubkey]);
@@ -110,13 +123,15 @@ export function usePhoneAutofill(args: {
         .catch(() => {});
     };
 
+    const changed = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(runPass, 1500);
+    };
     const immediateSig = `${firstSyncDone}|${auth.pubkey}|${auth.isPro}`;
     if (phoneFillImmediateSigRef.current !== immediateSig) {
       phoneFillImmediateSigRef.current = immediateSig;
       runPass();
-    } else {
-      timer = setTimeout(runPass, 1500);
-    }
+    } else changed();
 
     const onVis = () => {
       if (document.visibilityState === 'visible') {
@@ -127,10 +142,12 @@ export function usePhoneAutofill(args: {
         runPass();
       }
     };
+    window.addEventListener('pn-autofill-spaces', changed);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       effectCancelled = true;
       if (timer) clearTimeout(timer);
+      window.removeEventListener('pn-autofill-spaces', changed);
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [firstSyncDone, phoneFillLoginsSig, auth.pubkey, auth.phrase, auth.isPro]);

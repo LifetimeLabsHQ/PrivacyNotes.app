@@ -1,4 +1,4 @@
-import { dayNumber, shiftDay } from './schedule.ts';
+import { dayNumber, daysInMonth, isoOf, shiftDay } from './schedule.ts';
 
 /**
  * The calendar's day counter: the earlier day counts and the later one does
@@ -22,6 +22,90 @@ export type DayCount = {
   /** 1 when `to` is after `from`, -1 when before, 0 on the same day. */
   dir: -1 | 0 | 1;
 };
+
+export type CalendarSpan = {
+  years: number;
+  months: number;
+  days: number;
+  totalDays: number;
+  weeks: number;
+  remDays: number;
+  /** 1 when `to` is after `from`, -1 when before, 0 on the same day. */
+  dir: -1 | 0 | 1;
+};
+
+function parseCalendarParts(iso: string): [number, number, number] {
+  return [Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10))];
+}
+
+function addMonthsClamped(iso: string, deltaMonths: number): string {
+  const [y, m, d] = parseCalendarParts(iso);
+  const total = y * 12 + (m - 1) + deltaMonths;
+  const ny = Math.floor(total / 12);
+  const nm = ((total % 12) + 12) % 12 + 1;
+  const nd = Math.min(d, daysInMonth(ny, nm));
+  return isoOf(ny, nm, nd);
+}
+
+/** Exact calendar difference between two ISO local dates (`YYYY-MM-DD`).
+ *  Uses clamped month advances so short months and leap years never yield
+ *  negative days or approximate 30-day drift. */
+export function calendarDiff(from: string, to: string, both = false): CalendarSpan {
+  const a = dayNumber(from);
+  const b = dayNumber(to);
+  const dir = Math.sign(b - a) as -1 | 0 | 1;
+  const loIso = a <= b ? from : to;
+  const hiIso = a <= b ? to : from;
+  const endIso = both ? shiftDay(hiIso, 1) : hiIso;
+  const totalDays = Math.max(0, dayNumber(endIso) - dayNumber(loIso));
+  const [sy, sm] = parseCalendarParts(loIso);
+  const [ey, em] = parseCalendarParts(endIso);
+  let totalMonths = Math.max(0, (ey - sy) * 12 + (em - sm));
+  let anchor = addMonthsClamped(loIso, totalMonths);
+  while (anchor > endIso && totalMonths > 0) {
+    totalMonths -= 1;
+    anchor = addMonthsClamped(loIso, totalMonths);
+  }
+  const days = Math.max(0, dayNumber(endIso) - dayNumber(anchor));
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    days,
+    totalDays,
+    weeks: Math.floor(totalDays / 7),
+    remDays: totalDays % 7,
+    dir,
+  };
+}
+
+/** The next occurrence of `iso`'s month and day on or after `today`, clamping
+ *  February 29 to February 28 in non-leap years. */
+export function nextYearlyDate(iso: string, today: string): string {
+  const [, m, d] = parseCalendarParts(iso);
+  const [ty] = parseCalendarParts(today);
+  const thisYear = isoOf(ty, m, Math.min(d, daysInMonth(ty, m)));
+  if (thisYear >= today) return thisYear;
+  const nextYear = ty + 1;
+  return isoOf(nextYear, m, Math.min(d, daysInMonth(nextYear, m)));
+}
+
+/** One year before `iso` on the same month and day (Feb 29 clamps to Feb 28). */
+export function prevYearlyDate(iso: string): string {
+  const [y, m, d] = parseCalendarParts(iso);
+  const prevYear = y - 1;
+  return isoOf(prevYear, m, Math.min(d, daysInMonth(prevYear, m)));
+}
+
+/** Percentage (0..100) elapsed from `startDate` to `targetDate` as of `today`,
+ *  or null when the window is empty or inverted. */
+export function countdownProgress(startDate: string, targetDate: string, today: string): number | null {
+  const start = dayNumber(startDate);
+  const target = dayNumber(targetDate);
+  const span = target - start;
+  if (span <= 0) return null;
+  const elapsed = dayNumber(today) - start;
+  return Math.max(0, Math.min(100, Math.round((elapsed / span) * 100)));
+}
 
 /** Monday to Friday in the day numbers after `lo` up to and with `hi`. Day
  *  number 0 (1970-01-01) was a Thursday. */

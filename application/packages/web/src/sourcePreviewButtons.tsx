@@ -25,15 +25,15 @@ export function fitsSourcePreview(paneWidth: number): boolean {
   return paneWidth >= SOURCE_PREVIEW_MIN_WIDTH && canSplitScreen();
 }
 
-/** What a format bar needs to draw its Split view item. */
+/** What a format bar needs to draw its Live preview item. */
 export type SourcePreviewControls = {
-  /** Split view is on (the Markdown view with its preview showing). */
+  /** Live preview is on (the Markdown view with its preview showing). */
   on: boolean;
   /** The pane is wide enough for two columns now. */
   fits: boolean;
   /** Show or hide it; from the formatted view, open the Markdown view with it. */
   onToggle: () => void;
-  /** Turn the two columns round; only while split view shows. */
+  /** Turn the two columns round; only while the preview is open. */
   onSwap?: () => void;
 };
 
@@ -43,9 +43,9 @@ function splitLabel(t: TFunction, c: SourcePreviewControls): string {
 }
 
 /**
- * The Split view item (`splitView` in formatBar.ts) as both format bars draw
+ * The Live preview item (`splitView` in formatBar.ts) as both format bars draw
  * it, wherever Settings > Toolbar places it, with "Swap sides" right before it
- * while split view shows (Swap is no item of its own). Never in the phone layout.
+ * while the preview is open (Swap is no item of its own). Never in the phone layout.
  */
 export function sourcePreviewButtons(t: TFunction, c: SourcePreviewControls, tabIndex?: number): ReactElement[] {
   const buttons: ReactElement[] = [];
@@ -65,7 +65,7 @@ export function sourcePreviewButtons(t: TFunction, c: SourcePreviewControls, tab
 }
 
 /** The same item in the '+' menu, with "Swap sides" right after it while
- *  split view shows. */
+ *  the preview is open. */
 export function sourcePreviewMenuItems(t: TFunction, c: SourcePreviewControls): InsertMenuItem[] {
   const items: InsertMenuItem[] = [{
     key: 'splitView',

@@ -107,6 +107,7 @@
     "logins": "Accesos",
     "passkeys": "Passkeys",
     "totp": "Códigos 2FA",
+    "withFiles": "Con archivos",
     "cards": "Tarjetas",
     "personas": "Personajes",
     "identities": "Identidades",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "No se pudieron cargar tus notas. Se interrumpió la conexión con la base de datos local. Esto puede ocurrir después de que la app haya estado en segundo plano un rato.",
+    "localQuota": "No se pudieron cargar tus notas. PrivacyNotes ha alcanzado el límite de almacenamiento local en este dispositivo. Prueba a pulsar Recargar. Si tus notas siguen sin abrirse, cierra la app por completo y vuelve a abrirla. Así podrías recuperar el acceso sin aumentar el límite.",
     "storageOff": "No se pudieron cargar tus notas. Este dispositivo desactivó el almacenamiento donde PrivacyNotes las guarda, algo que hace el Modo de aislamiento. Para solucionarlo, abre Ajustes, luego Privacidad y seguridad, luego Modo de aislamiento, luego Personalizar sitios web, y desactiva PrivacyNotes. En Safari, desactiva el Modo de aislamiento para este sitio en Ajustes del sitio web.",
     "reload": "Recargar"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Haz clic para contraer · Arrastra para ajustar el tamaño",
-    "hintExpand": "Haz clic para expandir · Arrastra para ajustar el tamaño"
+    "hintExpand": "Haz clic para expandir · Arrastra para ajustar el tamaño",
+    "hintPair": "Arrastra para ajustar el tamaño · Doble clic para restablecerlo"
   },
   "emptyEditor": {
     "selectFile": "Selecciona un archivo para previsualizarlo",
@@ -314,7 +317,7 @@
     "removeVisit": "Quitar esta visita",
     "pageNumber": "Página {{value}}",
     "backToGrid": "Volver a la cuadrícula",
-    "closeSide": "Cerrar este lado",
+    "closeSide": "Cerrar panel",
     "titlePlaceholder": "Sin título (haz clic para editar o deja que se genere solo)",
     "titlePlaceholderLogin": "p. ej. GitHub",
     "titlePlaceholderCard": "p. ej. Visa terminada en 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Mostrar de nuevo en tus listas",
     "showFormatted": "Ver con formato",
     "splitView": "Vista dividida",
-    "showSplitView": "Ver vista dividida",
-    "hideSplitView": "Ocultar vista dividida",
-    "splitViewNeedsWidth": "Ensancha la ventana para activar la vista dividida",
+    "showSplitView": "Mostrar vista previa en vivo",
+    "hideSplitView": "Ocultar vista previa en vivo",
+    "splitViewNeedsWidth": "Ensancha la ventana para activar la vista previa en vivo",
     "swapSides": "Intercambiar lados",
     "formattedOnly": "{{name}} funciona en la vista con formato",
     "formattedOnlyHint": "Vista con formato",
@@ -785,9 +788,15 @@
     "untitled": "Plantilla sin título",
     "fromTemplate": "Desde plantilla",
     "newTemplate": "Plantilla nueva",
+    "importMd": "Importar .md",
     "saveAsTemplate": "Guardar como plantilla",
     "savedToast": "Guardada como plantilla",
     "useTemplate": "Usar plantilla",
+    "useNow": "Usar ahora",
+    "myTemplatesTab": "Mis plantillas",
+    "galleryBestOf": "Destacadas",
+    "galleryHint": "Gratis y sin conexión. Con «Usar ahora» no ocupas ninguno de los 3 espacios para plantillas guardadas.",
+    "galleryPrefillLabel": "Al hacer clic en «Usar ahora»:",
     "insertTemplate": "Insertar plantilla",
     "insertModeTitle": "Insertar una plantilla",
     "browseAll": "Todas las plantillas",

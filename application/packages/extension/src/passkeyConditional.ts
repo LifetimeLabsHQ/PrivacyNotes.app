@@ -465,7 +465,7 @@ export async function assertConditionalPasskey(
     void recordPasskeyTrace('get', expectedTopOrigin ?? '', 'fallback', 'cond_assert_missing', now);
     return false;
   }
-  const vault = await allEntries();
+  const vault = await allEntries('privateAutofill');
   if (!vault) {
     void recordPasskeyTrace('get', req.topOrigin, 'fallback', 'cond_assert_locked', now);
     return false;

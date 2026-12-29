@@ -258,6 +258,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       p === '/changelog/feed.xml' ||
       p === '/changelog.md' ||
       p === '/features.md' ||
+      p === '/templates' ||
+      p === '/templates.md' ||
       p.startsWith('/docs/') ||
       p === '/roadmap' ||
       LANDING_SLUGS.has(p) ||

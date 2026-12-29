@@ -39,13 +39,14 @@ type ListInputs = Pick<ReturnType<typeof useItemLooks>, 'chipFilter' | 'subfolde
   taskFilePanes: ReturnType<typeof useTaskFilePanes>;
   contactBookmarkPanes: ReturnType<typeof useContactBookmarkPanes>;
   notesList: ReactNode;
+  listTabs?: ReactNode;
 };
 
 export function renderListPane(args: ListInputs) {
   const {
     listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, sourcesOnly, listPaneRef, listScrimRef,
     selectionMode, view, openInTab, listPrefs, tabsPane, newButtonDock, swipeActions, displayState,
-    chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList,
+    chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList, listTabs,
   } = args;
   const { pullToSyncTarget, swipeActionsForNote } = swipeActions;
   const { folderNames, folderGroupLabels, folderGroupTree } = displayState;
@@ -78,6 +79,7 @@ export function renderListPane(args: ListInputs) {
     >
       {/* Every list pane in one provider: the folder chip on a row or a
           tile is drawn by TagChips, far below any of these panes. */}
+      {listTabs}
       <NewButtonDock.Provider value={newButtonDock}>
         <PullToSyncContext.Provider value={pullToSyncTarget}>
           <SwipeRowActionsContext.Provider value={swipeActionsForNote}>

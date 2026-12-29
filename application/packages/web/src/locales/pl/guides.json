@@ -842,6 +842,58 @@
         "Otwórz [Płótno](/pl/help/canvas) na pasku bocznym. Każdy rysunek otrzymuje tytuł na podstawie nazwy pliku i zachowuje swój podfolder z archiwum .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Eksport danych z Lunatask",
+      "metaTitle": "Jak wyeksportować dane z Lunatask - PrivacyNotes",
+      "lead": "Aby przenieść dane do PrivacyNotes, otwórz Settings > Export w aplikacji Lunatask na komputerze. Możesz wybrać, które części konta uwzględnić w eksporcie.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Ekran Settings w aplikacji Lunatask z zaznaczonymi wszystkimi sześcioma typami danych i przyciskiem Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Wybierz dane do eksportu",
+          "steps": [
+            "Jeśli chcesz zachować Quick Note, najpierw przekształć ją w zwykłą notatkę.",
+            "W aplikacji Lunatask na komputerze kliknij ikonę koła zębatego i wybierz Export.",
+            "Aby wyeksportować wszystko, pozostaw włączone wszystkie sześć przełączników. Wpisy w dzienniku, dane z trackera nawyków i dane z trackera nastroju mają osobne przełączniki.",
+            "Kliknij Export data. W aplikacji Lunatask wpisz hasło główne do Lunatask i kliknij Export.",
+            "Zapisz plik .zip i pozostaw go bez zmian. Pliki CSV zawierają nazwy i daty, a odpowiadające im pliki Markdown zawierają tekst."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes pokazuje liczbę notatek, zadań, kontaktów i wpisów w dzienniku w pliku ZIP z Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Sprawdź podgląd",
+          "p": [
+            "W PrivacyNotes w sekcji Notatki wybierz Lunatask i wskaż plik ZIP. Przed importem sprawdź liczbę elementów każdego typu. Osoby pojawią się jako kontakty. Dane o nawykach i nastroju trafiają do wpisów w dzienniku, więc nie są liczone osobno.",
+            "Jeśli chcesz mieć wszystko w jednym miejscu, wybierz folder docelowy. Każdy notes stanie się folderem. Notatki zachowają tagi i daty utworzenia. Data przypisana do notatki pojawi się nad jej treścią. Jeśli docelowa notatka ma unikalny tytuł, prowadzący do niej link zostanie przekształcony w link do notatki w PrivacyNotes."
+          ]
+        },
+        {
+          "h": "Gdzie znajdziesz zadania i osoby",
+          "p": [
+            "W sekcji Zadania znajdziesz ukończone i otwarte zadania, ich kroki i zaplanowane terminy. Obszary i cele staną się tagami. W notatkach do zadań pozostaną szczegóły takie jak stan, priorytet i postęp. Porównaj powtórzenia i szacowany czas z danymi w Lunatask.",
+            "W sekcji Kontakty znajdziesz daty urodzin, adresy e-mail i inne dane. Sekcja Lunatask na karcie kontaktu zawiera informacje o relacji i daty ponownego kontaktu. Potrzebne przypomnienia ustaw samodzielnie. W testowanym przez nas eksporcie zabrakło notatek o osobach i wspólnych wspomnień."
+          ]
+        },
+        {
+          "h": "Sprawdź dziennik i zabezpiecz dane",
+          "p": [
+            "Wpisy z tego samego dnia pozostają oddzielne. Pierwszy zawiera check-in z danego dnia. Jeśli na dany dzień przypadają tylko dane z trackerów, powstaje dla nich osobny wpis. Liczba powtórzeń każdego nawyku pozostaje w tekście. Jeśli jest większa od zera, nawyk zostaje oznaczony jako wykonany. Jeśli masz już własne ustawienia check-inu, w sekcji Ustawienia > Trackery możesz wybrać, które nawyki pokazywać.",
+            "Zanim cokolwiek usuniesz, porównaj dane z kilku wcześniejszych dni. Eksport z naszego bezpłatnego konta zawierał mniej zapisów nastroju, niż dodaliśmy. PrivacyNotes może przenieść tylko dane z trackerów zawarte w pliku ZIP.",
+            "Ponownie ustaw blokady i przypięcia oraz sprawdź obrazy, do których prowadzą linki. Plik ZIP zawiera dane osobowe w czytelnej postaci. Chroń go przed dostępem innych osób i usuń po sprawdzeniu importu."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Import plików Markdown",

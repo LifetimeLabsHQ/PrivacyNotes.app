@@ -86,7 +86,8 @@ internal fun LinearLayout.showExtras(fields: List<FillCustomField>?, notes: Stri
     copyRow(context.getString(R.string.pn_af_notes_label), notes.orEmpty())
 }
 
-internal fun FillLoginEntry.badges(context: Context) = buildList {
+internal fun FillLoginEntry.badges(context: UnlockActivity) = buildList {
+    context.provenance(this@badges)?.let(::add)
     if (passkeys.isNotEmpty()) add(context.getString(R.string.pn_af_badge_passkey))
     signIn?.let { add(context.getString(R.string.pn_af_sign_in_label) + " " + it) }
 }

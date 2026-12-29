@@ -33,6 +33,7 @@ export function parseLogin(
   pinned: boolean;
   pinProtected: boolean;
   tags: string[];
+  spaceId?: string;
   folder?: string;
   newFolder?: InboxNewFolder;
 } | null {
@@ -40,6 +41,7 @@ export function parseLogin(
   if (!parsed) return null;
   return {
     name: parsed.name,
+    ...(parsed.spaceId ? { spaceId: parsed.spaceId } : {}),
     url: parsed.url,
     extraUrls: parsed.extraUrls ?? [],
     extraUsernames: parsed.extraUsernames ?? [],
@@ -285,6 +287,7 @@ export async function planEdit(
     if (parsed.kind === 'cardedit' || parsed.kind === 'sshedit' || parsed.kind === 'identityedit' || parsed.kind === 'customedit') {
       return { step: 'drop' };
     }
+    if (parsed.edit.spaceId) return { step: 'drop' };
     // A new item made before (by this app, or another app's and pulled).
     if (await db.notes.get(itemId)) return settleOn(parsed, itemId, true);
     // Preserve PIN protection if the target login turned PIN-protected before adoption.
@@ -300,6 +303,7 @@ export async function planEdit(
         edit: {
           ...parsed.edit,
           set: {},
+          spaceId: undefined,
           setSignIn: undefined,
           setExtraUrls: undefined,
           setExtraUsernames: undefined,
@@ -349,6 +353,7 @@ export function carriesLoginEdit(
   edit: InboxLoginEdit,
   canPinProtect = false,
 ): boolean {
+  if (edit.spaceId) return false;
   const l = parseLoginBody(n.body);
   edit = guardAppBoundLoginEdit(edit, l.url, n.trackers);
   const { name, ...fields } = edit.set;
@@ -660,7 +665,7 @@ function editedCustomTrackers(
   return out;
 }
 
-async function recordApplied(id: string, account: string, item: string, now: number, rowAt?: string): Promise<void> {
+export async function recordApplied(id: string, account: string, item: string, now: number, rowAt?: string): Promise<void> {
   await db.appliedInbox.put({ id, account, item, at: new Date(now).toISOString(), ...(rowAt ? { rowAt } : {}) });
 }
 
@@ -735,7 +740,16 @@ export async function runEdit(
     }
     // The patch is built from the row inside the write's own transaction, so
     // an edit landing meanwhile is not written over.
-    const written = await updateNoteFrom(plan.target, (current) => buildEditPatch(current, parsed, canPinProtect));
+    const move = 'spaceId' in parsed.edit && parsed.edit.spaceId;
+    const spaces = move ? await import('../security/autofillSpaces') : undefined;
+    if (!deps.isCurrent()) return 'wait';
+    const folderId = move && spaces ? spaces.loginDestination(move, !!deps.foldersUnlocked?.()) : undefined;
+    if (folderId === false || !deps.isCurrent()) return 'wait';
+    const written = await updateNoteFrom(plan.target, current => {
+      if (!deps.isCurrent() || !editableVaultItem(current, expectedNoteType(parsed.kind))) return null;
+      const patch = buildEditPatch(current, parsed, canPinProtect);
+      return folderId === undefined ? patch : { ...patch, folderId };
+    });
     if (!written) return 'wait';
     await recordApplied(rowId, deps.pubkey, plan.target, now, rowAt);
     return 'applied';

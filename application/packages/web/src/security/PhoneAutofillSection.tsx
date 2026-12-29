@@ -1,3 +1,5 @@
+import { excludedPhoneSpaces, privateAutofillSpaces, setPhoneSpace } from './autofillSpaces';
+import { loadLocalSettings } from '../userSettings';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowSquareOut, Fingerprint, Key, Keyboard } from '../icons';
@@ -131,6 +133,7 @@ function PhoneAutofillSection({
   const { t } = useTranslation('security');
   const demo = isDemoMode();
   const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
+  const [excluded, setExcluded] = useState(() => excludedPhoneSpaces());
   const isIos = platform === 'ios';
   const isAndroid = platform === 'android';
 
@@ -377,6 +380,7 @@ function PhoneAutofillSection({
     }
   }
 
+  const secretLabel = secretKind === 'passcode' ? t('phoneAutofill.passcodeLabel') : t('phoneAutofill.pinLabel');
   const promptCopyKey =
     pinAction === 'restore-secret'
       ? secretKind === 'passcode'
@@ -467,6 +471,16 @@ function PhoneAutofillSection({
           />
         </div>
 
+        {enabled && privateAutofillSpaces(loadLocalSettings(), isPro).map(space => (
+          <div className="px-3.5 py-3" key={space.id}>
+            <Switch label={space.name} checked={!excluded.has(space.id)} disabled={busy}
+              onChange={checked => {
+                setPhoneSpace(space.id, checked);
+                setExcluded(excludedPhoneSpaces());
+              }}
+            />
+          </div>
+        ))}
         {enabled && deviceSupported && (
           <div className="px-3.5 py-3 bg-track/30">
             <Switch
@@ -510,11 +524,10 @@ function PhoneAutofillSection({
         <div className="rounded-lg border border-divider bg-surface-2 p-4 space-y-3">
           <p className={`${SETTINGS_HELP} leading-relaxed`}>{t(promptCopyKey)}</p>
           <div className="space-y-1.5">
-            <SectionEyebrow className="text-center">
-              {secretKind === 'passcode' ? t('pinTab.currentPasscode') : t('pinTab.currentPin')}
-            </SectionEyebrow>
+            <SectionEyebrow className="text-center">{secretLabel}</SectionEyebrow>
             <SecretInput
               kind={secretKind}
+              ariaLabel={secretLabel}
               ref={pinRef}
               value={pinValue}
               onChange={(v) => {

@@ -6,6 +6,7 @@
  */
 import { isSignInProvider, type SignInProvider } from '@notes/shared';
 import { browser } from 'wxt/browser';
+import { isSpaceId } from '@web/spaceIds';
 import { SESSION_KEY } from './accountStore';
 import {
   CARD_EDIT_FIELDS,
@@ -101,6 +102,7 @@ export interface CustomPendingBase {
 }
 
 export interface PendingFollowUp {
+  spaceId?: string;
   set?: LoginEditSet;
   cardSet?: CardEditSet;
   sshSet?: SshEditSet;
@@ -249,6 +251,7 @@ export function parsePatchFields(r: Record<string, unknown>): PendingFollowUp {
   const sshKeyType = typeof r.sshKeyType === 'string' ? r.sshKeyType : undefined;
   return {
     ...(set ? { set } : {}),
+    ...(isSpaceId(r.spaceId) ? { spaceId: r.spaceId } : {}),
     ...(cardSet ? { cardSet } : {}),
     ...(sshSet ? { sshSet } : {}),
     ...(identitySet ? { identitySet } : {}),
@@ -272,6 +275,7 @@ export function parsePatchFields(r: Record<string, unknown>): PendingFollowUp {
 export function mergeFollowUp(prev: PendingFollowUp | undefined, patch: PendingFollowUp): PendingFollowUp | undefined {
   const merged: PendingFollowUp = { ...prev };
   if (patch.set) merged.set = { ...merged.set, ...patch.set };
+  if (patch.spaceId) merged.spaceId = patch.spaceId;
   if (patch.cardSet) merged.cardSet = { ...merged.cardSet, ...patch.cardSet };
   if (patch.sshSet) merged.sshSet = { ...merged.sshSet, ...patch.sshSet };
   if (patch.identitySet) merged.identitySet = { ...merged.identitySet, ...patch.identitySet };

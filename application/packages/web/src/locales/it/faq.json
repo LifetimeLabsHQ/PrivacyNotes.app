@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Come compilo automaticamente le password sul mio iPhone o telefono Android?",
       "a": [
-        "Attiva \"Compila automaticamente con PrivacyNotes\" in Impostazioni > Questo dispositivo > Compilazione automatica sul telefono nell'app, anche se hai già scelto PrivacyNotes nelle impostazioni del telefono. Aggiungi un PIN dell'app se richiesto. La compilazione automatica è gratuita e funziona offline per password, passkey e codici 2FA. Gli elementi protetti da PIN restano esclusi. Android e iOS 26.2 o successivo [propongono anche di salvare i nuovi accessi](/it/help/save-new-logins).",
-        "Su iPhone, tocca \"Apri Impostazioni di iOS\" e consenti PrivacyNotes quando richiesto, oppure attivalo in Generali > Inserimento automatico e password. Per i suggerimenti da tastiera, lascia attivo \"Mostra suggerimenti sopra la tastiera\" in PrivacyNotes. Su Android, tocca \"Apri Impostazioni di Android\" e scegli PrivacyNotes come servizio preferito. Chrome, Brave e Vivaldi hanno ciascuno [un altro interruttore](/it/help/autofill-chrome-android). Sblocca con il PIN dell'app, il codice di sblocco o la biometria quando compili."
+        "Nell'app, vai in Impostazioni > Questo dispositivo > Compilazione automatica sul telefono e attiva «Compila automaticamente con PrivacyNotes», anche se hai già scelto PrivacyNotes nelle impostazioni del telefono. Se richiesto, aggiungi un PIN per l'app. La compilazione automatica è gratuita e funziona offline per password, passkey e codici 2FA. Gli elementi protetti da PIN restano esclusi. Android e iOS 26.2 o versioni successive [propongono anche di salvare i nuovi accessi](/it/help/save-new-logins).",
+        "Con Pro, apri uno Spazio condiviso e attiva «Usa questo Spazio per la compilazione automatica» in Impostazioni dello spazio su ogni dispositivo. Apri lo Spazio sul telefono per aggiornare le password condivise e completare i salvataggi in sospeso. Nell'app desktop o sul web, scegli quali browser associati possono usare lo Spazio. Quando sei online, l'estensione può compilare le password anche con entrambe le app chiuse. Per aggiornare le password e completare i salvataggi in sospeso, riapri lo Spazio entro 14 giorni nell'app con cui hai approvato il browser.",
+        "In «Tutti i risultati» trovi le password degli Spazi per cui hai attivato la compilazione automatica. Il filtro non cambia la destinazione dei nuovi accessi. Per impostazione predefinita vengono salvati in «Personale». Per condividere un accesso, scegli uno Spazio condiviso e conferma. Puoi spostare una semplice scheda password mentre la modifichi. Se la riporti in uno Spazio privato, gli altri conservano le copie che hanno già.",
+        "Su iPhone, tocca «Apri Impostazioni di iOS» e autorizza PrivacyNotes quando richiesto, oppure attivalo in Generali > Inserimento automatico e password. Per vedere i suggerimenti della tastiera, lascia attiva l'opzione «Mostra suggerimenti sopra la tastiera» in PrivacyNotes. Su Android, tocca «Apri Impostazioni di Android» e scegli PrivacyNotes come servizio preferito. Chrome, Brave e Vivaldi hanno ciascuno [un altro interruttore da attivare](/it/help/autofill-chrome-android). Al momento della compilazione, sblocca con il PIN dell'app, il codice di sblocco o la biometria."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Perché l'estensione del browser mi avvisa prima di compilare le credenziali?",
       "a": [
-        "L'[estensione del browser](/it/help/browser-extension) ti avvisa se un sito somiglia a uno salvato o se un modulo può inviare le tue credenziali a un altro sito. Confronta l'indirizzo attuale con quello salvato. In caso di dubbio, lascia bloccata la compilazione automatica e apri direttamente il sito salvato.",
-        "Per autorizzare un indirizzo simile a quello salvato, controllalo e conferma una seconda volta. L'autorizzazione vale solo per questa scheda. Se l'avviso riguarda un modulo, controlla ogni destinazione prima di compilarlo. L'estensione blocca la compilazione automatica se il modulo può inviare le credenziali tramite HTTP. Gli script della pagina possono leggere i valori inseriti."
+        "L'[estensione del browser](/it/help/browser-extension) ti avvisa se un sito somiglia a uno che hai salvato o se un modulo può inviare le tue credenziali a un altro sito. Confronta l'indirizzo attuale con quello salvato. In caso di dubbio, lascia bloccata la compilazione automatica e apri direttamente il sito salvato.",
+        "Per autorizzare un indirizzo simile a quello salvato, controllalo e conferma una seconda volta. L'autorizzazione vale solo per questa scheda. Se l'avviso riguarda un modulo, controlla ogni destinazione prima di compilarlo. L'estensione blocca la compilazione automatica se un modulo su una pagina HTTPS può inviare le credenziali tramite HTTP o se un modulo HTTP le invia a un altro indirizzo. Su una pagina HTTP non cifrata, come quella di un router locale, la compilazione automatica funziona allo stesso indirizzo se hai salvato l'accesso con http://. Gli script della pagina possono leggere i valori inseriti automaticamente."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Come lascio del tutto PrivacyNotes?",
       "a": [
-        "Apri **Impostazioni > Backup e archiviazione**. Sotto **Crea un backup**, scegli **Tutto, non cifrato (.zip)** per una copia completa e conservala in un posto privato. Sotto **Esporta i tuoi dati**, puoi [esportare le note](/it/help/export) in Markdown o HTML e gli elementi della Cassaforte come JSON Bitwarden o Credential Exchange.",
-        "Controlla che l'esportazione si apra e includa ciò che vuoi tenere. [Disdici eventuali pacchetti di spazio aggiuntivo attivi](/it/help/manage-storage-addon). In **Impostazioni > Account e sincronizzazione > Piano e fatturazione**, scegli **Elimina account e dati...** e [segui i passaggi per l'eliminazione definitiva](/it/help/delete-account).",
-        "I file eliminati singolarmente possono restare fino a 30 giorni nel cestino dei file e 35 giorni nel backup nell'UE. Dopo l'eliminazione dell'account, il cestino bloccato dei file può restare fino a 30 giorni. Un caricamento in corso al momento dell'eliminazione può lasciare una copia cifrata fino a 37 giorni."
+        "Apri **Impostazioni > Backup e archiviazione**. In **Crea un backup**, scegli **Tutto, non cifrato (.zip)** per ottenere una copia completa e conservala in un luogo privato. In **Esporta i tuoi dati**, puoi [esportare le note](/it/help/export) in Markdown o HTML e gli elementi della Cassaforte in formato JSON Bitwarden, ZIP Bitwarden (con allegati) o JSON Credential Exchange.",
+        "Apri il file esportato e verifica che contenga tutto ciò che vuoi conservare. [Annulla eventuali pacchetti di spazio aggiuntivo attivi](/it/help/manage-storage-addon). In **Impostazioni > Account e sincronizzazione > Piano e fatturazione**, scegli **Elimina account e dati...** e [segui i passaggi per l'eliminazione definitiva](/it/help/delete-account).",
+        "I file che elimini singolarmente possono restare fino a 30 giorni nel cestino dei file e fino a 35 giorni nel backup conservato nell'UE. Dopo l'eliminazione dell'account, il cestino dei file bloccato può restare fino a 30 giorni. Se al momento dell'eliminazione era in corso il caricamento di un file, può rimanerne una copia cifrata fino a 37 giorni."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Come ordino o raggruppo l'elenco delle mie note?",
       "a": [
-        "Fai clic su **Opzioni di ordinamento e visualizzazione**, il pulsante accanto al campo di ricerca in cima all'elenco. Sotto **Ordina per**, scegli Data di creazione, Data di modifica, Titolo o Dimensione, e il pulsante CRESC o DECR accanto li inverte. **Raggruppa per** divide l'elenco sotto intestazioni per Data, Prima lettera o Cartella, e alcuni elenchi aggiungono Tipo o Sito web. Gli elementi fissati restano sempre in cima, qualunque sia l'ordinamento.",
-        "Fai clic sull'intestazione di un gruppo per comprimerlo, oppure fai clic destro su un'intestazione per **Comprimi tutti i gruppi**. **Una riga mostra** nello stesso pannello sceglie cosa porta ogni riga, come l'anteprima, la data o la copertina. In una cartella o in un tag, **Tieni per la cartella** o **Tieni per il tag** dà a quell'elenco il suo ordinamento, la sua vista e il suo layout. Il tuo ordinamento e i tuoi gruppi seguono il tuo account sugli altri dispositivi, ed è tutto gratuito."
+        "Fai clic su **Opzioni di ordinamento e visualizzazione**, il pulsante accanto al campo di ricerca in cima all'elenco. In **Ordina per**, scegli Data di creazione, Data di modifica, Titolo o Dimensione. Per invertire l'ordine, usa il pulsante CRESC o DECR accanto alle opzioni. Con **Raggruppa per** puoi dividere l'elenco in gruppi con intestazioni per Data, Prima lettera o Cartella. Alcuni elenchi offrono anche Tipo o Sito web. Gli elementi fissati restano sempre in cima, qualunque sia l'ordinamento.",
+        "Quando raggruppi per **Cartella**, le sottocartelle compaiono inizialmente chiuse sopra le note di ogni cartella. Fai clic sulla freccia per mostrare o nascondere il contenuto di una cartella direttamente nell'elenco. Fai clic sul nome della cartella per aprirla.",
+        "Fai clic con il tasto destro su un'intestazione e scegli **Comprimi tutti i gruppi**. Nello stesso pannello, in **Una riga mostra**, scegli cosa vedere in ogni riga, ad esempio l'anteprima, la data o la copertina. All'interno di una cartella o di un tag, scegli **Tieni per la cartella** o **Tieni per il tag** per salvare ordinamento, vista e layout specifici per quell'elenco. L'ordinamento e i gruppi si sincronizzano sugli altri dispositivi collegati al tuo account. È tutto gratuito."
       ]
     },
     "tabs": {
@@ -1344,15 +1347,18 @@
         "Sì. Fai clic con il tasto destro su un elemento dell'elenco e scegli **Apri in una scheda**. Puoi anche fare clic tenendo premuto Opzione su Mac o Alt su Windows, usare il tasto centrale del mouse o trascinare gli elementi sulla barra delle schede sopra la nota aperta. Di norma, ogni elemento che apri sostituisce quello nella scheda attiva, come nel browser. Per tenere aperto un elemento, fai clic con il tasto destro sulla scheda e scegli **Blocca scheda**. Nello stesso menu trovi **Chiudi scheda**, **Chiudi le altre schede** e **Chiudi tutte le schede**. Le schede bloccate si sincronizzano sugli altri dispositivi del tuo account.",
         "Usa il **+** dopo l'ultima scheda per scegliere cosa creare in una nuova scheda. Se la barra delle schede è nascosta, cerca il **+** accanto alle opzioni dell'editor. Sul telefono, tocca il contatore delle schede e scegli **Nuova scheda**. Se non vedi il contatore, scegli **Nuova scheda** nelle opzioni della nota aperta. Il comando **Nuovo** continua a funzionare come sempre.",
         "In Attività, fai clic sul titolo di un'attività tenendo premuto Opzione o Alt, oppure usa il tasto centrale del mouse, per aprire l'attività o il documento a cui appartiene. In File, lo stesso gesto apre il file o la nota che contiene l'allegato.",
-        "Fai clic con il tasto destro sulla freccia Indietro o Avanti, oppure scegli **Cronologia di navigazione** nelle opzioni della nota. Seleziona una visita per tornare a quel punto. Ogni lato ha la propria cronologia. La × accanto a una visita rimuove solo quella visita e lascia intatti l'elemento e la sua scheda.",
+        "Fai clic con il tasto destro sulla freccia Indietro o Avanti, oppure scegli **Cronologia di navigazione** nelle opzioni della nota. Seleziona una visita per tornare a quel punto. Ogni pannello ha la propria cronologia. La × accanto a una visita rimuove solo quella visita e lascia intatti l'elemento e la sua scheda.",
         "Per aprire nuove schede solo quando lo decidi tu, disattiva Impostazioni > Elenchi > Generale > \"Aprire un elemento sostituisce la scheda attuale\". Le schede non bloccate si chiudono. Puoi ancora usare **Apri in una scheda** e **Nuova scheda**. Le schede sono gratuite."
       ]
     },
     "side-by-side": {
-      "q": "Come apro due note fianco a fianco?",
+      "q": "Come apro due note affiancate o una sopra l'altra?",
       "a": [
-        "Apri una nota, poi fai clic con il tasto destro su un'altra nota nell'elenco e scegli **Apri fianco a fianco**. Puoi anche fare clic con il tasto destro su una seconda [scheda](/it/help/tabs). La funzione è gratuita sugli schermi più larghi con la barra delle schede visibile. Se non vedi l'opzione, allarga la finestra.",
-        "Ogni lato ha la propria cronologia di navigazione. Puoi seguire un [collegamento fra note](/it/help/note-links) e tornare indietro da un lato tenendo aperta la bozza dall'altro. Puoi anche affiancare le Impostazioni o il [grafo](/it/help/graph-view) a una nota, a destra o a sinistra."
+        "Apri una nota, poi fai clic con il tasto destro su un'altra nota o su una [scheda](/it/help/tabs) e scegli **Apri in vista divisa**. La funzione è gratuita su computer e tablet con spazio sufficiente per entrambe le note.",
+        "Nelle finestre larghe le note sono affiancate, in quelle alte sono una sopra l'altra. Se c'è spazio per entrambe le disposizioni, usa **Impila pannelli** o **Affianca pannelli** in fondo alla barra delle schede. La scelta resta valida finché non chiudi un pannello.",
+        "Trascina il separatore per dare più spazio a uno dei pannelli. Fai doppio clic sul separatore per riportarli alle stesse dimensioni. Puoi anche selezionare il separatore con la tastiera, ridimensionare i pannelli con i tasti freccia e ripristinare le dimensioni con Invio.",
+        "Per vedere il Markdown di una nota accanto al testo formattato, chiudi un pannello e scegli **Mostra anteprima in tempo reale** nella barra degli strumenti. Anche qui puoi usare gli stessi comandi per ridimensionare i pannelli.",
+        "Ogni pannello ha la propria cronologia di navigazione. Puoi seguire un [collegamento fra note](/it/help/note-links) e tornare indietro in un pannello tenendo aperta la bozza nell'altro. Puoi anche affiancare le Impostazioni o il [grafo](/it/help/graph-view) a una nota."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "La Cassaforte può conservare le mie chiavi 2FA (codici TOTP / MFA)?",
       "a": [
-        "Sì. Puoi importare gratuitamente i codici 2FA in Impostazioni > Backup e archiviazione > Importa da un'altra app. Importa un file esportato senza cifratura da 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth o Proton Authenticator. Puoi anche scansionare i codici QR di trasferimento di Google Authenticator o importare file OTPAuth in chiaro. Quando importi i dati dai gestori di password [Bitwarden](/it/help/import/bitwarden), 1Password e Proton Pass, vengono trasferite anche le chiavi di autenticazione salvate.",
-        "Per un singolo accesso, usa **Chiave di autenticazione (2FA)** per scansionare un codice QR di configurazione, caricare uno screenshot o incollare la chiave segreta. La [Cassaforte](/it/help/vault) genera codici che cambiano periodicamente e può inserirli nei browser supportati e sui telefoni. Se conservi insieme password e codice, chi ha accesso alla Cassaforte sbloccata può usare entrambi. Se vuoi tenere separati i due fattori, conserva il codice in un'altra app di autenticazione."
+        "Sì. Puoi importare gratuitamente i codici 2FA in Impostazioni > Backup e archiviazione > Importa da un'altra app. Importa un file non cifrato esportato da 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth o Proton Authenticator. Puoi anche scansionare i codici QR di trasferimento di Google Authenticator o importare file OTPAuth in chiaro. Quando importi le password da [Bitwarden](/it/help/import/bitwarden), 1Password o Proton Pass, vengono importate anche le chiavi di autenticazione salvate.",
+        "Per un singolo accesso, usa **Chiave di autenticazione (2FA)** per scansionare un codice QR di configurazione, caricare uno screenshot o incollare la chiave segreta. La [Cassaforte](/it/help/vault) genera codici che cambiano periodicamente. Puoi copiarli con un tocco dalla scheda di ciascun accesso o dall'elenco del filtro **Codici 2FA**. La Cassaforte può anche inserirli nei browser supportati e sui telefoni. Se conservi insieme password e codice, chi ha accesso alla Cassaforte sbloccata può usare entrambi. Se vuoi tenere separati i due fattori, conserva il codice in un'altra app di autenticazione."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Le tabelle possono sommare dei numeri, come un totale o una media?",
       "a": [
-        "Sì. Scrivi `=` in una cella della tabella per scegliere una funzione, oppure scrivi tu la formula. La cella mostra il risultato al posto del testo, e ogni risultato si aggiorna appena cambi una cella che legge. Le celle si indicano con la lettera della colonna e il numero della riga, e l'intestazione conta come riga 1, quindi la tua prima riga di dati è la riga 2. I risultati funzionano su ogni account; scegliere dal menu è Pro.",
-        "Per provare tutto in un colpo solo, scarica la nota di esempio, poi apri Impostazioni > Backup e archiviazione > Importa da un'altra app, scegli **File Markdown** e seleziona il file.",
+        "Sì. Digita `=SUM(B2:B4)` in una cella della tabella per sommare gli importi da B2 a B4. L'intestazione è la riga 1. Per un intervallo aperto, `=SUM(B2:B)` somma tutti i valori della colonna B dalla riga 2 fino all'ultima, saltando la cella che contiene la formula. Le formule sono gratuite. Con Pro, digita `=` per scegliere una funzione dal menu.",
+        "I riferimenti si adattano quando inserisci o elimini righe o colonne. Se aggiungi una riga subito sotto la riga 4, `=SUM(B2:B4)` si estende a `=SUM(B2:B5)`. Se le formule della riga 4 fanno riferimento solo a quella riga, vengono copiate e adattate alla nuova riga. Ad esempio, `=B4*C4` diventa `=B5*C5`.",
+        "Se gli importi hanno il simbolo `$`, `€`, `£` o `¥`, anche i totali e le medie riportano lo stesso simbolo. Ad esempio, due articoli da `$15` ciascuno danno un totale di `$30`. Se mescoli simboli diversi, il risultato è un numero senza simbolo.",
+        "Per provare tutto insieme, scarica la nota di esempio, poi apri Impostazioni > Backup e archiviazione > Importa da un'altra app, scegli **File Markdown** e seleziona il file.",
         "[Nota di esempio (.md)](/help/table-formulas-examples.md)",
-        "Queste sono le funzioni, e si combinano con `+`, `-`, `*`, `/`, `^` per una potenza, e le parentesi:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` lavorano su un intervallo, come in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` lavorano su un solo valore, come in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` sono costanti, e `RAND` restituisce un numero casuale\n- `=B7-B2` sottrae una cella da un'altra, e `=SUM(B2:B10)*0.2` calcola una percentuale di un totale",
-        "Fai clic su una cella che mostra un risultato e la formula torna visibile, pronta da modificare. La tua nota salva la formula stessa, mai il risultato, quindi un'esportazione e qualsiasi altra app Markdown mostrano `=SUM(B2:B10)` esattamente come l'hai scritta."
+        "Puoi combinare le seguenti funzioni con `+`, `-`, `*`, `/`, `^` per le potenze e le parentesi:",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` operano su un intervallo, come in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` operano su un solo valore, come in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` sono costanti e `RAND` restituisce un numero casuale\n- `=B7-B2` sottrae una cella da un'altra e `=SUM(B2:B10)*0.2` calcola una percentuale di un totale",
+        "Fai clic su un risultato per modificare la formula. La nota e le esportazioni in Markdown conservano la formula. Le esportazioni in HTML e PDF mostrano il risultato."
       ]
     },
     "multi-column": {

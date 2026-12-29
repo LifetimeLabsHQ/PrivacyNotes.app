@@ -110,6 +110,7 @@
     "logins": "Loginy",
     "passkeys": "Passkey",
     "totp": "Kody 2FA",
+    "withFiles": "Z plikami",
     "cards": "Karty",
     "personas": "Persony",
     "identities": "Tożsamości",
@@ -270,6 +271,7 @@
   },
   "loadError": {
     "message": "Nie udało się wczytać Twoich notatek. Połączenie z lokalną bazą danych zostało przerwane. Może się to zdarzyć, gdy aplikacja przez dłuższy czas działała w tle.",
+    "localQuota": "Nie udało się wczytać Twoich notatek. PrivacyNotes osiągnęło limit pamięci lokalnej na tym urządzeniu. Wybierz „Odśwież”. Jeśli notatki nadal się nie otwierają, całkowicie zamknij aplikację i otwórz ją ponownie. Może to przywrócić dostęp bez zwiększania limitu.",
     "storageOff": "Nie udało się wczytać Twoich notatek. To urządzenie wyłączyło pamięć, w której PrivacyNotes je przechowuje, a tak działa Tryb blokady. Aby to naprawić, otwórz „Ustawienia”, potem „Prywatność i ochrona”, potem „Tryb blokady”, potem „Dostosuj witryny” i wyłącz PrivacyNotes. W Safari wyłącz Tryb blokady dla tej witryny w menu „Ustawienia dot. witryny”.",
     "reload": "Odśwież"
   },
@@ -307,7 +309,8 @@
   },
   "paneResize": {
     "hintCollapse": "Kliknij, aby zwinąć · Przeciągnij, aby zmienić rozmiar",
-    "hintExpand": "Kliknij, aby rozwinąć · Przeciągnij, aby zmienić rozmiar"
+    "hintExpand": "Kliknij, aby rozwinąć · Przeciągnij, aby zmienić rozmiar",
+    "hintPair": "Przeciągnij, by zmienić rozmiar · Kliknij dwukrotnie, by przywrócić równe rozmiary"
   },
   "emptyEditor": {
     "selectFile": "Wybierz plik, aby zobaczyć podgląd",
@@ -336,7 +339,7 @@
     "removeVisit": "Usuń tę wizytę",
     "pageNumber": "Strona {{value}}",
     "backToGrid": "Wróć do siatki",
-    "closeSide": "Zamknij ten panel",
+    "closeSide": "Zamknij panel",
     "titlePlaceholder": "Bez tytułu (kliknij, aby edytować, lub zostaw do wygenerowania)",
     "titlePlaceholderLogin": "np. GitHub",
     "titlePlaceholderCard": "np. Visa kończąca się na 4242",
@@ -353,9 +356,9 @@
     "unarchiveHint": "Pokaż ponownie na listach",
     "showFormatted": "Pokaż sformatowane",
     "splitView": "Widok podzielony",
-    "showSplitView": "Pokaż widok podzielony",
-    "hideSplitView": "Ukryj widok podzielony",
-    "splitViewNeedsWidth": "Poszerz okno, aby włączyć widok podzielony",
+    "showSplitView": "Pokaż podgląd na żywo",
+    "hideSplitView": "Ukryj podgląd na żywo",
+    "splitViewNeedsWidth": "Poszerz okno, by włączyć podgląd na żywo",
     "swapSides": "Zamień strony",
     "formattedOnly": "{{name}} działa w widoku sformatowanym",
     "formattedOnlyHint": "Widok sformatowany",
@@ -835,9 +838,15 @@
     "untitled": "Szablon bez tytułu",
     "fromTemplate": "Z szablonu",
     "newTemplate": "Nowy szablon",
+    "importMd": "Importuj .md",
     "saveAsTemplate": "Zapisz jako szablon",
     "savedToast": "Zapisano jako szablon",
     "useTemplate": "Użyj szablonu",
+    "useNow": "Użyj teraz",
+    "myTemplatesTab": "Moje szablony",
+    "galleryBestOf": "Najlepsze",
+    "galleryHint": "Za darmo i offline. Opcja „Użyj teraz” nie zajmuje żadnego z 3 miejsc na zapisane szablony.",
+    "galleryPrefillLabel": "Po kliknięciu „Użyj teraz”:",
     "insertTemplate": "Wstaw szablon",
     "insertModeTitle": "Wstaw szablon",
     "browseAll": "Wszystkie szablony",

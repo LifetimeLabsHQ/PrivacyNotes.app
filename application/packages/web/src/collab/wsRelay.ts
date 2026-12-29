@@ -7,6 +7,9 @@
 import type { CollabRole, CollabWireEnvelope, SignedCollabDeviceGrant, SignedCollabRoster, WrappedSpaceKey } from '@notes/shared/collab';
 import { isServerWriteBlocked, subscribeSyncPause } from '../syncPause';
 import type { CollabRelayTransport, RelayServerEvent, RelayWireLogEntry } from './blindRelay';
+import { BlobError, readRangeBody } from '../blobStore';
+import { FILE_SIZE_LIMIT_WHOLE } from '../attachmentLimits';
+import { BlobDamagedError } from '../blobDamaged';
 import { COLLAB_ORIGIN } from './collabConfig';
 
 export interface RoomTicket {
@@ -25,9 +28,12 @@ export interface BlobTicket {
   deviceId: string;
   blobId: string;
   sizeBytes?: number;
+  multipart?: boolean;
   exp: number;
   mac: string;
 }
+
+class RoomAccessEnded extends Error {}
 
 export class WebSocketRelayTransport implements CollabRelayTransport {
   private readonly spaceId: string;
@@ -38,7 +44,8 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
   private closed = false;
   private openSeq = 0;
   private unsubPause: (() => void) | null = null;
-  private reconnectTimer: number | null = null;
+  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  private pending: CollabWireEnvelope | null = null;
   private needsReconcile = false;
   private backoffMs = 500;
   private wireLog: RelayWireLogEntry[] = [];
@@ -57,6 +64,12 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     this.spaceId = params.spaceId;
     this.getTicket = params.getTicket;
     this.origin = (params.origin ?? COLLAB_ORIGIN).replace(/^http/, 'ws').replace(/\/+$/, '');
+  }
+
+  private cancelRecovery() {
+    if (this.recoveryTimer !== null) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
+    this.pending = null;
   }
 
   private pushLog(entry: Omit<RelayWireLogEntry, 'seq' | 'at'>): void {
@@ -91,10 +104,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
         return;
       }
       if (!this.ws) {
-        if (this.reconnectTimer !== null) {
-          clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = null;
-        }
+        this.cancelRecovery();
         this.backoffMs = 500;
         void this.openSocket();
       }
@@ -102,14 +112,11 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     void this.openSocket();
     return () => {
       this.closed = true;
+      this.cancelRecovery();
       this.openSeq++;
       this.listener = null;
       this.unsubPause?.();
       this.unsubPause = null;
-      if (this.reconnectTimer !== null) {
-        clearTimeout(this.reconnectTimer);
-        this.reconnectTimer = null;
-      }
       const ws = this.ws;
       this.ws = null;
       this.state.connectedCount = 0;
@@ -125,6 +132,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
   private reconnect(reason: string): void {
     if (this.closed) return;
     this.openSeq++;
+    this.cancelRecovery();
     const ws = this.ws;
     if (ws) {
       this.ws = null;
@@ -132,7 +140,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       ws.close(1000, reason);
       this.listener?.({ type: 'disconnected' });
     }
-    this.scheduleReconnect();
+    this.scheduleRecovery();
   }
 
   private async openSocket(): Promise<void> {
@@ -141,7 +149,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
     // Refuse relay sockets while below release floor, paused, or DMS-held (sharedSpaceWorkspace.test.ts).
     if (isServerWriteBlocked()) {
       this.listener?.({ type: 'disconnected' });
-      this.scheduleReconnect();
+      this.scheduleRecovery();
       return;
     }
     try {
@@ -150,7 +158,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       if (this.closed || seq !== this.openSeq || this.ws) return;
       if (isServerWriteBlocked()) {
         this.listener?.({ type: 'disconnected' });
-        this.scheduleReconnect();
+        this.scheduleRecovery();
         return;
       }
       const role = encodeURIComponent(t.role || 'member');
@@ -179,7 +187,19 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
         try {
           const msg = JSON.parse(ev.data) as RelayServerEvent;
           if (msg.type === 'connected' || msg.type === 'disconnected') return;
-          if (msg.type === 'roster') {
+          if (msg.type === 'ack' || msg.type === 'reject') {
+            const pending = this.pending;
+            if (!pending || msg.msgId !== pending.msgId) return;
+            if (msg.type === 'ack') {
+              if (msg.kind !== pending.kind || !Number.isSafeInteger(msg.seq) ||
+                  (msg.kind === 'snapshot' ? msg.seq !== pending.throughSeq : msg.seq <= 0)) return;
+              if (msg.kind === 'snapshot') {
+                this.state.snapshotId = pending.snapshotId;
+                this.state.bufferedUpdates = 0;
+              } else this.state.bufferedUpdates++;
+            }
+            this.cancelRecovery();
+          } else if (msg.type === 'roster') {
             this.state.rosterRevision = msg.roster.payload.revision;
             this.state.keyVersion = msg.roster.payload.keyVersion;
           } else if (msg.type === 'envelope' && msg.envelope.kind === 'snapshot') {
@@ -196,6 +216,7 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
 
       ws.addEventListener('close', (ev) => {
         if (this.ws !== ws) return;
+        this.cancelRecovery();
         this.state.connectedCount = 0;
         this.ws = null;
         if (ev.code === 4003) {
@@ -207,25 +228,34 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
         }
         if (!this.closed) {
           this.listener?.({ type: 'disconnected' });
-          this.scheduleReconnect();
+          this.scheduleRecovery();
         }
       });
-    } catch {
+    } catch (error) {
       if (!this.closed && seq === this.openSeq) {
+        if (error instanceof RoomAccessEnded) {
+          this.closed = true;
+          this.unsubPause?.();
+          this.unsubPause = null;
+          this.listener?.({ type: 'booted', reason: 'revoked' });
+          return;
+        }
         this.listener?.({ type: 'disconnected' });
-        this.scheduleReconnect();
+        this.scheduleRecovery();
       }
     }
   }
 
-  private scheduleReconnect(): void {
-    if (this.reconnectTimer !== null || this.closed) return;
-    const delay = this.backoffMs;
-    this.backoffMs = Math.min(this.backoffMs * 2, 15_000);
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      void this.openSocket();
-    }, delay) as unknown as number;
+  private scheduleRecovery(): void {
+    if (this.recoveryTimer !== null || this.closed) return;
+    // An open socket waits for its receipt. Only a disconnected socket needs backoff.
+    const delay = this.pending ? 15_000 : this.backoffMs;
+    if (!this.pending) this.backoffMs = Math.min(this.backoffMs * 2, 15_000);
+    this.recoveryTimer = setTimeout(() => {
+      this.recoveryTimer = null;
+      if (this.pending) this.reconnect('receipt-timeout');
+      else void this.openSocket();
+    }, delay);
   }
 
   // Only the control plane can push committed membership changes (collabClientSecurity.test.ts).
@@ -241,7 +271,17 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       return false;
     }
     const frame = JSON.stringify({ type: 'envelope', envelope });
-    this.ws.send(frame);
+    if (envelope.kind !== 'ephemeral') {
+      if (this.pending) return false;
+      this.pending = envelope;
+      this.scheduleRecovery();
+    }
+    try {
+      this.ws.send(frame);
+    } catch (error) {
+      this.reconnect('send-failed');
+      throw error;
+    }
     this.pushLog({
       kind: envelope.kind,
       actorDeviceId: envelope.authorDeviceId,
@@ -280,7 +320,11 @@ export async function downloadEncryptedBlob(
   const url = `${base}/blob/${encodeURIComponent(ticket.spaceId)}/${encodeURIComponent(ticket.blobId)}?device=${encodeURIComponent(ticket.deviceId)}&exp=${ticket.exp}&mac=${encodeURIComponent(ticket.mac)}`;
   const res = await fetch(url, { method: 'GET' });
   if (!res.ok) throw new Error(`Shared file download failed (HTTP ${res.status})`);
-  return new Uint8Array(await res.arrayBuffer());
+  if (Number(res.headers.get('Content-Length')) > FILE_SIZE_LIMIT_WHOLE) {
+    await res.body?.cancel();
+    throw new BlobDamagedError(ticket.blobId);
+  }
+  return readRangeBody(res, FILE_SIZE_LIMIT_WHOLE);
 }
 
 export async function callSharedSpacesEdge<T>(params: {
@@ -301,7 +345,68 @@ export async function callSharedSpacesEdge<T>(params: {
   });
   const data = (await res.json()) as T & { error?: string };
   if (!res.ok) {
+    if (params.body.action === 'room-ticket' && res.status === 403 && (data.error === 'forbidden' || data.error === 'revoked')) {
+      throw new RoomAccessEnded('revoked');
+    }
     throw new Error(data.error ?? `shared-spaces HTTP ${res.status}`);
   }
   return data;
+}
+
+export type SignedPart = { partNumber: number; etag: string; size: number; sig: string };
+
+async function blobRequest(ticket: BlobTicket, path: string, init: RequestInit, token?: string) {
+  if (init.method !== 'GET' && isServerWriteBlocked()) throw new Error('Sync is paused');
+  const { spaceId, blobId, sizeBytes, deviceId, exp, mac } = ticket;
+  const query = new URLSearchParams({ device: deviceId, exp: String(exp), mac });
+  if (sizeBytes) query.set('size', String(sizeBytes));
+  const route = init.method === 'GET' ? 'blob' : 'mp';
+  const url = `${COLLAB_ORIGIN.replace(/\/+$/, '')}/${route}/${encodeURIComponent(spaceId)}/${encodeURIComponent(blobId)}${path}?${query}`;
+  const headers = new Headers(init.headers);
+  if (token) headers.set('X-Collab-Upload-Token', token);
+  const res = await fetch(url, { ...init, headers }).catch(error => {
+    init.signal?.throwIfAborted();
+    throw new BlobError('transient', 'Shared file request failed', undefined, error);
+  });
+  if (!res.ok) throw new BlobError(res.status === 429 ? 'rate_limited' : 'transient', `Shared file request failed (HTTP ${res.status})`, res.status);
+  return res;
+}
+
+export async function openMultipartBlob(ticket: BlobTicket, signal?: AbortSignal) {
+  const res = await blobRequest(ticket, '', { method: 'POST', signal });
+  const { uploadToken } = await res.json();
+  if (typeof uploadToken !== 'string' || !uploadToken) throw new Error('Missing upload token');
+  return uploadToken;
+}
+
+export async function uploadMultipartPart(ticket: BlobTicket, token: string, part: number, bytes: Uint8Array, signal?: AbortSignal): Promise<SignedPart> {
+  const res = await blobRequest(ticket, '/' + part, { method: 'PUT', body: bytes as BodyInit, signal }, token);
+  return res.json();
+}
+
+export async function completeMultipartBlob(ticket: BlobTicket, token: string, parts: SignedPart[], signal?: AbortSignal) {
+  const res = await blobRequest(ticket, '/complete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parts }), signal,
+  }, token);
+  if ((await res.json()).size !== ticket.sizeBytes) throw new BlobDamagedError(ticket.blobId);
+}
+
+export async function abortMultipartBlob(ticket: BlobTicket, token: string) {
+  await blobRequest(ticket, '', { method: 'DELETE' }, token);
+}
+
+export async function downloadEncryptedBlobRange(ticket: BlobTicket, start: number, length: number, signal?: AbortSignal) {
+  const Range = start < 0 ? `bytes=-${length}` : `bytes=${start}-${start + length - 1}`;
+  const res = await blobRequest(ticket, '', { method: 'GET', signal, headers: { Range } });
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('Content-Range') ?? '');
+  const total = Number(match?.[3]);
+  const offset = start < 0 ? total - length : start;
+  if (res.status !== 206 || !match || !Number.isSafeInteger(total) || (ticket.sizeBytes != null && total !== ticket.sizeBytes)
+    || Number(match[1]) !== offset || Number(match[2]) !== offset + length - 1 || total < offset + length) {
+    await res.body?.cancel();
+    throw new BlobDamagedError(ticket.blobId);
+  }
+  const bytes = await readRangeBody(res, length);
+  if (bytes.length !== length) throw new BlobDamagedError(ticket.blobId);
+  return { bytes, total };
 }

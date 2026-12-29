@@ -3,7 +3,7 @@
  */
 import { parseSitePasskey, parseTotpInput, type SitePasskey } from '@notes/shared';
 import { loginExtrasOf, loginHealth, loginProviderOf } from './loginExtras';
-import { storedVaultKeys } from './vaultBody';
+import { hasVaultFiles, storedVaultKeys, vaultFiles } from './vaultBody';
 import type { VaultFilter } from './views';
 import { isReusedLogin, isWeakLogin, type LoginToRate } from './passwordStrength';
 import { isLeakedLogin } from './passwordLeaks';
@@ -139,6 +139,7 @@ export function matchesVaultFilter(filter: VaultFilter, note: VaultNote, gated =
   if (filter === 'passkey') return !gated && loginHasPasskey(note);
   if (filter === 'software-license') return !gated && isSoftwareLicenseNote(note);
   if (filter === 'oauth') return !gated && note.type === 'login' && !!loginProviderOf(note.trackers?.login);
+  if (filter === 'files') return !gated && hasVaultFiles(note.type) && note.body.includes('pn:file/') && vaultFiles(note.body).length > 0;
   if (filter === 'totp') {
     if (gated || note.type !== 'login' || !note.body.includes('"totp"') || note.body.includes('"totp":""')) return false;
     return Boolean(parseTotpInput(parseLoginBody(note.body).totp));
@@ -159,7 +160,7 @@ export function vaultKindCounts<N extends VaultNote>(
   gated: (n: N) => boolean = () => false,
   today = toLocalIso(new Date()),
 ): Record<VaultFilter, number> {
-  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, totp: 0, oauth: 0, card: 0, identity: 0, 'ssh-key': 0, wifi: 0, persona: 0, custom: 0, 'software-license': 0, weak: 0, leaked: 0, reused: 0, expired: 0, expiring: 0, http: 0, noCode: 0 };
+  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, totp: 0, oauth: 0, files: 0, card: 0, identity: 0, 'ssh-key': 0, wifi: 0, persona: 0, custom: 0, 'software-license': 0, weak: 0, leaked: 0, reused: 0, expired: 0, expiring: 0, http: 0, noCode: 0 };
   for (const n of notes) {
     if (!matchesVaultFilter('all', n)) continue;
     out.all += 1;
@@ -167,6 +168,7 @@ export function vaultKindCounts<N extends VaultNote>(
     if (gated(n)) continue;
     if (matchesVaultFilter('software-license', n)) out['software-license'] += 1;
     if (matchesVaultFilter('oauth', n)) out.oauth += 1;
+    if (matchesVaultFilter('files', n)) out.files += 1;
     if (matchesVaultFilter('totp', n)) out.totp += 1;
     if (matchesVaultFilter('passkey', n)) out.passkey += 1;
     if (matchesVaultFilter('weak', n)) out.weak += 1;

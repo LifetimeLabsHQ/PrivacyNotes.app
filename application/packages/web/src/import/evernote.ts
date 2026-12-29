@@ -1,12 +1,15 @@
 import { escapeMarkdownText } from '../markdownEscape';
 import { stripUrlControls } from '../markdownRender/safeValues';
 import { markdownCodeSpan } from './standardNotesSuper';
-import { zipEntryText } from './zipEntry';
+import { ImportBudget, mediaTooLargeWarning } from './zipEntry';
+import { formatBytes } from '../formatBytes';
 import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { buildFolderTree } from './folderImport';
 import { withBareLinks } from './bareLinks';
-import type { ImportedNote, ParsedImport } from './types';
+import { readEnex, type EnexPayload, type EnexRecord } from './evernoteStream';
+import { isBlobReferenced } from './blobImport';
+import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import { codeTicks, escapeTypedTags, formatMarkdownLinkTarget, isJunkEntry, isUnsafeUrl, noteLink } from './importHelpers';
 import { toLocalIso } from '../notesViewUtils';
 import i18n from '../i18n';
@@ -116,96 +119,6 @@ function extFromMime(mime: string): string {
   return Object.hasOwn(map, key) ? map[key]! : 'bin';
 }
 
-/**
- * Decode a base64 payload that Evernote has hard-wrapped at column 80.
- * atob rejects embedded whitespace, so it has to come out first.
- */
-function decodeBase64(raw: string): Uint8Array {
-  const clean = raw.replace(/[^A-Za-z0-9+/=]/g, '');
-  const bin = atob(clean);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/* ------------------------------------------------------------------ */
-/* MD5                                                                */
-/* ------------------------------------------------------------------ */
-
-/**
- * MD5 of a byte array, lowercase hex. ENML references each attachment by `<en-media hash="...">`,
- * the MD5 of the resource bytes, and ENEX stores no such hash, so it is computed. WebCrypto has no
- * MD5, and this is a content address defined by Evernote's format, not a security use. Matching by
- * position fails: one `<resource>` serves an image used twice.
- */
-function md5hex(bytes: Uint8Array): string {
-  const S = [
-    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
-  ];
-  const K = new Int32Array(64);
-  for (let i = 0; i < 64; i++) {
-    K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
-  }
-
-  const len = bytes.length;
-  // Message + 0x80 + zero padding to 56 mod 64 + 8-byte little-endian length.
-  const padded = new Uint8Array((((len + 8) >> 6) + 1) << 6);
-  padded.set(bytes);
-  padded[len] = 0x80;
-  const bitLen = len * 8;
-  const view = new DataView(padded.buffer);
-  view.setUint32(padded.length - 8, bitLen >>> 0, true);
-  view.setUint32(padded.length - 4, Math.floor(bitLen / 4294967296), true);
-
-  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
-  const M = new Int32Array(16);
-
-  for (let off = 0; off < padded.length; off += 64) {
-    for (let i = 0; i < 16; i++) M[i] = view.getInt32(off + i * 4, true);
-    let A = a0, B = b0, C = c0, D = d0;
-
-    for (let i = 0; i < 64; i++) {
-      let F: number;
-      let g: number;
-      if (i < 16) {
-        F = (B & C) | (~B & D);
-        g = i;
-      } else if (i < 32) {
-        F = (D & B) | (~D & C);
-        g = (5 * i + 1) % 16;
-      } else if (i < 48) {
-        F = B ^ C ^ D;
-        g = (3 * i + 5) % 16;
-      } else {
-        F = C ^ (B | ~D);
-        g = (7 * i) % 16;
-      }
-      F = (F + A + K[i]! + M[g]!) | 0;
-      A = D;
-      D = C;
-      C = B;
-      const s = S[i]!;
-      B = (B + ((F << s) | (F >>> (32 - s)))) | 0;
-    }
-
-    a0 = (a0 + A) | 0;
-    b0 = (b0 + B) | 0;
-    c0 = (c0 + C) | 0;
-    d0 = (d0 + D) | 0;
-  }
-
-  let hex = '';
-  for (const word of [a0, b0, c0, d0]) {
-    for (let i = 0; i < 4; i++) {
-      hex += ((word >>> (i * 8)) & 0xff).toString(16).padStart(2, '0');
-    }
-  }
-  return hex;
-}
-
 /* ------------------------------------------------------------------ */
 /* ENML pre-processing                                                */
 /* ------------------------------------------------------------------ */
@@ -287,10 +200,7 @@ function emptyFlags(): ConvFlags {
 }
 
 interface ConvCtx {
-  /** en-media MD5 hash -> blob placeholder token. */
-  hashToToken: Map<string, string>;
-  /** Blob token -> the resource's real filename and MIME. */
-  blobs: Map<string, { data: Uint8Array; mime: string; name: string }>;
+  media: Map<string, EnexResource & { token: string }>;
   flags: ConvFlags;
 }
 
@@ -467,18 +377,19 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   function renderMedia(el: Element, style: string): string {
     const hash = (el.getAttribute('hash') ?? '').toLowerCase();
     const mime = (el.getAttribute('type') ?? '').toLowerCase();
-    const token = ctx.hashToToken.get(hash);
+    const resource = ctx.media.get(hash);
 
     // A reference with no matching <resource> is a note Evernote exported
     // while the attachment was still only in the cloud. Nothing to link.
-    if (!token) return '';
+    if (!resource) return '';
+    const { token } = resource;
 
     if (mime.startsWith('image/')) return `\n\n![](${token})\n\n`;
 
     // The label must not carry brackets: a "]" ends the link early and
     // blobImport's rewrite would never find the file. The stored file keeps
     // its real name from the blob.
-    const name = (ctx.blobs.get(token)?.name ?? 'Attachment').replace(/[[\]]/g, '');
+    const name = resource.name.replace(/[[\]]/g, '');
     let out = `\n\n[${name}](${token})\n\n`;
 
     // Voice notes carry Evernote's auto-transcription. It is real content
@@ -755,29 +666,9 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
 /* ENEX parsing                                                       */
 /* ------------------------------------------------------------------ */
 
-/**
- * Split an ENEX document into its `<note>` … `</note>` chunks. A whole-file XML parse would hold
- * every base64 attachment, decoded into DOM text nodes, in memory at once, and an account runs to
- * gigabytes; scanning for the boundaries keeps the peak at one note. ENML's root `<en-note>`
- * contains neither `<note>` nor `</note>`, so a CDATA body cannot produce a false boundary.
- */
-function splitNotes(xml: string): string[] {
-  const chunks: string[] = [];
-  let from = 0;
-  for (;;) {
-    const start = xml.indexOf('<note>', from);
-    if (start === -1) break;
-    const end = xml.indexOf('</note>', start);
-    if (end === -1) break;
-    chunks.push(xml.slice(start, end + '</note>'.length));
-    from = end + '</note>'.length;
-  }
-  return chunks;
-}
-
 /** One `<resource>` from an ENEX note. */
 interface EnexResource {
-  data: Uint8Array;
+  payload: EnexPayload;
   mime: string;
   name: string;
 }
@@ -802,8 +693,8 @@ interface EnexNote {
  * section, which the HTML parser turns into a bogus comment, discarding the note's content. A parse
  * failure costs one note, not the file.
  */
-function parseNoteChunk(chunk: string): EnexNote | null {
-  const doc = new DOMParser().parseFromString(chunk, 'application/xml');
+function parseNoteChunk(chunk: EnexRecord): EnexNote | null {
+  const doc = new DOMParser().parseFromString(chunk.xml, 'application/xml');
   if (doc.querySelector('parsererror')) return null;
   const note = doc.documentElement;
   if (!note) return null;
@@ -817,23 +708,15 @@ function parseNoteChunk(chunk: string): EnexNote | null {
 
   const resources: EnexResource[] = [];
   for (const res of Array.from(note.querySelectorAll('resource'))) {
-    const dataEl = res.querySelector('data');
-    const raw = dataEl?.textContent ?? '';
-    if (!raw.trim()) continue;
-    let data: Uint8Array;
-    try {
-      data = decodeBase64(raw);
-    } catch {
-      continue;
-    }
-    if (data.length === 0) continue;
+    const payload = chunk.payloads[Number(res.querySelector('data')?.textContent) - 1];
+    if (!payload) continue;
     const mime = (res.querySelector('mime')?.textContent ?? '').trim()
       || 'application/octet-stream';
     const fileName = (
       res.querySelector('resource-attributes > file-name')?.textContent ?? ''
     ).trim();
     resources.push({
-      data,
+      payload,
       mime,
       name: fileName || `attachment.${extFromMime(mime)}`,
     });
@@ -863,29 +746,25 @@ function parseNoteChunk(chunk: string): EnexNote | null {
 /* File reading                                                       */
 /* ------------------------------------------------------------------ */
 
-/** An .enex document plus the notebook name we derived from its filename. */
-interface EnexFile {
-  notebook: string;
-  xml: string;
-}
-
 async function readInput(
   file: File,
-  onProgress?: (msg: string) => void
-): Promise<EnexFile[]> {
+  budget: ImportBudget,
+  progress: (msg: string) => void,
+  signal?: AbortSignal,
+) {
   const name = file.name.toLowerCase();
 
   if (ENEX_EXT.test(name)) {
-    onProgress?.(msg('readingExport'));
-    return [{ notebook: notebookName(file.name), xml: await file.text() }];
+    progress(msg('readingExport'));
+    return [{ notebook: notebookName(file.name), source: file }];
   }
 
   if (!name.endsWith('.zip')) {
     throw new Error(msg('unrecognizedFile'));
   }
 
-  onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const zip = await openZip(file);
+  progress(i18n.t('importLog:shared.readingZip'));
+  const zip = await openZip(file, budget, undefined, signal);
   const entries = Object.entries(zip.files).filter(
     ([path, entry]) => !entry.dir && !isJunkEntry(path) && ENEX_EXT.test(path)
   );
@@ -897,11 +776,7 @@ async function readInput(
     );
   }
 
-  const out: EnexFile[] = [];
-  for (const [path, entry] of entries) {
-    out.push({ notebook: notebookName(path), xml: await zipEntryText(entry) });
-  }
-  return out;
+  return entries.map(([path, source]) => ({ notebook: notebookName(path), source }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -912,13 +787,21 @@ export const parseEvernote = withBareLinks(readEvernote);
 
 async function readEvernote(
   file: File,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  signal?: AbortSignal,
 ): Promise<ParsedImport> {
-  const files = await readInput(file, onProgress);
+  signal?.throwIfAborted();
+  const budget = new ImportBudget();
+  function report(line: string) {
+    onProgress?.(line);
+    signal?.throwIfAborted();
+  }
+  const files = await readInput(file, budget, report, signal);
 
   const flags = emptyFlags();
-  const blobs = new Map<string, { data: Uint8Array; mime: string; name: string }>();
+  const blobs = new Map<string, ImportBlob>();
   const notes: ImportedNote[] = [];
+  const warnings: string[] = [];
 
   // Several .enex files means several notebooks, and Evernote names each
   // export after its notebook. One file is one notebook too, so it gets a
@@ -931,36 +814,42 @@ async function readEvernote(
   let imageCount = 0;
   let attachmentCount = 0;
   let malformed = 0;
+  let incomplete = false;
   let blobIndex = 0;
-  let seen = 0;
+  let oversizedMedia = 0;
+  let bytesRead = 0;
+  const total = ENEX_EXT.test(file.name) ? ` / ${formatBytes(file.size)}` : '';
+  function progress(bytes: number) {
+    bytesRead += bytes;
+    if (onProgress) report(`${msg('readingExport')} ${formatBytes(bytesRead)}${total}`);
+  }
 
   for (const enex of files) {
-    const chunks = splitNotes(enex.xml);
-    if (chunks.length === 0 && enex.xml.trim()) malformed++;
-
-    for (const chunk of chunks) {
-      seen++;
+    signal?.throwIfAborted();
+    const result = await readEnex(enex.source, budget, chunk => {
       const parsed = parseNoteChunk(chunk);
       if (!parsed) {
         malformed++;
-        continue;
+        return;
       }
 
-      // Attachments first: the body conversion resolves en-media through
-      // the hash map this fills.
-      const hashToToken = new Map<string, string>();
+      const media: ConvCtx['media'] = new Map();
       for (const res of parsed.resources) {
-        const token = blobToken(blobIndex++);
-        hashToToken.set(md5hex(res.data), token);
-        blobs.set(token, res);
+        media.set(res.payload.hash, { ...res, token: blobToken(blobIndex++) });
       }
-
-      const ctx: ConvCtx = { hashToToken, blobs, flags };
       const doc = new DOMParser().parseFromString(
         normalizeEnml(parsed.enml),
         'text/html'
       );
-      let body = enmlToMarkdown(doc.body, ctx);
+      let body = enmlToMarkdown(doc.body, { media, flags });
+      for (const { token, payload, mime, name } of media.values()) {
+        if (!isBlobReferenced(token, body)) continue;
+        const data = payload.bytes();
+        blobs.set(token, { data, mime, name });
+        blobBytes += data.length;
+        if (mime.startsWith('image/')) imageCount++;
+        else attachmentCount++;
+      }
 
       // A note-level reminder is the closest thing Evernote has to a task
       // we can actually import, so it leads the note as one.
@@ -1003,30 +892,21 @@ async function readEvernote(
         note.folderPath = [enex.notebook];
       }
       notes.push(note);
-
-      if (seen % 25 === 0) onProgress?.(msg('parsed', { count: seen }));
-    }
+      if (onProgress && notes.length % 25 === 0) report(msg('parsed', { count: notes.length }));
+    }, progress, signal);
+    incomplete ||= result.incomplete;
+    malformed += result.malformed;
+    oversizedMedia += result.oversizedMedia;
+    if (result.oversizedNote) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: enex.source.name }));
   }
 
   if (notes.length === 0) {
-    throw new Error(msg('noNotes'));
-  }
-
-  // Only ship blobs the notes actually reference. An en-media whose
-  // resource never resolved leaves an orphan that would burn quota with
-  // no way to reach it.
-  const referenced = new Map<string, { data: Uint8Array; mime: string; name: string }>();
-  for (const [token, blob] of blobs) {
-    if (!notes.some((n) => n.body.includes(token))) continue;
-    referenced.set(token, blob);
-    blobBytes += blob.data.length;
-    if (blob.mime.startsWith('image/')) imageCount++;
-    else attachmentCount++;
+    throw new Error(incomplete ? msg('malformed', { count: malformed }) : warnings[0] ?? msg('noNotes'));
   }
 
   /* ---------------- warnings & transforms ---------------- */
 
-  const warnings: string[] = [];
+  if (oversizedMedia) warnings.push(mediaTooLargeWarning(oversizedMedia));
   if (flags.taskBlocks > 0) {
     warnings.push(
       msg('taskBlocks', { count: flags.taskBlocks })
@@ -1125,7 +1005,7 @@ async function readEvernote(
     transforms,
     source: 'evernote',
     blobBytes,
-    blobs: referenced.size > 0 ? referenced : undefined,
+    blobs: blobs.size > 0 ? blobs : undefined,
     folders,
   };
 }

@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Testo segnaposto, pronto da copiare o inserire"
       },
+      "templatesGallery": {
+        "label": "Galleria di modelli",
+        "detail": "Modelli pronti all’uso offline, con formule e anteprime in tempo reale"
+      },
       "themes": {
         "detail": "Temi di colore per la modalità chiara e scura"
       }

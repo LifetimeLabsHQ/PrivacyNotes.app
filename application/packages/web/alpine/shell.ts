@@ -128,6 +128,7 @@ function footer(languagePicker: string, copy: typeof english) {
     });
     if (i === 0) rows.push(
       `<li><a href="/features">${esc(copy.t('common:palette.groups.features'))}</a></li>`,
+      `<li><a href="/templates">${esc(copy.t('notes:templates.title'))}</a></li>`,
       `<li><a href="/cli">${esc(copy.t('security:phraseChange.cliConnection'))}</a></li>`,
       `<li><a href="${help}/markdown-folder">${esc(copy.t('alpine.markdown'))}</a></li>`,
     );
@@ -214,7 +215,7 @@ export function alpinePage(path: string, kind: 'home' | 'product' | 'library', h
   const home = kind === 'home';
   const help = isHelpPath(path);
   const themes = path === '/themes';
-  const features = home || path === '/features' || path === '/widgets';
+  const features = home || path === '/features' || path === '/templates' || path === '/widgets';
   const viewer = features || themes || path === '/changelog' || path === '/brand';
   const dir = '/marketing/alpine';
   const sheets = home ? ['site', 'home', 'content'] : ['site', 'reference', kind, 'content'];
@@ -247,6 +248,7 @@ ${home ? '' : '<script src="/marketing/alpine/reference.js" defer></script>'}
 <script src="${dir}/client.js" defer></script>
 ${features || widgets ? WIDGET_ASSETS : ''}
 ${features ? '<script src="/marketing/alpine/explore.js" defer></script>' : ''}
+${path === '/templates' ? '<script src="/marketing/alpine/templates-preview.js" defer></script>' : ''}
 ${home ? '<script src="/marketing/alpine/note.js" defer></script>' : ''}
 ${FOOTER_LINES_SCRIPT_TAG}
 </head>

@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "iPhone'umda veya Android telefonumda parolalarımı nasıl otomatik doldururum?",
       "a": [
-        "Telefon ayarlarınızda PrivacyNotes'u zaten seçmiş olsanız bile uygulamada Ayarlar > Bu cihaz > Telefonda otomatik doldurma bölümünde \"PrivacyNotes ile otomatik doldur\" seçeneğini açın. İstenirse bir uygulama PIN'i ekleyin. Otomatik doldurma ücretsizdir ve parolalar, geçiş anahtarları ve 2FA kodları için çevrimdışı çalışır. PIN korumalı öğeler dışarıda kalır. Android ve iOS 26.2 veya üzeri ayrıca [yeni giriş bilgilerini kaydetmeyi önerir](/tr/help/save-new-logins).",
-        "iPhone'da \"iOS Ayarları'nı aç\" seçeneğine dokunun ve istendiğinde PrivacyNotes'a izin verin ya da Genel > Otomatik Doldurma ve Parolalar altında açın. Klavye önerileri için PrivacyNotes'ta \"Klavyenin üstünde önerileri göster\" seçeneğini açık bırakın. Android'de \"Android Ayarları'nı aç\" seçeneğine dokunun ve tercih edilen hizmet olarak PrivacyNotes'u seçin. Chrome, Brave ve Vivaldi'nin her birinde [bir ayar daha vardır](/tr/help/autofill-chrome-android). Doldururken uygulama PIN'iniz, geçiş kodunuz veya biyometriyle kilidi açın."
+        "Telefon ayarlarında PrivacyNotes'u seçmiş olsanız bile uygulamada Ayarlar > Bu cihaz > Telefonda otomatik doldurma bölümünden \"PrivacyNotes ile otomatik doldur\" seçeneğini açın. İstenirse bir uygulama PIN'i ekleyin. Otomatik doldurma ücretsizdir ve parolalar, geçiş anahtarları ve 2FA kodları için çevrimdışı çalışır. PIN korumalı öğeler buna dahil değildir. Android'de ve iOS 26.2 veya sonraki sürümlerde ayrıca [yeni giriş bilgilerini kaydetmeniz önerilir](/tr/help/save-new-logins).",
+        "Pro kullanıyorsanız her cihazda paylaşılan bir alanı açın ve Alan ayarları bölümünde \"Otomatik doldurmada bu alanı kullan\" seçeneğini etkinleştirin. Paylaşılan parolaları yenilemek ve bekleyen kayıtları tamamlamak için alanı telefonunuzda açın. Masaüstü veya web uygulamasında, eşleştirilmiş tarayıcılardan hangilerinin bu alanı kullanabileceğini seçin. Çevrimiçiyken her iki uygulama da kapalı olsa bile uzantı parolaları doldurabilir. Parolaları yenilemek ve bekleyen kayıtları 14 gün içinde tamamlamak için alanı tarayıcıyı onayladığınız uygulamada yeniden açın.",
+        "\"Tüm eşleşmeler\" seçeneği, otomatik doldurmayı etkinleştirdiğiniz alanlardaki parolaları gösterir. Filtreleme, yeni giriş bilgilerinin nereye kaydedileceğini değiştirmez. Varsayılan olarak Kişisel alanına kaydedilirler. Bir giriş bilgisini paylaşmak için paylaşılan bir alan seçip işlemi onaylayın. Temel bir parola kaydını düzenlerken başka bir alana taşıyabilirsiniz. Kaydı özel bir alana geri taşısanız da başkalarının elindeki kopyaları geri alamazsınız.",
+        "iPhone'da \"iOS Ayarları'nı aç\" seçeneğine dokunun ve istendiğinde PrivacyNotes'a izin verin ya da Genel > Otomatik Doldurma ve Parolalar bölümünde PrivacyNotes'u açın. Klavye önerileri için PrivacyNotes'ta \"Klavyenin üstünde önerileri göster\" seçeneğini açık bırakın. Android'de \"Android Ayarları'nı aç\" seçeneğine dokunun ve tercih edilen hizmet olarak PrivacyNotes'u seçin. Chrome, Brave ve Vivaldi'nin her birinde [bir ayar daha vardır](/tr/help/autofill-chrome-android). Doldurma sırasında uygulama PIN'inizle, geçiş kodunuzla veya biyometrik doğrulamayla kilidi açın."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Tarayıcı uzantısı giriş bilgilerimi doldurmadan önce neden uyarı veriyor?",
       "a": [
-        "[Tarayıcı uzantısı](/tr/help/browser-extension), bir site kayıtlı bir siteye benziyorsa veya bir form giriş bilgilerinizi başka bir siteye gönderebiliyorsa sizi uyarır. Açık olan adresi kayıtlı adresle karşılaştırın. Emin değilseniz otomatik doldurma engelini kaldırmayın ve kayıtlı siteyi kendiniz açın.",
-        "Benzer bir adresi güvenilir olarak işaretlemek için adresi kontrol edip ikinci kez onaylayın. Bu onay yalnızca bu sekmede geçerlidir. Form uyarısı alırsanız doldurmadan önce bilgilerin gönderilebileceği her adresi kontrol edin. Form giriş bilgilerinizi HTTP üzerinden gönderebiliyorsa uzantı otomatik doldurmayı engeller. Sayfadaki betikler doldurulan değerleri okuyabilir."
+        "[Tarayıcı uzantısı](/tr/help/browser-extension), bir site kaydettiğiniz bir siteye benziyorsa veya bir form giriş bilgilerinizi başka bir siteye gönderebiliyorsa sizi uyarır. Geçerli adresi kayıtlı adresle karşılaştırın. Emin değilseniz otomatik doldurma engelini kaldırmayın ve kayıtlı siteyi kendiniz açın.",
+        "Benzer bir adresi güvenilir olarak işaretlemek için adresi kontrol edip ikinci kez onaylayın. Bu onay yalnızca bu sekmede geçerlidir. Form uyarısı alırsanız doldurmadan önce bilgilerin gönderilebileceği her adresi kontrol edin. Bir HTTPS sayfasındaki form giriş bilgilerinizi HTTP üzerinden gönderebiliyorsa veya bir HTTP formu bu bilgileri başka bir adrese gönderiyorsa uzantı otomatik doldurmayı engeller. Yerel bir yönlendiricinin sayfası gibi düz HTTP kullanan bir sayfada, giriş bilgisi http:// ile kaydedilmişse otomatik doldurma aynı adreste çalışır. Sayfadaki betikler doldurulan değerleri okuyabilir."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "PrivacyNotes'tan tamamen nasıl ayrılırım?",
       "a": [
-        "**Ayarlar > Yedekleme ve depolama** bölümünü açın. **Yedek oluştur** altında tam bir kopya için **Her şey, şifresiz (.zip)** seçeneğini seçin ve gizli bir yerde saklayın. **Verilerinizi dışa aktarın** altında [notları Markdown veya HTML olarak dışa aktarabilir](/tr/help/export), Kasa öğelerini Bitwarden veya Credential Exchange JSON olarak kaydedebilirsiniz.",
-        "Dışa aktarımınızın açıldığını ve saklamak istediklerinizi içerdiğini kontrol edin. [Etkin bir depolama eklentisini iptal edin](/tr/help/manage-storage-addon). **Ayarlar > Hesap ve eşitleme > Plan ve faturalandırma** bölümünde **Hesabı ve verileri sil...** seçeneğini seçin ve [kalıcı silme adımlarını izleyin](/tr/help/delete-account).",
-        "Tek tek sildiğiniz dosyalar dosya çöp kutusunda 30 güne, AB yedeğinde ise 35 güne kadar kalabilir. Hesap silindikten sonra kilitli dosya çöp kutusu 30 güne kadar kalabilir. Silme anında süren bir yükleme, 37 güne kadar şifreli bir kopya bırakabilir."
+        "**Ayarlar > Yedekleme ve depolama** bölümünü açın. Tam bir kopya almak için **Yedek oluştur** altında **Her şey, şifresiz (.zip)** seçeneğini seçin ve kopyayı yalnızca sizin erişebileceğiniz bir yerde saklayın. **Verilerinizi dışa aktarın** altında [notları Markdown veya HTML olarak dışa aktarabilir](/tr/help/export), Kasa öğelerini ise Bitwarden JSON, Bitwarden ZIP (ekli dosyalarla birlikte) veya Credential Exchange JSON biçiminde dışa aktarabilirsiniz.",
+        "Dışa aktardığınız dosyanın açıldığını ve saklamak istediğiniz verileri içerdiğini kontrol edin. [Varsa etkin depolama eklentinizi iptal edin](/tr/help/manage-storage-addon). **Ayarlar > Hesap ve eşitleme > Plan ve faturalandırma** bölümünde **Hesabı ve verileri sil...** seçeneğini seçin ve [kalıcı silme adımlarını izleyin](/tr/help/delete-account).",
+        "Tek tek sildiğiniz dosyalar dosya çöp kutusunda 30 güne, AB'deki yedekte ise 35 güne kadar kalabilir. Hesap silindikten sonra kilitli dosya çöp kutusu 30 güne kadar kalabilir. Hesap silinirken bir yükleme devam ediyorsa şifreli bir kopya 37 güne kadar kalabilir."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Not listemi nasıl sıralar veya gruplarım?",
       "a": [
-        "Listenin üstünde arama alanının yanındaki **Sıralama ve görünüm seçenekleri** düğmesine tıklayın. **Sıralama ölçütü** altında Oluşturulma tarihi, Değiştirilme tarihi, Başlık veya Boyut'u seçin; yanlarındaki ASC ya da DESC düğmesi sırayı çevirir. **Gruplama ölçütü** listeyi Tarih, İlk harf veya Klasör başlıkları altında böler; bazı listeler Tür veya Web sitesi de ekler. Sabitlenmiş öğeler, sıralama ne olursa olsun her zaman en üstte kalır.",
-        "Katlamak için bir grubun başlığına tıklayın ya da **Tüm grupları daralt** için bir başlığa sağ tıklayın. Aynı paneldeki **Bir satır şunları gösterir**, her satırın neyi taşıdığını seçer; örneğin önizlemeyi, tarihi veya kapağı. Bir klasörün veya etiketin içinde **Bu klasöre özel** ya da **Bu etikete özel**, o tek listeye kendi sıralamasını, görünümünü ve düzenini verir. Sıralamanız ve gruplarınız hesabınızla birlikte diğer cihazlarınıza gelir ve hepsi ücretsizdir."
+        "Listenin üstündeki arama alanının yanında **Sıralama ve görünüm seçenekleri** düğmesine tıklayın. **Sıralama ölçütü** altında Oluşturulma tarihi, Değiştirilme tarihi, Başlık veya Boyut seçeneklerinden birini seçin. Sırayı tersine çevirmek için yanındaki ARTAN veya AZALAN düğmesine tıklayın. **Gruplama ölçütü** ile listeyi Tarih, İlk harf veya Klasör başlıkları altında gruplandırabilirsiniz. Bazı listelerde Tür veya Web sitesi seçenekleri de vardır. Sıralama ne olursa olsun sabitlenmiş öğeler en üstte kalır.",
+        "**Klasör** seçeneğiyle gruplandırdığınızda her klasörün alt klasörleri başlangıçta notların üstünde kapalı görünür. Klasörün içeriğini listede göstermek veya gizlemek için oka tıklayın. Klasörü açmak için adına tıklayın.",
+        "Bir başlığa sağ tıklayıp **Tüm grupları daralt** seçeneğini seçin. Aynı panelde **Bir satır şunları gösterir** bölümünden her satırda önizleme, tarih veya kapak gibi hangi bilgilerin görüneceğini seçin. Bir klasörün veya etiketin içindeyken **Bu klasöre özel** ya da **Bu etikete özel** seçeneğiyle yalnızca o listenin sıralamasını, görünümünü ve düzenini ayarlayabilirsiniz. Sıralama ve gruplama ayarlarınız hesabınızla diğer cihazlarınıza da eşitlenir. Bunların tümü ücretsizdir."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "İki notu nasıl yan yana açarım?",
+      "q": "İki notu nasıl yan yana veya alt alta açarım?",
       "a": [
-        "Bir notu açın, ardından listede başka bir nota sağ tıklayıp **Yan yana aç** seçeneğini kullanın. İkinci bir [sekmeye](/tr/help/tabs) de sağ tıklayabilirsiniz. Bu özellik sekme çubuğunun göründüğü geniş ekranlarda ücretsizdir. Seçeneği göremiyorsanız pencereyi genişletin.",
-        "Her tarafın kendi gezinme geçmişi vardır. Bir tarafta taslağınızı açık tutarken diğer tarafta bir [not bağlantısını](/tr/help/note-links) izleyip geri dönebilirsiniz. Ayarlar bölümünü veya [grafı](/tr/help/graph-view) da notun sağına ya da soluna sabitleyebilirsiniz."
+        "Bir not açın, ardından başka bir nota veya [sekmeye](/tr/help/tabs) sağ tıklayıp **Bölünmüş görünümde aç** seçeneğini seçin. Bu özellik, iki notu da gösterecek kadar ekran alanı olan bilgisayar ve tabletlerde ücretsizdir.",
+        "Geniş pencerelerde notlar yan yana, uzun pencerelerde alt alta görünür. Her iki düzen de sığıyorsa sekme çubuğunun sonundaki **Alt alta göster** veya **Yan yana göster** düğmesini kullanın. Seçiminiz bir paneli kapatana kadar geçerlidir.",
+        "Panellerden birine daha fazla yer açmak için ayırıcıyı sürükleyin. Boyutları yeniden eşitlemek için ayırıcıya çift tıklayın. Ayırıcıya odaklanıp ok tuşlarıyla boyutları değiştirebilir ve Enter ile sıfırlayabilirsiniz.",
+        "Aynı notun Markdown kaynağını biçimlendirilmiş metnin yanında görmek için bir paneli kapatın ve araç çubuğundan **Canlı önizlemeyi göster** seçeneğini seçin. Burada da aynı boyutlandırma denetimlerini kullanabilirsiniz.",
+        "Her panelin kendi gezinme geçmişi vardır. Bir panelde taslağınızı açık tutarken diğerinde bir [not bağlantısını](/tr/help/note-links) izleyip geri dönebilirsiniz. Ayarlar bölümünü veya [grafı](/tr/help/graph-view) da bir notun yanına sabitleyebilirsiniz."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Kasa 2FA kimlik doğrulayıcı anahtarlarımı saklayabilir mi (TOTP / MFA kodları)?",
       "a": [
-        "Evet. Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar bölümünde 2FA kodlarını ücretsiz içe aktarabilirsiniz. 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth veya Proton Authenticator'dan şifrelenmeden dışa aktarılmış bir dosyayı içe aktarın. Google Authenticator aktarım QR kodlarını tarayabilir veya düz metin biçimindeki OTPAuth dosyalarını da içe aktarabilirsiniz. [Bitwarden](/tr/help/import/bitwarden), 1Password ve Proton Pass parola yöneticilerinden içe aktarırken kayıtlı kimlik doğrulama anahtarları da gelir.",
-        "Tek bir giriş bilgisi için **Kimlik doğrulama anahtarı (2FA)** alanında kurulum QR kodunu tarayın, ekran görüntüsü yükleyin veya gizli anahtarı yapıştırın. [Kasa](/tr/help/vault) düzenli olarak yenilenen kodlar üretir ve bunları desteklenen tarayıcılarda ve telefonlarda doldurabilir. Parolayla kodu bir arada tutarsanız Kasanın kilidi açıldığında ikisine de erişilebilir. İki faktörü ayrı tutmak istiyorsanız kodu ayrı bir kimlik doğrulama uygulamasında saklayın."
+        "Evet. Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar bölümünde 2FA kodlarını ücretsiz olarak içe aktarabilirsiniz. 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth veya Proton Authenticator'dan şifrelenmeden dışa aktarılmış bir dosyayı içe aktarın. Google Authenticator aktarım QR kodlarını tarayabilir veya düz metin biçimindeki OTPAuth dosyalarını da içe aktarabilirsiniz. [Bitwarden](/tr/help/import/bitwarden), 1Password ve Proton Pass parola yöneticilerinden içe aktarırken kayıtlı kimlik doğrulama anahtarları da gelir.",
+        "Tek bir giriş bilgisi için **Kimlik doğrulama anahtarı (2FA)** alanında kurulum QR kodunu tarayın, ekran görüntüsü yükleyin veya gizli anahtarı yapıştırın. [Kasa](/tr/help/vault) düzenli olarak yenilenen kodlar üretir. Bu kodları her giriş bilgisinin yanında ve **2FA kodları** filtresiyle açılan listede tek dokunuşla kopyalayabilirsiniz. Kasa, kodları desteklenen tarayıcılarda ve telefonlarda da doldurabilir. Parolayla kodu bir arada tutarsanız Kasanın kilidi açıldığında ikisine de erişilebilir. İki faktörü ayrı tutmak istiyorsanız kodu ayrı bir kimlik doğrulama uygulamasında saklayın."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Tablolar sayıları toplayabilir mi, mesela bir toplam ya da ortalama?",
       "a": [
-        "Evet. Bir işlev seçmek için tablo hücresine `=` yazın ya da formülü kendiniz yazın. Hücre metin yerine sonucu gösterir ve okuduğu bir hücreyi değiştirdiğiniz anda her sonuç güncellenir. Hücreler sütun harfi ve satır numarasıyla adlandırılır; başlık 1. satır sayılır, yani ilk veri satırınız 2. satırdır. Sonuçlar her hesapta çalışır; menüden seçim yapmak Pro'dur.",
-        "Hepsini bir arada denemek için örnek notu indirin, ardından Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar bölümünü açın, **Markdown dosyaları** seçeneğini seçin ve dosyayı seçin.",
+        "Evet. B2 ile B4 arasındaki tutarları toplamak için bir tablo hücresine `=SUM(B2:B4)` yazın. Başlık 1. satırdır. Açık uçlu bir aralık için `=SUM(B2:B)` yazın. Bu formül kendi hücresini atlayarak B sütunundaki 2. satırdan son satıra kadar tüm değerleri toplar. Formüller ücretsizdir. Pro ile `=` yazıp menüden bir işlev seçebilirsiniz.",
+        "Satır veya sütun eklediğinizde ya da sildiğinizde hücre başvuruları otomatik olarak güncellenir. 4. satırın hemen altına bir satır eklerseniz `=SUM(B2:B4)` aralığı `=SUM(B2:B5)` olarak genişler. 4. satırdaki formüller yalnızca o satırı kullanıyorsa yeni satıra uyarlanarak kopyalanır. Örneğin `=B4*C4` formülü `=B5*C5` olur.",
+        "Tutarlardaki `$`, `€`, `£` veya `¥` simgeleri toplam ve ortalamalarda da görünür. Örneğin tanesi `$15` olan iki ürünün toplamı `$30` olur. Farklı simgeler bir arada kullanılırsa sonuç yalnızca sayı olarak gösterilir.",
+        "Tümünü birlikte denemek için örnek notu indirin. Ardından Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar bölümünü açın. **Markdown dosyaları** seçeneğini seçip indirdiğiniz dosyayı açın.",
         "[Örnek not (.md)](/help/table-formulas-examples.md)",
-        "İşlevler şunlardır; `+`, `-`, `*`, `/`, üs almak için `^` ve parantezlerle birleştirilebilirler:",
+        "Aşağıdaki işlevleri `+`, `-`, `*`, `/`, üs almak için `^` ve parantezlerle birlikte kullanabilirsiniz:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` ve `COUNT` bir aralık üzerinde çalışır, örneğin `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` ve `LOG` tek bir değer üzerinde çalışır, örneğin `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` ve `PHI` sabittir, `RAND` ise rastgele bir sayı verir\n- `=B7-B2` bir hücreyi diğerinden çıkarır, `=SUM(B2:B10)*0.2` ise bir toplamın yüzdesini alır",
-        "Sonuç gösteren bir hücreye tıklayın; formül değiştirmeye hazır halde geri gelir. Notunuz sonucu değil formülün kendisini saklar, bu yüzden bir dışa aktarma ve diğer tüm Markdown uygulamaları `=SUM(B2:B10)` ifadesini tam yazdığınız gibi gösterir."
+        "Formülü düzenlemek için sonuca tıklayın. Notunuzda ve Markdown olarak dışa aktardığınız dosyalarda formülün kendisi saklanır. HTML ve PDF olarak dışa aktardığınız dosyalarda sonuç görünür."
       ]
     },
     "multi-column": {

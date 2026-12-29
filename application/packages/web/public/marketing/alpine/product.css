@@ -28,6 +28,7 @@
 #extension .dl { grid-column: auto; grid-template-columns: 38px 1fr auto; }
 #extension .dl-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 #extension > details { margin-top: 8px; }
+#extension .ext-note { margin-top: 14px; font-size: .925rem; color: var(--ink-3); }
 .ext-shortcuts { margin-top: 22px; padding: 20px 24px; background: var(--paper); border-radius: 12px; }
 .ext-shortcuts h3 { font-size: .95rem; font-weight: 650; color: var(--ink); }
 .ext-keys { display: grid; grid-template-columns: repeat(3, minmax(0, max-content)); justify-content: space-between; gap: 12px 24px; margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
@@ -89,7 +90,8 @@
 .phase + .phase { padding-top: var(--space); border-top: 1px solid var(--rule); }
 .phase > div:first-child { position: sticky; top: 120px; align-self: start; }
 .phase progress { display: block; accent-color: var(--green); width: 90%; height: 12px; margin-top: 10px; }
-.phase .more { margin-top: 16px; }
+.phase .phase-note { margin-top: 14px; font-size: .925rem; line-height: 1.55; color: var(--ink-2); max-width: 28ch; }
+.phase .more { margin-top: 14px; }
 .phase article { display: flex; gap: 20px; }
 .phase article + article { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--rule); }
 .phase article > .icon { background: var(--tint-wash); color: var(--tint-ink); border-radius: 12px; padding: 11px; width: 46px; height: 46px; }

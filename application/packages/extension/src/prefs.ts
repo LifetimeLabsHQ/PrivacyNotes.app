@@ -6,6 +6,8 @@
 import { withPrefs } from './accountStore';
 import { browser } from 'wxt/browser';
 import { readPwGen, type PwGen } from '@web/passwordGen';
+import { isSpaceId } from '@web/spaceIds';
+import { isSharedSpace } from './loginSpaces';
 import { COPY_KINDS, type CopyKind } from '@notes/shared/extension';
 
 /** When the vault locks: after that many seconds with no input, when the
@@ -79,6 +81,7 @@ export interface Prefs {
   neverSaveDomains: string[];
   /** Normalized hostnames/registrable domains excluded from all autofill, save prompts, and passkeys. */
   excludedDomains: string[];
+  excludedSpaceIds: string[];
 }
 
 export const NEVER_SAVE_DOMAINS_MAX = 200;
@@ -138,6 +141,7 @@ export async function readPrefs(): Promise<Prefs> {
     copyTotpOnFill: got?.copyTotpOnFill === true,
     neverSaveDomains: sanitizeNeverDomains(got?.neverSaveDomains),
     excludedDomains: sanitizeNeverDomains(got?.excludedDomains),
+    excludedSpaceIds: Array.isArray(got?.excludedSpaceIds) ? got.excludedSpaceIds.filter(id => isSpaceId(id) || isSharedSpace(id)) : [],
   };
 }
 

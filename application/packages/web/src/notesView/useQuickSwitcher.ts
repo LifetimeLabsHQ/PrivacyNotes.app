@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { lazyModal, prefetchWhenOnline } from '../chunkLoad';
 import type { LocalNote } from '../db';
+import { activeLocale } from '../i18n';
 import { hasLiveSignIn } from '../liveSignIn';
+import { helpPath } from '../localeRoutes';
 import { registerNinjaHelpOpener } from '../ninjaHelpOpener';
 import { registerNinjaHost } from '../ninjaHost';
 import { NINJA_TOGGLE_EVENT, QUICK_NOTES_ADDED_EVENT } from '../ninjaShortcut';
 import { captureEditorInsertion } from '../editorCommands';
+import { openExternal } from '../openExternal';
+import { siteHref } from '../siteLinks';
 import { HELP_PREFIX } from '../switcherQuery';
 import type { useShellState } from './useShellState';
 
@@ -33,9 +37,17 @@ export function useQuickSwitcher(args: {
   shell: ReturnType<typeof useShellState>;
   refresh: () => Promise<LocalNote[]>;
   t: TFunction<'notes', undefined>;
+  sharedNinja?: {
+    inSharedSpace: boolean;
+    open: ((seed?: string, helpId?: string) => void) | null;
+    toggle: (() => void) | null;
+    close: (() => void) | null;
+  };
 }) {
-  const { shell, refresh, t } = args;
+  const { shell, refresh, t, sharedNinja } = args;
   const { quickSwitcherInTab, setQuickSwitcherInTab, flashToast } = shell;
+  const sharedRef = useRef(sharedNinja);
+  sharedRef.current = sharedNinja;
   // The quick switcher (Mod+K, and the Jump to buttons): every item by title,
   // the opened ones first, then the commands and the settings.
   // The query it opens with: '' for a jump, ">" for command mode; null while closed.
@@ -52,6 +64,12 @@ export function useQuickSwitcher(args: {
   const [quickSwitcherRemote, setQuickSwitcherRemote] = useState(false);
   useEffect(() => {
     registerNinjaHelpOpener((articleId) => {
+      const shared = sharedRef.current;
+      if (shared?.inSharedSpace) {
+        if (shared.open) shared.open(HELP_PREFIX, articleId);
+        else openExternal(siteHref(`${helpPath(activeLocale())}/${articleId}`));
+        return;
+      }
       setQuickAddAt(null);
       setQuickSwitcherRemote(false);
       setQuickSwitcherInTab(false);
@@ -63,6 +81,7 @@ export function useQuickSwitcher(args: {
   }, []);
   useEffect(() => registerNinjaHost({
     open: () => {
+      sharedRef.current?.close?.();
       setQuickAddAt(null);
       setQuickSwitcherHelpId(null);
       setQuickSwitcherInTab(false);
@@ -98,6 +117,11 @@ export function useQuickSwitcher(args: {
   // The Ninja key, pressed while this window has the focus: Ninja opens or closes here, as Mod+K does.
   useEffect(() => {
     const toggle = () => {
+      const shared = sharedRef.current;
+      if (shared?.inSharedSpace) {
+        shared.toggle?.();
+        return;
+      }
       setQuickAddAt(null);
       setQuickSwitcherRemote(false);
       setQuickSwitcherHelpId(null);

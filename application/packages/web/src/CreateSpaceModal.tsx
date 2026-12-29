@@ -10,26 +10,34 @@ import { Check, Heartbeat } from './icons';
 import { viewRows } from './viewRows';
 import { Button, Callout, GlyphTile, IconButton, Modal, ModalFooter, SectionEyebrow, SettingsSegmented, TextField } from './ui';
 
-export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
+export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void; initialMode?: 'private' | 'shared' }) {
   const { t } = useTranslation(['shell', 'trackers', 'notes']);
   const { t: tShell } = useTranslation('shell');
-  const { spaceSlots, emptyOffSlot, createSpace } = useSpaces();
+  const { spaceSlots, emptyOffSlot, spaceHiddenSections, createSpace } = useSpaces();
   const shared = useSharedSpacesContext();
-  const [mode, setMode] = useState<'private' | 'shared'>(() => (emptyOffSlot ? 'private' : 'shared'));
+  // A private draft keeps its preview if sync takes the last slot.
+  const [draftSlot, setDraftSlot] = useState(initialMode === 'shared' && shared.enabled ? null : emptyOffSlot);
+  const previewSlot = draftSlot && (emptyOffSlot ?? draftSlot);
+  const isShared = previewSlot === null;
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<string | null>(null);
   const [pickingIcon, setPickingIcon] = useState(false);
-  const [hiddenSections, setHiddenSections] = useState<SpaceSection[]>([]);
-  const [trackersOn, setTrackersOn] = useState<boolean>(() => !spaceTrackersCustomized(spaceSlots));
-  const [trackersTouched, setTrackersTouched] = useState(false);
+  const [privateHidden, setPrivateHidden] = useState<SpaceSection[]>();
+  const [sharedHidden, setSharedHidden] = useState<SpaceSection[]>([]);
+  const [trackersVisible, setTrackersVisible] = useState<boolean>();
+  const [creating, setCreating] = useState(false);
+  const [sharedFailed, setSharedFailed] = useState(false);
 
   useEffect(() => {
-    if (!emptyOffSlot && !shared.enabled) onClose();
-  }, [emptyOffSlot, shared.enabled, onClose]);
+    if (isShared && !shared.enabled) onClose();
+  }, [isShared, shared.enabled, onClose]);
 
-  if (!emptyOffSlot && !shared.enabled) return null;
+  if (isShared && !shared.enabled) return null;
 
-  const isShared = mode === 'shared' && shared.enabled;
+  const privateFull = !isShared && !emptyOffSlot;
+  const sharedBlocker = isShared && shared.createBlocker;
+  const hiddenSections = isShared ? sharedHidden : privateHidden ?? spaceHiddenSections(previewSlot);
+  const trackersOn = trackersVisible ?? !spaceTrackersCustomized(spaceSlots, previewSlot ?? undefined);
   const sectionRows = viewRows(tShell).filter((r) => isSpaceSection(r.key));
   const onlyOneSectionLeft = SPACE_SECTIONS.length - hiddenSections.length <= 1;
   const check = isShared
@@ -38,26 +46,33 @@ export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
   const error = !isShared && !check.ok && name.trim().length > 0
     ? t(check.error === 'reserved' ? 'spaces.nameReserved' : 'spaces.nameTaken')
     : undefined;
-  const slotNumber = emptyOffSlot ? SPACE_SLOTS.indexOf(emptyOffSlot) + 1 : SPACE_SLOTS.length;
+  const canSubmit = check.ok && !privateFull && !sharedBlocker && !creating;
 
   function toggleSection(sec: SpaceSection) {
-    setHiddenSections((prev) => {
-      if (prev.includes(sec)) return prev.filter((s) => s !== sec);
-      if (SPACE_SECTIONS.length - prev.length <= 1) return prev;
-      return [...prev, sec];
-    });
+    const setHidden = isShared ? setSharedHidden : setPrivateHidden;
+    if (hiddenSections.includes(sec)) setHidden(hiddenSections.filter((s) => s !== sec));
+    else if (!onlyOneSectionLeft) setHidden([...hiddenSections, sec]);
   }
 
-  function submit(e?: React.FormEvent) {
+  async function submit(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!check.ok) return;
+    if (!canSubmit) return;
     if (isShared) {
-      if (shared.createSharedSpace(check.value, icon, hiddenSections)) onClose();
+      setCreating(true);
+      setSharedFailed(false);
+      try {
+        if (await shared.createSharedSpace(check.value, icon, sharedHidden)) onClose();
+        else setSharedFailed(true);
+      } catch {
+        setSharedFailed(true);
+      } finally {
+        setCreating(false);
+      }
       return;
     }
     const opts = {
-      ...(hiddenSections.length > 0 ? { hiddenSections } : {}),
-      ...(trackersTouched ? { trackersVisible: trackersOn } : {}),
+      ...(privateHidden !== undefined ? { hiddenSections: privateHidden } : {}),
+      ...(trackersVisible !== undefined ? { trackersVisible } : {}),
     };
     if (createSpace(check.value, icon, Object.keys(opts).length > 0 ? opts : undefined)) onClose();
   }
@@ -71,12 +86,12 @@ export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
         className="max-w-md p-6 space-y-4"
       >
         <form onSubmit={submit} className="space-y-4">
-          {shared.enabled && emptyOffSlot && (
+          {shared.enabled && (emptyOffSlot || draftSlot) && (
             <SettingsSegmented
               fill
               label={t('spaces.label')}
-              value={mode}
-              onChange={(v) => setMode(v as 'private' | 'shared')}
+              value={isShared ? 'shared' : 'private'}
+              onChange={(mode) => setDraftSlot(mode === 'private' ? emptyOffSlot ?? draftSlot : null)}
               options={[
                 { value: 'private', label: t('vaultItem.fieldPrivate') },
                 { value: 'shared', label: t('spaces.sharedMode') },
@@ -93,7 +108,7 @@ export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
                 {isShared ? (
                   <SharedSpaceGlyph icon={icon} size={20} />
                 ) : (
-                  <SpaceGlyph space={emptyOffSlot!} iconOverride={icon} size={20} />
+                  <SpaceGlyph space={previewSlot} iconOverride={icon} size={20} />
                 )}
               </GlyphTile>
             </IconButton>
@@ -154,7 +169,7 @@ export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   aria-pressed={trackersOn}
-                  onClick={() => { setTrackersOn((v) => !v); setTrackersTouched(true); }}
+                  onClick={() => setTrackersVisible(!trackersOn)}
                   className={`${SETTINGS_CARD} !py-2 !px-2.5 cursor-pointer ${trackersOn ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
                 >
                   <span className={trackersOn ? 'shrink-0 text-accent' : 'shrink-0 text-pn-muted opacity-55'}>
@@ -175,24 +190,31 @@ export function CreateSpaceModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
           </div>
-          {isShared ? (
+          {privateFull ? (
+            <Callout tone="danger">{t('spaces.privateLimit', 'All private space slots are full.')}</Callout>
+          ) : sharedBlocker ? (
+            <Callout tone="danger">{t('spaces.sharedLimit', { max: sharedBlocker.max })}</Callout>
+          ) : isShared ? (
             <Callout tone="warning">
               {t('spaces.sharedCreateHint')}
             </Callout>
           ) : (
             <p className={SETTINGS_HELP}>
-              {t('spaces.createSlotHint', { slot: slotNumber, max: SPACE_SLOTS.length })}
+              {t('spaces.createSlotHint', { slot: SPACE_SLOTS.indexOf(previewSlot) + 1, max: SPACE_SLOTS.length })}
             </p>
+          )}
+          {isShared && sharedFailed && !sharedBlocker && (
+            <Callout tone="danger">{t('spaces.sharedCreateFailed', 'Could not create the Shared Space. Try again.')}</Callout>
           )}
           <ModalFooter>
             <Button action="cancel" onClick={onClose} />
-            <Button type="submit" action="create" disabled={!check.ok} />
+            <Button type="submit" action="create" disabled={!canSubmit} />
           </ModalFooter>
         </form>
       </Modal>
       {pickingIcon && (
         <SpaceIconPicker
-          name={name.trim() || (emptyOffSlot ? defaultSpaceName(emptyOffSlot, t) : t('spaces.sharedMode'))}
+          name={name.trim() || (isShared ? t('spaces.sharedMode') : defaultSpaceName(previewSlot, t))}
           icon={icon}
           defaultIcon="cube"
           onPick={setIcon}

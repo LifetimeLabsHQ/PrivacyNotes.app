@@ -12,6 +12,7 @@ import { SourceSearchBar } from './SourceSearchBar';
 import { replaceAllText, type TextMatch } from './markdownSourceSearch';
 import { MarkdownSourceBar } from './MarkdownSourceBar';
 import type { SourcePreviewControls } from './sourcePreviewButtons';
+import { EditorPanes } from './notesView/paneDividers';
 import { sourceEdit, type SourceAction } from './markdownSourceFormat';
 import { sourceFoldSummary } from './markdownSourceFolds';
 import { dismissSoftKeyboard } from './softKeyboard';
@@ -125,7 +126,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   // each mount and unmount, so the effects that bind to the surface (the
   // caret feed, the find marks) bind again to a new one: vim keys, a spell
   // check change and StrictMode's second mount each bring one under this
-  // shell (the split view keeps the one it has).
+  // shell (toggling the preview keeps the existing one).
   const surfaceRef = useRef<SourceSurface | null>(null);
   const [taskJump, setTaskJump] = useState<SourceTask | null>(null);
   const [surfaceTurn, setSurfaceTurn] = useState(0);
@@ -232,7 +233,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   const { t } = useTranslation('editor');
   const { copy: copyText, copied } = useCopyToClipboard();
   // Line numbers (lineNumbers.ts), not in the phone layout. `caret` is the
-  // first and last line of the selection, for the split view's preview; the
+  // first and last line of the selection, for the live preview; the
   // surface draws the numbers' accent itself.
   const lineNumbersOn = useLineNumbersPref();
   const phoneLayout = useIsPhoneLayout();
@@ -346,7 +347,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   // textarea, below: until the render that drops it the textarea is the
   // live surface, so a key typed after `ready` is in the seed vim takes.
   // Shown stays while vim is wanted, so a vim surface built again (the
-  // split view) brings no textarea back while it gets ready.
+  // live preview) brings no textarea back while it gets ready.
   const [vimReady, setVimReady] = useState<SourceSurface | null>(null);
   const [vimShown, setVimShown] = useState(false);
   if (vimReady && !wantVim) setVimReady(null);
@@ -417,7 +418,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   // False once the view has gone: a quit whose write ends after that (the
   // note switched meanwhile) closes nothing, since this view's `onQuit`
   // would act on the pane as it was. A new surface under the same view
-  // (the split view, vim keys) keeps it.
+  // (live preview, vim keys) keeps it.
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -471,7 +472,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     setText(markdown);
   }
 
-  /** An edit made in the split view's preview, as Markdown. The surface takes
+  /** An edit made in the live preview, as Markdown. The surface takes
    *  it outside its undo history with the caret mapped through it, and the
    *  preview keeps its own undo for the edit. With no surface live (the
    *  preview's own flush as the view closes, or a new surface on its way) it
@@ -751,7 +752,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   ) : null;
 
   // Text grid keeps top margin below the copy pill / sticky find bar so line 1
-  // never moves when pills toggle; split view places text left and preview right.
+  // never moves when pills toggle; the preview can sit on either side of the text.
   const field = (
     <>
       {/* The whole note as Markdown, for a chat or an email (#744). It has
@@ -841,12 +842,10 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
       {/* The bar pins itself under the tag row (ToolbarFrame). */}
       {barAtTop && sourceBar}
       {showBar && toolbar.atBottom && toolbar.slot && createPortal(sourceBar, toolbar.slot)}
-      {/* The same wrappers with or without the preview, out of the layout
-          without it, so the split toggle never builds the text side again. */}
-      <div className={preview ? 'grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-6' : 'contents'}>
+      <EditorPanes split={!!preview} markdown>
         <div className={preview ? 'flex min-w-0 flex-col' : 'contents'}>{field}</div>
         {preview?.(text, numbered && caret.known ? caret.from : null, readOnly ? undefined : fromPreview, previewRef)}
-      </div>
+      </EditorPanes>
     </div>
   );
 }

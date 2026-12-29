@@ -94,6 +94,14 @@ data class FillAliasConfig(
     }
 }
 
+data class FillSpace(val id: String, val name: String, val shared: Boolean) {
+    init {
+        require(name.isNotBlank())
+        require(if (shared) id.startsWith("shared:") && FillCrypto.isValidUuid(id.substringAfter(':'))
+            else id in setOf("personal", "work", "s1", "s2", "s3", "s4"))
+    }
+}
+
 data class FillLoginEntry(
     val v: Int = VaultGeneratorContract.COPY_VERSION,
     val kind: String = "login",
@@ -112,11 +120,25 @@ data class FillLoginEntry(
     val fieldsOmitted: Boolean? = null,
     val signIn: String? = null,
     val expires: String? = null,
+    val spaceId: String = "personal",
+    val moveRestricted: Boolean = false,
 ) {
+    val shared get() = spaceId.startsWith("shared:")
+    val touchesShared get() = shared || item.startsWith("shared:")
+    val canEdit get() = if (shared) {
+        item.startsWith("$spaceId:") && FillCrypto.isValidUuid(item.removePrefix("$spaceId:"))
+    } else FillCrypto.isValidUuid(item)
+
+    fun allowsDestination(space: FillSpace): Boolean =
+        space.id == spaceId || (!space.shared && !shared) ||
+            (!moveRestricted && passkeys.isEmpty() && !(space.shared && shared))
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("v", v)
         put("kind", kind)
         put("item", item)
+        if (moveRestricted) put("moveRestricted", true)
+        if (spaceId != "personal" || touchesShared) put("spaceId", spaceId)
         put("name", name)
         put("pinned", pinned)
         put("username", username)
@@ -137,7 +159,10 @@ data class FillLoginEntry(
         fun fromJson(o: JSONObject) = FillLoginEntry(
             v = o.optInt("v", VaultGeneratorContract.COPY_VERSION),
             kind = o.optString("kind", "login"),
-            item = o.getString("item"),
+            item = requireNotNull(o.opt("item") as? String),
+            moveRestricted = o.optBoolean("moveRestricted", false),
+            spaceId = if (o.has("spaceId") || o.getString("item").startsWith("shared:"))
+                requireNotNull(o.opt("spaceId") as? String) else "personal",
             name = o.optString("name", ""),
             pinned = o.optBoolean("pinned", false),
             username = o.optString("username", ""),
@@ -333,6 +358,7 @@ data class FillCopyPayload(
     val cards: List<FillCardEntry> = emptyList(),
     val identities: List<FillIdentityEntry> = emptyList(),
     val aliasConfig: FillAliasConfig? = null,
+    val spaces: List<FillSpace> = emptyList(),
 ) {
     private fun checkSize() {
         require(items.size + cards.size + identities.size <= FillCrypto.MAX_ITEMS) { "too many items" }
@@ -347,10 +373,13 @@ data class FillCopyPayload(
         if (cards.isNotEmpty()) put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } })
         if (identities.isNotEmpty()) put("identities", JSONArray().apply { identities.forEach { put(it.toJson()) } })
         put("aliasConfig", aliasConfig?.toJson())
+        if (spaces.isNotEmpty()) put("spaces", JSONArray().apply {
+            spaces.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("shared", it.shared)) }
+        })
     }
 
     companion object {
-        fun fromJson(o: JSONObject) = FillCopyPayload(
+        fun fromJson(o: JSONObject, pending: Boolean = false) = FillCopyPayload(
             v = o.getInt("v"),
             account = o.getString("account"),
             updatedAt = o.getLong("updatedAt"),
@@ -358,7 +387,22 @@ data class FillCopyPayload(
             cards = o.optJSONArray("cards")?.objects(FillCardEntry::fromJson).orEmpty(),
             identities = o.optJSONArray("identities")?.objects(FillIdentityEntry::fromJson).orEmpty(),
             aliasConfig = o.optJSONObject("aliasConfig")?.let(FillAliasConfig::fromJson),
-        ).also { it.checkSize() }
+            spaces = if (!o.has("spaces")) emptyList() else o.getJSONArray("spaces").objects {
+                FillSpace(requireNotNull(it.opt("id") as? String), requireNotNull(it.opt("name") as? String),
+                    requireNotNull(it.opt("shared") as? Boolean))
+            },
+        ).also { payload ->
+            payload.checkSize()
+            val ids = payload.spaces.map { it.id }.toSet()
+            require(ids.size == payload.spaces.size)
+            for (entry in payload.items) {
+                if (entry.touchesShared) require(entry.passkeys.isEmpty())
+                if (!pending) {
+                    require(entry.spaceId == "personal" || entry.spaceId in ids)
+                    require(!entry.touchesShared || entry.canEdit)
+                }
+            }
+        }
     }
 }
 

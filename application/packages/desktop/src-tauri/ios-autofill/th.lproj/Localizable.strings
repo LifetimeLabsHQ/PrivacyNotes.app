@@ -15,6 +15,11 @@
 "notSetUpBody" = "เปิด PrivacyNotes > การตั้งค่า > อุปกรณ์นี้ > กรอกอัตโนมัติบนโทรศัพท์ เพื่อเปิดใช้กรอกอัตโนมัติบนโทรศัพท์";
 "unencryptedPage" = "หน้า HTTP ที่ไม่เข้ารหัส ค้นหาเพื่อกรอกล็อกอินหรือรหัส";
 "forThisSite" = "สำหรับเว็บไซต์นี้";
+"allMatches" = "รายการที่ตรงกันทั้งหมด";
+"sharedSpaceLabel" = "ที่แชร์ · {{space}}";
+"confirmSharedSave" = "บันทึกในพื้นที่ที่แชร์หรือไม่?";
+"confirmSharedLogin" = "ทุกคนใน {{space}} ใช้ล็อกอินนี้ได้";
+"confirmSharedChanges" = "ทุกคนใน {{space}} ใช้ล็อกอินนี้ได้ บันทึกการเปลี่ยนแปลงหรือไม่?";
 "allLogins" = "ล็อกอินทั้งหมด";
 "searchPlaceholder" = "ค้นหาล็อกอิน...";
 "noMatches" = "ไม่มีล็อกอินที่ตรงกัน";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "การสร้างวลีรหัสผ่านต้องใช้ PrivacyNotes Pro เปิด PrivacyNotes เพื่ออัปเกรด";
 "wrongPinRemaining_one" = "PIN ไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง";
 "wrongPasscodeRemaining_one" = "รหัสล็อกไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง";
+"spaceLabel" = "พื้นที่";
+"personalSpace" = "ส่วนตัว";
+"sharedSpace" = "ที่แชร์";
 "title" = "PrivacyNotes";
 "cancel" = "ยกเลิก";
 "done" = "เสร็จสิ้น";
@@ -77,8 +85,8 @@
 "passwordLabel" = "รหัสผ่าน";
 "usePinInstead" = "ใช้ PIN แทน";
 "usePasscodeInstead" = "ใช้รหัสล็อกแทน";
-"enterPin" = "ใส่ PIN ของคุณ";
-"enterPasscode" = "ใส่รหัสล็อกของคุณ";
+"enterPin" = "PIN ของ PrivacyNotes";
+"enterPasscode" = "รหัสล็อกของ PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "คัดลอกรหัส 2FA แล้ว";
 "createPasskeyButton" = "บันทึกพาสคีย์";

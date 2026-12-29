@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Abre PrivacyNotes &gt; Ajustes &gt; Este dispositivo &gt; Autorrelleno del teléfono para activar Autorrelleno del teléfono.</string>
     <string name="pn_af_unencrypted_page">Página HTTP sin cifrar. Busca para rellenar un inicio de sesión o un código.</string>
     <string name="pn_af_for_this_site">Para este sitio</string>
+    <string name="pn_af_all_matches">Todos los resultados</string>
+    <string name="pn_af_shared_space_label">Compartido · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">¿Guardar en un Espacio compartido?</string>
+    <string name="pn_af_confirm_shared_login">Todos los miembros de {{space}} pueden usar este inicio de sesión.</string>
+    <string name="pn_af_confirm_shared_changes">Todos los miembros de {{space}} pueden usar este inicio de sesión. ¿Guardar los cambios?</string>
     <string name="pn_af_all_logins">Todos los inicios de sesión</string>
     <string name="pn_af_search_placeholder">Buscar inicios de sesión...</string>
     <string name="pn_af_no_matches">No hay inicios de sesión que coincidan</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Las frases de contraseña requieren PrivacyNotes Pro. Abre PrivacyNotes para mejorar tu plan.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Código de acceso incorrecto - queda {{count}} intento</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN incorrecto - queda {{count}} intento</string>
+    <string name="pn_af_space_label">Espacio</string>
+    <string name="pn_af_personal_space">Personal</string>
+    <string name="pn_af_shared_space">Compartido</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Cancelar</string>
     <string name="pn_af_done">Listo</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Contraseña</string>
     <string name="pn_af_use_pin_instead">Usar PIN</string>
     <string name="pn_af_use_passcode_instead">Usar código de acceso</string>
-    <string name="pn_af_enter_pin">Introduce tu PIN</string>
-    <string name="pn_af_enter_passcode">Introduce tu código de acceso</string>
+    <string name="pn_af_enter_pin">PIN de PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">Código de acceso de PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Código 2FA copiado</string>
     <string name="pn_af_create_passkey_button">Guardar passkey</string>

@@ -604,7 +604,7 @@
     "extensionFirefoxDefaults": "Firefox 默认快捷键",
     "extensionChromiumShortcuts": "在 Chrome、Edge 和其他 Chromium 浏览器中，“填充此网站的登录信息”带有默认快捷键。要使用快捷键打开 PrivacyNotes 或将网页保存为书签，在浏览器的扩展快捷键设置中为这些命令分配按键。",
     "extensionAria": "将扩展添加到 {{name}}",
-    "extensionNote": "适用于任何基于 Chromium 或 Firefox 的浏览器。仅限电脑。"
+    "extensionNote": "找不到你的浏览器？大多数浏览器都能使用 Chrome 应用商店，也可以试试 Firefox 附加组件。仅限电脑。"
   },
   "ctaRepeat": {
     "getStarted": "开始使用"

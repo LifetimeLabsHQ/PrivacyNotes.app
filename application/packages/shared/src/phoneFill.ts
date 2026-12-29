@@ -44,6 +44,7 @@ export interface PhoneFillCopyPayload {
   v: 1;
   account: string;
   updatedAt: number;
+  spaces?: import('./extension.js').AutofillSpace[];
   items: LoginCopyEntry[];
   cards?: CardCopyEntry[];
   identities?: IdentityCopyEntry[];

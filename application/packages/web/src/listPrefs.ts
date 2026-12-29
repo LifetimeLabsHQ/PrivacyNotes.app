@@ -6,6 +6,7 @@
  */
 
 export type SortField = 'modified' | 'created' | 'title' | 'size';
+export type TaskSort = 'due' | 'edited' | 'manual';
 type SortDir = 'asc' | 'desc';
 /**
  * How a list groups its rows: decoupled from `sortField` so `groupBy` chooses
@@ -17,6 +18,8 @@ export type GroupBy = 'none' | 'date' | 'letter' | 'type' | 'folder' | 'site';
 export type ListPrefs = {
   sortField: SortField;
   sortDir: SortDir;
+  // One scalar per task view lets older clients carry the choices through unknownScalars.
+  [key: `taskSort:${string}`]: TaskSort | undefined;
   /**
    * Whether a row carries its preview line - the note's first words, a
    * bookmark's URL, a login's username. Default true, but three pillars
@@ -231,6 +234,7 @@ function unknownScalars(obj: object, known: object): Record<string, string | num
   const out: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(obj)) {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k in known) continue;
+    if (k.startsWith('taskSort:') && v !== 'due' && v !== 'edited' && v !== 'manual') continue;
     if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') out[k] = v;
   }
   return out;

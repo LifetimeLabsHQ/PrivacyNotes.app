@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Standard-Tastenkürzel für Firefox",
     "extensionChromiumShortcuts": "In Chrome, Edge und anderen Chromium-Browsern hat „Login für diese Website ausfüllen“ ein Standard-Tastenkürzel. Um PrivacyNotes per Taste zu öffnen oder die Seite als Lesezeichen zu speichern, weise diese Befehle in den Tastenkürzel-Einstellungen für Erweiterungen deines Browsers zu.",
     "extensionAria": "Erweiterung zu {{name}} hinzufügen",
-    "extensionNote": "Funktioniert in jedem Chromium- oder Firefox-basierten Browser. Nur auf Computern."
+    "extensionNote": "Dein Browser fehlt? Die meisten Browser unterstützen den Chrome Web Store. Du kannst auch Firefox Add-ons ausprobieren. Nur auf Computern."
   },
   "ctaRepeat": {
     "getStarted": "Loslegen"

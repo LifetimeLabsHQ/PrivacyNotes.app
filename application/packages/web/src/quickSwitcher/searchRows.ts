@@ -6,7 +6,7 @@ import type { TextTermsMatch } from '../textMatch';
 import type { QuickAddReadCtx, QuickSwitcherProps, Row } from './types';
 import { FILTERS_LIMIT, FORMULA_EXAMPLES, LIMIT, SNIPPET_TYPES, TEXT_LIMIT, TEXT_MIN, TEXT_SCAN } from './types';
 import { editedAtOf, isHealthOnlyJournal, journalOn, noteMatchesStrictTerms } from '../notesViewUtils';
-import { indexedPlaceText, notesHolding, searchIndexReady, searchNotes } from '../search';
+import { indexedBodyText, indexedPlaceText, notesHolding, searchIndexReady, searchNotes } from '../search';
 import { formNotesSnippet } from '../searchSnippets';
 import { hasAdvancedQuerySyntax, requestSearchQuery, searchQueryModule } from '../search/lazySearch';
 import { bodySnippet, dayOfQuery, spanOfQuery, textHit } from '../switcherQuery';
@@ -132,11 +132,48 @@ export function buildTextRows(args: {
   titleOf: QuickSwitcherProps['titleOf'];
   bodyOf: QuickSwitcherProps['bodyOf'];
   folders?: readonly { id: string; name: string; parentId: string | null }[];
+  isolated?: boolean;
 }): Row[] {
-  const { mode, actionsFor, q, items, search, titleOf, bodyOf, folders } = args;
-  if (mode !== 'jump' || actionsFor || q.length < TEXT_MIN || !searchIndexReady()) return [];
+  const { mode, actionsFor, q, items, search, titleOf, bodyOf, folders, isolated = false } = args;
+  if (mode !== 'jump' || actionsFor || q.length < TEXT_MIN) return [];
+  if (!isolated && !searchIndexReady()) return [];
   const titled = new Set(items.flatMap((r) => (r.kind === 'item' ? [r.n.id] : [])));
-  if (hasAdvancedQuerySyntax(q)) return structuredTextRows(q, search.live, titled, bodyOf, folders);
+  if (hasAdvancedQuerySyntax(q)) return structuredTextRows(q, search.live, titled, bodyOf, folders, isolated);
+  const visibleMetaMatch = queryMatchesFields(q);
+  const out: Row[] = [];
+  let looked = 0;
+  if (isolated) {
+    // Pure in-memory scan over the isolated room's items using redacted indexedBodyText,
+    // never touching the global private MiniSearch index or raw Vault secrets.
+    for (const n of search.live) {
+      if (titled.has(n.id) || n.trashed === 1 || isHealthOnlyJournal(n)) continue;
+      const body = bodyOf(n);
+      if (body === null) continue;
+      const safeBody = indexedBodyText(n);
+      const placeText = indexedPlaceText(n);
+      if (!visibleMetaMatch([titleOf(n), safeBody, ...n.tags, placeText])) continue;
+      if (!noteMatchesStrictTerms(n, q)) continue;
+      if (++looked > TEXT_SCAN) break;
+      const place = bodySnippet(placeText, q);
+      if (place) {
+        out.push({ kind: 'text', n, snippet: place, place: true });
+        if (out.length >= TEXT_LIMIT) break;
+        continue;
+      }
+      const markdown = n.type === 'taskItem' || SNIPPET_TYPES.has(n.type);
+      const hit = markdown ? textHit(safeBody, q, true) : { snippet: formNotesSnippet(n, q) };
+      if (hit) {
+        out.push({ kind: 'text', n, snippet: hit.snippet });
+        if (out.length >= TEXT_LIMIT) break;
+        continue;
+      }
+      if (n.tags.length > 0 && visibleMetaMatch([titleOf(n), ...n.tags])) {
+        out.push({ kind: 'text', n, snippet: null });
+        if (out.length >= TEXT_LIMIT) break;
+      }
+    }
+    return out;
+  }
   const ranked = searchNotes(q);
   const seen = new Set<string>(ranked);
   const candidateIds: string[] = [...ranked];
@@ -146,9 +183,6 @@ export function buildTextRows(args: {
       candidateIds.push(id);
     }
   }
-  const visibleMetaMatch = queryMatchesFields(q);
-  const out: Row[] = [];
-  let looked = 0;
   for (const id of candidateIds) {
     if (titled.has(id)) continue;
     const n = search.find(id);
@@ -192,6 +226,7 @@ function structuredTextRows(
   titled: ReadonlySet<string>,
   bodyOf: QuickSwitcherProps['bodyOf'],
   folders: readonly { id: string; name: string; parentId: string | null }[] | undefined,
+  isolated = false,
 ): Row[] {
   const engine = searchQueryModule();
   if (!engine) {
@@ -203,11 +238,11 @@ function structuredTextRows(
   const live = titled.size ? notes.filter((n) => !titled.has(n.id)) : notes;
   const words = engine.extractPositiveSearchText(q);
   const out: Row[] = [];
-  for (const n of engine.filterByQuery(q, live, { isGated, folderPaths, rank: searchNotes })) {
+  for (const n of engine.filterByQuery(q, live, { isGated, folderPaths, ...(isolated ? {} : { rank: searchNotes }) })) {
     const body = bodyOf(n);
     const markdown = n.type === 'taskItem' || SNIPPET_TYPES.has(n.type);
     const snippet = body !== null && words
-      ? (markdown ? (textHit(body, words, true)?.snippet ?? null) : formNotesSnippet(n, words))
+      ? (markdown ? (textHit(indexedBodyText(n), words, true)?.snippet ?? null) : formNotesSnippet(n, words))
       : null;
     out.push({ kind: 'text', n, snippet });
     if (out.length >= TEXT_LIMIT) break;
@@ -354,9 +389,11 @@ export function buildNewFilterRows(
 ): Row[] {
   if (!filters || !scope || !q) return [];
   if (scope === 'tags') {
+    if (!filters.onCreateTag) return [];
     const tag = normalizeTag(q);
     return tag && !filters.tags.some(([t]) => t === tag) ? [{ kind: 'newFilter', scope, name: tag }] : [];
   }
+  if (!filters.onCreateFolder) return [];
   const name = q.trim();
   return filters.folders.some((f) => foldText(f.name) === foldText(name)) ? [] : [{ kind: 'newFilter', scope, name }];
 }
@@ -375,17 +412,20 @@ export function buildLoremRows(args: {
   if (!lorem || !(mode === 'jump' || creating) || actionsFor || append || !q) return [];
   const parsed = parseLoremQuery(q);
   if (!parsed) return [];
+  const canCreate = Boolean(lorem.onCreate);
   if (creating) {
     if (parsed.explicit) {
       return [
-        { kind: 'lorem', spec: parsed, action: 'create' },
+        ...(canCreate ? [{ kind: 'lorem', spec: parsed, action: 'create' } as Row] : []),
         { kind: 'lorem', spec: parsed, action: 'copy' },
         ...(lorem.canInsert ? [{ kind: 'lorem', spec: parsed, action: 'insert' } as Row] : []),
       ];
     }
     return [
-      { kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'create' },
-      { kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' },
+      ...(canCreate ? [
+        { kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'create' } as Row,
+        { kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' } as Row,
+      ] : []),
       { kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'copy' },
       ...(lorem.canInsert ? [{ kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'insert' } as Row] : []),
     ];
@@ -394,13 +434,13 @@ export function buildLoremRows(args: {
     return [
       { kind: 'lorem', spec: parsed, action: 'copy' },
       ...(lorem.canInsert ? [{ kind: 'lorem', spec: parsed, action: 'insert' } as Row] : []),
-      { kind: 'lorem', spec: parsed, action: 'create' },
+      ...(canCreate ? [{ kind: 'lorem', spec: parsed, action: 'create' } as Row] : []),
     ];
   }
   return [
     ...LOREM_PRESETS.map((spec): Row => ({ kind: 'lorem', spec, action: 'copy' })),
     ...(lorem.canInsert ? [{ kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'insert' } as Row] : []),
-    { kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' },
+    ...(canCreate ? [{ kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' } as Row] : []),
   ];
 }
 

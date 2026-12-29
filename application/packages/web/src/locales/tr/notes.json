@@ -107,6 +107,7 @@
     "logins": "Giriş bilgileri",
     "passkeys": "Geçiş anahtarları",
     "totp": "2FA kodları",
+    "withFiles": "Dosya ekli",
     "cards": "Kartlar",
     "personas": "Personalar",
     "identities": "Kimlikler",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Notlarınız yüklenemedi. Yerel veritabanı bağlantısı kesildi. Bu, uygulama bir süre arka planda kaldıktan sonra olabilir.",
+    "localQuota": "Notlarınız yüklenemedi. PrivacyNotes bu cihazdaki yerel depolama sınırına ulaştı. “Yeniden yükle” düğmesini deneyin. Notlarınız hâlâ açılmıyorsa uygulamadan tamamen çıkıp uygulamayı yeniden açın. Böylece sınırı artırmadan notlarınıza yeniden erişebilirsiniz.",
     "storageOff": "Notlarınız yüklenemedi. Bu cihaz, PrivacyNotes'un notlarınızı sakladığı depolamayı kapattı. Kilit Modu bunu yapar. Düzeltmek için Ayarlar'ı, ardından Gizlilik ve Güvenlik'i, ardından Kilit Modu'nu, ardından Web Sitelerini Özelleştir'i açın ve PrivacyNotes'u kapatın. Safari'de Web Sitesi Ayarları'nda bu site için Kilit Modu'nu kapatın.",
     "reload": "Yeniden yükle"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Daraltmak için tıklayın · Boyutlandırmak için sürükleyin",
-    "hintExpand": "Genişletmek için tıklayın · Boyutlandırmak için sürükleyin"
+    "hintExpand": "Genişletmek için tıklayın · Boyutlandırmak için sürükleyin",
+    "hintPair": "Boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın"
   },
   "emptyEditor": {
     "selectFile": "Önizlemek için bir dosya seçin",
@@ -314,7 +317,7 @@
     "removeVisit": "Ziyareti kaldır",
     "pageNumber": "Sayfa {{value}}",
     "backToGrid": "Izgaraya dön",
-    "closeSide": "Bu tarafı kapat",
+    "closeSide": "Paneli kapat",
     "titlePlaceholder": "Başlıksız (düzenlemek için tıklayın veya kendiliğinden oluşmasına bırakın)",
     "titlePlaceholderLogin": "örn. GitHub",
     "titlePlaceholderCard": "örn. 4242 ile biten Visa",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Listelerinizde yeniden göster",
     "showFormatted": "Biçimlendirilmiş halini göster",
     "splitView": "Bölünmüş görünüm",
-    "showSplitView": "Bölünmüş görünümü göster",
-    "hideSplitView": "Bölünmüş görünümü gizle",
-    "splitViewNeedsWidth": "Bölünmüş görünümü açmak için pencereyi genişletin",
+    "showSplitView": "Canlı önizlemeyi göster",
+    "hideSplitView": "Canlı önizlemeyi gizle",
+    "splitViewNeedsWidth": "Canlı önizlemeyi açmak için pencereyi genişletin",
     "swapSides": "Tarafları değiştir",
     "formattedOnly": "{{name}} biçimlendirilmiş görünümde çalışır",
     "formattedOnlyHint": "Biçimlendirilmiş görünüm",
@@ -785,9 +788,15 @@
     "untitled": "Adsız şablon",
     "fromTemplate": "Şablondan",
     "newTemplate": "Yeni şablon",
+    "importMd": ".md içe aktar",
     "saveAsTemplate": "Şablon olarak kaydet",
     "savedToast": "Şablon olarak kaydedildi",
     "useTemplate": "Şablonu kullan",
+    "useNow": "Şimdi kullan",
+    "myTemplatesTab": "Şablonlarım",
+    "galleryBestOf": "Öne çıkanlar",
+    "galleryHint": "Ücretsizdir ve çevrimdışı çalışır. “Şimdi kullan” seçeneği 3 şablonluk kayıt hakkınızdan düşmez.",
+    "galleryPrefillLabel": "“Şimdi kullan” düğmesine tıkladığınızda:",
     "insertTemplate": "Şablon ekle",
     "insertModeTitle": "Bir şablon ekle",
     "browseAll": "Tüm şablonlar",

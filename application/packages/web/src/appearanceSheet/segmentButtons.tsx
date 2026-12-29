@@ -52,7 +52,7 @@ export function readingButtons(t: SheetT, themeApi: ThemeApi,
       type="button"
       onClick={() => setContentWidth(w)}
       aria-pressed={contentWidth === w}
-      className={`${settingsSegClass(contentWidth === w, !embedded)} inline-flex items-center justify-center`}
+      className={settingsSegClass(contentWidth === w, !embedded)}
     >
       {t(CONTENT_WIDTH_LABEL[w])}
     </button>
@@ -71,7 +71,7 @@ export function readingButtons(t: SheetT, themeApi: ThemeApi,
         revealExample?.();
       }}
       aria-pressed={lineSpacing === sp}
-      className={`${settingsSegClass(lineSpacing === sp, !embedded)} inline-flex items-center justify-center`}
+      className={settingsSegClass(lineSpacing === sp, !embedded)}
     >
       {t(LINE_SPACING_LABEL[sp])}
     </button>

@@ -101,6 +101,8 @@
     "picturesFailed_one": "Guardado. Não foi possível guardar {{count}} imagem"
   },
   "logins": {
+    "shareExtras": "Isto inclui as notas e as chaves secretas de autenticação de dois fatores (2FA) deste login.",
+    "folderSpace": "A pasta determina o Espaço.",
     "unlockPin": "Introduz o teu PIN",
     "unlockPasscode": "Introduz o teu código de acesso",
     "useBiometric": "Usar o desbloqueio biométrico",
@@ -236,6 +238,10 @@
     "clearsIn": "Apaga-se em {{seconds}} s",
     "copyFailed": "Não foi possível copiar",
     "loginSaved": "Login guardado",
+    "sent": "Enviado",
+    "spaceSent": "Enviado. A aguardar sincronização",
+    "spaceSync": "Abre o Espaço no prazo de 14 dias na app que aprovou este navegador.",
+    "spaceFailed": "Não foi possível confirmar a entrega. Verifica a ligação e o teu acesso ao Espaço partilhado.",
     "cardSaved": "Cartão guardado",
     "identitySaved": "Identidade guardada",
     "sshSaved": "Chave SSH guardada",
@@ -273,6 +279,8 @@
     "fillAnyway": "Preencher mesmo assim"
   },
   "settings": {
+    "autofillSpaces": "Preenchimento automático neste navegador",
+    "sharedSpacesHelp": "Na app para computador ou na web, aprova este navegador em Definições do espaço. Os logins partilhados requerem ligação à Internet. Abre o Espaço nessa mesma app no prazo de 14 dias para terminar de guardar as alterações pendentes.",
     "codesHelp": "Códigos em tempo real sob os logins.",
     "bar": "Barra de contagem decrescente",
     "disconnect": "Desligar a extensão",

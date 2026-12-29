@@ -253,6 +253,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           <HeaderDivider className="ms-1 me-0.5" />
         </div>
       )}
+      <div className="flex flex-1 min-w-0 me-1.5">
       <textarea
         ref={titleInputRef}
         dir="auto"
@@ -339,8 +340,9 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         // under Tailwind 4, placeholder:text-* sets both on ::placeholder,
         // and a smaller line box top-anchors inside the title's taller strut
         // instead of centering. font-normal + muted color keep it quiet.
-        className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none leading-tight ${wrapTitle ? 'max-h-[3lh] overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto overflow-y-hidden whitespace-nowrap'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
+        className={`pn-note-title flex-1 min-w-0 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none leading-tight ${wrapTitle ? 'max-h-[3lh] overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto overflow-y-hidden whitespace-nowrap'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
       />
+      </div>
       {/* Shortcuts into the "..." menu, which keeps every one of these
           rows at every width. They appear only on a header row wide
           enough to hold them without crowding the title, in two tiers.

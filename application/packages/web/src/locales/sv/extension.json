@@ -101,6 +101,8 @@
     "off": "Att spara sidor är avstängt för den här webbläsaren. Slå på Webbklippare när du ansluter den."
   },
   "logins": {
+    "shareExtras": "Även eventuella anteckningar och hemliga nycklar för tvåfaktorsautentisering (2FA) ingår.",
+    "folderSpace": "Mappen avgör vilket utrymme som används.",
     "unlockPin": "Ange din PIN",
     "unlockPasscode": "Ange din lösenkod",
     "useBiometric": "Använd biometrisk upplåsning",
@@ -236,6 +238,10 @@
     "clearsIn": "Rensas om {{seconds}} s",
     "copyFailed": "Det gick inte att kopiera",
     "loginSaved": "Inloggning sparad",
+    "sent": "Skickat",
+    "spaceSent": "Skickat. Väntar på synk",
+    "spaceSync": "Öppna utrymmet inom 14 dagar i appen där du godkände den här webbläsaren.",
+    "spaceFailed": "Det gick inte att bekräfta leveransen. Kontrollera anslutningen och att du har åtkomst till det delade utrymmet.",
     "cardSaved": "Kort sparat",
     "identitySaved": "Identiteten sparad",
     "sshSaved": "SSH-nyckel sparad",
@@ -273,6 +279,8 @@
     "fillAnyway": "Fyll i ändå"
   },
   "settings": {
+    "autofillSpaces": "Autofyll i den här webbläsaren",
+    "sharedSpacesHelp": "Godkänn webbläsaren i utrymmets inställningar i skrivbordsappen eller på webben. Delade inloggningar kräver internetanslutning. Öppna utrymmet i samma app inom 14 dagar för att slutföra väntande sparningar.",
     "codesHelp": "Aktuella koder under inloggningar.",
     "bar": "Nedräkningsstapel",
     "disconnect": "Koppla bort tillägget",

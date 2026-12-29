@@ -153,14 +153,12 @@ export async function phraseOwnsThisDevice(phrase: string, online = false): Prom
  * account would wipe that account's notes and phrase (permanent loss if never
  * written down) and push its data to this account under this key.
  */
-export function ownsLocalData(pubkey: string): boolean {
+export function ownsLocalData(pubkey: string, allowUnknown = true): boolean {
   try {
     const owner = localStorage.getItem(PUBKEY_OWNER_KEY);
-    return owner === null || owner === pubkey;
+    return owner === null ? allowUnknown || isDemoMode() : owner === pubkey;
   } catch {
-    // Storage unreadable: fall back to the pre-guard behavior rather
-    // than stranding a legitimate sign-out with a half-wiped device.
-    return true;
+    return allowUnknown || isDemoMode();
   }
 }
 
@@ -239,6 +237,7 @@ export function clearAccountScopedUiState(cutoff = Number(signOutMarkLeft()?.spl
   clearSyncFaults();
   clearVerifyStamp();
   try {
+    localStorage.removeItem(credentialKey('privacynotes.phoneSpaces'));
     localStorage.removeItem('privacynotes.folderToggles'); // folderTreeState.ts
     // Keys no build reads go too: an older install may still hold them.
     localStorage.removeItem('privacynotes.foldersExpanded'); // retired

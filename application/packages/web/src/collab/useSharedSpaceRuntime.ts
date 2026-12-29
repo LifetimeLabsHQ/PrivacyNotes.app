@@ -12,6 +12,7 @@ import {
   type CollabDeviceIdentity,
 } from '@notes/shared/collab';
 import { useAuth } from '../auth';
+import { accountAuthorization } from '../sessionAccount';
 import { isDemoMode } from '../demo';
 import { onSessionWipe } from '../localKey';
 import { InMemoryBlindRelay, type CollabRelayTransport } from './blindRelay';
@@ -30,7 +31,7 @@ import {
   saveStoredYDocUpdate,
   type StoredApprovalRequesterSas,
 } from './collabStore';
-import { EncryptedYjsSession, HYDRATE_ORIGIN } from './encryptedYjsSession';
+import { EncryptedYjsSession, HYDRATE_ORIGIN, WAITING_FOR_SNAPSHOT } from './encryptedYjsSession';
 import {
   peerColorForDevice,
   readSharedSpaceName,
@@ -41,7 +42,7 @@ import {
 import { canPersistCollab, DEMO_SHARED_SPACE_ID, type SharedSpaceSummary } from './sharedSpacesIndex';
 import { WebSocketRelayTransport } from './wsRelay';
 
-const pendingDiscards = new Map<string, Promise<void>>();
+const pendingRoomWrites = new Map<string, Promise<void>>();
 
 export interface WorkspaceRuntime {
   liveMode: boolean;
@@ -55,6 +56,7 @@ export interface WorkspaceRuntime {
   partnerSession: EncryptedYjsSession | null;
   sasWords: [string, string, string, string] | null;
   needsDeviceApproval: boolean;
+  drainSaves?: () => Promise<void>;
 }
 
 export function useSharedSpaceRuntime({
@@ -70,6 +72,7 @@ export function useSharedSpaceRuntime({
   const { auth, supabase } = useAuth();
   const [runtime, setRuntime] = useState<WorkspaceRuntime | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [reloadSeq, setReloadSeq] = useState(0);
   const skipPersistRef = useRef(false);
   const initialSpaceNameRef = useRef(space.name);
@@ -89,25 +92,51 @@ export function useSharedSpaceRuntime({
   useEffect(() => {
     let cancelled = false;
     let saveTimer: number | null = null;
-    const saves = new Set<Promise<void>>();
-    const trackSave = (save: Promise<void>) => {
-      saves.add(save);
-      const done = () => saves.delete(save);
-      void save.then(done, done);
+    let wiped = false;
+    type RecordKind = 'doc' | 'pending' | 'trust';
+    const saves = new Map<RecordKind, Promise<void>>();
+    const failed = new Set<RecordKind>();
+    const trackSave = (kind: RecordKind, save: () => Promise<void>) => {
+      // Keep writes to each row ordered, including a clear racing a pending save.
+      const write = (saves.get(kind) ?? Promise.resolve()).then(async () => {
+        if (wiped) return;
+        try {
+          await save();
+          failed.delete(kind);
+        } catch (error) {
+          failed.add(kind);
+          throw error;
+        } finally {
+          if (!cancelled) setSaveFailed(failed.size > 0);
+        }
+      });
+      // A rotation must await its own successful write. Other saves still run after a failure.
+      saves.set(kind, write.catch(() => {}));
+      return write;
+    };
+    const drainSaves = async () => { await Promise.all(saves.values()); };
+    const saveDoc = (doc: Y.Doc) => {
+      const update = Y.encodeStateAsUpdate(doc);
+      trackSave('doc', () => saveStoredYDocUpdate(space.spaceId, update));
     };
     let built: WorkspaceRuntime | null = null;
     let createdSession: EncryptedYjsSession | null = null;
     skipPersistRef.current = false;
     const unsubscribe = onSessionWipe(() => {
+      wiped = true;
+      if (cancelled) return;
       cancelled = true;
+      createdSession?.destroy();
+      built?.partnerSession?.destroy();
       skipPersistRef.current = true;
       if (saveTimer !== null) window.clearTimeout(saveTimer);
     });
     setSetupError(null);
+    setSaveFailed(false);
 
     void (async () => {
       try {
-        await pendingDiscards.get(space.spaceId);
+        await pendingRoomWrites.get(space.spaceId);
         if (cancelled) return;
         const device = await loadOrCreateCollabDevice();
         if (cancelled) return;
@@ -126,10 +155,9 @@ export function useSharedSpaceRuntime({
                 supabaseUrl,
                 anonKey,
                 getToken: async () => {
-                  const { data } = await supabase.auth.getSession();
-                  const token = data.session?.access_token;
-                  if (!token) throw new Error('missing session token');
-                  return token;
+                  const authorization = !cancelled && !wiped && selfPubkey && await accountAuthorization(supabase, selfPubkey);
+                  if (!authorization || cancelled || wiped) throw new Error('missing session token');
+                  return authorization.slice('Bearer '.length);
                 },
               }
             : null;
@@ -211,19 +239,22 @@ export function useSharedSpaceRuntime({
           minKeyVersion: savedAnchor?.minKeyVersion ?? 0,
           onTrustAdvance: (anchor) => {
             if (!cancelled && !skipPersistRef.current) {
-              trackSave(saveSpaceTrustAnchor({ spaceId: space.spaceId, ...anchor }));
+              trackSave('trust', () => saveSpaceTrustAnchor({ spaceId: space.spaceId, ...anchor }));
             }
           },
           onPendingStateChange: (pending) => {
             if (cancelled || skipPersistRef.current) return;
-            trackSave(pending ? savePendingOfflineState(space.spaceId, pending) : clearPendingOfflineState(space.spaceId));
+            return trackSave('pending', () => {
+              if (!canPersistCollab()) throw new Error(WAITING_FOR_SNAPSHOT);
+              return pending ? savePendingOfflineState(space.spaceId, pending) : clearPendingOfflineState(space.spaceId);
+            });
           },
           onDiscardReload: async () => {
             if (cancelled) return;
             skipPersistRef.current = true;
             if (saveTimer !== null) window.clearTimeout(saveTimer);
-            const discard = Promise.allSettled(saves).then(() => discardStoredDraft(space.spaceId));
-            pendingDiscards.set(space.spaceId, discard);
+            const discard = drainSaves().then(() => discardStoredDraft(space.spaceId));
+            pendingRoomWrites.set(space.spaceId, discard);
             setRuntime(null);
             try {
               await discard;
@@ -231,7 +262,7 @@ export function useSharedSpaceRuntime({
             } catch {
               if (!cancelled) setSetupError(t('workspace.couldNotOpenTitle'));
             } finally {
-              if (pendingDiscards.get(space.spaceId) === discard) pendingDiscards.delete(space.spaceId);
+              if (pendingRoomWrites.get(space.spaceId) === discard) pendingRoomWrites.delete(space.spaceId);
             }
           },
           user: { name: t('roles.owner'), color: peerColorForDevice(device.deviceId) },
@@ -243,7 +274,10 @@ export function useSharedSpaceRuntime({
           session.hydratePendingOfflineState(savedPending);
         }
 
-        if (!needsDeviceApproval) {
+        if (liveMode && savedAnchor && !serverMembership && (saved || savedPending) && !creatingLiveSpace) {
+          needsDeviceApproval = false;
+          session.revoke();
+        } else if (!needsDeviceApproval) {
           if (liveMode && edgeCfg) {
             if (serverSpace && serverMembership) {
               if (pinnedApprovers.length === 0) {
@@ -315,11 +349,17 @@ export function useSharedSpaceRuntime({
           saveTimer = window.setTimeout(() => {
             saveTimer = null;
             if (!cancelled && !skipPersistRef.current && canPersistCollab() && !session.getStatus().revoked) {
-              trackSave(saveStoredYDocUpdate(space.spaceId, Y.encodeStateAsUpdate(doc)));
+              saveDoc(doc);
             }
           }, 250);
         };
         doc.on('update', persist);
+        // The draft delta may depend on changes newer than the last debounced document save.
+        const stop = session.subscribe(() => {
+          if (cancelled || skipPersistRef.current || !session.getStatus().revoked) return;
+          stop();
+          if (canPersistCollab() && session.getStatus().pendingOfflineUpdates) saveDoc(doc);
+        });
 
         built = {
           liveMode,
@@ -333,6 +373,7 @@ export function useSharedSpaceRuntime({
           partnerSession,
           sasWords,
           needsDeviceApproval,
+          drainSaves,
         };
         if (cancelled) {
           doc.off('update', persist);
@@ -351,18 +392,23 @@ export function useSharedSpaceRuntime({
 
     return () => {
       cancelled = true;
-      unsubscribe();
       if (saveTimer !== null) window.clearTimeout(saveTimer);
       if (built) {
         if (!skipPersistRef.current && canPersistCollab() && !built.session.getStatus().revoked) {
-          trackSave(saveStoredYDocUpdate(space.spaceId, Y.encodeStateAsUpdate(built.session.doc)));
+          saveDoc(built.session.doc);
         }
         built.session.destroy();
         built.partnerSession?.destroy();
       }
+      const drain = drainSaves();
+      if (!skipPersistRef.current && saves.size) pendingRoomWrites.set(space.spaceId, drain);
+      void drain.then(() => {
+        unsubscribe();
+        if (pendingRoomWrites.get(space.spaceId) === drain) pendingRoomWrites.delete(space.spaceId);
+      });
       setRuntime(null);
     };
   }, [space.spaceId, auth.status, authPubkey, supabase, reloadSeq, reloadRuntime, t]);
 
-  return { runtime, setupError, skipPersistRef, reloadRuntime };
+  return { runtime, setupError, saveFailed, skipPersistRef, reloadRuntime };
 }

@@ -508,6 +508,10 @@
         "label": "Lorem ipsum",
         "detail": "占位文本，可直接复制或插入"
       },
+      "templatesGallery": {
+        "label": "模板库",
+        "detail": "离线模板即开即用，可预览，公式实时计算"
+      },
       "themes": {
         "detail": "适用于浅色和深色的配色主题"
       }

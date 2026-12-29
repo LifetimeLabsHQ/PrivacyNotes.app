@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Enhetsnyckeln för den som bjöd in dig saknas. Be personen skapa en ny inbjudningslänk.",
     "inviteVerificationFailed": "Verifieringen misslyckades. Fortsätt inte. Be den som bjöd in dig om en ny inbjudningslänk.",
     "approvalVerificationFailed": "Det gick inte att verifiera enheten. Avbryt och begär godkännande igen.",
-    "approvalDenied": "Din begäran har avslagits eller gått ut. Begär godkännande igen."
+    "approvalDenied": "Din begäran har avslagits eller gått ut. Begär godkännande igen.",
+    "deviceLimit": "Utrymmet har nått gränsen på {{max}} enheter. Ta bort en enhet innan du godkänner en till."
   },
   "defaults": {
     "myDevice": "Min enhet",
@@ -125,6 +126,7 @@
     "decryptFailed": "Det gick inte att dekryptera den delade filen",
     "noFileAttached": "Ingen fil har bifogats än",
     "fileSizeBytes": "{{size}} byte",
+    "fileSizeLimit": "Välj en fil på mellan 1 och {{max}} byte.",
     "perFileKeyHint": "Varje fil har en egen slumpmässig nyckel. När utrymmesnyckeln roteras laddas filerna aldrig upp på nytt.",
     "replaceFile": "Ersätt fil",
     "attachFile": "Kryptera och bifoga fil",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara har fått den paketerade utrymmesnyckeln och kan redigera i realtid i {{spaceName}}."
   },
   "people": {
+    "autofill": "Använd utrymmet för autofyll",
+    "autofillPhone": "Ta med delade lösenord på den här telefonen. Öppna utrymmet för att uppdatera lösenorden och slutföra väntande sparningar.",
+    "autofillBrowser": "Valda webbläsare kan fylla i lösenord från utrymmet när du är online, även när appen är stängd. Öppna utrymmet här igen för att uppdatera lösenorden. Väntande sparningar förfaller efter 14 dagar.",
+    "autofillPair": "Parkoppla en webbläsare och ge den åtkomst till Valv i Inställningar för att använda utrymmet för autofyll.",
+    "autofillElsewhere": "En annan app hanterar den här webbläsaren. Slå av och på webbläsarens åtkomst för att synka härifrån.",
+    "autofillError": "Det gick inte att synka webbläsarnas åtkomst. Öppna de här inställningarna igen för att se vilka webbläsare som har åtkomst.",
     "title": "{{spaceName}} - Medlemmar",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Medlemmar ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Bestäms av utrymmesägaren",
     "openOnLabel": "Startavsnitt",
     "openOnDesc": "Avsnittet som visas när medlemmar öppnar utrymmet",
-    "privacyBoundaryNote": "Privata mätvärden för välmående, privata personor, PIN-lås och Ninja ingår aldrig i delade utrymmen.",
+    "privacyBoundaryNote": "Privata mätvärden för välmående, privata personor och PIN-lås ingår aldrig i delade utrymmen.",
     "exportSpace": "Exportera delat utrymme",
     "closeSpace": "Stäng delat utrymme",
+    "rotationPending": "Vänta tills utrymmet har synkat klart innan du ändrar vilka som är med.",
+    "rotationTooLarge": "Utrymmet är för stort för att nyckeln ska kunna roteras. Minska utrymmets storlek och försök igen.",
     "closeSpaceConfirm": "Stänga för alltid?",
-    "closeSpaceBody": "Stänga ”{{spaceName}}” och stoppa synken för alla medlemmar? Befintliga kopior finns kvar på varje enhet. Inga nya uppdateringar delas.",
+    "closeSpaceBody": "Stänga ”{{spaceName}}” för alla? Den lokala kopian, cachade filer och osynkade ändringar tas bort från den här enheten. Kopior kan finnas kvar på andra enheter. Exportera först om du vill behålla ditt arbete. Papperskorgen och filernas innehåll ingår inte i exporten. Ladda ner filerna separat.",
     "leaveSpace": "Lämna delat utrymme",
     "leaveSpaceConfirm": "Lämna utrymmet?",
-    "leaveSpaceBody": "Lämna ”{{spaceName}}” på den här enheten? Du får inga fler uppdateringar om du inte blir inbjuden igen."
+    "leaveSpaceBody": "Lämna ”{{spaceName}}” på alla dina enheter? Den lokala kopian, cachade filer och osynkade ändringar tas bort från den här enheten. Du behöver en ny inbjudan för att gå med igen. Exportera först om du vill behålla ditt arbete. Papperskorgen och filernas innehåll ingår inte i exporten. Ladda ner filerna separat."
   },
   "approval": {
     "title": "Godkänn den här enheten för {{spaceName}}",
@@ -250,6 +260,7 @@
     "keyVersion": "Nyckel v{{version}}",
     "statusRevoked": "Åtkomsten har upphört",
     "revokedBanner": "Du har inte längre åtkomst till det här delade utrymmet. Lokala kopior finns kvar i skrivskyddat läge.",
+    "revokedDraft": "Du har inte längre åtkomst till det här delade utrymmet. Ändringar som inte skickats är skrivskyddade på den här enheten. Kopiera dem om du vill behålla dem.",
     "statusLive": "Synkat i realtid",
     "statusReconnecting": "Återansluter",
     "activeCollaboratorsAria": "Aktiva deltagare",
@@ -281,6 +292,9 @@
     "errorMissingTrustAnchor": "Det saknas ett lokalt tillitsankare för det här delade utrymmet. Gå med igen via en inbjudan eller godkänn den här enheten först.",
     "errorSpaceUnavailable": "Det här delade utrymmet är inte längre tillgängligt på servern.",
     "errorRequestApproval": "Det gick inte att begära godkännande av enheten",
+    "saveFailed": "Det gick inte att spara ändringarna på den här enheten. Låt utrymmet vara öppet och kontrollera lagringsutrymmet.",
+    "syncFailed": "Det gick inte att synka utrymmet. Kontrollera anslutningen och försök igen.",
+    "syncTooLarge": "Ändringarna är för stora för att synkas. Spara en separat kopia av ditt arbete.",
     "deviceCount_one": "{{count}} enhet"
   },
   "model": {

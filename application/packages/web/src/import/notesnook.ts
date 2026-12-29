@@ -308,10 +308,9 @@ async function parseZip(
   onProgress?: (msg: string) => void
 ): Promise<ParseZipResult> {
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const buf = await file.arrayBuffer();
   let zip: JSZip;
   try {
-    zip = await openZip(buf);
+    zip = await openZip(file);
   } catch (err) {
     if (err instanceof ImportTooLargeError) throw err;
     throw new Error(msg('zipUnreadable'));

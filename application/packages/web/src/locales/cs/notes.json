@@ -110,6 +110,7 @@
     "logins": "Přihlašovací údaje",
     "passkeys": "Přístupové klíče",
     "totp": "Kódy 2FA",
+    "withFiles": "Se soubory",
     "cards": "Karty",
     "personas": "Persony",
     "identities": "Identity",
@@ -270,6 +271,7 @@
   },
   "loadError": {
     "message": "Nepodařilo se načíst tvoje poznámky. Připojení k lokální databázi bylo přerušeno. Může se to stát, když aplikace nějakou dobu běžela na pozadí.",
+    "localQuota": "Nepodařilo se načíst tvoje poznámky. Aplikace PrivacyNotes na tomto zařízení dosáhla limitu místního úložiště. Zkus „Načíst znovu“. Pokud se poznámky pořád neotevřou, aplikaci úplně ukonči a znovu ji otevři. Přístup se tak může obnovit i bez zvýšení limitu.",
     "storageOff": "Nepodařilo se načíst tvoje poznámky. Toto zařízení vypnulo úložiště, ve kterém je PrivacyNotes uchovává, a to dělá Režim blokování. Chceš-li to opravit, otevři Nastavení, pak Soukromí a zabezpečení, pak Režim blokování, pak Přizpůsobení webových stránek a vypni PrivacyNotes. V Safari vypni Režim blokování pro tento web v Nastavení webové stránky.",
     "reload": "Načíst znovu"
   },
@@ -307,7 +309,8 @@
   },
   "paneResize": {
     "hintCollapse": "Kliknutím sbalíš · Přetažením změníš velikost",
-    "hintExpand": "Kliknutím rozbalíš · Přetažením změníš velikost"
+    "hintExpand": "Kliknutím rozbalíš · Přetažením změníš velikost",
+    "hintPair": "Přetažením změníš velikost · Dvojklikem ji obnovíš"
   },
   "emptyEditor": {
     "selectFile": "Vyber soubor pro náhled",
@@ -336,7 +339,7 @@
     "removeVisit": "Odebrat tuto návštěvu",
     "pageNumber": "Stránka {{value}}",
     "backToGrid": "Zpět na mřížku",
-    "closeSide": "Zavřít stranu",
+    "closeSide": "Zavřít panel",
     "titlePlaceholder": "Bez názvu (klikni a uprav, nebo nech vygenerovat)",
     "titlePlaceholderLogin": "např. GitHub",
     "titlePlaceholderCard": "např. Visa končící 4242",
@@ -353,9 +356,9 @@
     "unarchiveHint": "Znovu zobrazit ve tvých seznamech",
     "showFormatted": "Zobrazit formátovaně",
     "splitView": "Rozdělené zobrazení",
-    "showSplitView": "Zobrazit rozdělené zobrazení",
-    "hideSplitView": "Skrýt rozdělené zobrazení",
-    "splitViewNeedsWidth": "Pro rozdělené zobrazení rozšiř okno",
+    "showSplitView": "Zobrazit živý náhled",
+    "hideSplitView": "Skrýt živý náhled",
+    "splitViewNeedsWidth": "Pro živý náhled rozšiř okno",
     "swapSides": "Prohodit strany",
     "formattedOnly": "{{name}} funguje ve formátovaném zobrazení",
     "formattedOnlyHint": "Formátované zobrazení",
@@ -834,9 +837,15 @@
     "untitled": "Šablona bez názvu",
     "fromTemplate": "Ze šablony",
     "newTemplate": "Nová šablona",
+    "importMd": "Importovat .md",
     "saveAsTemplate": "Uložit jako šablonu",
     "savedToast": "Uloženo jako šablona",
     "useTemplate": "Použít šablonu",
+    "useNow": "Použít hned",
+    "myTemplatesTab": "Moje šablony",
+    "galleryBestOf": "To nejlepší",
+    "galleryHint": "Zdarma a offline. Volba „Použít hned“ nezabere žádné ze 3 míst pro uložené šablony.",
+    "galleryPrefillLabel": "Po kliknutí na „Použít hned“:",
     "insertTemplate": "Vložit šablonu",
     "insertModeTitle": "Vložit šablonu",
     "browseAll": "Všechny šablony",

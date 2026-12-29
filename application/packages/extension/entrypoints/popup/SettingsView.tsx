@@ -5,6 +5,8 @@
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { AutofillSpace } from '@notes/shared/extension';
+import { loginSpaces, spaceLabel } from '../../src/loginSpaces';
 import { ArrowsClockwise, Browsers, CaretDown, CaretRight, Copy, Fingerprint, FloppyDisk, Hourglass, Image, Key, Keyboard, Lightning, LockKey, MagicWand, Password, Prohibit, SignOut, Timer, Trash } from '@web/icons';
 import { Button, IconButton } from '@web/ui/Button';
 import { Badge, Callout } from '@web/ui/feedback';
@@ -13,9 +15,9 @@ import { ROW_TITLE, SETTINGS_GROUP, SectionEyebrow } from '@web/settingsUI';
 import { CLEAR_CLIPBOARD_DEFAULT, type Prefs } from '../../src/prefs';
 import { TotpBar, useSecondTick } from './TotpBar';
 
-export type ViewPrefs = Pick<Prefs, 'showTotp' | 'totpBar' | 'favicons' | 'clearClipboard'>;
+export type ViewPrefs = Pick<Prefs, 'showTotp' | 'totpBar' | 'favicons' | 'clearClipboard' | 'excludedSpaceIds'>;
 
-const ViewPrefsContext = createContext<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: CLEAR_CLIPBOARD_DEFAULT });
+const ViewPrefsContext = createContext<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: CLEAR_CLIPBOARD_DEFAULT, excludedSpaceIds: [] });
 export const ViewPrefsProvider = ViewPrefsContext.Provider;
 /** What the rows show, as the settings have it. */
 export const useViewPrefs = () => useContext(ViewPrefsContext);
@@ -59,6 +61,7 @@ export function SettingsView({ prefs, onChange, vault, locked, onShortcuts, onDi
   locked?: boolean;
   /** The vault's lock time, its menu, and Change PIN while unlocked; none without the vault. */
   vault?: {
+    spaces?: AutofillSpace[];
     lockLabel: string;
     openLock: (el: HTMLElement) => void;
     clearLabel: string;
@@ -88,6 +91,8 @@ export function SettingsView({ prefs, onChange, vault, locked, onShortcuts, onDi
   const { t } = useTranslation('extension');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const spaces = loginSpaces(vault?.spaces, t('shell:spaces.personal'));
+  const excluded = prefs.excludedSpaceIds;
   return (
     <div className="flex flex-col gap-3.5 p-3">
       {vault && (
@@ -174,6 +179,20 @@ export function SettingsView({ prefs, onChange, vault, locked, onShortcuts, onDi
             )}
             {vault.changeSecret && <NavRow icon={<LockKey className="shrink-0 text-accent" aria-hidden="true" />} label={vault.changeSecret.label} onClick={vault.changeSecret.open} />}
           </div>
+          {(spaces.length > 1 || excluded?.length > 0) && (
+            <>
+              <SectionEyebrow className="px-1">{t('settings.autofillSpaces')}</SectionEyebrow>
+              <div className={`${SETTINGS_GROUP} bg-surface-2 shadow-xs overflow-hidden`}>
+                {spaces.map(s => (
+                  <div key={s.id} className="px-3.5 py-2.5">
+                    <Switch labelClassName={ROW_TITLE} label={spaceLabel(s, t)} checked={!excluded.includes(s.id)}
+                      onChange={on => onChange({ excludedSpaceIds: on ? excluded.filter(id => id !== s.id) : [...excluded, s.id] })} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          <p className="px-1 text-help text-pn-muted">{t('settings.sharedSpacesHelp')}</p>
           {vault.neverSave && vault.neverSave.domains.length > 0 && (
             <div className="mt-1">
               <SectionEyebrow className="px-1 pb-1.5 flex items-center gap-1.5">

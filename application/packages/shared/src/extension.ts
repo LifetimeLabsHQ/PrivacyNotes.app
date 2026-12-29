@@ -9,6 +9,7 @@ export type { SitePasskey } from './sitePasskey.js';
 // this entry, never on the app's barrel.
 export * from './passkeyAuthenticator.js';
 
+export * from './extension/spaceCopy.js';
 export { INBOX_VERSION, LOGINEDIT_INBOX_VERSION, SIGNED_INBOX_VERSION, deriveInboxKeyPair, inboxItemId, inboxRowVersion, inboxTabItemId, inboxVersionKnown, openInbox, padInboxJson, sealInbox } from './extension/inboxCrypto.js';
 export type { InboxContext, InboxKeyPair, InboxKind, VaultEditKind } from './extension/inboxCrypto.js';
 export { PAIRING_SECRET_BYTES, decodePairingCode, encodePairingCode, hashHex } from './extension/pairing.js';
@@ -17,7 +18,7 @@ export { UNLOCK_KDF, UNLOCK_SALT_BYTES, deriveProofWrapKey, deriveUnlockProof, u
 export { browserHalfId, deriveLoginsIdKey, deriveLoginsWrapKey, joinLoginsKey, loginEditProof, loginEditProofOk, loginsCopyAad, loginsFingerprint, loginsRowId, newLoginsKey, parseInboxKeyHalf, serverHalf, splitLoginsKey, vaultEditProof, vaultEditProofOk } from './extension/loginsKey.js';
 export type { InboxKeyHalf } from './extension/loginsKey.js';
 export { INBOX_CUSTOM_FIELD_LIMITS, INBOX_LOGINEDIT_LIMITS, INBOX_NOTE_LIMITS, INBOX_TABS_LIMITS, LOGIN_EDIT_FIELDS, inboxNoteTitle, isAndroidAppUrl, isAppBoundLogin, isBoundedString, isIsoExpiryDay, packInboxPicture, parseClipImage, parseInboxClip, parseInboxCustomFields, parseInboxFolder, parseInboxLogin, parseInboxLoginEdit, parseInboxNewFolder, parseInboxNote, parseInboxTabs, parseInboxTags, splitTagText, unpackInboxPicture, validWebUrl } from './extension/payloads.js';
-export type { InboxClip, InboxCustomField, InboxLogin, InboxLoginEdit, InboxNewFolder, InboxNote, InboxNoteFrom, InboxPictureHeader, InboxTabItem, InboxTabs, LoginEditField, ParsedInboxClip } from './extension/payloads.js';
+export type { AutofillSpace, InboxClip, InboxCustomField, InboxLogin, InboxLoginEdit, InboxNewFolder, InboxNote, InboxNoteFrom, InboxPictureHeader, InboxTabItem, InboxTabs, LoginEditField, ParsedInboxClip } from './extension/payloads.js';
 export { CARD_EDIT_FIELDS, CUSTOM_EDIT_FIELDS, CUSTOM_ITEM_FIELD_TYPES, IDENTITY_BODY_FIELDS, IDENTITY_EDIT_FIELDS, INBOX_CARD_LIMITS, INBOX_CUSTOM_LIMITS, INBOX_IDENTITY_LIMITS, INBOX_SSH_LIMITS, SSH_EDIT_FIELDS, parseInboxCard, parseInboxCardEdit, parseInboxCustom, parseInboxCustomEdit, parseInboxCustomItemFields, parseInboxIdentity, parseInboxIdentityEdit, parseInboxSshKey, parseInboxSshKeyEdit } from './extension/vaultPayloads.js';
 export type { CardEditField, CustomEditField, IdentityBodyField, IdentityEditField, InboxCard, InboxCardEdit, InboxCustom, InboxCustomEdit, InboxCustomItemField, InboxCustomItemFieldType, InboxIdentity, InboxIdentityEdit, InboxSshKey, InboxSshKeyEdit, SshEditField } from './extension/vaultPayloads.js';
 export { COPY_KINDS, COPY_PERSONA_NAME_MAX, COPY_VERSION, ORGANIZER_ITEM_ID, ORGANIZER_LIMITS, padOrganizerEntry, parseCopyEntry, parseOrganizerEntry } from './extension/copyEntries.js';

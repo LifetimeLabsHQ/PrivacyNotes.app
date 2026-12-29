@@ -237,7 +237,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       const wrapperRect = wrapper.getBoundingClientRect();
       const tableRect = tableDOM.getBoundingClientRect();
       const viewInfo = editorViewportInfo(wrapper, toolbar, tableRect);
-      const availWidth = Math.max(0, Math.floor(viewInfo.box.right - viewInfo.box.left - 16));
+      const availWidth = Math.floor(Math.min(wrapperRect.width, viewInfo.box.right - viewInfo.box.left - 16));
 
       // "Make columns equal" shows only on a table that has widths to reset.
       const table = editor.state.doc.nodeAt(tablePos);
@@ -245,6 +245,8 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
 
       toolbar.style.display = '';
       toolbar.style.maxWidth = availWidth > 0 ? `${availWidth}px` : '';
+      const scroll = toolbar.scrollWidth > toolbar.clientWidth;
+      toolbar.toggleAttribute('data-scroll', scroll);
       const barSize = { width: toolbar.offsetWidth, height: toolbar.offsetHeight };
       const rtl = getComputedStyle(tableDOM).direction === 'rtl';
 
@@ -260,7 +262,11 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       toolbar.style.position = placement.position;
       toolbar.style.top = `${placement.top}px`;
       toolbar.style.left = `${placement.left}px`;
-      if (placement.position !== 'fixed') toolbar.style.maxWidth = '';
+      if (scroll) {
+        // A scrolling bar clips normal hover labels. Center them over the visible strip.
+        const x = placement.left + (placement.position === 'fixed' ? 0 : wrapperRect.left);
+        toolbar.style.setProperty('--pn-table-tip-x', `${x + barSize.width / 2}px`);
+      }
       if (placement.pinned) toolbar.dataset.pinned = 'true';
       else delete toolbar.dataset.pinned;
 
@@ -353,12 +359,19 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     };
   }, [editor]);
 
-  const runTableAction = (e: React.PointerEvent, act: () => void) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom);
-    act();
-  };
+  // Keep the caret in its cell on press. Only a click can commit an edit,
+  // since the press may start a swipe across the toolbar.
+  const tableAction = (act: () => void) => ({
+    onPointerDown(e: React.PointerEvent) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom);
+    },
+    onClick(e: React.MouseEvent) {
+      e.stopPropagation();
+      act();
+    },
+  });
 
   return (
     <div
@@ -370,26 +383,26 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     >
       {/* + Row above */}
       <HoverLabel label={t('table.addRowAbove')} position="below">
-        <button type="button" aria-label={t('table.addRowAbove')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).addRowBefore().run())}>
+        <button type="button" aria-label={t('table.addRowAbove')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).addRowBefore().run())}>
           <ArrowUpIcon aria-hidden="true" />
         </button>
       </HoverLabel>
       {/* + Row below */}
       <HoverLabel label={t('table.addRowBelow')} position="below">
-        <button type="button" aria-label={t('table.addRowBelow')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).addRowAfter().run())}>
+        <button type="button" aria-label={t('table.addRowBelow')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).addRowAfter().run())}>
           <ArrowDownIcon aria-hidden="true" />
         </button>
       </HoverLabel>
       <div className="pn-table-toolbar-divider" />
       {/* + Col left */}
       <HoverLabel label={t('table.addColumnLeft')} position="below">
-        <button type="button" aria-label={t('table.addColumnLeft')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).addColumnBefore().run())}>
+        <button type="button" aria-label={t('table.addColumnLeft')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).addColumnBefore().run())}>
           <ArrowLeftIcon aria-hidden="true" />
         </button>
       </HoverLabel>
       {/* + Col right */}
       <HoverLabel label={t('table.addColumnRight')} position="below">
-        <button type="button" aria-label={t('table.addColumnRight')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).addColumnAfter().run())}>
+        <button type="button" aria-label={t('table.addColumnRight')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).addColumnAfter().run())}>
           <ArrowRightIcon aria-hidden="true" />
         </button>
       </HoverLabel>
@@ -403,8 +416,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
           type="button"
           aria-label={t('table.insertFormula')}
           className="pn-table-toolbar-btn"
-          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom); }}
-          onClick={(e) => { e.stopPropagation(); insertFormula(); }}
+          {...tableAction(insertFormula)}
         >
           <ProGlyph pro={showPro}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 5H7l6 7-6 7h11"/></svg>
@@ -421,8 +433,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
             aria-label={t('table.cellColor')}
             aria-expanded={fill.open}
             className="pn-table-toolbar-btn"
-            onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom); }}
-            onClick={(e) => { e.stopPropagation(); fill.setOpen(!fill.open); }}
+            {...tableAction(() => fill.setOpen(!fill.open))}
           >
             <PaintBucketIcon aria-hidden="true" />
           </button>
@@ -435,14 +446,14 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
           be written as a pipe table rather than as raw HTML, so turning it off
           is a choice worth being able to reverse. */}
       <HoverLabel label={t('table.toggleHeaderRow')} position="below">
-        <button type="button" aria-label={t('table.toggleHeaderRow')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).toggleHeaderRow().run())}>
+        <button type="button" aria-label={t('table.toggleHeaderRow')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).toggleHeaderRow().run())}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v4H4z" fill="currentColor" stroke="none"/><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="12" y1="9" x2="12" y2="20"/></svg>
         </button>
       </HoverLabel>
       {/* Column widths back to equal shares; hidden while they already are. */}
       <span ref={equalRef} style={{ display: 'none' }}>
         <HoverLabel label={t('table.equalColumnWidths')} position="below">
-          <button type="button" aria-label={t('table.equalColumnWidths')} className="pn-table-toolbar-btn" onPointerDown={(e) => runTableAction(e, () => { const pos = activeTablePos(editor); if (pos >= 0) clearTableWidths(editor.view, pos); if (shouldFocusEditorOnAction(editor.view?.dom)) editor.commands.focus(); })}>
+          <button type="button" aria-label={t('table.equalColumnWidths')} className="pn-table-toolbar-btn" {...tableAction(() => { const pos = activeTablePos(editor); if (pos >= 0) clearTableWidths(editor.view, pos); if (shouldFocusEditorOnAction(editor.view?.dom)) editor.commands.focus(); })}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
           </button>
         </HoverLabel>
@@ -450,20 +461,20 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       <div className="pn-table-toolbar-divider" />
       {/* Delete row */}
       <HoverLabel label={t('table.deleteRow')} position="below">
-        <button type="button" aria-label={t('table.deleteRow')} className="pn-table-toolbar-btn pn-table-toolbar-danger" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).deleteRow().run())}>
+        <button type="button" aria-label={t('table.deleteRow')} className="pn-table-toolbar-btn pn-table-toolbar-danger" {...tableAction(() => toolbarChain(editor).deleteRow().run())}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="8" rx="1"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
         </button>
       </HoverLabel>
       {/* Delete column */}
       <HoverLabel label={t('table.deleteColumn')} position="below">
-        <button type="button" aria-label={t('table.deleteColumn')} className="pn-table-toolbar-btn pn-table-toolbar-danger" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).deleteColumn().run())}>
+        <button type="button" aria-label={t('table.deleteColumn')} className="pn-table-toolbar-btn pn-table-toolbar-danger" {...tableAction(() => toolbarChain(editor).deleteColumn().run())}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="3" width="8" height="18" rx="1"/><line x1="11" y1="9" x2="11" y2="15"/><line x1="13" y1="9" x2="13" y2="15"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/></svg>
         </button>
       </HoverLabel>
       <div className="pn-table-toolbar-divider" />
       {/* Delete table */}
       <HoverLabel label={t('table.deleteTable')} position="below">
-        <button type="button" aria-label={t('table.deleteTable')} className="pn-table-toolbar-btn pn-table-toolbar-danger" onPointerDown={(e) => runTableAction(e, () => toolbarChain(editor).deleteTable().run())}>
+        <button type="button" aria-label={t('table.deleteTable')} className="pn-table-toolbar-btn pn-table-toolbar-danger" {...tableAction(() => toolbarChain(editor).deleteTable().run())}>
           <TrashIcon aria-hidden="true" />
         </button>
       </HoverLabel>

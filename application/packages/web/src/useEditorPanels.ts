@@ -14,7 +14,7 @@ import { isImeComposing } from './imeComposing';
 import { APP_KEYS, matchesKey } from './shortcutMatch';
 import { isEditableTarget } from './ContextMenu';
 import { hasOpenOverlay } from './useEscapeToClose';
-import { editorCommands, insertDateText, registerEditorCommand } from './editorCommands';
+import { getEditorCommand, insertDateText, registerEditorCommand, type EditorCommandScope } from './editorCommands';
 import { readConnectionsPref, readOutlinePref, writeConnectionsPref, writeOutlinePref } from './editorPrefs';
 import { proUnlocked } from './demo';
 import { FormatBarContext } from './formatBarContext';
@@ -517,6 +517,7 @@ export function useEditorPanels({
   onOpenUpgrade,
   idle = false,
   pillsSticky = true,
+  commandScope = 'private',
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   editorRef: RefObject<TipTapEditor | null>;
@@ -533,6 +534,8 @@ export function useEditorPanels({
   idle?: boolean;
   /** False on phones where corner pills scroll away with the top of the note. */
   pillsSticky?: boolean;
+  /** Command registry bucket isolating private and Shared Space editors. */
+  commandScope?: EditorCommandScope;
 }) {
   // The find bar (Cmd/Ctrl+F) and the replace bar (Option/Alt+Cmd/Ctrl+F).
   // One value rather than two flags: the bars share the slot and the
@@ -705,17 +708,17 @@ export function useEditorPanels({
   useEffect(() => {
     if (preview || idle) return;
     const off = [
-      registerEditorCommand('find', toggleFind),
-      ...(readOnly ? [] : [registerEditorCommand('findReplace', toggleReplace)]),
+      registerEditorCommand('find', toggleFind, commandScope),
+      ...(readOnly ? [] : [registerEditorCommand('findReplace', toggleReplace, commandScope)]),
       registerEditorCommand('outline', () =>
         setOutlineOpen((v) => {
           if (!v) setBar('none');
           return !v;
-        }),
+        }), commandScope,
       ),
     ];
     return () => off.forEach((f) => f());
-  }, [preview, idle, readOnly, toggleFind, toggleReplace]);
+  }, [preview, idle, readOnly, toggleFind, toggleReplace, commandScope]);
 
   // The date inserts, while the note can be edited. The Markdown source view
   // registers its own (MarkdownSourceEditor.tsx), since this editor is not
@@ -723,11 +726,11 @@ export function useEditorPanels({
   useEffect(() => {
     if (preview || idle || readOnly || !editor) return;
     const off = [
-      registerEditorCommand('insertDate', () => insertDateText(editor, 'date')),
-      registerEditorCommand('insertDateTime', () => insertDateText(editor, 'dateTime')),
+      registerEditorCommand('insertDate', () => insertDateText(editor, 'date'), commandScope),
+      registerEditorCommand('insertDateTime', () => insertDateText(editor, 'dateTime'), commandScope),
     ];
     return () => off.forEach((f) => f());
-  }, [preview, idle, readOnly, editor]);
+  }, [preview, idle, readOnly, editor, commandScope]);
 
   // Cmd/Ctrl+F opens find, Option/Alt+Cmd/Ctrl+F opens replace, and
   // Cmd/Ctrl+Shift+O toggles the outline. One document-level capture listener
@@ -788,9 +791,9 @@ export function useEditorPanels({
       // The date keys run the insert registered while the note can be
       // edited; with none registered, the key is left to the browser.
       const insert = matchesKey(e, APP_KEYS.insertDate)
-        ? editorCommands.insertDate
+        ? getEditorCommand('insertDate', commandScope)
         : matchesKey(e, APP_KEYS.insertDateTime)
-          ? editorCommands.insertDateTime
+          ? getEditorCommand('insertDateTime', commandScope)
           : null;
       if (insert !== null) {
         if (inForeignField || !insert) return;
@@ -829,7 +832,7 @@ export function useEditorPanels({
       // The Connections panel registers its toggle only while its pill is
       // shown, so on a note with no links the key does nothing.
       if (matchesKey(e, APP_KEYS.connections)) {
-        const toggle = editorCommands.connections;
+        const toggle = getEditorCommand('connections', commandScope);
         if (inForeignField || !toggle) return;
         e.preventDefault();
         toggle();
@@ -862,7 +865,7 @@ export function useEditorPanels({
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [preview, idle, readOnly, toggleFind, toggleReplace]);
+  }, [preview, idle, readOnly, toggleFind, toggleReplace, commandScope]);
 
   // Keep browser-native "Select all" inside a read-only note body (even in
   // `preview`, e.g. version history or split preview) without touching

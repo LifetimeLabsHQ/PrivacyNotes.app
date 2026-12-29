@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Jak włączyć autouzupełnianie haseł na iPhonie lub telefonie z Androidem?",
       "a": [
-        "Włącz „Autouzupełnianie przez PrivacyNotes” w Ustawienia > To urządzenie > Autouzupełnianie na telefonie w aplikacji, nawet jeśli PrivacyNotes zostało już wybrane w ustawieniach telefonu. Dodaj PIN aplikacji, jeśli pojawi się taka prośba. Autouzupełnianie jest darmowe i działa offline dla haseł, passkey i kodów 2FA. Elementy chronione PIN-em są pomijane. Android oraz iOS 26.2 lub nowszy [proponują też zapisywanie nowych loginów](/pl/help/save-new-logins).",
-        "Na iPhonie stuknij „Otwórz Ustawienia iOS” i zezwól na PrivacyNotes, gdy pojawi się prośba, albo włącz je w Ogólne > Autouzupełnianie i hasła. Aby widzieć podpowiedzi klawiatury, zostaw włączoną opcję „Pokazuj podpowiedzi nad klawiaturą” w PrivacyNotes. Na Androidzie stuknij „Otwórz Ustawienia Androida” i wybierz PrivacyNotes jako preferowaną usługę. Chrome, Brave i Vivaldi mają po [jednym dodatkowym przełączniku](/pl/help/autofill-chrome-android). Przy wypełnianiu odblokuj PIN-em aplikacji, kodem dostępu lub biometrią."
+        "W aplikacji przejdź do sekcji Ustawienia > To urządzenie > Autouzupełnianie na telefonie i włącz „Autouzupełnianie przez PrivacyNotes”, nawet jeśli PrivacyNotes jest już wybrane w ustawieniach telefonu. Dodaj PIN aplikacji, jeśli pojawi się taka prośba. Autouzupełnianie jest darmowe i działa offline dla haseł, passkey i kodów 2FA. Elementy chronione PIN-em są pomijane. Na Androidzie oraz na iPhonie z systemem iOS 26.2 lub nowszym pojawia się też [propozycja zapisania nowych loginów](/pl/help/save-new-logins).",
+        "Jeśli masz Pro, na każdym urządzeniu otwórz Wspólną przestrzeń i w sekcji Ustawienia przestrzeni włącz opcję „Używaj tej przestrzeni do autouzupełniania”. Otwórz przestrzeń na telefonie, by odświeżyć wspólne hasła i dokończyć zapisywanie oczekujących zmian. W aplikacji na komputerze lub w wersji internetowej wybierz, które sparowane przeglądarki mogą korzystać z tej przestrzeni. Rozszerzenie może uzupełniać hasła online nawet wtedy, gdy obie aplikacje są zamknięte. W ciągu 14 dni ponownie otwórz przestrzeń w aplikacji, w której zatwierdzono przeglądarkę, by odświeżyć hasła i dokończyć zapisywanie oczekujących zmian.",
+        "Po wybraniu opcji „Wszystkie wyniki” zobaczysz hasła z przestrzeni, w których włączono autouzupełnianie. Filtrowanie nie zmienia miejsca zapisu nowych loginów. Domyślnie trafiają do przestrzeni Osobiste. Aby udostępnić login, wybierz Wspólną przestrzeń i potwierdź wybór. Prosty wpis z hasłem możesz przenieść podczas edycji. Przeniesienie go z powrotem do prywatnej przestrzeni nie odbierze innym kopii, które już mają.",
+        "Na iPhonie stuknij „Otwórz Ustawienia iOS” i zezwól na używanie PrivacyNotes, gdy pojawi się prośba, lub włącz PrivacyNotes w sekcji Ogólne > Autouzupełnianie i hasła. Aby widzieć podpowiedzi klawiatury, pozostaw włączoną opcję „Pokazuj podpowiedzi nad klawiaturą” w PrivacyNotes. Na Androidzie stuknij „Otwórz Ustawienia Androida” i wybierz PrivacyNotes jako preferowaną usługę. Chrome, Brave i Vivaldi mają po [jednym dodatkowym przełączniku](/pl/help/autofill-chrome-android). Przy autouzupełnianiu użyj do odblokowania PIN-u aplikacji, kodu dostępu lub biometrii."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Dlaczego rozszerzenie przeglądarki ostrzega mnie przed wypełnieniem formularza logowania?",
       "a": [
-        "[Rozszerzenie przeglądarki](/pl/help/browser-extension) ostrzega, gdy adres strony przypomina zapisany adres lub gdy formularz może wysłać Twój login do innej witryny. Porównaj bieżący adres z zapisanym. W razie wątpliwości pozostaw autouzupełnianie zablokowane i samodzielnie otwórz zapisaną stronę.",
-        "Aby oznaczyć podobny adres jako zaufany, sprawdź go i potwierdź po raz drugi. Zgoda obowiązuje tylko w tej karcie. Jeśli ostrzeżenie dotyczy formularza, przed wypełnieniem sprawdź każdy adres docelowy. Rozszerzenie blokuje autouzupełnianie, gdy formularz może wysłać Twój login przez HTTP. Skrypty na stronie mogą odczytać wypełnione wartości."
+        "[Rozszerzenie przeglądarki](/pl/help/browser-extension) ostrzega, gdy witryna przypomina jedną z zapisanych witryn lub gdy formularz może wysłać Twój login do innej witryny. Porównaj bieżący adres z zapisanym. W razie wątpliwości pozostaw autouzupełnianie zablokowane i samodzielnie otwórz zapisaną witrynę.",
+        "Aby oznaczyć podobny adres jako zaufany, sprawdź go i potwierdź po raz drugi. Zgoda obowiązuje tylko w tej karcie. Jeśli ostrzeżenie dotyczy formularza, przed wypełnieniem sprawdź każdy adres docelowy. Rozszerzenie blokuje autouzupełnianie, gdy formularz na stronie HTTPS może wysłać Twój login przez HTTP lub gdy formularz HTTP wysyła go na inny adres. Na zwykłej stronie HTTP, np. stronie lokalnego routera, autouzupełnianie działa pod tym samym adresem, jeśli adres zapisany w loginie zaczyna się od http://. Skrypty na stronie mogą odczytać wartości wpisane w pola."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Jak całkowicie odejść z PrivacyNotes?",
       "a": [
-        "Otwórz **Ustawienia > Kopia zapasowa i pamięć**. W sekcji **Utwórz kopię zapasową** wybierz **Wszystko, bez szyfrowania (.zip)**, aby uzyskać pełną kopię, i zachowaj ją w bezpiecznym miejscu. W sekcji **Wyeksportuj swoje dane** możesz [wyeksportować notatki](/pl/help/export) jako Markdown lub HTML, a elementy Sejfu jako JSON w formacie Bitwarden lub Credential Exchange.",
-        "Sprawdź, czy eksport się otwiera i zawiera wszystko, co chcesz zachować. [Anuluj każdy aktywny dodatek pamięci](/pl/help/manage-storage-addon). W **Ustawienia > Konto i synchronizacja > Plan i płatności** wybierz **Usuń konto i dane...** i [wykonaj kroki trwałego usunięcia](/pl/help/delete-account).",
-        "Pliki usuwane pojedynczo mogą pozostać przez maksymalnie 30 dni w koszu plików i 35 dni w kopii zapasowej w UE. Po usunięciu konta zablokowany kosz plików może pozostać przez maksymalnie 30 dni. Przesyłanie będące w toku w momencie usunięcia może pozostawić zaszyfrowaną kopię przez maksymalnie 37 dni."
+        "Otwórz **Ustawienia > Kopia zapasowa i pamięć**. Aby uzyskać pełną kopię, w sekcji **Utwórz kopię zapasową** wybierz **Wszystko, bez szyfrowania (.zip)**. Przechowuj kopię w miejscu, do którego tylko Ty masz dostęp. W sekcji **Wyeksportuj swoje dane** możesz [wyeksportować notatki](/pl/help/export) w formacie Markdown lub HTML, a elementy Sejfu w formacie Bitwarden JSON, Bitwarden ZIP (z załącznikami) lub Credential Exchange JSON.",
+        "Sprawdź, czy wyeksportowany plik się otwiera i zawiera wszystko, co chcesz zachować. [Anuluj wszystkie aktywne dodatki pamięci](/pl/help/manage-storage-addon). W sekcji **Ustawienia > Konto i synchronizacja > Plan i płatności** wybierz **Usuń konto i dane...** i [postępuj zgodnie z instrukcjami trwałego usuwania konta](/pl/help/delete-account).",
+        "Pliki usuwane pojedynczo mogą pozostać w koszu plików do 30 dni, a w kopii zapasowej w UE do 35 dni. Po usunięciu konta zablokowany kosz plików może pozostać przez maksymalnie 30 dni. Jeśli w chwili usuwania konta trwa przesyłanie pliku, jego zaszyfrowana kopia może pozostać przez maksymalnie 37 dni."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Jak posortować lub pogrupować listę notatek?",
       "a": [
-        "Kliknij **Opcje sortowania i widoku**, przycisk obok pola wyszukiwania na górze listy. W sekcji **Sortuj według** wybierz Data utworzenia, Data modyfikacji, Tytuł lub Rozmiar, a przycisk ROSN lub MAL obok nich odwraca kolejność. **Grupuj według** dzieli listę nagłówkami według Daty, Pierwszej litery lub Folderu, a niektóre listy dodają Typ lub Stronę. Przypięte elementy zawsze zostają na górze, bez względu na sortowanie.",
-        "Kliknij nagłówek grupy, aby ją zwinąć, albo kliknij nagłówek prawym przyciskiem i wybierz **Zwiń wszystkie grupy**. **Wiersz pokazuje** w tym samym panelu wybiera, co niesie każdy wiersz, na przykład podgląd, datę lub okładkę. Wewnątrz folderu lub tagu **Zachowaj dla folderu** albo **Zachowaj dla tagu** nadaje tej jednej liście własne sortowanie, widok i układ. Twoje sortowanie i grupy podążają za kontem na Twoje inne urządzenia, a wszystko to jest darmowe."
+        "Kliknij przycisk **Opcje sortowania i widoku** obok pola wyszukiwania u góry listy. W sekcji **Sortuj według** wybierz „Data utworzenia”, „Data modyfikacji”, „Tytuł” lub „Rozmiar”. Przyciskiem ROSN lub MAL obok tych opcji odwrócisz kolejność. W sekcji **Grupuj według** wybierz „Data”, „Pierwsza litera” lub „Folder”, by podzielić listę na grupy z nagłówkami. Na niektórych listach są też opcje „Typ” lub „Strona”. Przypięte elementy zawsze zostają na górze, niezależnie od sortowania.",
+        "Gdy grupujesz według opcji **Folder**, w każdym folderze nad notatkami widać początkowo zwinięte podfoldery. Kliknij strzałkę, by pokazać lub ukryć zawartość folderu bez opuszczania listy. Kliknij nazwę folderu, by go otworzyć.",
+        "Kliknij nagłówek prawym przyciskiem myszy i wybierz **Zwiń wszystkie grupy**. W sekcji **Wiersz pokazuje** w tym samym panelu wybierzesz, co ma być widoczne w każdym wierszu, np. podgląd, data lub okładka. W folderze lub w widoku tagu wybierz **Zachowaj dla folderu** lub **Zachowaj dla tagu**, by ustawić osobne sortowanie, widok i układ dla tej jednej listy. Ustawienia sortowania i grupowania synchronizują się z innymi urządzeniami na Twoim koncie. Wszystkie te funkcje są darmowe."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Jak otworzyć dwie notatki obok siebie?",
+      "q": "Jak otworzyć dwie notatki obok siebie lub jedną nad drugą?",
       "a": [
-        "Otwórz jedną notatkę, a potem kliknij inną na liście prawym przyciskiem myszy i wybierz **Otwórz obok**. Możesz też kliknąć prawym przyciskiem myszy drugą [kartę](/pl/help/tabs). Ta funkcja jest darmowa i działa na szerszych ekranach z widocznym paskiem kart. Jeśli nie widzisz tej opcji, poszerz okno.",
-        "Każda strona ma własną historię nawigacji. Po jednej stronie możesz otworzyć [link do notatki](/pl/help/note-links) i wrócić, a po drugiej mieć cały czas otwartą wersję roboczą. Po dowolnej stronie notatki możesz też zadokować Ustawienia lub [graf](/pl/help/graph-view)."
+        "Otwórz notatkę, a potem kliknij prawym przyciskiem myszy inną notatkę lub [kartę](/pl/help/tabs) i wybierz **Otwórz w widoku podzielonym**. Ta funkcja jest darmowa i działa na komputerach i tabletach, jeśli jest dość miejsca na obie notatki.",
+        "W szerokim oknie notatki są obok siebie, a w wysokim jedna nad drugą. Jeśli jest miejsce na oba układy, na końcu paska kart wybierz **Pokaż jeden nad drugim** lub **Pokaż obok siebie**. Wybrany układ pozostanie aktywny do zamknięcia jednego z paneli.",
+        "Przeciągnij separator, by powiększyć jeden z paneli. Kliknij go dwukrotnie, by przywrócić równe rozmiary. Możesz też przejść do separatora za pomocą klawiatury, zmienić rozmiar paneli klawiszami strzałek i wyrównać je klawiszem Enter.",
+        "Aby zobaczyć kod Markdown i sformatowany tekst tej samej notatki obok siebie, zamknij jeden panel i na pasku narzędzi wybierz **Pokaż podgląd na żywo**. Rozmiar paneli zmienisz w ten sam sposób.",
+        "Każdy panel ma własną historię nawigacji. W jednym panelu możesz otworzyć [link do notatki](/pl/help/note-links) i wrócić, a w drugim przez cały czas mieć otwartą wersję roboczą. Obok notatki możesz też zadokować Ustawienia lub [graf](/pl/help/graph-view)."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Czy Sejf pomieści moje klucze 2FA (kody TOTP / MFA)?",
       "a": [
-        "Tak. Kody 2FA możesz za darmo zaimportować w sekcji Ustawienia > Kopia zapasowa i pamięć > Importuj z innej aplikacji. Wybierz niezaszyfrowany plik wyeksportowany z 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth lub Proton Authenticator. Możesz też zeskanować kody QR do przenoszenia kont z Google Authenticator lub zaimportować zwykłe pliki OTPAuth. Import z menedżerów haseł [Bitwarden](/pl/help/import/bitwarden), 1Password i Proton Pass przenosi również zapisane klucze uwierzytelniające.",
-        "Aby dodać kod do jednego loginu, użyj pola **Klucz uwierzytelniający (2FA)**, aby zeskanować kod QR konfiguracji, przesłać zrzut ekranu lub wkleić sekret. [Sejf](/pl/help/vault) generuje okresowo zmieniające się kody i może je uzupełniać w obsługiwanych przeglądarkach i na telefonach. Jeśli przechowujesz hasło i kod razem, odblokowanie Sejfu daje dostęp do obu. Jeśli chcesz rozdzielić składniki, trzymaj kod w osobnej aplikacji uwierzytelniającej."
+        "Tak. Kody 2FA możesz zaimportować bezpłatnie w sekcji Ustawienia > Kopia zapasowa i pamięć > Importuj z innej aplikacji. Zaimportuj niezaszyfrowany plik wyeksportowany z 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth lub Proton Authenticator. Możesz też zeskanować kody QR do przenoszenia kont z Google Authenticator lub zaimportować zwykłe pliki OTPAuth. Import z menedżerów haseł [Bitwarden](/pl/help/import/bitwarden), 1Password i Proton Pass przenosi również zapisane klucze uwierzytelniające.",
+        "Dla pojedynczego loginu użyj pola **Klucz uwierzytelniający (2FA)**, by zeskanować kod QR do konfiguracji, przesłać zrzut ekranu lub wkleić tajny klucz. [Sejf](/pl/help/vault) generuje kody, które regularnie się zmieniają. Możesz je kopiować jednym stuknięciem zarówno przy każdym loginie, jak i na liście widocznej po wybraniu filtra **Kody 2FA**. Sejf może też uzupełniać kody w obsługiwanych przeglądarkach i na telefonach. Jeśli przechowujesz hasło i kod razem, odblokowanie Sejfu daje dostęp do obu. Jeśli chcesz rozdzielić składniki uwierzytelniania, trzymaj kod w osobnej aplikacji uwierzytelniającej."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Czy tabele potrafią dodawać liczby, na przykład podać sumę albo średnią?",
       "a": [
-        "Tak. Wpisz `=` w komórce tabeli, żeby wybrać funkcję, albo napisz formułę samodzielnie. Komórka pokazuje wynik zamiast tekstu, a każdy wynik odświeża się w chwili, gdy zmienisz komórkę, z której korzysta. Komórki nazywa się literą kolumny i numerem wiersza, a nagłówek liczy się jako wiersz 1, więc pierwszy wiersz danych to wiersz 2. Wyniki działają na każdym koncie, a wybieranie z menu jest w Pro.",
+        "Tak. Wpisz `=SUM(B2:B4)` w komórce tabeli, by dodać kwoty z komórek od B2 do B4. Nagłówek to wiersz 1. Możesz też użyć otwartego zakresu. Formuła `=SUM(B2:B)` sumuje wartości w kolumnie B od wiersza 2 do ostatniego, pomijając własną komórkę. Formuły są darmowe. W Pro wpisz `=`, by wybrać funkcję z menu.",
+        "Odwołania do komórek dostosowują się do wstawiania i usuwania wierszy lub kolumn. Dodaj wiersz tuż pod wierszem 4, a `=SUM(B2:B4)` zmieni się w `=SUM(B2:B5)`. Jeśli formuły w wierszu 4 odwołują się tylko do komórek w tym wierszu, ich kopie trafią do nowego wiersza. Na przykład `=B4*C4` zmieni się w `=B5*C5`.",
+        "Jeśli kwoty mają symbol `$`, `€`, `£` lub `¥`, pojawi się on też przy sumach i średnich. Na przykład dwie pozycje po `$15` dają razem `$30`. Jeśli użyjesz różnych symboli, wynikiem będzie sama liczba.",
         "Żeby wypróbować wszystko naraz, pobierz przykładową notatkę, a potem otwórz Ustawienia > Kopia zapasowa i pamięć > Importuj z innej aplikacji, wybierz **Pliki Markdown** i wskaż plik.",
         "[Przykładowa notatka (.md)](/help/table-formulas-examples.md)",
-        "Oto funkcje, które możesz łączyć za pomocą `+`, `-`, `*`, `/`, `^` do potęgowania i nawiasów:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` i `COUNT` działają na zakresie, jak w `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` i `LOG` działają na jednej wartości, jak w `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` i `PHI` są stałymi, a `RAND` daje liczbę losową\n- `=B7-B2` odejmuje jedną komórkę od drugiej, a `=SUM(B2:B10)*0.2` liczy procent z sumy",
-        "Kliknij komórkę z wynikiem, a formuła wróci, gotowa do zmiany. Notatka przechowuje samą formułę, nigdy wynik, więc eksport i każda inna aplikacja Markdown pokażą `=SUM(B2:B10)` dokładnie tak, jak to zapisano."
+        "Poniższe funkcje możesz łączyć za pomocą operatorów `+`, `-`, `*`, `/`, `^` (potęgowanie) i nawiasów.",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` i `COUNT` działają na zakresie komórek, np. `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` i `LOG` działają na jednej wartości, np. `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` i `PHI` to stałe, a `RAND` zwraca liczbę losową\n- `=B7-B2` odejmuje wartość jednej komórki od drugiej, a `=SUM(B2:B10)*0.2` oblicza procent sumy",
+        "Kliknij wynik, by edytować formułę. W notatce i w plikach wyeksportowanych do Markdown pozostaje sama formuła. W plikach HTML i PDF widać wynik."
       ]
     },
     "multi-column": {

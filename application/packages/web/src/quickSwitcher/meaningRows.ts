@@ -32,7 +32,7 @@ export function useMeaningRows(a: {
   const { live: notes, findLive } = a.search;
   const folderPaths = useMemo(() => switcherFolderPaths(folders), [folders]);
   // Never ready with Smart connections off, on a free plan or in the demo.
-  const active = useMeaningIndexReady() && on && q.trim().length >= TEXT_MIN;
+  const active = useMeaningIndexReady(on) && on && q.trim().length >= TEXT_MIN;
   const [reply, setReply] = useState<{ q: string; notes: LocalNote[]; hits: PassageHit[] } | null>(null);
   useEffect(() => {
     let current = true;

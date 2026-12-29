@@ -66,7 +66,7 @@ export async function startPasswordChange(item: string, site: string): Promise<b
   const gen = lockGeneration;
   const unlock = await unlockId();
   if (!unlock) return false;
-  const [found, prefs] = await Promise.all([allEntries(), readPrefs()]);
+  const [found, prefs] = await Promise.all([allEntries('privateAutofill'), readPrefs()]);
   const login = found?.entries.find((l) => l.item === item);
   if (login?.kind !== 'login' || !login.password || !login.urls.includes(site) || !/^https:\/\//i.test(site) ||
       !clippable(site) || isOurOrigin(site) || !prefs.askToUpdatePasswords || !promptAllowed(prefs, site, site)) return false;
@@ -173,7 +173,7 @@ export async function onNotifyMessage(
       if (guided && previous) {
         if (frameId !== 0 || msg.formKind !== 'change' || !captureUnlocked || !prefs.askToUpdatePasswords || !newPw ||
             previous.state === 'confirmed' || origin !== originOf(previous.url) || origin !== originOf(tabUrl)) return undefined;
-        const target = (await allEntries())?.entries.find((l) => l.item === guided.item);
+        const target = (await allEntries('privateAutofill'))?.entries.find((l) => l.item === guided.item);
         if (target?.kind !== 'login' || entryDraftHash(target) !== guided.hash || newPw === target.password ||
             (username && !matchedUsername(target, username)) || (currentPw && currentPw !== target.password) ||
             await unlockId() !== guided.unlock || captureGen !== lockGeneration) return undefined;
@@ -220,7 +220,7 @@ export async function onNotifyMessage(
             const liveTab = await browser.tabs.get(tabId).catch(() => null);
             const liveUrl = liveTab?.url ?? '';
             if (!liveUrl || captureGen !== lockGeneration) return;
-            const found = (await isUnlocked()) ? await allEntries() : null;
+            const found = (await isUnlocked()) ? await allEntries('autofill') : null;
             if (captureGen !== lockGeneration) return;
             const logins = found ? loginsOf(found.entries) : [];
             if (!isSameOrEquivDestination(latest.url, liveUrl, logins)) {
@@ -291,7 +291,7 @@ export async function onNotifyTabUpdated(tabId: number, change: { status?: strin
     return;
   }
   if (pending.state === 'guiding') return;
-  const found = (await isUnlocked()) ? await allEntries() : null;
+  const found = (await isUnlocked()) ? await allEntries('autofill') : null;
   if (gen !== lockGeneration) return;
   const logins = found ? loginsOf(found.entries) : [];
   if (!isSameOrEquivDestination(pending.url, liveUrl, logins)) {
@@ -359,11 +359,11 @@ export async function onNotifySessionChanged(disconnected = false): Promise<void
 export async function getAddLoginPrefillForTab(tabId: number | null): Promise<{ url: string; username: string; password: string } | null> {
   const gen = lockGeneration;
   if (typeof tabId !== 'number' || !(await isUnlocked())) return null;
-  const [pending, tab, found] = await Promise.all([readPendingForTab(tabId), browser.tabs.get(tabId).catch(() => null), allEntries()]);
+  const [pending, tab, found] = await Promise.all([readPendingForTab(tabId), browser.tabs.get(tabId).catch(() => null), allEntries('autofill')]);
   const origin = originOf(tab?.url ?? '');
   if (!found || !tab?.url || await getSiteWarning(tabId, tab.url, loginsOf(found.entries))) return null;
   if (!origin || !(await isUnlocked()) || gen !== lockGeneration) return null;
-  if (pending?.guided) return null;
+  if (pending?.guided || pending?.sharedCandidates) return null;
   if (pending && originOf(pending.url) === origin) {
     return { url: pending.url, username: pending.username, password: pending.password };
   }

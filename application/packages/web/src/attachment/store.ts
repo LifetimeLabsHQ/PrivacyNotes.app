@@ -1,9 +1,11 @@
-import { onMediaWipe } from '../mediaWipe';
+import { mediaWipeSignal, onMediaWipe } from '../mediaWipe';
 import type { AttachmentMeta, AttachmentSaveOptions, AttachmentStore, DecryptedAttachment } from '../attachmentStore';
 import { drawablePicture } from '../avifDisplay';
 import { isBlobDamaged } from '../blobDamaged';
 import i18n from '../i18n';
-import type { SaveResult } from '../saveFile';
+import { getActiveSharedMedia, onSharedMediaReset } from '../image/sharedMediaBridge';
+import { parseSharedMediaRef, SHARED_FILE_REF_PREFIX } from '../mediaRefs';
+import { saveBlob, type SaveResult } from '../saveFile';
 
 // ------------------------------------------------------------------
 // Constants
@@ -468,7 +470,17 @@ export function ownPictureMiss(readFailed: boolean, error?: unknown): string | n
  * As loadAttachmentData, except that bytes which do not open throw
  * BlobDamagedError: the one failure a chip or a picture shows as damaged.
  */
-async function readAttachmentData(uuid: string): Promise<DecryptedAttachment | null> {
+export async function readAttachmentData(uuid: string): Promise<DecryptedAttachment | null> {
+  if (uuid.startsWith(SHARED_FILE_REF_PREFIX)) {
+    const ref = parseSharedMediaRef(uuid);
+    const host = getActiveSharedMedia();
+    if (!host || !ref) return null;
+    const signal = mediaWipeSignal();
+    const result = await host.readBlob(ref.blobId);
+    if (!result || host !== getActiveSharedMedia() || signal.aborted) return null;
+    const { bytes: data, ...meta } = result;
+    return { data, meta };
+  }
   const store = getAttachmentStore();
   if (!store) return null;
   try {
@@ -501,9 +513,9 @@ interface AttachmentHead {
  * BlobDamagedError so callers can show the damaged-file state.
  */
 export async function loadAttachmentHead(uuid: string, maxBytes: number): Promise<AttachmentHead | null> {
-  const store = getAttachmentStore();
-  if (!store) return null;
-  if (typeof store.openAttachmentStream === 'function') {
+  const shared = uuid.startsWith(SHARED_FILE_REF_PREFIX);
+  const store = shared ? null : getAttachmentStore();
+  if (store && typeof store.openAttachmentStream === 'function') {
     try {
       const stream = await store.openAttachmentStream(uuid);
       if (!stream) return null;
@@ -546,7 +558,16 @@ export async function loadAttachmentHead(uuid: string, maxBytes: number): Promis
     }
   }
   try {
-    const att = await store.getAttachment(uuid);
+    const ref = shared && parseSharedMediaRef(uuid);
+    const host = ref && getActiveSharedMedia();
+    if (ref && host && host.readHead) {
+      const signal = mediaWipeSignal();
+      const head = await host.readHead(ref.blobId, maxBytes);
+      if (!head || host !== getActiveSharedMedia() || signal.aborted) return null;
+      const { bytes: data, ...meta } = head;
+      return { data, meta, totalBytes: meta.size, truncated: meta.size > data.length };
+    }
+    const att = shared ? await readAttachmentData(uuid) : await store?.getAttachment(uuid);
     if (!att) return null;
     const totalBytes = Math.max(att.meta.size || 0, att.data.byteLength);
     const truncated = att.data.byteLength > maxBytes || totalBytes > maxBytes;
@@ -560,6 +581,18 @@ export async function loadAttachmentHead(uuid: string, maxBytes: number): Promis
 
 /** Save a stored attachment directly to disk (streaming format 2 blobs without RAM buffering). */
 export async function saveStoredAttachment(uuid: string, filename?: string, opts?: AttachmentSaveOptions): Promise<SaveResult | null> {
+  if (uuid.startsWith(SHARED_FILE_REF_PREFIX)) {
+    const ref = parseSharedMediaRef(uuid);
+    const host = getActiveSharedMedia();
+    if (ref && host?.saveToDisk) {
+      const saved = await host.saveToDisk(ref.blobId, filename, opts);
+      if (saved !== undefined) return saved;
+      if (host !== getActiveSharedMedia()) return null;
+    }
+    const att = await readAttachmentData(uuid);
+    if (!att || opts?.signal?.aborted) return null;
+    return saveBlob(new Blob([att.data as BlobPart], { type: att.meta.mime }), filename || att.meta.name, opts?.signal ?? mediaWipeSignal());
+  }
   const store = getAttachmentStore();
   if (!store) return null;
   return store.saveAttachmentToDisk(uuid, filename, opts);
@@ -570,7 +603,23 @@ export async function saveStoredAttachment(uuid: string, filename?: string, opts
  * picture cache in EncryptedImage.tsx is, so a chip, a Files tile, a picture
  * placed from Files and the viewer that show one file decrypt it once.
  */
-const attachmentUrlCache = new Map<string, string>();
+function attachmentCache() {
+  return {
+    urls: new Map<string, string>(),
+    covers: new Map<string, PdfCoverImage>(),
+    strips: new Map<string, string[]>(),
+    coverDraws: new Map<string, Promise<PdfCoverImage>>(),
+    stripDraws: new Map<string, Promise<string[]>>(),
+  };
+}
+
+let privateCache = attachmentCache();
+let sharedCache = attachmentCache();
+
+function cacheFor(uuid: string) {
+  if (uuid.startsWith(SHARED_FILE_REF_PREFIX)) return getActiveSharedMedia() ? sharedCache : null;
+  return attachmentSessionCurrent() ? privateCache : null;
+}
 
 /**
  * An object URL for an attachment's bytes, or null when it is not here and
@@ -578,18 +627,18 @@ const attachmentUrlCache = new Map<string, string>();
  * Typed by the stored MIME, because an SVG in an untyped blob does not draw.
  */
 export async function readAttachmentUrl(uuid: string): Promise<string | null> {
-  if (!attachmentSessionCurrent()) return null;
-  const cached = attachmentUrlCache.get(uuid);
+  const cache = cacheFor(uuid);
+  if (!cache) return null;
+  const cached = cache.urls.get(uuid);
   if (cached) return cached;
-  const started = generation;
   const att = await readAttachmentData(uuid);
-  if (!att || !attachmentSessionCurrent(started)) return null;
+  if (!att || cacheFor(uuid) !== cache) return null;
   const drawable = await drawablePicture(att.data);
-  if (!attachmentSessionCurrent(started)) return null;
-  const existing = attachmentUrlCache.get(uuid);
+  if (cacheFor(uuid) !== cache) return null;
+  const existing = cache.urls.get(uuid);
   if (existing) return existing;
   const url = URL.createObjectURL(new Blob([drawable.bytes as BlobPart], { type: drawable.mime ?? (att.meta.mime || '') }));
-  attachmentUrlCache.set(uuid, url);
+  cache.urls.set(uuid, url);
   return url;
 }
 
@@ -600,28 +649,21 @@ export async function loadAttachmentUrl(uuid: string): Promise<string | null> {
 
 /** The cached URL, without reading anything. Lets a node view paint on its first frame. */
 export function cachedAttachmentUrl(uuid: string): string | null {
-  if (!attachmentSessionCurrent()) return null;
-  return attachmentUrlCache.get(uuid) ?? null;
+  return cacheFor(uuid)?.urls.get(uuid) ?? null;
 }
 
 /** The attachment an object URL of this tab shows, or null. A paste of the
  *  browser's "Copy image" names that URL, and this turns it back into the
  *  stored file instead of a second copy. */
 export function attachmentIdForUrl(url: string): string | null {
+  for (const [ref, cached] of sharedCache.urls) if (cached === url) return ref;
   if (!attachmentSessionCurrent()) return null;
-  for (const [uuid, cached] of attachmentUrlCache) if (cached === url) return uuid;
+  for (const [uuid, cached] of privateCache.urls) if (cached === url) return uuid;
   return null;
 }
 
 /** A PDF's first page as a picture, with the document's page count. */
 export type PdfCoverImage = { url: string; pages: number };
-
-/** Draws in flight or done, by attachment uuid. A chip mounts again on every
- *  edit near it, and re-reading a large PDF each time would show; holding the
- *  promise also lets the chip, the card and a Files tile share one draw. */
-const pdfCoverDraws = new Map<string, Promise<PdfCoverImage>>();
-/** The same covers once drawn, so a remount paints on its first frame. */
-const pdfCovers = new Map<string, PdfCoverImage>();
 
 /**
  * The first page of a stored PDF, drawn once per session per file. pdf.js is
@@ -629,7 +671,9 @@ const pdfCovers = new Map<string, PdfCoverImage>();
  * and a failure is not remembered: the file may arrive with the next sync.
  */
 export function loadPdfCover(uuid: string): Promise<PdfCoverImage> {
-  return loadPdfPreview(uuid, pdfCoverDraws, pdfCovers, (pages, bytes) => pages.drawCover(bytes));
+  const cache = cacheFor(uuid);
+  if (!cache) return Promise.reject(new Error('missing'));
+  return loadPdfPreview(uuid, cache.coverDraws, cache.covers, (pages, bytes) => pages.drawCover(bytes));
 }
 
 function loadPdfPreview<T extends PdfCoverImage | string[]>(
@@ -638,16 +682,15 @@ function loadPdfPreview<T extends PdfCoverImage | string[]>(
   cache: Map<string, T>,
   draw: (pages: typeof import('../PdfPages'), bytes: Uint8Array) => Promise<T>,
 ): Promise<T> {
-  if (!attachmentSessionCurrent()) return Promise.reject(new Error('missing'));
-  const started = generation;
+  const started = cacheFor(uuid);
   let pending = draws.get(uuid);
   if (!pending) {
     pending = (async () => {
       const [pages, att] = await Promise.all([import('../PdfPages'), loadAttachmentData(uuid)]);
-      if (!att || !attachmentSessionCurrent(started)) throw new Error('missing');
+      if (!att || cacheFor(uuid) !== started) throw new Error('missing');
       // pdf.js takes ownership of the bytes it is given, so it gets a copy.
       const result = await draw(pages, new Uint8Array(att.data));
-      if (!attachmentSessionCurrent(started)) {
+      if (cacheFor(uuid) !== started) {
         for (const url of Array.isArray(result) ? result : [result.url]) URL.revokeObjectURL?.(url);
         throw new Error('missing');
       }
@@ -655,21 +698,15 @@ function loadPdfPreview<T extends PdfCoverImage | string[]>(
       return result;
     })();
     draws.set(uuid, pending);
-    pending.catch(() => { if (generation === started) draws.delete(uuid); });
+    pending.catch(() => { if (draws.get(uuid) === pending) draws.delete(uuid); });
   }
   return pending;
 }
 
 /** The drawn cover, without reading anything. */
 export function cachedPdfCover(uuid: string): PdfCoverImage | null {
-  if (!attachmentSessionCurrent()) return null;
-  return pdfCovers.get(uuid) ?? null;
+  return cacheFor(uuid)?.covers.get(uuid) ?? null;
 }
-
-/** The file card's further pages (2 and 3), drawn only for a card with
- *  several pages; the chip and Files need only the cover. */
-const pdfStripDraws = new Map<string, Promise<string[]>>();
-const pdfStrips = new Map<string, string[]>();
 
 // A lock or store replacement can precede the editor's unmount.
 const videoStops = new Set<() => void>();
@@ -678,40 +715,49 @@ export function onVideoWipe(stop: () => void) {
   return () => { videoStops.delete(stop); };
 }
 
-let generation = 0;
+function revokeCache(cache: ReturnType<typeof attachmentCache>) {
+  for (const url of cache.urls.values()) URL.revokeObjectURL?.(url);
+  for (const { url } of cache.covers.values()) URL.revokeObjectURL?.(url);
+  for (const strip of cache.strips.values()) for (const url of strip) URL.revokeObjectURL?.(url);
+}
+
+function clearSharedCache() {
+  revokeCache(sharedCache);
+  sharedCache = attachmentCache();
+}
+onSharedMediaReset(() => {
+  clearSharedCache();
+  for (const stop of videoStops) stop();
+});
+onMediaWipe(clearSharedCache);
+
 function clearAttachmentUrlCache(): void {
-  generation++;
   activeMediaPause = null;
   for (const stop of videoStops) stop();
-  for (const url of attachmentUrlCache.values()) URL.revokeObjectURL?.(url);
-  for (const { url } of pdfCovers.values()) URL.revokeObjectURL?.(url);
-  for (const strip of pdfStrips.values()) for (const url of strip) URL.revokeObjectURL?.(url);
-  attachmentUrlCache.clear();
-  pdfCovers.clear();
-  pdfStrips.clear();
-  pdfCoverDraws.clear();
-  pdfStripDraws.clear();
+  revokeCache(privateCache);
+  privateCache = attachmentCache();
 }
 const replaceStore = onMediaWipe(clearAttachmentUrlCache);
 
-function attachmentSessionCurrent(started = generation): boolean {
-  if (started !== generation) return false;
+function attachmentSessionCurrent(): boolean {
   if (!_attachmentStore?.ownershipLost?.()) return true;
   clearAttachmentUrlCache();
   return false;
 }
 
 export function loadPdfStrip(uuid: string, last: number): Promise<string[]> {
-  return loadPdfPreview(uuid, pdfStripDraws, pdfStrips, (pages, bytes) => pages.drawStrip(bytes, last));
+  const cache = cacheFor(uuid);
+  if (!cache) return Promise.reject(new Error('missing'));
+  return loadPdfPreview(uuid, cache.stripDraws, cache.strips, (pages, bytes) => pages.drawStrip(bytes, last));
 }
 
 export function cachedPdfStrip(uuid: string): string[] | null {
-  if (!attachmentSessionCurrent()) return null;
-  return pdfStrips.get(uuid) ?? null;
+  return cacheFor(uuid)?.strips.get(uuid) ?? null;
 }
 
 export type AttachmentOptions = {
   plaintextOnly?: boolean;
+  sharedMedia?: boolean;
   /**
    * Called with the new name after a chip is renamed. The editor decides
    * whether anything outside the document should follow; see the wiring in

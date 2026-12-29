@@ -443,11 +443,12 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
       ) : (
         !isMobile && (
           <span
-            dir="ltr"
             aria-hidden="true"
             className="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none inline-flex"
           >
-            <Kbd>{keyText('quickSwitcher')}</Kbd>
+            <span dir="ltr">
+              <Kbd>{keyText('quickSwitcher')}</Kbd>
+            </span>
           </span>
         )
       )}

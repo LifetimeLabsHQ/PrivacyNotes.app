@@ -6,12 +6,10 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { currentImageOptions } from '../imageProcessing';
 import { allowedImageSource } from '../markdownFolder/assetSource';
 import { COVER_Y_DEFAULT, clampCoverY } from '../noteCover';
 import { writtenRanges } from '../changedRanges';
-import { IMAGE_URI_PREFIX } from './store';
-import { pictureSession, plaintextViews, storePicture } from './upload';
+import { canPlacePicture, pictureSession, plaintextViews, uploadViewPicture } from './upload';
 
 /** The cover of a document: its first node, when that is a picture marked as one. */
 export function coverInDoc(doc: PMNode): { src: string; y: number } | null {
@@ -42,13 +40,14 @@ function showTop(view: EditorView): void {
 
 /** Put a stored picture on the note as its cover, in place of the one it has. */
 export function setCover(view: EditorView, src: string, alt: string): boolean {
-  if (!view.editable || view.isDestroyed || plaintextViews.has(view)) return false;
+  if (!view.editable || view.isDestroyed || plaintextViews.has(view) || !canPlacePicture(view, src)) return false;
   const { doc, schema } = view.state;
   const type = schema.nodes['image'];
   if (!type) return false;
   const node = type.create({ src, alt, cover: COVER_Y_DEFAULT });
   const tr = coverInDoc(doc) ? view.state.tr.replaceWith(0, doc.firstChild!.nodeSize, node) : view.state.tr.insert(0, node);
   view.dispatch(tr);
+  if (view.state.doc === doc) return false;
   showTop(view);
   return true;
 }
@@ -63,6 +62,7 @@ export function makePictureCover(view: EditorView, pos: number): boolean {
   const { doc } = view.state;
   const node = pos >= 0 ? doc.nodeAt(pos) : null;
   if (!node || node.type.name !== 'image' || doc.resolve(pos).depth !== 0) return false;
+  if (!canPlacePicture(view, node.attrs.src)) return false;
   const attrs = { ...node.attrs, width: null, cover: COVER_Y_DEFAULT };
   const tr = view.state.tr;
   if (pos === 0) {
@@ -75,6 +75,7 @@ export function makePictureCover(view: EditorView, pos: number): boolean {
     tr.delete(from, from + node.nodeSize);
   }
   view.dispatch(tr);
+  if (view.state.doc === doc) return false;
   showTop(view);
   return true;
 }
@@ -124,8 +125,8 @@ export function pickCoverFile(view: EditorView): void {
     const file = input.files?.[0];
     input.remove();
     if (!file || !current()) return;
-    void storePicture(file, currentImageOptions(), undefined, false, current).then((stored) => {
-      if (stored && current()) setCover(view, `${IMAGE_URI_PREFIX}${stored.uuid}`, stored.name);
+    void uploadViewPicture(view, file, current).then((stored) => {
+      if (stored && (!current() || !setCover(view, stored.src, stored.name))) return stored.rollback?.();
     });
   });
   input.click();

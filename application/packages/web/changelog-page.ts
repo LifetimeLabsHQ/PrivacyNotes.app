@@ -43,6 +43,7 @@ import { LIGHTBOX_CSS, brandMark, BUG_ICON, CHROME_CSS, GITHUB_ICON, LINK_ICON, 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CHANGELOG_SRC = path.resolve(__dirname, 'src/publicChangelog.ts');
+const VERSION_SRC = path.resolve(__dirname, 'src/version.ts');
 /** The release block's styles. Read per render so the dev server picks up an
  *  edit without a restart. */
 const RELEASE_CSS = path.resolve(__dirname, 'changelog-release.css');
@@ -72,10 +73,16 @@ export async function loadReleases(): Promise<ChangelogRelease[]> {
   const { code } = await transformWithOxc(src, CHANGELOG_SRC, { lang: 'ts' });
   const module = (await import(
     'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
-  )) as Record<string, unknown>;
+  )) as {
+    PUBLIC_CHANGELOG: ChangelogRelease[];
+    validateChangelogVersions: (releases: ChangelogRelease[], appVersion?: string) => string[];
+  };
+  const versionMatch = /VERSION\s*=\s*'([^']+)'/.exec(fs.readFileSync(VERSION_SRC, 'utf8'));
+  const errors = module.validateChangelogVersions(module.PUBLIC_CHANGELOG, versionMatch?.[1]);
+  if (errors.length) throw new Error(errors.join('\n'));
   // The public /changelog page renders the full history (no cap); only the
   // in-app changelog is trimmed, by IN_APP_CHANGELOG_LIMIT.
-  return module.PUBLIC_CHANGELOG as ChangelogRelease[];
+  return module.PUBLIC_CHANGELOG;
 }
 
 const LABEL: Record<ChangelogItem['type'], string> = {

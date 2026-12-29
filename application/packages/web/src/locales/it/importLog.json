@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Scegli il file .zip originale esportato da Lunatask con almeno un elemento. Tieni insieme i file CSV e le cartelle Markdown.",
+    "table": "Il file {{file}} è stato ignorato perché le colonne non corrispondevano a quelle dell’esportazione di Lunatask.",
+    "untitledTask": "Attività di Lunatask senza titolo",
+    "longTitle": "I titoli troppo lunghi sono stati abbreviati. Trovi il titolo completo nelle note di ogni attività.",
+    "skipped_other": "Sono state ignorate {{count}} righe non valide o duplicate.",
+    "links_other": "Sono stati mantenuti {{count}} link di Lunatask perché mancavano le note di destinazione o più note avevano lo stesso titolo.",
+    "text": "Alcuni valori dei tracker compaiono solo come testo nella pagina di diario.",
+    "people": "Le date per riprendere i contatti restano nelle schede dei contatti. Non generano promemoria.",
+    "omissions": "Lunatask non indica quali elementi sono fissati o bloccati. Proteggi di nuovo gli elementi sensibili dopo l’importazione.",
+    "bodies": "Una tabella non ha file Markdown associati. Se ti aspettavi di trovare del testo in quelle voci, controlla lo ZIP originale prima di importare.",
+    "orphan": "I file Markdown senza una riga corrispondente sono stati ignorati. Verifica che lo ZIP contenga i file CSV originali.",
+    "links_one": "È stato mantenuto {{count}} link di Lunatask perché mancava la nota di destinazione o più note avevano quel titolo.",
+    "skipped_one": "È stata ignorata {{count}} riga non valida o duplicata."
+  },
   "authenticator": {
     "invalid": "Scegli un export valido dall'app di autenticazione selezionata.",
     "protected": "Questo file è cifrato. Esporta una copia temporanea senza password e tienila privata.",

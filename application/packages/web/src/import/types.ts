@@ -147,6 +147,7 @@ export type ImporterId =
   | 'google-keep'
   | 'obsidian'
   | 'notion'
+  | 'lunatask'
   | 'notesnook'
   | 'onenote'
   | 'joplin'

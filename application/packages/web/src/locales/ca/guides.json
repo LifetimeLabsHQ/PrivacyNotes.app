@@ -842,6 +842,58 @@
         "Obre [Llenç](/ca/help/canvas) a la barra lateral. Cada dibuix pren el títol del nom del fitxer i conserva la subcarpeta que tenia al .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Exporta les dades de Lunatask",
+      "metaTitle": "Com pots exportar les dades de Lunatask - PrivacyNotes",
+      "lead": "Obre Settings > Export a l'app d'escriptori de Lunatask per traslladar les dades a PrivacyNotes. Pots triar quines parts del compte vols incloure.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Settings de Lunatask amb els sis tipus de dades seleccionats i el botó Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Tria què vols exportar",
+          "steps": [
+            "Si vols conservar la Quick Note, converteix-la primer en una nota normal.",
+            "A Lunatask, des de l'ordinador, fes clic a la roda dentada i tria Export.",
+            "Per fer una exportació completa, deixa activats els sis interruptors. Les entrades de diari, el seguiment dels hàbits i el de l'estat d'ànim tenen interruptors independents.",
+            "Fes clic a Export data. Introdueix la contrasenya mestra de Lunatask a la mateixa app i fes clic a Export.",
+            "Desa el fitxer .zip i deixa'l intacte. Els fitxers CSV contenen els noms i les dates. El text és als fitxers de Markdown corresponents."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes mostra el nombre de notes, tasques, contactes i entrades de diari d'un ZIP de Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Comprova la previsualització",
+          "p": [
+            "A PrivacyNotes, tria Lunatask a l'apartat Notes i selecciona el ZIP. Comprova els recomptes abans d'importar. Les persones apareixen com a contactes. Les dades dels hàbits i de l'estat d'ànim s'incorporen a les entrades de diari i per això no es compten per separat.",
+            "Tria una carpeta de destinació si ho vols tenir tot junt. Cada llibreta es converteix en una carpeta. Les notes conserven les etiquetes i la data de creació. Si vas assignar una data a una nota, apareix damunt del text. Els enllaços que apunten a una altra nota es converteixen en enllaços entre notes si la nota de destinació té un títol únic."
+          ]
+        },
+        {
+          "h": "On trobaràs les tasques i els contactes",
+          "p": [
+            "Obre Tasques per veure les tasques completades i pendents, els passos i les dates programades. Les àrees i els objectius es converteixen en etiquetes. Les notes de cada tasca conserven detalls com ara l'estat, la prioritat i el progrés. Compara les repeticions i les estimacions de temps amb les de Lunatask.",
+            "Obre Contactes per veure els aniversaris, les adreces electròniques i altres dades. L'apartat Lunatask de cada fitxa de contacte mostra detalls de la relació i les dates per reprendre el contacte. Configura els recordatoris que necessitis. L'exportació que vam provar no incloïa les notes sobre persones ni els records compartits."
+          ]
+        },
+        {
+          "h": "Revisa el diari i protegeix les dades",
+          "p": [
+            "Les entrades d'un mateix dia es mantenen separades. La primera conté el registre diari d'aquell dia. Si un dia només té valors de seguiment, es crea una entrada per a aquell dia. El nombre de vegades que has fet cada hàbit es conserva al text. Si és superior a zero, l'hàbit es marca com a fet. Si ja has personalitzat el registre diari, pots triar quins hàbits vols veure a Configuració > Seguiments.",
+            "Compara les dades d'uns quants dies anteriors abans de suprimir res. Quan vam exportar les dades d'un compte gratuït, hi havia menys estats d'ànim dels que havíem anotat. PrivacyNotes només pot importar els valors que hi ha al ZIP.",
+            "Torna a bloquejar i fixar els elements que calgui i comprova les imatges enllaçades. El ZIP conté dades personals que es poden llegir. Mantén-lo en privat i suprimeix-lo quan hagis acabat de comprovar la importació."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Importa fitxers Markdown",

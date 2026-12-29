@@ -46,6 +46,10 @@
 /features.md
   Content-Type: text/plain; charset=utf-8
 
+# The plain-text twin of the templates gallery (alpine/templates.ts).
+/templates.md
+  Content-Type: text/plain; charset=utf-8
+
 # Same reason, for the two text bundles at the root: Cloudflare serves .txt
 # as a bare "text/plain", and a client that takes the HTTP default for text/*
 # reads UTF-8 answers as latin-1 and mangles every accent in them.

@@ -15,6 +15,11 @@
 "notSetUpBody" = "Abre PrivacyNotes > Ajustes > Este dispositivo > Autorrelleno del teléfono para activar Autorrelleno del teléfono.";
 "unencryptedPage" = "Página HTTP sin cifrar. Busca para rellenar un inicio de sesión o un código.";
 "forThisSite" = "Para este sitio";
+"allMatches" = "Todos los resultados";
+"sharedSpaceLabel" = "Compartido · {{space}}";
+"confirmSharedSave" = "¿Guardar en un Espacio compartido?";
+"confirmSharedLogin" = "Todos los miembros de {{space}} pueden usar este inicio de sesión.";
+"confirmSharedChanges" = "Todos los miembros de {{space}} pueden usar este inicio de sesión. ¿Guardar los cambios?";
 "allLogins" = "Todos los inicios de sesión";
 "searchPlaceholder" = "Buscar inicios de sesión...";
 "noMatches" = "No hay inicios de sesión que coincidan";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Las frases de contraseña requieren PrivacyNotes Pro. Abre PrivacyNotes para mejorar tu plan.";
 "wrongPasscodeRemaining_one" = "Código de acceso incorrecto - queda {{count}} intento";
 "wrongPinRemaining_one" = "PIN incorrecto - queda {{count}} intento";
+"spaceLabel" = "Espacio";
+"personalSpace" = "Personal";
+"sharedSpace" = "Compartido";
 "title" = "PrivacyNotes";
 "cancel" = "Cancelar";
 "done" = "Listo";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Contraseña";
 "usePinInstead" = "Usar PIN";
 "usePasscodeInstead" = "Usar código de acceso";
-"enterPin" = "Introduce tu PIN";
-"enterPasscode" = "Introduce tu código de acceso";
+"enterPin" = "PIN de PrivacyNotes";
+"enterPasscode" = "Código de acceso de PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Código 2FA copiado";
 "createPasskeyButton" = "Guardar passkey";

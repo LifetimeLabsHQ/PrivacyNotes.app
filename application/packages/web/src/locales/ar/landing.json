@@ -614,7 +614,7 @@
     "extensionFirefoxDefaults": "اختصارات Firefox الافتراضية",
     "extensionChromiumShortcuts": "في Chrome وEdge ومتصفحات Chromium الأخرى، يملك أمر «تعبئة بيانات تسجيل الدخول لهذا الموقع» مفتاح اختصار افتراضيًا. لفتح PrivacyNotes أو حفظ الصفحة كإشارة مرجعية بمفتاح اختصار، عيّن تلك الأوامر في إعدادات اختصارات الإضافات في متصفحك.",
     "extensionAria": "تثبيت الإضافة في {{name}}",
-    "extensionNote": "تعمل في أي متصفح مبني على Chromium أو Firefox. على أجهزة الكمبيوتر فقط."
+    "extensionNote": "لم تجد متصفحك؟ يعمل «سوق Chrome الإلكتروني» مع معظم المتصفحات. يمكنك أيضًا تجربة «إضافات Firefox». على أجهزة الكمبيوتر فقط."
   },
   "ctaRepeat": {
     "getStarted": "البدء"

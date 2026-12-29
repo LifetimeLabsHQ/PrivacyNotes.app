@@ -3,6 +3,7 @@ import type { PhoneFillAliasConfig, PhoneFillCopyPayload } from '@notes/shared/p
 import { bytesToBase64 } from '@notes/shared';
 
 export interface FillCopyBundle {
+  spaces?: PhoneFillCopyPayload['spaces'];
   items: LoginCopyEntry[];
   cards: CardCopyEntry[];
   identities: IdentityCopyEntry[];
@@ -17,6 +18,7 @@ export async function computeFillSnapshotHash(
   systemEnabled: boolean,
 ): Promise<string> {
   const payload = JSON.stringify({
+    spaces: bundle.spaces,
     items: bundle.items,
     cards: bundle.cards,
     identities: bundle.identities,
@@ -73,6 +75,7 @@ export function sealPhoneFillBundle(
     v: 1,
     account,
     updatedAt,
+    spaces: bundle.spaces,
     items: bundle.items,
     ...(bundle.cards.length ? { cards: bundle.cards } : {}),
     ...(bundle.identities.length ? { identities: bundle.identities } : {}),
@@ -86,6 +89,7 @@ export function sealPhoneFillBundle(
       v: 1,
       account,
       updatedAt,
+      spaces: bundle.spaces,
       items: bundle.items,
       ...(bundle.aliasConfig ? { aliasConfig: bundle.aliasConfig } : {}),
     };

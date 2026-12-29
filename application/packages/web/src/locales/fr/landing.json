@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Raccourcis par défaut de Firefox",
     "extensionChromiumShortcuts": "Dans Chrome, Edge et les autres navigateurs Chromium, « Remplir l'identifiant de ce site » a un raccourci par défaut. Pour ouvrir PrivacyNotes ou enregistrer la page en signet avec une touche, attribue ces commandes dans les paramètres de raccourcis d'extensions de ton navigateur.",
     "extensionAria": "Ajouter l'extension à {{name}}",
-    "extensionNote": "Fonctionne dans tout navigateur basé sur Chromium ou Firefox. Sur ordinateur uniquement."
+    "extensionNote": "Ton navigateur n’apparaît pas ? La plupart des navigateurs sont compatibles avec le Chrome Web Store. Tu peux aussi essayer Firefox Add-ons. Sur ordinateur uniquement."
   },
   "ctaRepeat": {
     "getStarted": "Commencer"

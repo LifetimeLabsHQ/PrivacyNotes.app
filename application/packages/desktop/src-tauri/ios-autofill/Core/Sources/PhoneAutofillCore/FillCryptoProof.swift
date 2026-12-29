@@ -83,6 +83,19 @@ extension FillCrypto {
     return Data(base64Encoded: s)
   }
 
+  static func routeNewLogin(_ payload: inout [String: Any], to destination: FillSpace?,
+                            fillKey: Data?, account: String, rowId: String) throws {
+    guard let destination else { return }
+    guard destination.valid else { throw FillCryptoError.invalidEnvelope }
+    payload["spaceId"] = destination.id
+    if destination.shared {
+      guard let fillKey else { throw FillCryptoError.invalidKeyLength }
+      payload["phoneProof"] = try phoneLoginEditProof(
+        fillKey: fillKey, account: account, rowId: rowId, itemId: rowId, editObject: payload
+      )
+    }
+  }
+
   public static func phoneLoginEditProof(
     fillKey: Data,
     account: String,

@@ -1,7 +1,7 @@
 import { isSignInProvider, type SignInProvider } from '../signInProviders.js';
 import { parseSitePasskey } from '../sitePasskey.js';
 import type { SitePasskey } from '../sitePasskey.js';
-import { INBOX_LOGINEDIT_LIMITS, isBoundedString, isIsoExpiryDay, parseInboxCustomFields } from './payloads.js';
+import { privateSpaceId, type AutofillSpace, INBOX_LOGINEDIT_LIMITS, isBoundedString, isIsoExpiryDay, parseInboxCustomFields } from './payloads.js';
 import type { InboxCustomField } from './payloads.js';
 import { IDENTITY_BODY_FIELDS, INBOX_CARD_LIMITS, INBOX_CUSTOM_LIMITS, parseInboxCustomItemFields } from './vaultPayloads.js';
 import type { IdentityBodyField, InboxCustomItemField } from './vaultPayloads.js';
@@ -39,6 +39,8 @@ interface CopyVaultExtras {
 }
 export interface LoginCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'login';
+  spaceId?: string;
+  moveRestricted?: boolean;
   signIn?: SignInProvider;
   username: string;
   /** Additional usernames or emails after `username`; absent when none. Older extensions ignore it. */
@@ -157,6 +159,7 @@ export interface OrganizerCopyEntry {
   item: typeof ORGANIZER_ITEM_ID;
   name: '';
   pinned: false;
+  spaces?: AutofillSpace[];
   folders: OrganizerFolder[];
   /** Most-used tags from unlocked, non-trashed notes. */
   tags: string[];
@@ -198,6 +201,15 @@ export function parseOrganizerEntry(value: unknown): OrganizerCopyEntry | null {
   if (!r || typeof r !== 'object' || r.v !== COPY_VERSION || r.kind !== 'organizer' || r.item !== ORGANIZER_ITEM_ID) return null;
   if (!Array.isArray(r.folders) || r.folders.length > ORGANIZER_LIMITS.folders) return null;
   if (!Array.isArray(r.tags) || r.tags.length > ORGANIZER_LIMITS.tags) return null;
+  const spaces: AutofillSpace[] = [];
+  if (r.spaces !== undefined) {
+    if (!Array.isArray(r.spaces) || r.spaces.length > 6) return null;
+    for (const space of r.spaces) {
+      if (!privateSpaceId(space?.id) || space.shared !== false || !isBoundedString(space.name, 256) ||
+          !space.name.trim() || spaces.some(s => s.id === space.id)) return null;
+      spaces.push({ id: space.id, name: space.name, shared: false });
+    }
+  }
   const folders: OrganizerFolder[] = [];
   const seenIds = new Set<string>();
   for (const raw of r.folders) {
@@ -228,6 +240,7 @@ export function parseOrganizerEntry(value: unknown): OrganizerCopyEntry | null {
     name: '',
     pinned: false,
     folders,
+    ...(spaces.length ? { spaces } : {}),
     tags,
     ...(aliasEmail ? { aliasEmail } : {}),
     ...(aliasDomain ? { aliasDomain } : {}),
@@ -296,7 +309,10 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
   switch (r.kind) {
     case 'login': {
       if (!str(r.username) || !str(r.password) || !str(r.totp) || !strs(r.urls)) return null;
+      if (r.spaceId !== undefined && !privateSpaceId(r.spaceId)) return null;
       const login: LoginCopyEntry = {
+        ...(r.moveRestricted === true ? { moveRestricted: true } : {}),
+        ...(r.spaceId ? { spaceId: r.spaceId } : {}),
         ...base, ...parseCopyVaultExtras(r), kind: 'login', username: r.username, password: r.password, totp: r.totp, urls: r.urls,
         ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
       };

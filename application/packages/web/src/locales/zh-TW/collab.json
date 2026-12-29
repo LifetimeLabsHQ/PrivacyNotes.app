@@ -11,7 +11,8 @@
     "inviterKeyMissing": "缺少邀請人的裝置金鑰。請對方重新產生邀請連結。",
     "inviteVerificationFailed": "驗證失敗。請勿繼續操作，請向邀請人索取新的邀請連結。",
     "approvalVerificationFailed": "裝置驗證失敗。請取消後重新送出核准要求。",
-    "approvalDenied": "你的要求已遭拒絕或已過期。請重新送出核准要求。"
+    "approvalDenied": "你的要求已遭拒絕或已過期。請重新送出核准要求。",
+    "deviceLimit": "這個空間已達 {{max}} 台裝置的上限。請先移除一台裝置，才能核准新裝置加入。"
   },
   "defaults": {
     "myDevice": "我的裝置",
@@ -122,6 +123,7 @@
     "decryptFailed": "無法解密共用檔案",
     "noFileAttached": "尚未附加檔案",
     "fileSizeBytes": "{{size}} 位元組",
+    "fileSizeLimit": "請選擇大小介於 1 到 {{max}} 位元組的檔案。",
     "perFileKeyHint": "每個檔案都有獨立的隨機金鑰。輪替空間金鑰時，不會重新上傳檔案資料。",
     "replaceFile": "取代檔案",
     "attachFile": "加密並附加檔案",
@@ -186,6 +188,12 @@
     "demoAdmittedBody": "Sara 已取得封裝後的空間金鑰，可以在「{{spaceName}}」中即時編輯。"
   },
   "people": {
+    "autofill": "使用這個空間自動填入",
+    "autofillPhone": "在這支手機上自動填入共用密碼。開啟這個空間即可更新密碼，並完成待處理的儲存作業。",
+    "autofillBrowser": "即使應用程式已關閉，所選的瀏覽器仍可在線上自動填入這個空間的密碼。請在這裡重新開啟這個空間以更新密碼。待處理的儲存要求會在 14 天後失效。",
+    "autofillPair": "請到「設定」配對瀏覽器並允許它存取保險庫，即可使用這個空間自動填入。",
+    "autofillElsewhere": "這個瀏覽器由另一個應用程式管理。請關閉此瀏覽器的選項再重新開啟，即可從這裡同步。",
+    "autofillError": "無法同步瀏覽器的存取權限。請重新開啟這些設定，確認哪些瀏覽器有存取權。",
     "title": "「{{spaceName}}」的成員",
     "modalTitle": "{{spaceName}}",
     "membersTab": "成員（{{n}}）",
@@ -214,14 +222,16 @@
     "sectionsMemberHint": "由空間擁有者設定",
     "openOnLabel": "開啟時顯示",
     "openOnDesc": "成員開啟這個空間時預設顯示的區段",
-    "privacyBoundaryNote": "私人的身心追蹤項目和人設，以及 PIN 碼鎖定和 Ninja，都不會出現在共用空間中。",
+    "privacyBoundaryNote": "共用空間一律不包含私人的身心追蹤項目和人設，也不包含 PIN 碼鎖定。",
     "exportSpace": "匯出共用空間",
     "closeSpace": "關閉共用空間",
+    "rotationPending": "請等這個空間同步完成後，再變更成員。",
+    "rotationTooLarge": "這個空間太大，無法輪替金鑰。請減少空間內的內容後再試一次。",
     "closeSpaceConfirm": "要永久關閉嗎？",
-    "closeSpaceBody": "要關閉「{{spaceName}}」並停止所有成員的同步嗎？每台裝置都會保留現有副本，之後的更新不再共用。",
+    "closeSpaceBody": "要為所有成員關閉「{{spaceName}}」嗎？這會刪除這台裝置上的本機副本、快取檔案和尚未同步的變更。其他裝置可能仍保有副本。若要保留工作成果，請先匯出這個空間。匯出時不會包含垃圾桶裡的項目和檔案內容。請另外下載檔案。",
     "leaveSpace": "離開共用空間",
     "leaveSpaceConfirm": "要離開空間嗎？",
-    "leaveSpaceBody": "要在這台裝置上離開「{{spaceName}}」嗎？除非有人再次邀請你，否則你將不再收到更新。"
+    "leaveSpaceBody": "要在你的所有裝置上離開「{{spaceName}}」嗎？這會刪除這台裝置上的本機副本、快取檔案和尚未同步的變更。若要重新加入，必須收到新的邀請。若要保留工作成果，請先匯出這個空間。匯出時不會包含垃圾桶裡的項目和檔案內容。請另外下載檔案。"
   },
   "approval": {
     "title": "核准這台裝置存取「{{spaceName}}」",
@@ -247,6 +257,7 @@
     "keyVersion": "金鑰 v{{version}}",
     "statusRevoked": "存取權已終止",
     "revokedBanner": "你已失去這個共用空間的存取權。本機副本會保留為唯讀。",
+    "revokedDraft": "你已失去這個共用空間的存取權。尚未送出的變更在這台裝置上為唯讀狀態。若要保留，請複製這些變更。",
     "statusLive": "已即時同步",
     "statusReconnecting": "正在重新連線",
     "activeCollaboratorsAria": "線上協作者",
@@ -276,7 +287,10 @@
     "errorUploadTicket": "無法取得共用檔案的上傳票證",
     "errorMissingTrustAnchor": "這台裝置缺少這個共用空間的信任錨點。請透過邀請連結重新加入，或先核准這台裝置。",
     "errorSpaceUnavailable": "伺服器已不再提供這個共用空間。",
-    "errorRequestApproval": "無法送出裝置核准要求"
+    "errorRequestApproval": "無法送出裝置核准要求",
+    "saveFailed": "這台裝置無法儲存變更。請讓空間保持開啟，並檢查儲存空間。",
+    "syncFailed": "無法同步這個空間。請檢查網路連線後再試一次。",
+    "syncTooLarge": "變更的資料量太大，無法同步。請另存副本。"
   },
   "model": {
     "untitledFolder": "未命名資料夾"

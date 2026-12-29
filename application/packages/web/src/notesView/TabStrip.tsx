@@ -2,7 +2,7 @@ import { createElement, useCallback, useContext, useEffect, useRef, useState, ty
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import type { ContextMenuItem } from '../ContextMenu';
-import { ArrowsInLineHorizontal, CaretDown, Columns, PushPin, X, XSquare } from '../icons';
+import { ArrowsInLineHorizontal, CaretDown, Columns, PushPin, Rows, X, XSquare } from '../icons';
 import { LooksContext, PathGlyph, useNoteIconPaths } from '../looks/LookGlyph';
 import { resolveNoteLook, type NoteLook } from '../itemStyles';
 import { noteFaviconDomain, typeGlyph } from '../NoteRow';
@@ -14,10 +14,13 @@ import { TOUCH_ROW, TOUCH_TARGET } from '../touchTarget';
 import { HoverLabel } from '../HoverLabel';
 import { isItemDrag, readItemDrag } from '../itemDrag';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
-import { DRAG_SOURCE, DragPreview, DropLine, halfOf, nearestRow, usePointerReorder } from '../ui';
+import { DRAG_SOURCE, DragPreview, DropLine, IconButton, halfOf, nearestRow, usePointerReorder } from '../ui';
 
 /** The width of a pinned tab, which is its icon alone (`w-10` on the tab). */
 const PINNED_WIDTH = 40;
+
+export type ViewTabMeta = { id: string; title: string; icon: ReactNode; gated?: boolean };
+type StripTab = LocalNote | ViewTabMeta;
 
 /**
  * The tabs above the editor; no state of its own: tabs come from `useOpenTabs`,
@@ -25,7 +28,7 @@ const PINNED_WIDTH = 40;
  * Pinned tabs show an icon only; overflow becomes a count that opens a list.
  */
 export default function TabStrip({
-  tabs,
+  tabs: notes, orderedIds, viewTabs,
   activeId,
   pinnedIds,
   titleOf,
@@ -36,6 +39,7 @@ export default function TabStrip({
   onCloseAll,
   onTogglePin,
   sideBySide,
+  paneLayout,
   onMove,
   onOpenItems,
   onContextMenu,
@@ -43,6 +47,8 @@ export default function TabStrip({
   zen = false,
 }: {
   tabs: LocalNote[];
+  orderedIds?: string[];
+  viewTabs?: ReadonlyMap<string, ViewTabMeta>;
   activeId: string | null;
   pinnedIds: Set<string>;
   titleOf: (n: LocalNote) => string;
@@ -56,6 +62,7 @@ export default function TabStrip({
   /** Opens the tab's item beside the open one; absent where it cannot be
    *  offered, and `offers` is false for an item already on screen. */
   sideBySide?: { offers: (id: string) => boolean; open: (id: string) => void };
+  paneLayout?: { stacked: boolean; flip: () => void };
   onMove: (id: string, beforeId: string | null) => void;
   /** List items dropped on the strip: each opens as a tab before `beforeId`
    *  (null: at the end). The trackpad's way to open a tab where Alt-click is
@@ -67,6 +74,10 @@ export default function TabStrip({
   zen?: boolean;
 }) {
   const { t } = useTranslation('shell');
+  const notesById = new Map(notes.map(n => [n.id, n]));
+  const tabs: StripTab[] = orderedIds ? orderedIds.map(id => notesById.get(id) ?? viewTabs?.get(id))
+    .filter((tab): tab is StripTab => !!tab) : notes;
+  const label = (tab: StripTab) => 'type' in tab ? titleOf(tab) : tab.title;
   const stripRef = useRef<HTMLDivElement | null>(null);
   const pinnedRef = useRef<HTMLDivElement | null>(null);
   // Pinned tabs come first in `tabs`, so they are its first `pinnedCount`.
@@ -126,7 +137,7 @@ export default function TabStrip({
   // there is an unpinned tab for them to close.
   const menuFor = (id: string): ContextMenuItem[] => {
     const pinned = pinnedIds.has(id);
-    const isTemplate = tabs.find((n) => n.id === id)?.type === 'template';
+    const isTemplate = notesById.get(id)?.type === 'template';
     const closable = tabs.filter((n) => !pinnedIds.has(n.id));
     const items: ContextMenuItem[] = isTemplate && !pinned
       ? []
@@ -188,6 +199,7 @@ export default function TabStrip({
   }, [measure, tabs.length, pinnedCount, activeId, zen]);
 
   const moreTabs = (): ContextMenuItem[] => tabs.filter((n) => hidden.includes(n.id)).map((n) => {
+    if (!('type' in n)) return { label: n.title, icon: n.icon, onSelect: () => onActivate(n.id) };
     const Glyph = n.type === 'custom' && !isGated(n) ? customPresetGlyph(parseCustomBody(n.body).preset) : typeGlyph(n.type).Icon;
     return { label: titleOf(n), icon: createElement(Glyph), onSelect: () => onActivate(n.id) };
   });
@@ -196,33 +208,29 @@ export default function TabStrip({
   // The row's own color rule (`useNoteColor` resolves the same way), read here
   // rather than per tab because a divider depends on both of its neighbours.
   const { styles, tintNotes, noteColorStyle, filter } = useContext(LooksContext);
-  const looks = tabs.map((n) => resolveNoteLook(n.id, n.tags, n.folderId, styles, tintNotes, noteColorStyle, filter));
+  const looks = tabs.map(n => 'type' in n ? resolveNoteLook(n.id, n.tags, n.folderId, styles, tintNotes, noteColorStyle, filter) : null);
   // A hairline only between two plain resting tabs: the active tab and a
   // tinted tab each have their own edges, and a line against those reads as
   // a stray mark. An accent tab has no tint, so it keeps its line.
   const plain = (i: number) => i !== activeAt && looks[i]?.style !== 'background';
 
-  const renderTab = (n: LocalNote, i: number) => (
-        <Tab
-          key={n.id}
-          note={n}
-          title={titleOf(n)}
-          gated={isGated(n)}
-          look={looks[i] ?? null}
-          active={i === activeAt}
-          pinned={pinnedIds.has(n.id)}
-          divider={!zen && i < tabs.length - 1 && plain(i) && plain(i + 1)}
-          zen={zen}
-          cutOff={hidden.includes(n.id)}
-          dragging={drag?.id === n.id}
-          dropSide={dropAt?.id === n.id ? dropAt.side : null}
-          closeLabel={t('tabStrip.close', { title: titleOf(n) })}
-          onActivate={() => { if (!endedDrag()) onActivate(n.id); }}
-          onClose={() => onClose(n.id)}
-          onContextMenu={(e) => onContextMenu(e, menuFor(n.id))}
-          press={pressProps(n.id)}
-        />
-  );
+  const renderTab = (n: StripTab, i: number) => {
+    const title = label(n);
+    const props: TabProps = {
+      id: n.id, title, active: i === activeAt, pinned: pinnedIds.has(n.id),
+      divider: !zen && i < tabs.length - 1 && plain(i) && plain(i + 1),
+      zen, cutOff: hidden.includes(n.id), dragging: drag?.id === n.id,
+      dropSide: dropAt?.id === n.id ? dropAt.side : null,
+      closeLabel: t('tabStrip.close', { title }),
+      onActivate: () => { if (!endedDrag()) onActivate(n.id); },
+      onClose: () => onClose(n.id),
+      onContextMenu: e => onContextMenu(e, menuFor(n.id)),
+      press: pressProps(n.id),
+    };
+    return 'type' in n
+      ? <Tab key={n.id} {...props} note={n} gated={isGated(n)} look={looks[i] ?? null} />
+      : <ViewTab key={n.id} {...props} icon={n.icon} />;
+  };
 
   const curve = zen ? 0 : 8;
   const pinnedWidth = pinnedCount ? pinnedCount * PINNED_WIDTH + curve : 0;
@@ -295,29 +303,32 @@ export default function TabStrip({
         </button>
       </HoverLabel>
     )}
+    {paneLayout && (
+      <div className="ms-auto shrink-0 px-1">
+        <IconButton
+          label={t(paneLayout.stacked ? 'tabStrip.columns' : 'tabStrip.stack')}
+          position="below-end"
+          onClick={paneLayout.flip}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {paneLayout.stacked ? <Columns /> : <Rows />}
+        </IconButton>
+      </div>
+    )}
     <DragPreview active={!!drag} preview={preview} variant="row">
       {(() => {
         const dragged = drag ? tabs.find((n) => n.id === drag.id) : null;
         if (!dragged) return null;
-        return <span className="truncate font-medium" dir="auto">{titleOf(dragged)}</span>;
+        return <span className="truncate font-medium" dir="auto">{label(dragged)}</span>;
       })()}
     </DragPreview>
     </div>
   );
 }
 
-/**
- * One tab. The item's type glyph (or its site's icon) and its color come from
- * the same helpers the list row uses, so a tab and its row always match.
- */
-function Tab({
-  note: n, title, gated, look, active, pinned, divider, zen, cutOff, dragging, dropSide, closeLabel,
-  onActivate, onClose, onContextMenu, press,
-}: {
-  note: LocalNote;
+type TabProps = {
+  id: string;
   title: string;
-  gated: boolean;
-  look: NoteLook | null;
   active: boolean;
   /** Its icon alone, no X, and deaf to the middle button. */
   pinned: boolean;
@@ -334,7 +345,18 @@ function Tab({
   onContextMenu: (e: React.MouseEvent) => void;
   /** The press that starts a reorder drag (ui/reorder.tsx). */
   press: Record<string, unknown>;
+};
+
+function ViewTab({ icon, ...props }: TabProps & { icon: ReactNode }) {
+  return <TabFrame {...props} glyph={<span aria-hidden="true" className="flex shrink-0">{icon}</span>} />;
+}
+
+function Tab({ note: n, gated, look, ...props }: TabProps & {
+  note: LocalNote;
+  gated: boolean;
+  look: NoteLook | null;
 }) {
+  const { zen, active } = props;
   const baseGlyph = typeGlyph(n.type);
   const Glyph = n.type === 'custom' && !gated ? customPresetGlyph(parseCustomBody(n.body).preset) : baseGlyph.Icon;
   const glyphColor = baseGlyph.color;
@@ -352,13 +374,6 @@ function Tab({
   // colors the icon alone.
   const tint = look?.style === 'background' ? `var(--pn-label-${look.color}-tint)` : null;
   const ink = color ? `var(--pn-label-${color}-ink)` : undefined;
-  const width = zen ? 'w-[220px] ps-3 gap-2' : active ? 'w-[232px]' : 'w-[210px]';
-  const layout = pinned ? 'w-10 flex-none justify-center'
-    : `${width} min-w-[110px] pe-1.5 ${zen ? '' : 'ps-2.5 gap-1.5 tracking-[-0.01em]'}`;
-  const surface = zen ? ''
-    : active ? 'pn-connected-tab bg-surface-2 rounded-t-[10px] z-10'
-    : 'rounded-[9px] border-y-2 border-transparent bg-clip-padding hover:bg-pn/5';
-
   // In zen the icon only marks a pinned tab, so it drops the item color.
   const plainGlyph = zen;
   const glyph = (
@@ -388,14 +403,28 @@ function Tab({
     </>
   );
 
+  return <TabFrame {...props} glyph={glyph} tint={tint} />;
+}
+
+function TabFrame({
+  id, title, glyph, tint, active, pinned, divider, zen, cutOff, dragging, dropSide, closeLabel,
+  onActivate, onClose, onContextMenu, press,
+}: TabProps & { glyph: ReactNode; tint?: string | null }) {
+  const width = zen ? 'w-[220px] ps-3 gap-2' : active ? 'w-[232px]' : 'w-[210px]';
+  const layout = pinned ? 'w-10 flex-none justify-center'
+    : `${width} min-w-[110px] pe-1.5 ${zen ? '' : 'ps-2.5 gap-1.5 tracking-[-0.01em]'}`;
+  const surface = zen ? ''
+    : active ? 'pn-connected-tab bg-surface-2 rounded-t-[10px] z-10'
+    : 'rounded-[9px] border-y-2 border-transparent bg-clip-padding hover:bg-pn/5';
+
   return (
     <div
       role="tab"
       data-tauri-drag-region="false"
       aria-selected={active}
       tabIndex={active ? 0 : -1}
-      data-tab-id={n.id}
-      data-reorder-id={n.id}
+      data-tab-id={id}
+      data-reorder-id={id}
       aria-label={title}
       {...press}
       onClick={onActivate}

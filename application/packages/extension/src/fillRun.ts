@@ -547,7 +547,8 @@ export async function runFill(
   } else destinations.delete(tabId);
   const active = await watchUnlock();
   if (!active || (pending && !(await pending.active()))) return 'locked';
-  const found = await allEntries();
+  const scope = !onPageLoad && item.startsWith('shared:') ? 'autofill' : 'privateAutofill';
+  const found = await allEntries(scope);
   if (!found) return 'nothing';
   // One read of the tab for the whole run: the checks below and the
   // re-check before the secret leaves all compare against it.
@@ -611,7 +612,8 @@ export async function runFill(
     const target: Target = frame.documentId ? { tabId, documentIds: [frame.documentId] } : { tabId, frameIds: [frame.frameId] };
     const report = await inspectDestination(target, runId, codeOnly ? 'code' : 'login');
     if (!report) return 'refused';
-    const hosts = destinationHosts(frame.url, report.origins);
+    const allowSameOriginHttp = !allowDomainMismatch && (secure(frame.url) || (!onPageLoad && permitsLoginTransport(login, frame.url)));
+    const hosts = destinationHosts(frame.url, report.origins, { allowSameOriginHttp });
     if (hosts === 'refused') return 'refused';
     const binding = JSON.stringify([hash, item, inline?.index, onlyPassword, codeOnly, allowDomainMismatch, tabOrigin, originOf(frame.url), frame.frameId, frame.documentId, report]);
     if (pending && pending.binding !== binding) return 'refused';
@@ -629,13 +631,12 @@ export async function runFill(
       return 'destination';
     }
     const code = !onPageLoad && totp && (codeOnly || frame.report.code) ? await freshCode(totp) : '';
-    const now = await browser.tabs.get(tabId).catch(() => null);
-    if (!now?.url || !sameOrigin(now.url, tab.url)) return 'nothing';
-
     await beforeFillHook?.(tabId);
-    const current = await allEntries();
+    const current = await allEntries(scope);
     const live = current?.entries.find(e => e.item === item);
     if (!live || entryDraftHash(live) !== hash) return 'refused';
+    const now = await browser.tabs.get(tabId).catch(() => null);
+    if (!now?.url || !sameOrigin(now.url, tab.url)) return 'nothing';
     if (inline) {
       if (frame.documentId !== inline.documentId || frame.frameId !== preferredFrameId || !now.active) return 'pageChanged';
       const prefs = await readPrefs();
@@ -659,6 +660,7 @@ export async function runFill(
       ...(onlyPassword ? { onlyPassword: true } : {}),
       ...(codeOnly ? { codeOnly: true } : {}),
       ...(onPageLoad ? { onPageLoad: true } : {}),
+      ...(allowSameOriginHttp && originOf(frame.url)?.startsWith('http://') ? { allowSameOriginHttp: true } : {}),
     };
     const fillCall = browser.scripting
       .executeScript({
@@ -671,7 +673,7 @@ export async function runFill(
     const outcome = outcomeOf(parseResult(await within(fillCall, RUN_LIMIT_MS, null)));
     if (outcome === 'filled' || outcome === 'waiting' || outcome === 'usernameOnly') {
       void flashBadge('saved');
-      if (!onPageLoad) await markFilled(login.item);
+      if (!onPageLoad && !login.item.startsWith('shared:')) await markFilled(login.item);
     }
     if (!onPageLoad) {
       await maybeCopyTotpOnFill(outcome, {
@@ -712,7 +714,7 @@ export async function runFocusedFill(
   const tab = await browser.tabs.get(tabId).catch(() => null);
   if (!tab?.url || !clippable(tab.url) || !sameOrigin(tab.url, pageUrl)) return 'pageChanged';
   if (!sameSite(frameUrl, tab.url)) return 'pageChanged';
-  const found = await allEntries();
+  const found = await allEntries('autofill');
   if (!found) return 'locked';
   const warning = await getSiteWarning(tabId, tab.url, loginsOf(found.entries));
   if (warning) return warning === 'locked' ? 'locked' : 'lookalike';
@@ -788,7 +790,7 @@ export function fillLoginShortcut(): Promise<void> {
 async function runFillLoginShortcut(): Promise<void> {
   const tab = await activeTab();
   const unlocked = tab?.url ? await isUnlocked() : false;
-  let found = tab?.url && unlocked ? await allEntries() : null;
+  let found = tab?.url && unlocked ? await allEntries('privateAutofill') : null;
   if (found && tab?.id != null && tab.url && await getSiteWarning(tab.id, tab.url, loginsOf(found.entries))) {
     openPopupHook?.(tab.url);
     return;
@@ -804,7 +806,7 @@ async function runFillLoginShortcut(): Promise<void> {
     if (now - lastFillRefresh >= FILL_REFRESH_MIN_MS && (!synced || now - synced >= FILL_REFRESH_MIN_MS)) {
       lastFillRefresh = now;
       await within(pull().catch(() => undefined), FILL_REFRESH_WAIT_MS, undefined);
-      found = await allEntries();
+      found = await allEntries('privateAutofill');
       matches = found ? keyLogins(loginsOf(found.entries), tab.url, lastFill) : [];
     }
   }
@@ -864,7 +866,7 @@ export async function maybeAutofillOnPageLoad(tabId: number, tabUrl: string): Pr
   if (!conn?.logins || !prefs.autofillOnPageLoad || !unlocked) return;
   if (isDomainExcluded(tabUrl, prefs.excludedDomains)) return;
 
-  const found = await allEntries();
+  const found = await allEntries('privateAutofill');
   if (!found) return;
   const lastFill = await readLastFill();
   const matches = keyLogins(loginsOf(found.entries), tabUrl, lastFill).filter((l) => Boolean(l.username || l.password) && pageLoadMatch(l, tabUrl));

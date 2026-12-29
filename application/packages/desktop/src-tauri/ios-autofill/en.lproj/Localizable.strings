@@ -17,6 +17,11 @@
 "notSetUpBody" = "Open PrivacyNotes > Settings > This device > Phone autofill to turn on Phone autofill.";
 "unencryptedPage" = "Unencrypted HTTP page. Search to fill a login or code.";
 "forThisSite" = "For this site";
+"allMatches" = "All matches";
+"sharedSpaceLabel" = "Shared · {{space}}";
+"confirmSharedSave" = "Save to a Shared Space?";
+"confirmSharedLogin" = "Everyone in {{space}} can use this login.";
+"confirmSharedChanges" = "Everyone in {{space}} can use this login. Save changes?";
 "allLogins" = "All logins";
 "searchPlaceholder" = "Search logins...";
 "noMatches" = "No matching logins";
@@ -67,6 +72,9 @@
 "savedChangesQueued" = "Changes saved locally and will sync next time you open PrivacyNotes.";
 "saveFailed" = "Could not save. Check the website and try again.";
 "passphraseProOfflineHint" = "Passphrases require PrivacyNotes Pro. Open PrivacyNotes to upgrade.";
+"spaceLabel" = "Space";
+"personalSpace" = "Personal";
+"sharedSpace" = "Shared";
 "title" = "PrivacyNotes";
 "cancel" = "Cancel";
 "done" = "Done";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Password";
 "usePinInstead" = "Use PIN instead";
 "usePasscodeInstead" = "Use passcode instead";
-"enterPin" = "Enter your PIN";
-"enterPasscode" = "Enter your passcode";
+"enterPin" = "PrivacyNotes PIN";
+"enterPasscode" = "PrivacyNotes passcode";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA code copied";
 "createPasskeyButton" = "Save passkey";

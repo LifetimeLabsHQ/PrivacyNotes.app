@@ -2628,5 +2628,103 @@
       "bytes": 91914,
       "sha256": "dfa4ec6060e8adce92ca39e1b6ae64107f3c70b15149f68fcb78a0724e9e7ff0"
     }
+  },
+  "1.0.55-countdowns": {
+    "calendar-day-count": {
+      "w": 1536,
+      "h": 1600,
+      "bytes": 59314,
+      "sha256": "1865281fd14603b137e8926fd58c019ab81be8b37699cfe13567b6a454e6934a"
+    },
+    "home-countdowns": {
+      "w": 2000,
+      "h": 532,
+      "bytes": 47322,
+      "sha256": "5088ef6104a164ee39e6f231e1ca78026a7ecb58e08705e0a55a3f66293a5e82"
+    }
+  },
+  "1.0.55-folders-spaces-ui": {
+    "spaces-settings": {
+      "w": 2000,
+      "h": 1648,
+      "bytes": 178696,
+      "sha256": "8f26e356bc25dffa81f5f17ae971f805b596af1a5b81adb8ccfcfb2b5c36f295"
+    },
+    "subfolders-first": {
+      "w": 1080,
+      "h": 1600,
+      "bytes": 55846,
+      "sha256": "47daf647f47c31d5e5aadd1109787cec3335fceb5f57dfa1c28336c48048a99f"
+    }
+  },
+  "1.0.55-table-formulas": {
+    "formula-currency": {
+      "w": 1456,
+      "h": 1034,
+      "bytes": 33040,
+      "sha256": "818d3a08ed0a4a519bfacaf7c8d041270d2a0165bc96c7e2e5fa980dcf27bf14"
+    }
+  },
+  "1.0.55-tabs-split-view": {
+    "stacked-split": {
+      "w": 1512,
+      "h": 1680,
+      "bytes": 71690,
+      "sha256": "65b4265211c04cb703978ea98100df0db6c04b4e696c672c74401d21c324a729"
+    },
+    "view-tabs": {
+      "w": 1536,
+      "h": 1146,
+      "bytes": 52878,
+      "sha256": "36cf53768775153946216ad0a27a6f0ad40ed418ca1e0608031edf18a0aa857f"
+    }
+  },
+  "1.0.55-tasks": {
+    "split-task-panes": {
+      "w": 1816,
+      "h": 1008,
+      "bytes": 48320,
+      "sha256": "ac915599cc0b103a1e60fa506efea5fe19570c1fb2c55b0523c2a3aad1e43894"
+    },
+    "task-sections": {
+      "w": 1536,
+      "h": 1458,
+      "bytes": 46192,
+      "sha256": "53a9850611d5ff1f93c745d411523b0846749827abbb7c44090dfd5780eb127b"
+    }
+  },
+  "1.0.55-templates": {
+    "templates-gallery": {
+      "w": 2000,
+      "h": 1479,
+      "bytes": 282122,
+      "sha256": "b2e5c5d41f518715b822f0a42c0fb9bb1842814a27c0b4d94a7815c71f8f6eb9"
+    },
+    "templates-web": {
+      "w": 2000,
+      "h": 1324,
+      "bytes": 231794,
+      "sha256": "4e156170810b041f81f5e53b2361da035309186a7cb46bd279f6177204a36aa8"
+    }
+  },
+  "1.0.55-vault": {
+    "vault-export-zip": {
+      "w": 2000,
+      "h": 1265,
+      "bytes": 147808,
+      "sha256": "075b58c1923268808601d9e6a9b0e6872cd9bddd15f4e8bf9e62d2ca8915710f"
+    },
+    "vault-live-2fa": {
+      "w": 2000,
+      "h": 1401,
+      "bytes": 113060,
+      "sha256": "1f2c12546a11f57d1d64bfd057db9c74832567ff49fe88eff05b28adae05349b"
+    },
+    "vault-with-files": {
+      "w": 576,
+      "h": 1058,
+      "bytes": 19994,
+      "sha256": "1fe70c9ea52e0505beae0f3c910beca082244d065ecae3dc97ec12742937f32d"
+    }
   }
 }

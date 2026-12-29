@@ -4,6 +4,11 @@ import { db, type LocalNote } from '../db';
 import { hasPendingEditorSave } from '../editorMergeGuard';
 import { isRingKey } from '../keyRing';
 import { createNote } from '../notesRepo';
+import { newRow } from '../notesRepo/writeCore';
+import { writeRecord } from '../tasks/recordCommand';
+import { CONFLICT_SUFFIX, projectRecord, taskCopyTitle } from '../tasks/standaloneProjection';
+import { isStandaloneType } from '../tasks/standaloneType';
+import { TaskError } from '../tasks/taskError';
 import { pushConflictAnswer, writeConflictAnswer, type NoteConflict } from '../sync';
 
 /**
@@ -46,6 +51,11 @@ async function forkCopy(
   flags: { pinProtected: 0 | 1; locked: 0 | 1; editedAt?: string; trackers?: LocalNote['trackers'] },
 ): Promise<LocalNote> {
   return db.transaction('rw', db.notes, async () => {
+    if (isStandaloneType(source.type)) {
+      const original = projectRecord(source, true);
+      const row = newRow(taskCopyTitle(original.title, title), body, source.tags, !!source.starred, source.type, source.folderId);
+      return writeRecord({ ...row, ...flags, archived: source.archived, trashed: source.trashed }, true);
+    }
     // In the source's folder: with none, a copy of a Work note showed only
     // under Personal.
     const copy = await createNote(title, body, source.tags, source.starred === 1, source.type ?? 'note', source.folderId ?? null, { counted: false });
@@ -120,7 +130,7 @@ export async function resolveQueuedConflict(
       // trackers on the original so journal statistics count each day once.
       const keepCopy = resolution === 'both'
         ? async (local: LocalNote) => {
-          const dupTitle = (local.title || 'Untitled') + ' (conflict)';
+          const dupTitle = (local.title || 'Untitled') + CONFLICT_SUFFIX;
           const dup = await forkConflictCopy(conflict, local, dupTitle, local.body);
           if (isNoteLocked({ ...local, pinProtected: dup.pinProtected })) gateCopy(dup.id);
         }
@@ -142,9 +152,9 @@ export async function resolveQueuedConflict(
     }
   } catch (err) {
     console.error('[conflict] resolution failed for', noteId, err);
-    // A "Keep both" that could not write its copy wrote nothing: the
-    // question stays, and this device's text with the note.
-    if (resolution === 'both') keepQuestion = true;
+    // A failed copy or an invalid task version leaves both sides intact.
+    // Keep the other choices available.
+    if (resolution === 'both' || err instanceof TaskError) keepQuestion = true;
   } finally {
     keySnapshot.fill(0);
     resolvingConflictsRef.current.delete(noteId);

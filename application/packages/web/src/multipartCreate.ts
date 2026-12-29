@@ -2,6 +2,7 @@ import { bindFilesNow, isBoundBlobId, newBlobId } from './blobBind';
 import { BlobError, type MultipartBackend } from './blobStore';
 import { db, type MultipartUploadState } from './db';
 import { localDataLocks } from './localDataLock';
+import { raceBounded } from './raceBounded';
 import { isUuid } from './uuid';
 
 export const STALE_MULTIPART_MS = 7 * 24 * 60 * 60 * 1000;
@@ -39,6 +40,42 @@ export async function withMultipartLock<T>(name: string, run: () => Promise<T>, 
     held.delete(name);
     release();
   }
+}
+
+// An empty database connection lives exactly as long as this writer, including
+// a suspended tab. Its random name carries no account or file id. A crash
+// releases the connection without a timer or Web Locks. See streamingBackupAndRestore.test.ts.
+const restoreMarker = (attempt: string) => db.name + '-restore-' + attempt;
+
+export async function beginRestoreAttempt() {
+  const attempt = crypto.randomUUID();
+  const marker = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(restoreMarker(attempt));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  let closed = false;
+  marker.onclose = () => { closed = true; };
+  return {
+    attempt,
+    check() { if (closed) throw new DOMException('Restore interrupted', 'AbortError'); },
+    close() {
+      marker.close();
+      indexedDB.deleteDatabase(marker.name);
+    },
+  };
+}
+
+export async function restoreAttemptEnded(attempt: string): Promise<boolean> {
+  if (!isUuid(attempt)) return false;
+  const ended = new Promise<boolean>(resolve => {
+    const request = indexedDB.deleteDatabase(restoreMarker(attempt));
+    request.onblocked = request.onerror = () => resolve(false);
+    request.onsuccess = () => resolve(true);
+  });
+  // Another tab's blocked deletion can also queue this request. A timeout
+  // only skips cleanup, never authorizes it.
+  return (await raceBounded(ended, 500, false)).value;
 }
 
 // Cancel can race the last PUT. Wait for its owner and only abort the

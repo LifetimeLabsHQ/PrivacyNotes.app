@@ -608,7 +608,7 @@
     "extensionFirefoxDefaults": "Domyślne skróty w Firefoksie",
     "extensionChromiumShortcuts": "W Chrome, Edge i innych przeglądarkach opartych na Chromium opcja Wypełnij login tej strony ma domyślny skrót. Aby otwierać PrivacyNotes lub zapisywać stronę jako zakładkę skrótem, przypisz te polecenia w ustawieniach skrótów rozszerzeń przeglądarki.",
     "extensionAria": "Dodaj rozszerzenie do {{name}}",
-    "extensionNote": "Działa w każdej przeglądarce opartej na Chromium lub Firefoksie. Tylko na komputerach."
+    "extensionNote": "Nie widzisz swojej przeglądarki? Większość obsługuje Chrome Web Store. Możesz też sprawdzić Firefox Add-ons. Tylko na komputerach."
   },
   "ctaRepeat": {
     "getStarted": "Zacznij"

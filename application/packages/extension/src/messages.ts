@@ -74,7 +74,7 @@ export async function popupSiteWarning(msg: Extract<BackgroundMessage, { type: '
   if (msg.type === 'trustSite') return advanceSiteTrust(tabId, msg.challenge);
   const active = await watchUnlock();
   if (!active) return 'locked';
-  const copy = await allEntries();
+  const copy = await allEntries('autofill');
   if (!copy || !await active()) return 'locked';
   const warning = await getSiteWarning(tabId, pageUrl, loginsOf(copy.entries));
   if (warning && warning !== 'locked' && (!await current() || !await active())) {

@@ -15,6 +15,11 @@
 "notSetUpBody" = "Obre PrivacyNotes > Configuració > Aquest dispositiu > Emplenament automàtic al telèfon per activar l'Emplenament automàtic al telèfon.";
 "unencryptedPage" = "Pàgina HTTP sense xifrar. Cerca per emplenar un inici de sessió o un codi.";
 "forThisSite" = "Per a aquest lloc";
+"allMatches" = "Totes les coincidències";
+"sharedSpaceLabel" = "Compartit · {{space}}";
+"confirmSharedSave" = "Vols desar-ho en un Espai compartit?";
+"confirmSharedLogin" = "Tothom de «{{space}}» pot fer servir aquest inici de sessió.";
+"confirmSharedChanges" = "Tothom de «{{space}}» pot fer servir aquest inici de sessió. Vols desar els canvis?";
 "allLogins" = "Tots els inicis de sessió";
 "searchPlaceholder" = "Cerca inicis de sessió...";
 "noMatches" = "Cap inici de sessió coincident";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Les frases de pas requereixen PrivacyNotes Pro. Obre PrivacyNotes per millorar el pla.";
 "wrongPasscodeRemaining_one" = "Codi d'accés incorrecte - queda {{count}} intent";
 "wrongPinRemaining_one" = "PIN incorrecte - queda {{count}} intent";
+"spaceLabel" = "Espai";
+"personalSpace" = "Personal";
+"sharedSpace" = "Compartit";
 "title" = "PrivacyNotes";
 "cancel" = "Cancel·la";
 "done" = "Fet";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Contrasenya";
 "usePinInstead" = "Fes servir el PIN";
 "usePasscodeInstead" = "Fes servir el codi d'accés";
-"enterPin" = "Introdueix el teu PIN";
-"enterPasscode" = "Introdueix el teu codi d'accés";
+"enterPin" = "PIN de PrivacyNotes";
+"enterPasscode" = "Codi d'accés de PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Codi 2FA copiat";
 "createPasskeyButton" = "Desa la clau d'accés";

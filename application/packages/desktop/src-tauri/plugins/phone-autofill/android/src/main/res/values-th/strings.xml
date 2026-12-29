@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">เปิด PrivacyNotes &gt; การตั้งค่า &gt; อุปกรณ์นี้ &gt; กรอกอัตโนมัติบนโทรศัพท์ เพื่อเปิดใช้กรอกอัตโนมัติบนโทรศัพท์</string>
     <string name="pn_af_unencrypted_page">หน้า HTTP ที่ไม่เข้ารหัส ค้นหาเพื่อกรอกล็อกอินหรือรหัส</string>
     <string name="pn_af_for_this_site">สำหรับเว็บไซต์นี้</string>
+    <string name="pn_af_all_matches">รายการที่ตรงกันทั้งหมด</string>
+    <string name="pn_af_shared_space_label">ที่แชร์ · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">บันทึกในพื้นที่ที่แชร์หรือไม่?</string>
+    <string name="pn_af_confirm_shared_login">ทุกคนใน {{space}} ใช้ล็อกอินนี้ได้</string>
+    <string name="pn_af_confirm_shared_changes">ทุกคนใน {{space}} ใช้ล็อกอินนี้ได้ บันทึกการเปลี่ยนแปลงหรือไม่?</string>
     <string name="pn_af_all_logins">ล็อกอินทั้งหมด</string>
     <string name="pn_af_search_placeholder">ค้นหาล็อกอิน...</string>
     <string name="pn_af_no_matches">ไม่มีล็อกอินที่ตรงกัน</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">การสร้างวลีรหัสผ่านต้องใช้ PrivacyNotes Pro เปิด PrivacyNotes เพื่ออัปเกรด</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN ไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง</string>
     <string name="pn_af_wrong_passcode_remaining_one">รหัสล็อกไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง</string>
+    <string name="pn_af_space_label">พื้นที่</string>
+    <string name="pn_af_personal_space">ส่วนตัว</string>
+    <string name="pn_af_shared_space">ที่แชร์</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">ยกเลิก</string>
     <string name="pn_af_done">เสร็จสิ้น</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">รหัสผ่าน</string>
     <string name="pn_af_use_pin_instead">ใช้ PIN แทน</string>
     <string name="pn_af_use_passcode_instead">ใช้รหัสล็อกแทน</string>
-    <string name="pn_af_enter_pin">ใส่ PIN ของคุณ</string>
-    <string name="pn_af_enter_passcode">ใส่รหัสล็อกของคุณ</string>
+    <string name="pn_af_enter_pin">PIN ของ PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">รหัสล็อกของ PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">คัดลอกรหัส 2FA แล้ว</string>
     <string name="pn_af_create_passkey_button">บันทึกพาสคีย์</string>

@@ -6,7 +6,6 @@ import { quickAddContext } from './quickAddContext';
 import { isTime, minutesOf, shiftDay, timeFromMinutes } from './schedule';
 import { defaultAllDayAlertAt } from './scheduleText';
 import { taskPriorityMarkdown, type TaskPriority } from './taskPrioritySyntax';
-import { taskDoneNow } from './taskDoneSyntax';
 import { taskAlertPassed, taskReminderMarkdown, type TaskReminder, type TaskRepeat } from './taskReminderSyntax';
 import { loadLocalSettings } from './userSettings';
 
@@ -89,7 +88,7 @@ export type TaskReading = {
 };
 
 export function missedAlert({ reminder, parsed }: TaskReading) {
-  return !!(parsed.title.trim() && reminder?.time && taskAlertPassed(reminder, taskDoneNow()));
+  return !!(parsed.title.trim() && reminder?.time && taskAlertPassed(reminder));
 }
 
 // Keep the original words for edits or explicit literal insertion. A

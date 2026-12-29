@@ -429,8 +429,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       let logins: [FillLoginEntry]
       do {
         logins = try autoreleasepool {
-          if browse { return try vault.load(store: store, key: key.bytes, account: account) }
-          return try store.loadUnlockedLogins(fillKey: key.bytes, account: account)
+          try vault.load(store: store, key: key.bytes, account: account, includeExtras: browse)
         }
       } catch {
         throw FillCryptoError.decryptFailed
@@ -464,9 +463,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         return self.presentUnlock(state: self.currentUnlockState(remainingTries: nil))
       case .success(let unlocked):
         self.activeFillKey = unlocked.key
-        logins = unlocked.logins
+        switch flow {
+        case .passwordList, .passkeyList, .savePassword:
+          logins = unlocked.logins
+        case .provideCredential, .registerPasskey, .oneTimeCodeList, .insertText:
+          logins = unlocked.logins.filter { !$0.involvesSharedSpace }
+          vault.spaces.removeAll(where: \.shared)
+        }
         canAddLogin = unlocked.canAddLogin
-        if browse { self.attachVault(vault, account: account, isPro: isPro) }
+        self.attachVault(vault, account: account, isPro: isPro)
       }
 
       switch flow {
@@ -491,7 +496,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         let allowed = Set(parameters.allowedCredentials)
         let passkeyChoices: [PasskeyChoice] = logins.flatMap { entry -> [PasskeyChoice] in
           // A passkey an Android app made is that app's alone (D10).
-          if SiteMatcher.isAppBoundLogin(urls: entry.urls) { return [] }
+          if entry.involvesSharedSpace || SiteMatcher.isAppBoundLogin(urls: entry.urls) { return [] }
           return (entry.passkeys ?? []).compactMap { pk in
             guard pk.rpId.lowercased() == rpId else { return nil }
             guard allowed.isEmpty || (FillCrypto.base64UrlDecode(pk.credentialId).map { allowed.contains($0) } ?? false) else {
@@ -949,8 +954,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         let entry = try self.saveDraft(draft, account: account)
         self.activeFillKey?.clear()
         self.activeFillKey = nil
-        let identity = self.passwordQuickTypeIdentity(cleanUrl: entry.website, username: entry.username,
-                                                      recordIdentifier: entry.item)
+        let identity = entry.involvesSharedSpace ? nil : self.passwordQuickTypeIdentity(
+          cleanUrl: entry.website, username: entry.username, recordIdentifier: entry.item
+        )
         self.saveQuickTypeIdentityAndComplete(identity) { [weak self] in
           let credential = ASPasswordCredential(user: entry.username, password: entry.password)
           self?.extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
@@ -1011,7 +1017,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     if !isUserInitiated,
       let exact = matches.first(where: { entry in
-        entry.password == password &&
+        !entry.involvesSharedSpace && entry.password == password &&
           (username.isEmpty || entry.username.caseInsensitiveCompare(username) == .orderedSame)
       })
     {
@@ -1033,7 +1039,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       return
     }
 
-    let updateTargets = matches.filter { UUID(uuidString: $0.item) != nil }
+    let updateTargets = matches.filter(\.canEditLogin)
     showRoot(
       SaveLoginView(
         initialName: title,
@@ -1043,9 +1049,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         isAppService: isAppService,
         serviceIdentifier: serviceIdentifier,
         matchingLogins: updateTargets,
-        onSaveNew: { [weak self] name, editedUrl, editedUser, editedPass in
+        onSaveNew: { [weak self] name, editedUrl, editedUser, editedPass, destination in
           self?.sealAndCompleteSavePassword(
             account: account,
+            destination: destination,
             name: name,
             url: editedUrl,
             username: editedUser,
@@ -1055,9 +1062,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             priorSilentRowId: priorSession?.completedInteractively == false ? priorSession?.rowId : nil
           )
         },
-        onUpdateExisting: { [weak self] target, name, editedUrl, editedUser, editedPass in
+        onUpdateExisting: { [weak self] target, name, editedUrl, editedUser, editedPass, destination in
           self?.sealUpdateAndCompleteSavePassword(
             account: account,
+            destination: destination,
             target: target,
             name: name,
             url: editedUrl,
@@ -1079,6 +1087,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   private func sealAndCompleteSavePassword(
     account: String,
+    destination: FillSpace?,
     name: String,
     url: String,
     username: String,
@@ -1112,7 +1121,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         cleanUrl: cleanUrl,
         fallbackUrlLabel: url,
         username: username,
-        password: password
+        password: password,
+        destination: destination,
+        fillKey: fillKey.bytes
       )
 
       let pendingItemId = "pending:\(rowId)"
@@ -1124,7 +1135,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         password: password,
         totp: "",
         urls: cleanUrl.isEmpty ? [] : [cleanUrl],
-        passkeys: nil
+        spaceId: destination?.id
       )
       try? store.upsertPendingLogin(optimistic, fillKey: fillKey.bytes, account: account)
 
@@ -1132,7 +1143,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         try? store.recordSaveSession(sessionID: sid, rowId: rowId, completedInteractively: true)
       }
 
-      let qtIdentity = isAppService ? nil : passwordQuickTypeIdentity(
+      let qtIdentity = isAppService || optimistic.involvesSharedSpace ? nil : passwordQuickTypeIdentity(
         cleanUrl: cleanUrl,
         username: clampedUsername,
         recordIdentifier: pendingItemId
@@ -1145,6 +1156,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   private func sealUpdateAndCompleteSavePassword(
     account: String,
+    destination: FillSpace?,
     target: FillLoginEntry,
     name: String,
     url: String,
@@ -1155,7 +1167,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     priorSilentRowId: String?
   ) {
     guard let store, let fillKey = activeFillKey,
-      UUID(uuidString: target.item) != nil,
+      target.canEditLogin,
       let inboxPublic = store.keychain.loadInboxPublic(account: account),
       !password.isEmpty,
       password.utf16.count <= 1000
@@ -1202,6 +1214,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         "addPasskeys": [] as [Any],
         "base": baseObj,
       ]
+      try target.routeEdit(&editObj, to: destination)
       let proof = try FillCrypto.phoneLoginEditProof(
         fillKey: fillKey.bytes,
         account: account,
@@ -1220,7 +1233,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         updatedUrls.insert(cleanUrl, at: 0)
       }
       let optimistic = target.replacing(name: clampedName.isEmpty ? target.name : clampedName,
-                                        username: clampedUsername, password: password, urls: updatedUrls)
+                                        username: clampedUsername, password: password, urls: updatedUrls,
+                                        spaceId: destination?.id)
       try? store.upsertPendingLogin(optimistic, fillKey: fillKey.bytes, account: account)
 
       if let prior = priorSilentRowId {
@@ -1230,7 +1244,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         try? store.recordSaveSession(sessionID: sid, rowId: rowId, completedInteractively: true)
       }
 
-      let qtIdentity = isAppService ? nil : passwordQuickTypeIdentity(
+      let qtIdentity = isAppService || optimistic.involvesSharedSpace ? nil : passwordQuickTypeIdentity(
         cleanUrl: cleanUrl.isEmpty ? baseUrl : cleanUrl,
         username: clampedUsername,
         recordIdentifier: target.item

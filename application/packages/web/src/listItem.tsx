@@ -214,6 +214,9 @@ interface LayoutProps {
   /** A short value that always shows: a row ends its title line with it, a
    *  tile its head (the tracker in focus in Journals). */
   badge?: ReactNode;
+  /** Optional inline content placed below the preview in both layouts (live
+   *  2FA code row in the Vault's `2FA codes` filter). */
+  extra?: ReactNode;
   /** Touch swipe-left actions revealed behind a list row (list view only). */
   swipeActions?: SwipeRowAction[];
 }
@@ -278,7 +281,7 @@ export function visiblePreview(preview: ListItem['preview']): ListItem['preview'
  * tags. Flags, counts and size close the last line (before the date on a
  * one-line row); `item.chips` is null when none, which is how it finds that line.
  */
-export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, swipeActions }: LayoutProps) {
+export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, extra, swipeActions }: LayoutProps) {
   const rawTreeDepth = useContext(ListRowDepthContext);
   const treeDepth = rawTreeDepth > 0 ? Math.min(rawTreeDepth, MAX_INDENT_LEVEL) : 0;
   const preview = visiblePreview(item.preview);
@@ -303,7 +306,7 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
       {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="row" />}
       {item.cover && <ItemCover cover={item.cover} />}
       <div className={`pn-row-head flex items-center gap-2${item.date?.long ? ' pn-row-head--long-date' : ''}`}>
-        {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
+        {item.glyph && <span data-slot="icon" className="inline-flex items-center [gap:inherit]">{item.glyph}</span>}
         <div data-slot="title" className={`min-w-0 flex-1 text-body font-semibold truncate text-pn ${ITEM_TEXT_ALIGN}`} dir="auto">
           <ResultText text={item.title} />
         </div>
@@ -326,6 +329,7 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
           {statusOn === 'preview' && status}
         </div>
       )}
+      {extra}
       {item.chips && (
         <div className="mt-1 flex items-center gap-x-2 [&>[data-slot='tags']]:mt-0">
           <ChipsOneLineContext.Provider value>{item.chips}</ChipsOneLineContext.Provider>
@@ -422,7 +426,7 @@ function MetaLine({ item }: { item: ListItem }) {
  * bottom and dates line up across a grid row. The glyph sits in the title,
  * where the mini tile's container query places it on the first line.
  */
-export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge }: LayoutProps) {
+export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, extra }: LayoutProps) {
   const preview = visiblePreview(item.preview);
   // A tile keeps its flags on the meta line even alone: floated into a mini
   // tile's wrapping title they pushed the first word below the glyph.
@@ -439,7 +443,7 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
       {item.cover && <ItemCover cover={item.cover} />}
       <div className="pn-card-head flex items-center gap-2.5 min-w-0">
         <div className={`pn-card-title${item.glyph ? '' : ' pn-card-title--bare'} min-w-0 flex-1 text-body font-semibold truncate flex items-center gap-1.5 text-pn`}>
-          {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
+          {item.glyph && <span data-slot="icon" className="inline-flex items-center [gap:inherit]">{item.glyph}</span>}
           <span data-slot="title" className={`pn-card-titletext truncate ${ITEM_TEXT_ALIGN}`} dir="auto"><ResultText text={item.title} /></span>
         </div>
         {badge}
@@ -449,6 +453,7 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
           {typeof preview.text === 'string' ? <ResultText text={preview.text} field="body" /> : preview.text}
         </div>
       )}
+      {extra}
       {item.chips}
       {meta && (
         <div className="pn-card-meta flex items-center gap-1.5">

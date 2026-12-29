@@ -15,6 +15,7 @@ import type {
   InlineTheme,
   NotifyCapturedCredentials,
 } from '../inlineTypes';
+import { canShareLogin, inlineSpaces, isSharedLogin } from '../loginSpaces';
 import { readLastFill } from '../lastFill';
 import { allEntries, isUnlocked, unlockId } from '../logins';
 import { clearSiteTrust, getSiteWarning } from '../lookalike';
@@ -37,7 +38,7 @@ import {
   type PendingSavePrompt,
 } from './state';
 
-export async function labelsForNotify(): Promise<InlineNotifyLabels> {
+export async function labelsForNotify(shared = false): Promise<InlineNotifyLabels> {
   await startI18n();
   return {
     cancel: t('common:actions.cancel'),
@@ -55,9 +56,9 @@ export async function labelsForNotify(): Promise<InlineNotifyLabels> {
     unlockButton: t('notify.unlockButton'),
     closeTip: t('common:actions.close'),
     httpWarning: t('inline.httpWarning'),
-    savedNotice: t('notice.loginSaved'),
-    updatedNotice: t('notify.updated'),
-    updateFailed: t('notify.updateFailed'),
+    savedNotice: t(shared ? 'notice.spaceSent' : 'notice.loginSaved'),
+    updatedNotice: t(shared ? 'notice.spaceSent' : 'notify.updated'),
+    updateFailed: t(shared ? 'notice.spaceFailed' : 'notify.updateFailed'),
     usernameLabel: t('auth:loginForm.usernameLabel'),
     siteLabel: t('auth:loginForm.websiteLabel'),
   };
@@ -103,7 +104,7 @@ export async function evaluateAndRender(
     readPrefs(),
     isUnlocked(),
     hasActivePasskeyRequest(pending.tabId),
-    allEntries(),
+    allEntries('autofill'),
     readLastFill(),
     labelsForNotify(),
     readShortcuts(),
@@ -157,7 +158,8 @@ export async function evaluateAndRender(
     captured,
   });
 
-  if (decision.kind === 'none' || (guided && decision.kind !== 'update')) {
+  const sharedCandidates = decision.kind === 'update' && decision.candidates.some(isSharedLogin);
+  if (decision.kind === 'none' || (guided && decision.kind !== 'update') || (pending.sharedCandidates && !sharedCandidates)) {
     await dropNotifyTab(pending.tabId);
     return;
   }
@@ -166,7 +168,7 @@ export async function evaluateAndRender(
   const warning = opts.pushOnly && unlocked && found ? await getSiteWarning(pending.tabId, effectiveTabUrl, loginsOf(found.entries)) : null;
   if (gen !== lockGeneration || warning === 'locked' || livePorts.get(pending.tabId) !== slot) return;
   const changedReview = (slot?.trustChallenge ?? undefined) !== warning?.challenge;
-  const nextCandidateIds = decision.kind === 'update' ? decision.candidates.map((c) => c.item) : [];
+  const nextCandidateIds = decision.kind === 'update' ? decision.candidates.filter(c => !isSharedLogin(c)).map(c => c.item) : [];
   const nextGuard = opts.pushOnly && !changedReview && pending.mode === decision.kind ? pending.guardUntilMs : Date.now() + INLINE_CLICK_GUARD_MS;
   const pushOnly = Boolean(opts?.pushOnly);
   const nextNonce = pushOnly && pending.notifyNonce ? pending.notifyNonce : crypto.randomUUID();
@@ -177,6 +179,7 @@ export async function evaluateAndRender(
     mode: decision.kind,
     notifyNonce: nextNonce,
     candidateIds: nextCandidateIds,
+    sharedCandidates,
     guardUntilMs: nextGuard,
   };
   const wrote = await writePendingForTab(
@@ -207,6 +210,7 @@ export async function evaluateAndRender(
   } else if (decision.kind === 'add') {
     render = {
       mode: 'add',
+      spaces: inlineSpaces(found?.organizer?.spaces, t),
       theme,
       dir,
       insecureHttp: decision.insecureHttp,
@@ -220,11 +224,14 @@ export async function evaluateAndRender(
   } else {
     const candidates: InlineNotifyCandidate[] = decision.candidates.map((c) => ({
       itemId: c.item,
+      spaceId: c.spaceId ?? 'personal',
+      canMoveShared: isSharedLogin(c) ? !c.moveRestricted : canShareLogin(c),
       name: c.name || decision.host || c.username || t('notes:newMenu.login'),
       username: c.username,
     }));
     render = {
       mode: 'update',
+      spaces: !guided ? inlineSpaces(found?.organizer?.spaces, t) : undefined,
       guided: !!guided,
       theme,
       dir,

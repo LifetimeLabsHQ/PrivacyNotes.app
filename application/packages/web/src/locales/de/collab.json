@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Der Geräteschlüssel der Person, die dich eingeladen hat, fehlt. Bitte sie, einen neuen Einladungslink zu erstellen.",
     "inviteVerificationFailed": "Prüfung fehlgeschlagen. Fahre nicht fort. Bitte die Person, die dich eingeladen hat, um einen neuen Einladungslink.",
     "approvalVerificationFailed": "Geräteprüfung fehlgeschlagen. Brich ab und fordere die Freigabe erneut an.",
-    "approvalDenied": "Deine Anfrage wurde abgelehnt oder ist abgelaufen. Fordere die Freigabe erneut an."
+    "approvalDenied": "Deine Anfrage wurde abgelehnt oder ist abgelaufen. Fordere die Freigabe erneut an.",
+    "deviceLimit": "Dieser Bereich hat das Limit von {{max}} Geräten erreicht. Entferne ein Gerät, bevor du ein weiteres zulässt."
   },
   "defaults": {
     "myDevice": "Mein Gerät",
@@ -125,6 +126,7 @@
     "decryptFailed": "Geteilte Datei konnte nicht entschlüsselt werden",
     "noFileAttached": "Noch keine Datei angehängt",
     "fileSizeBytes": "{{size}} Byte",
+    "fileSizeLimit": "Wähle eine Datei mit einer Größe von 1 bis {{max}} Byte.",
     "perFileKeyHint": "Jede Datei hat einen eigenen Zufallsschlüssel. Beim Rotieren des Bereichsschlüssels werden die Dateidaten nie erneut hochgeladen.",
     "replaceFile": "Datei ersetzen",
     "attachFile": "Datei verschlüsseln und anhängen",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara hat den verpackten Bereichsschlüssel und kann in „{{spaceName}}“ live mitarbeiten."
   },
   "people": {
+    "autofill": "Diesen Bereich für Autofill nutzen",
+    "autofillPhone": "Geteilte Passwörter auf diesem Handy einbeziehen. Öffne den Bereich, um Passwörter zu aktualisieren und ausstehende Speichervorgänge abzuschließen.",
+    "autofillBrowser": "Ausgewählte Browser können Passwörter aus diesem Bereich online ausfüllen, auch wenn die App geschlossen ist. Öffne den Bereich hier erneut, um die Passwörter zu aktualisieren. Ausstehende Speichervorgänge verfallen nach 14 Tagen.",
+    "autofillPair": "Verbinde in den Einstellungen einen Browser mit Zugriff auf den Tresor, um diesen Bereich für Autofill zu nutzen.",
+    "autofillElsewhere": "Eine andere App verwaltet diesen Browser. Schalte den Zugriff aus und wieder ein, um von hier aus zu synchronisieren.",
+    "autofillError": "Der Browserzugriff konnte nicht synchronisiert werden. Öffne diese Einstellungen erneut, um zu prüfen, welche Browser Zugriff haben.",
     "title": "{{spaceName}} - Mitglieder",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Mitglieder ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Vom Bereichsinhaber festgelegt",
     "openOnLabel": "Startabschnitt",
     "openOnDesc": "Dieser Abschnitt erscheint zuerst, wenn Mitglieder den Bereich öffnen.",
-    "privacyBoundaryNote": "Private Tracker für dein Wohlbefinden, private Personas, PIN-Sperren und Ninja sind nie Teil geteilter Bereiche.",
+    "privacyBoundaryNote": "Private Tracker für dein Wohlbefinden, private Personas und PIN-Sperren sind nie Teil geteilter Bereiche.",
     "exportSpace": "Geteilten Bereich exportieren",
     "closeSpace": "Geteilten Bereich schließen",
+    "rotationPending": "Warte, bis dieser Bereich vollständig synchronisiert ist, bevor du die Mitgliederliste änderst.",
+    "rotationTooLarge": "Dieser Bereich ist zu groß, um den Bereichsschlüssel zu rotieren. Verkleinere den Bereich und versuche es erneut.",
     "closeSpaceConfirm": "Endgültig schließen?",
-    "closeSpaceBody": "„{{spaceName}}“ schließen und die Synchronisierung für alle Mitglieder beenden? Vorhandene Kopien bleiben auf den jeweiligen Geräten. Neue Änderungen werden nicht mehr geteilt.",
+    "closeSpaceBody": "„{{spaceName}}“ für alle schließen? Die lokale Kopie, zwischengespeicherte Dateien und noch nicht synchronisierte Änderungen werden von diesem Gerät entfernt. Auf anderen Geräten können Kopien verbleiben. Exportiere den Bereich zuerst, um deine Arbeit zu behalten. Der Export enthält weder den Papierkorb noch Dateiinhalte. Lade Dateien separat herunter.",
     "leaveSpace": "Geteilten Bereich verlassen",
     "leaveSpaceConfirm": "Bereich verlassen?",
-    "leaveSpaceBody": "„{{spaceName}}“ auf diesem Gerät verlassen? Du erhältst erst wieder Änderungen, wenn dich jemand erneut einlädt."
+    "leaveSpaceBody": "„{{spaceName}}“ auf allen deinen Geräten verlassen? Die lokale Kopie, zwischengespeicherte Dateien und noch nicht synchronisierte Änderungen werden von diesem Gerät entfernt. Um wieder beizutreten, brauchst du eine neue Einladung. Exportiere den Bereich zuerst, um deine Arbeit zu behalten. Der Export enthält weder den Papierkorb noch Dateiinhalte. Lade Dateien separat herunter."
   },
   "approval": {
     "title": "Dieses Gerät für „{{spaceName}}“ freigeben",
@@ -250,6 +260,7 @@
     "keyVersion": "Schlüssel v{{version}}",
     "statusRevoked": "Zugriff beendet",
     "revokedBanner": "Dein Zugriff auf diesen geteilten Bereich ist beendet. Lokale Kopien bleiben schreibgeschützt.",
+    "revokedDraft": "Dein Zugriff auf diesen geteilten Bereich ist beendet. Noch nicht gesendete Änderungen sind auf diesem Gerät schreibgeschützt. Kopiere sie, um sie zu behalten.",
     "statusLive": "Live synchronisiert",
     "statusReconnecting": "Verbindung wird wiederhergestellt",
     "activeCollaboratorsAria": "Aktive Mitwirkende",
@@ -281,6 +292,9 @@
     "errorMissingTrustAnchor": "Auf diesem Gerät fehlt der lokale Vertrauensanker für diesen geteilten Bereich. Tritt über eine Einladung erneut bei oder gib zuerst dieses Gerät frei.",
     "errorSpaceUnavailable": "Dieser geteilte Bereich ist auf dem Server nicht mehr verfügbar.",
     "errorRequestApproval": "Gerätefreigabe konnte nicht angefordert werden",
+    "saveFailed": "Dieses Gerät konnte die Änderungen nicht speichern. Lass den Bereich geöffnet und prüfe den Speicherplatz.",
+    "syncFailed": "Dieser Bereich konnte nicht synchronisiert werden. Prüfe deine Verbindung und versuche es erneut.",
+    "syncTooLarge": "Diese Änderungen sind zu groß für die Synchronisierung. Bewahre eine separate Kopie deiner Arbeit auf.",
     "deviceCount_one": "{{count}} Gerät"
   },
   "model": {

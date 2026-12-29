@@ -35,6 +35,8 @@ import { useSpaces } from './SpacesContext';
 import type { SpaceView } from './spaces';
 import { keyText, sectionKeyText } from './shortcutMatch';
 import { isViewShown, type View } from './views';
+import { tabGestures } from './listItem';
+import { viewTabIdFor } from './notesView/tabTargets';
 import { isProtectableView, type SectionLockControls } from './sectionLock';
 import { useLongPressContextMenu } from './ContextMenu';
 import { exemptOpts } from './i18nExempt';
@@ -114,6 +116,7 @@ export interface TagsRailProps {
   onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   /** Section lock: each row's state, "Lock now", and the row menu. Owned by
    *  NotesView, which holds the gate. */
+  onOpenViewTab?: (view: View) => void;
   sectionLock: SectionLockControls;
 
   // Mobile tab index
@@ -139,7 +142,7 @@ function viewBtnClass(active: boolean) {
 
 export function TagsRail(props: TagsRailProps) {
   const { t } = useTranslation('shell');
-  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const { activeSpace, activeNav: sharedNav } = useSharedSpacesContext();
   const {
     view: privateView,
     logoTargetView = 'home',
@@ -159,7 +162,7 @@ export function TagsRail(props: TagsRailProps) {
     browse,
     userSettings,
     onToggleHidden,
-    sectionLock,
+    sectionLock, onOpenViewTab,
     mobileTabIndex,
     markdownRail: privateMarkdownRail,
   } = props;
@@ -273,7 +276,8 @@ export function TagsRail(props: TagsRailProps) {
     </div>
   );
 
-  const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, isProtectableView);
+  const hasRowMenu = (v: View) => isProtectableView(v) || (!!onOpenViewTab && !sharedNav && !!viewTabIdFor(v));
+  const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, hasRowMenu);
 
   const trashRow = (trashedCount > 0 || view === 'trash' || (!sharedNav && sectionLock.stateOf('trash') !== 'none')) && (
     <div className="mt-2 -mx-3 px-3 border-t border-divider pt-2">
@@ -477,21 +481,20 @@ export function TagsRail(props: TagsRailProps) {
           here through NewButtonDock, so it does in every section what it did
           in the list header; SideNewFallback stands in where a view has none. */}
       <div className="pn-side-actions hidden lg:flex items-center gap-1.5 shrink-0 px-3 pt-3">
-        {/* Ninja is as wide as its mark and its key, no wider, so New beside
-            it has room for its word in every language (the longest today is
-            eight letters). Hidden inside Shared Spaces so private search and
-            commands cannot cross the boundary. */}
-        {!sharedNav && (
+        {/* The key yields before a translated label and the separate touch
+            caret run out of space. In Shared Spaces, Ninja stays hidden until
+            the room is unlocked and routes strictly to room-scoped Ninja. */}
+        {(!activeSpace || sharedNav) && (
           <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`} position="below-start" className="flex shrink-0">
             <button
               type="button"
-              onClick={onJump}
+              onClick={() => (sharedNav ? sharedNav.onOpenNinja('') : onJump())}
               aria-label={t('common:quickSwitcher.jumpTo')}
               className={`pn-jump h-8 flex items-center gap-1.5 rounded-md bg-track ps-1.5 pe-1.5 text-pn-soft hover:bg-pn/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET}`}
             >
               <span className="pn-jump-charge" aria-hidden="true" />
               <NinjaIcon size={24} className="shrink-0" />
-              <span dir="ltr" className="pn-sb-wide shrink-0 inline-flex">
+              <span dir="ltr" className="hidden shrink-0 @min-[280px]/pn-sidebar:inline-flex">
                 <Kbd>{keyText('quickSwitcher')}</Kbd>
               </span>
             </button>
@@ -573,9 +576,11 @@ export function TagsRail(props: TagsRailProps) {
           const sectionKey = sharedNav ? undefined : sectionKeyText(sectionRows.indexOf(r.key) + 1);
           if (r.key === 'home') {
             const homeCount = sharedNav ? viewCounts.home : undefined;
+            const openHomeTab = onOpenViewTab && !sharedNav ? () => onOpenViewTab('home') : undefined;
             return (
-              <div key="home" className="relative group group/sec">
+              <div key="home" className="relative group group/sec select-none" style={{ WebkitTouchCallout: 'none' }} {...(sharedNav ? {} : sectionMenuProps('home'))}>
                 <button
+                  {...openHomeTab && tabGestures(() => openHomeTab)}
                   onClick={() => handleSelectView('home')}
                   className={viewBtnClass(view === 'home')}
                 >
@@ -634,10 +639,13 @@ export function TagsRail(props: TagsRailProps) {
             );
           }
           const count = viewCounts[r.key];
+          const openTab = onOpenViewTab && !sharedNav && sectionLock.stateOf(r.key) !== 'shut' &&
+            !!viewTabIdFor(r.key) ? () => onOpenViewTab(r.key) : undefined;
           const bell = r.key === 'calendar' && !sharedNav && sectionLock.stateOf(r.key) !== 'shut' && props.openUnseen;
           const row = (
             <div className="relative w-full group/sec select-none flex items-center" style={{ WebkitTouchCallout: 'none' }} {...(sharedNav ? {} : sectionMenuProps(r.key))}>
             <button
+              {...openTab && tabGestures(() => openTab)}
               onClick={() => handleSelectView(r.key)}
               className={viewBtnClass(view === r.key)}
             >

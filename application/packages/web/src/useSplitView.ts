@@ -6,8 +6,8 @@ import { useSteppedWidth } from './useElementSize';
 import { useIsPhoneLayout } from './useIsMobile';
 
 /**
- * Split view and line numbers for every pane showing `MarkdownSourceEditor`
- * and `Editor`; one home so the panes cannot drift. Hiding the Split view
+ * Live preview and line numbers for every pane showing `MarkdownSourceEditor`
+ * and `Editor`; one home so the panes cannot drift. Hiding the Live preview
  * toolbar item turns it off, so it never stays on with no button to close it.
  */
 export function useSplitView({ pane, markdownShown, showMarkdown }: {
@@ -36,13 +36,13 @@ export function useSplitView({ pane, markdownShown, showMarkdown }: {
     /** Which side the preview takes, remembered on this device as well. */
     first,
     lineNumbers: lineNumbersOn && !phoneLayout,
-    /** The Markdown bar's Split view and Swap sides buttons. */
+    /** The Markdown bar's Live preview and Swap sides buttons. */
     sourceControls: screen ? {
       on, fits,
       onToggle: () => setPref(!on),
       onSwap: () => { setFirst(!first); writeSourcePreviewFirst(!first); },
     } satisfies SourcePreviewControls : undefined,
-    /** The formatted bar's Split view button: opens the Markdown view with the preview on. */
+    /** The formatted bar's Live preview button: opens the Markdown view with the preview on. */
     formattedControls: screen ? {
       on: false, fits,
       onToggle: () => { if (!on) setPref(true); showMarkdown(); },

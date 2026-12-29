@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isValidPhrase } from '@notes/shared';
 import { Eye, EyeSlash, Fingerprint, Key, Lock, Scan, Upload } from '../icons';
 import { extractPhraseFromScan } from '../qrSignIn';
 import {
@@ -17,7 +16,7 @@ import { useAuth } from '../auth';
 import { QrScannerModal } from '../QrScannerModal';
 import { useSecretOnScreen } from '../privacyScreen';
 import { Button, ButtonRow, IconButton, IconTile, TextField } from '../ui';
-import { PHRASE_INPUT_IDLE_CLEAR_SECONDS, PhraseInput } from '../PhraseInput';
+import { parsePhraseInput, PHRASE_INPUT_IDLE_CLEAR_SECONDS, PhraseInput } from '../PhraseInput';
 import { TrustDeviceCheckbox } from './shared';
 
 /** The line under the passkey button for each failure. A cancelled prompt
@@ -258,12 +257,12 @@ export function ImportPhrase({
   }
 
   function handleSubmit() {
-    const trimmed = input.trim().toLowerCase();
-    if (!isValidPhrase(trimmed)) {
+    const phrase = parsePhraseInput(input);
+    if (!phrase) {
       setError(t('importPhrase.invalidPhrase'));
       return;
     }
-    onReady(trimmed);
+    onReady(phrase);
   }
 
   // Scanner success path: fill the textarea instead of auto-advancing,

@@ -16,6 +16,7 @@ import { validateCustomThemes } from '../customThemes';
 import { validateCustomIcons } from '../customIcons';
 import { validateGraphViews } from '../graphViews';
 import { validateSmartViews } from '../smartViews';
+import { validateDateCounters } from '../dateCounters/model';
 import { validateCalendarFeeds } from '../calendarFeeds';
 import { validateFormatBarSetting } from '../formatBar';
 import { validateDashboardSetting } from '../dashboard/dashboardLayout';
@@ -320,6 +321,9 @@ export function hydrate(raw: unknown): UserSettings {
   }
   if (obj.smartViews !== undefined) {
     base.smartViews = validateSmartViews(obj.smartViews);
+  }
+  if (obj.dateCounters !== undefined) {
+    base.dateCounters = validateDateCounters(obj.dateCounters);
   }
   if (obj.calendarFeeds !== undefined) {
     base.calendarFeeds = validateCalendarFeeds(obj.calendarFeeds);
@@ -733,7 +737,7 @@ export const LEGACY_PIN_GROUP = [...PIN_GROUP, 'appLockEnabled'] as const;
  *  maximum, a flag that never goes back), never by the per-key base. */
 export const OWN_RULE_KEYS = new Set<string>([
   'settingsRev', 'notesCreated', 'folders', 'foldersDeleted', 'itemStyles', 'spaceSlots', 'deviceLabels', 'extensionKeys',
-  'customThemes', 'customIcons', 'themeIcons', 'graphViews', 'smartViews', 'calendarFeeds', 'formatBar', 'dashboard', 'pinnedTabs', 'defaultTemplates', 'factors', 'customHabits', 'medications', 'trackerSettings',
+  'customThemes', 'customIcons', 'themeIcons', 'graphViews', 'smartViews', 'dateCounters', 'calendarFeeds', 'formatBar', 'dashboard', 'pinnedTabs', 'defaultTemplates', 'factors', 'customHabits', 'medications', 'trackerSettings',
   'favoriteTags', 'dismissedAnnouncements', 'dismissedSuggestions', 'welcomeNoteSeeded', 'importHintDismissed',
   'writingDays', 'milestonesSeen', 'firstSeenAt', 'launchFirstSeenAt', 'ratingDone', 'importPromptDismissed', 'clipperHintDismissed', ...PIN_GROUP,
   ...DEVICE_SETTINGS, 'protectedViews',

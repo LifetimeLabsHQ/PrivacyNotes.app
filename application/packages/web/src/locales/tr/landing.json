@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Firefox varsayılan kısayolları",
     "extensionChromiumShortcuts": "Chrome, Edge ve diğer Chromium tarayıcılarında Bu sitenin giriş bilgisini doldur komutunun varsayılan bir kısayol tuşu vardır. PrivacyNotes'u açmak veya sayfayı yer imi olarak kaydetmek için bir tuş kullanmak üzere, tarayıcınızın uzantı kısayolları ayarlarından bu komutlara tuş atayın.",
     "extensionAria": "Uzantıyı {{name}} tarayıcısına ekle",
-    "extensionNote": "Chromium veya Firefox tabanlı tüm tarayıcılarda çalışır. Yalnızca bilgisayarlarda."
+    "extensionNote": "Tarayıcınız listede yok mu? Çoğu tarayıcı Chrome Web Mağazası ile uyumludur. Firefox Eklentileri'ni de deneyebilirsiniz. Yalnızca bilgisayarlarda."
   },
   "ctaRepeat": {
     "getStarted": "Başlayın"

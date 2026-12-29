@@ -12,6 +12,7 @@ import { isInsecureHttp } from './fill/choose';
 import type { NotifyCapturedCredentials } from './inlineTypes';
 import type { LastFill } from './lastFill';
 import { displayHost } from './favicon';
+import { isSharedLogin } from './loginSpaces';
 import { keyLogins, loginMatchTier, matchedUsername } from './match';
 import { isOurOrigin } from './passkeyWire';
 import { pendingRowId } from './pending';
@@ -166,7 +167,7 @@ export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecisi
 
   if (matched.length > 0) {
     if (!prefs.askToUpdatePasswords) return { kind: 'none' };
-    const candidates = matched.filter((l) => isUuid(l.item) || isUuid(pendingRowId(l.item)));
+    const candidates = matched.filter((l) => isUuid(l.item) || isUuid(pendingRowId(l.item)) || isSharedLogin(l));
     if (!candidates.length) return { kind: 'none' };
     return {
       kind: 'update',

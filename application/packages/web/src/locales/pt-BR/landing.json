@@ -369,7 +369,7 @@
   },
   "mdEditor": {
     "title": "Um editor de Markdown grátis. Seus arquivos nunca saem do seu disco.",
-    "body": "Aponte para uma pasta de arquivos .md e .txt. As subpastas aparecem automaticamente, as alterações são salvas no próprio arquivo e nada é convertido. O mesmo editor formatado das suas notas: pré-visualização ao vivo, tarefas, etiquetas e tabelas.",
+    "body": "Aponte para uma pasta de arquivos .md e .txt. As subpastas aparecem automaticamente, as alterações são salvas no próprio arquivo e nada é convertido. O mesmo editor formatado das suas notas: prévia ao vivo, tarefas, etiquetas e tabelas.",
     "platforms": "No app para desktop ou em qualquer navegador Chromium.",
     "sampleTitle": "Ideias para o fim de semana",
     "sampleTask1": "Instalar o sensor do jardim",
@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Atalhos padrão do Firefox",
     "extensionChromiumShortcuts": "No Chrome, Edge e outros navegadores Chromium, Preencher o login deste site tem uma tecla padrão. Para abrir o PrivacyNotes ou salvar a página como marcador com uma tecla, atribua esses comandos nas configurações de atalhos de extensões do seu navegador.",
     "extensionAria": "Adicionar a extensão ao {{name}}",
-    "extensionNote": "Funciona em qualquer navegador baseado em Chromium ou Firefox. Somente em computadores."
+    "extensionNote": "Não encontrou seu navegador? A maioria aceita extensões da Chrome Web Store. Você também pode tentar o Firefox Add-ons. Só em computadores."
   },
   "ctaRepeat": {
     "getStarted": "Comece"

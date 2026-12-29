@@ -1,6 +1,7 @@
 package app.privacynotes.phoneautofill
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -244,6 +245,16 @@ class SaveActivity : AutofillActivity() {
         )
         this.passHandle = passHandle
         card.addView(passHandle.container)
+
+        val spaceLabel = getString(R.string.pn_af_space_label) + " · " + getString(R.string.pn_af_personal_space)
+        card.addView(AutofillUiChrome.buildSecondaryActionPill(this, spaceLabel) {
+            val draft = pending.copy(name = nameInput.text.toString(), webOrigin = urlInput?.text?.toString(),
+                username = userInput.text.toString(), password = passHandle.input.text.toString())
+            val token = AutofillRequestVault.storeSave(draft)
+            startActivity(Intent(this, UnlockActivity::class.java)
+                .putExtra(AutofillRequestVault.EXTRA_REQUEST_TOKEN, token))
+            finish()
+        })
 
         val saveBtn = AutofillUiChrome.buildPrimaryButton(this, getString(R.string.pn_af_save_button), topMarginDp = 16) {
             val enteredPassword = passHandle.input.text.toString()

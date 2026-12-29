@@ -1,10 +1,10 @@
 /**
  * Nested lists: bullets, numbers and tasks.
  */
-import { letterDirection, listNumerals } from '../textDirection';
+import { letterDirection, listNumerals, type TextDirection } from '../textDirection';
 import { sanitizeAlign } from './safeValues';
 import { sanitizeEditorHtml } from './htmlBlock';
-import { notePersian, textOfHtml, firstLetterOfHtml, dirAttr } from './direction';
+import { notePersian, textOfHtml, firstLetterOfHtml } from './direction';
 import { taskCheckboxHtml, taskTextHtml } from './tasks';
 import { renderInline } from './inline';
 
@@ -61,32 +61,34 @@ export function detectListItem(line: string): ParsedListItem | null {
   return null;
 }
 
-/**
- * Recursively parse a list block starting at `startI`. Items at
- * `baseIndent` are siblings; deeper-indented items form sub-lists.
- * Returns [html, nextIndex].
- */
-export function parseListBlock(lines: string[], startI: number, baseIndent: number): [string, number] {
+interface CollectedItem {
+  isTask: boolean;
+  checked: boolean;
+  body: string;
+  subTree: CollectedList | null;
+  align: string | null;
+  gap: number;
+}
+
+interface CollectedList {
+  isOrdered: boolean;
+  hasTask: boolean;
+  start?: number;
+  baseIndent: number;
+  items: CollectedItem[];
+}
+
+function collectListHtmlText(tree: CollectedList): string {
+  return tree.items.map((c) => `${c.body}${c.subTree ? collectListHtmlText(c.subTree) : ''}`).join('');
+}
+
+function collectListTree(lines: string[], startI: number, baseIndent: number): [CollectedList | null, number] {
   const first = detectListItem(lines[startI]!);
-  if (!first) return ['', startI];
+  if (!first) return [null, startI];
 
   const isOrdered = first.ordered;
   const firstIsTask = first.isTask;
   let hasTask = false;
-  // Set by an aligned item below: the negative margin that pulls it out of
-  // the gutter is only exact if the gutter itself is a known number, and
-  // out here it is whatever the consumer's CSS says (Tailwind prose in the
-  // burn viewer, the export stylesheet in a saved .html, the UA default in
-  // neither). So a list that contains an aligned item states its own.
-  let gutterPinned = false;
-  interface CollectedItem {
-    isTask: boolean;
-    checked: boolean;
-    body: string;
-    subHtml: string;
-    align: string | null;
-    gap: number;
-  }
   const collected: CollectedItem[] = [];
   // The blank lines before the next item. The editor writes one between
   // every two items, so the HTML stays tight; `data-gap` (and `--pn-gap`, the
@@ -140,22 +142,15 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
     // item just emitted. The search skips blank lines, because the editor
     // serializes lists LOOSE - a blank line between every item, the nested
     // ones included - so the line directly after a parent is almost always
-    // empty. A lookahead that read only `lines[i]` therefore found no child,
-    // the loop returned to the blank-line branch above, that branch saw an
-    // indent it did not expect and ended the list, and the orphaned child
-    // fell through to the paragraph collector and rendered as the literal
-    // text `- [ ] child` in the .html, the PDF and the burn viewer. Nested
-    // checklists made in the editor were unreadable everywhere outside it.
-    // The scan stops at the first non-blank line, so a paragraph between two
-    // lists still separates them.
-    let subHtml = '';
+    // empty.
+    let subTree: CollectedList | null = null;
     {
       let ahead = i;
       while (ahead < lines.length && (lines[ahead] ?? '').trim() === '') ahead++;
       const next = ahead < lines.length ? detectListItem(lines[ahead]!) : null;
       if (next && next.indent > baseIndent) {
-        const [sub, newI] = parseListBlock(lines, ahead, next.indent);
-        subHtml = sub;
+        const [sub, newI] = collectListTree(lines, ahead, next.indent);
+        subTree = sub;
         i = newI;
       }
     }
@@ -173,32 +168,40 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
       ? sanitizeEditorHtml(wrapped[2] ?? '')
       : [item.content, ...continuation].map((l) => renderInline(l.replace(/\\$/, ''))).join('<br />');
     if (item.isTask) hasTask = true;
-    collected.push({ isTask: item.isTask, checked: item.checked, body, subHtml, align, gap });
+    collected.push({ isTask: item.isTask, checked: item.checked, body, subTree, align, gap });
     gap = 0;
   }
 
-  // Resolve list direction before building <li> alignment styles so RTL lists
-  // treat `left` as their far edge (moving the marker inside) and `right` as
-  // their natural start, mirroring editor-lists.css.
-  const letter = firstLetterOfHtml(collected.map((c) => `${c.body}${c.subHtml}`).join(''));
-  const listDir = letter ? letterDirection(letter) : null;
+  return [{ isOrdered, hasTask, start: first.start, baseIndent, items: collected }, i];
+}
+
+function renderListTree(tree: CollectedList, inheritedDir: TextDirection | null): string {
+  const { isOrdered, hasTask, start, baseIndent, items: collected } = tree;
+  // Set by an aligned item below: the negative margin that pulls it out of
+  // the gutter is only exact if the gutter itself is a known number, and
+  // out here it is whatever the consumer's CSS says.
+  let gutterPinned = false;
+
+  // Resolve list direction once at the outermost list; nested lists inherit
+  // that side so sub-bullets, sub-numbers and subtasks stay under their parent.
+  const ownLetter = firstLetterOfHtml(collectListHtmlText(tree));
+  const listDir: TextDirection | null = inheritedDir ?? (ownLetter ? letterDirection(ownLetter) : null);
   const listRtl = listDir === 'rtl';
 
   const items = collected.map((entry) => {
-    const { isTask, checked, body, subHtml, align } = entry;
+    const { isTask, checked, body, subTree, align } = entry;
+    const subHtml = subTree ? renderListTree(subTree, listDir) : '';
     const gapAttr = entry.gap ? ` data-gap="${entry.gap}"` : '';
     const gapStyle = entry.gap > 1 ? `;--pn-gap:${entry.gap - 1}` : '';
 
     if (isTask) {
-      const itemLetter = firstLetterOfHtml(body);
-      const itemRtl = (itemLetter ? letterDirection(itemLetter) : listDir) === 'rtl';
       const justify =
         align === 'center' ? ';justify-content:center'
-        : align === 'right' ? (itemRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
-        : align === 'left' ? (itemRtl ? ';justify-content:flex-end' : '')
+        : align === 'right' ? (listRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
+        : align === 'left' ? (listRtl ? ';justify-content:flex-end' : '')
         : '';
       return (
-        `<li${dirAttr(itemLetter)}${gapAttr} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${gapStyle}${justify}">` +
+        `<li${gapAttr} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${gapStyle}${justify}">` +
           taskCheckboxHtml(checked) +
           taskTextHtml(checked, body, subHtml) +
         `</li>`
@@ -221,27 +224,34 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
 
   // `margin-inline-start:0` is not decoration. The export stylesheet indents lists
   // with `margin: 0 0 1em 1.5em` and Tailwind prose has its own; an aligned
-  // item can only cancel the PADDING it can see, so whatever margin the
-  // surrounding stylesheet adds shifts the centring axis right by that much
-  // and the item lands off centre in the .html and the PDF while looking
-  // correct in the editor. Pinned only for a list that holds an aligned
-  // item, so ordinary exported lists keep the indent they have always had.
+  // item can only cancel the PADDING it can see.
   const body = items.join('');
-  const dir = dirAttr(letter);
+  const dir = listDir ? ` dir="${listDir}"` : '';
   const styles = gutterPinned ? [`padding-inline-start:${LIST_GUTTER}`, 'margin-inline-start:0'] : [];
   if (isOrdered) {
-    if (letter && letterDirection(letter) === 'rtl' && listNumerals(letter, () => textOfHtml(body), () => notePersian === true)) {
+    if (listRtl && ownLetter && listNumerals(ownLetter, () => textOfHtml(body), () => notePersian === true)) {
       styles.push('list-style-type:persian');
     }
-    const startAttr = first.start !== undefined && first.start !== 1 ? ` start="${first.start}"` : '';
-    return [`<ol${startAttr}${dir}${styles.length ? ` style="${styles.join(';')}"` : ''}>${body}</ol>`, i];
+    const startAttr = start !== undefined && start !== 1 ? ` start="${start}"` : '';
+    return `<ol${startAttr}${dir}${styles.length ? ` style="${styles.join(';')}"` : ''}>${body}</ol>`;
   }
   if (hasTask) {
     // Top-level checklists sit flush with headings and prose, matching the
     // editor (ul[data-type='taskList'] has no outer indent); nested checklists
     // keep the stylesheet's list indent so child tasks step in cleanly.
     const taskStyle = `list-style:none;padding-inline-start:0${gutterPinned || baseIndent === 0 ? ';margin-inline-start:0' : ''}`;
-    return [`<ul${dir} style="${taskStyle}">${body}</ul>`, i];
+    return `<ul${dir} style="${taskStyle}">${body}</ul>`;
   }
-  return [`<ul${dir}${styles.length ? ` style="${styles.join(';')}"` : ''}>${body}</ul>`, i];
+  return `<ul${dir}${styles.length ? ` style="${styles.join(';')}"` : ''}>${body}</ul>`;
+}
+
+/**
+ * Recursively parse a list block starting at `startI`. Items at
+ * `baseIndent` are siblings; deeper-indented items form sub-lists.
+ * Returns [html, nextIndex].
+ */
+export function parseListBlock(lines: string[], startI: number, baseIndent: number): [string, number] {
+  const [tree, nextI] = collectListTree(lines, startI, baseIndent);
+  if (!tree) return ['', startI];
+  return [renderListTree(tree, null), nextI];
 }

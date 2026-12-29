@@ -11,7 +11,8 @@
     "inviterKeyMissing": "De apparaatsleutel van de afzender ontbreekt. Vraag de afzender om een nieuwe uitnodigingslink te maken.",
     "inviteVerificationFailed": "Verificatie mislukt. Ga niet verder. Vraag degene die je heeft uitgenodigd om een nieuwe uitnodigingslink.",
     "approvalVerificationFailed": "Apparaatverificatie mislukt. Annuleer en vraag opnieuw om goedkeuring.",
-    "approvalDenied": "Je verzoek is afgewezen of verlopen. Vraag opnieuw om goedkeuring."
+    "approvalDenied": "Je verzoek is afgewezen of verlopen. Vraag opnieuw om goedkeuring.",
+    "deviceLimit": "Deze ruimte heeft de limiet van {{max}} apparaten bereikt. Verwijder eerst een apparaat om een ander toe te laten."
   },
   "defaults": {
     "myDevice": "Mijn apparaat",
@@ -125,6 +126,7 @@
     "decryptFailed": "Kon het gedeelde bestand niet ontsleutelen",
     "noFileAttached": "Nog geen bestand bijgevoegd",
     "fileSizeBytes": "{{size}} bytes",
+    "fileSizeLimit": "Kies een bestand van 1 tot en met {{max}} bytes.",
     "perFileKeyHint": "Elk bestand heeft een eigen willekeurige sleutel. Als de ruimtesleutel wordt geroteerd, worden bestanden nooit opnieuw geüpload.",
     "replaceFile": "Bestand vervangen",
     "attachFile": "Bestand versleutelen en bijvoegen",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara heeft de ingepakte ruimtesleutel en kan nu live meewerken in {{spaceName}}."
   },
   "people": {
+    "autofill": "Automatisch invullen vanuit deze ruimte",
+    "autofillPhone": "Gebruik ook gedeelde wachtwoorden op deze telefoon. Open deze ruimte om wachtwoorden bij te werken en wijzigingen die nog in de wachtrij staan op te slaan.",
+    "autofillBrowser": "De geselecteerde browsers kunnen online wachtwoorden uit deze ruimte invullen, ook als de app gesloten is. Open deze ruimte hier opnieuw om de wachtwoorden bij te werken. Wijzigingen die nog in de wachtrij staan, vervallen na 14 dagen.",
+    "autofillPair": "Koppel in Instellingen een browser met toegang tot de Kluis om automatisch in te vullen vanuit deze ruimte.",
+    "autofillElsewhere": "Een andere app beheert deze browser. Zet automatisch invullen voor deze browser uit en weer aan om vanaf hier te synchroniseren.",
+    "autofillError": "Kon de browsertoegang niet synchroniseren. Open deze instellingen opnieuw om te zien welke browsers toegang hebben.",
     "title": "{{spaceName}} - Leden",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Leden ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Ingesteld door de ruimte-eigenaar",
     "openOnLabel": "Openen in",
     "openOnDesc": "Sectie die leden als eerste zien als ze deze ruimte openen",
-    "privacyBoundaryNote": "Privétrackers voor welzijn, privépersona's, PIN-vergrendelingen en Ninja maken nooit deel uit van gedeelde ruimtes.",
+    "privacyBoundaryNote": "Privétrackers voor welzijn, privépersona's en PIN-vergrendelingen maken nooit deel uit van gedeelde ruimtes.",
     "exportSpace": "Gedeelde ruimte exporteren",
     "closeSpace": "Gedeelde ruimte sluiten",
+    "rotationPending": "Wacht tot deze ruimte klaar is met synchroniseren voordat je de ledenlijst wijzigt.",
+    "rotationTooLarge": "Deze ruimte is te groot om de ruimtesleutel te roteren. Maak de ruimte kleiner en probeer het opnieuw.",
     "closeSpaceConfirm": "Definitief sluiten?",
-    "closeSpaceBody": "\"{{spaceName}}\" sluiten en de synchronisatie voor alle leden stoppen? Bestaande kopieën blijven op elk apparaat staan. Er worden geen nieuwe updates meer gedeeld.",
+    "closeSpaceBody": "\"{{spaceName}}\" voor iedereen sluiten? De lokale kopie, bestanden in de cache en niet-gesynchroniseerde wijzigingen worden van dit apparaat verwijderd. Op andere apparaten kunnen kopieën achterblijven. Exporteer eerst je werk als je het wilt bewaren. De prullenbak en de inhoud van bestanden vallen buiten de export. Download bestanden apart.",
     "leaveSpace": "Gedeelde ruimte verlaten",
     "leaveSpaceConfirm": "Ruimte verlaten?",
-    "leaveSpaceBody": "\"{{spaceName}}\" op dit apparaat verlaten? Je ontvangt geen updates meer, tenzij iemand je opnieuw uitnodigt."
+    "leaveSpaceBody": "\"{{spaceName}}\" op al je apparaten verlaten? De lokale kopie, bestanden in de cache en niet-gesynchroniseerde wijzigingen worden van dit apparaat verwijderd. Je hebt een nieuwe uitnodiging nodig om weer deel te nemen. Exporteer eerst je werk als je het wilt bewaren. De prullenbak en de inhoud van bestanden vallen buiten de export. Download bestanden apart."
   },
   "approval": {
     "title": "Dit apparaat goedkeuren voor {{spaceName}}",
@@ -250,6 +260,7 @@
     "keyVersion": "Sleutel v{{version}}",
     "statusRevoked": "Toegang beëindigd",
     "revokedBanner": "Je hebt geen toegang meer tot deze gedeelde ruimte. Lokale kopieën blijven alleen-lezen.",
+    "revokedDraft": "Je hebt geen toegang meer tot deze gedeelde ruimte. Je kunt niet-verzonden wijzigingen op dit apparaat alleen lezen. Kopieer ze om ze te bewaren.",
     "statusLive": "Live gesynchroniseerd",
     "statusReconnecting": "Opnieuw verbinding maken...",
     "activeCollaboratorsAria": "Actieve deelnemers",
@@ -281,6 +292,9 @@
     "errorMissingTrustAnchor": "Het lokale vertrouwensanker voor deze Gedeelde ruimte ontbreekt. Neem opnieuw deel via een uitnodiging of keur dit apparaat eerst goed.",
     "errorSpaceUnavailable": "Deze Gedeelde ruimte is niet meer beschikbaar op de server.",
     "errorRequestApproval": "Kon geen goedkeuring voor het apparaat aanvragen",
+    "saveFailed": "Dit apparaat kon de wijzigingen niet opslaan. Houd de ruimte open en controleer je opslag.",
+    "syncFailed": "Kon deze ruimte niet synchroniseren. Controleer je verbinding en probeer het opnieuw.",
+    "syncTooLarge": "Deze wijzigingen zijn te groot om te synchroniseren. Bewaar een aparte kopie van je werk.",
     "deviceCount_one": "{{count}} apparaat"
   },
   "model": {

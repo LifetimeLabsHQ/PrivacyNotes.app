@@ -9,6 +9,8 @@ import { SETTINGS_TRACK, settingsSegClass } from './ui';
 import { keyText } from './shortcutMatch';
 import { CalendarHeader, MonthGrid, addDays, dayAtNoon, dayKindColor, monthCells, useWeekStart, weekCells, type DayCounter } from './MonthGrid';
 import { DayCountStrip } from './DayCountStrip';
+import { DateCounterModal } from './dateCounters/DateCounterModal';
+import type { DateCounterDraft } from './dateCounters/model';
 import { chooseEnd, countDays, pickDay, shownCount, startCount, swapDays, typeDays, type DayCountState } from './dayCount';
 import { CalendarGrid } from './CalendarGrid';
 import { DayChooser, timeLabel, useEntryLook } from './JournalCalendar';
@@ -249,9 +251,19 @@ type Props = {
   trackers?: CalendarTrackers | null;
   /** Subscribed WebCal feeds, for the legend's quick Calendars menu. */
   feeds?: FeedsControl | null;
+  /** Optional "Save as countdown" door from the Day Counter strip (GitHub #815). */
+  countdown?: {
+    pro: boolean;
+    unlocked: boolean;
+    locked: boolean;
+    usedColors: readonly string[];
+    canAdd: boolean;
+    onSave: (draft: DateCounterDraft) => void;
+    onUpgrade: () => void;
+  };
 };
 
-export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayMenu, onAdd, onQuickAdd, pendingDraft, onMove, onResize, onDropItems, weekNumbers, firstHour, onMenu, agenda, onImport, onSettings, trackers = null, feeds = null }: Props) {
+export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayMenu, onAdd, onQuickAdd, pendingDraft, onMove, onResize, onDropItems, weekNumbers, firstHour, onMenu, agenda, onImport, onSettings, trackers = null, feeds = null, countdown }: Props) {
   const { t } = useTranslation(['shell', 'notes']);
   const { mode, setMode, focus, setFocus, goToday } = pillar;
   const hiddenKinds = useHiddenKinds();
@@ -261,6 +273,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   const weekStart = useWeekStart();
   const today = toLocalIso(new Date());
   const [more, setMore] = useState<{ day: string; anchor: HTMLElement } | null>(null);
+  const [countdownPrefill, setCountdownPrefill] = useState<Partial<DateCounterDraft> | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const [cellH, setCellH] = useState(96);
 
@@ -315,6 +328,27 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     pick: (day) => update(pickDay(count, day, today)),
     hover: (day) => { if (count?.picking) setHover(day ? { day, key: hoverKey } : null); },
   };
+  const openSaveCountdown = () => {
+    if (!countdown || !count?.to) return;
+    if (!countdown.unlocked) {
+      countdown.onUpgrade();
+      return;
+    }
+    const { from, to } = count;
+    if (from === today) {
+      setCountdownPrefill({ mode: to >= today ? 'until' : 'since', date: to });
+    } else if (to === today) {
+      setCountdownPrefill({ mode: from >= today ? 'until' : 'since', date: from });
+    } else {
+      const lo = from < to ? from : to;
+      const hi = from < to ? to : from;
+      if (hi > today) {
+        setCountdownPrefill({ mode: 'until', date: hi, startDate: lo, showProgress: true });
+      } else {
+        setCountdownPrefill({ mode: 'since', date: lo });
+      }
+    }
+  };
   const countStrip = count && (
     <DayCountStrip
       count={count}
@@ -331,6 +365,8 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         setFocus(next[next.end] ?? focus);
       }}
       onSwap={() => update(swapDays(count))}
+      onSaveCountdown={countdown && !countdown.locked ? openSaveCountdown : undefined}
+      countdownPro={countdown?.pro}
       onClose={closeCount}
     />
   );
@@ -621,6 +657,18 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     <div ref={body} className="flex-1 min-h-0 flex flex-col">
       {content}
       {more && <MorePopover day={more.day} index={shown} anchor={more.anchor} onOpen={open} onClose={() => setMore(null)} />}
+      {countdownPrefill && countdown && (
+        <DateCounterModal
+          prefill={countdownPrefill}
+          usedColors={countdown.usedColors}
+          canAdd={countdown.canAdd}
+          onSave={(draft) => {
+            countdown.onSave(draft);
+            setCountdownPrefill(null);
+          }}
+          onClose={() => setCountdownPrefill(null)}
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { currentImageOptions, isSupportedImage, processImage } from '../imagePro
 import { estimateBlobBytes } from '../notesViewUtils';
 import { editorNote, type AudioAttrs } from '../plugins/pluginDoors';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
+import { sharedMediaForView } from '../image/sharedMediaBridge';
 import { FILE_URI_PREFIX } from './store';
 
 // ------------------------------------------------------------------
@@ -164,7 +165,7 @@ export async function storeAttachmentFile(file: File, signal?: AbortSignal): Pro
 
 function insertAttachmentIntoView(
   view: EditorView,
-  stored: { uuid: string; meta: AttachmentMeta; uploaded: Promise<void> },
+  stored: { uuid: string; meta: AttachmentMeta; uploaded: Promise<void>; src?: string },
 ): EditorPlaceResult {
   const { uuid, meta, uploaded } = stored;
 
@@ -191,7 +192,7 @@ function insertAttachmentIntoView(
     return { placed: false, reason: 'closed' };
   }
 
-  const attachmentSrc = `${FILE_URI_PREFIX}${uuid}`;
+  const attachmentSrc = stored.src ?? `${FILE_URI_PREFIX}${uuid}`;
   const node = attachmentNode.create({
     src: attachmentSrc,
     // A dropped, pasted or picked file is named by whoever made it: the
@@ -228,6 +229,24 @@ export async function handleAttachmentUpload(
   view: EditorView,
   opts: AttachmentUploadOptions = {},
 ): Promise<string | null> {
+  const host = sharedMediaForView(view);
+  if (host !== undefined) {
+    if (!host) return null;
+    const current = () => host === sharedMediaForView(view) && host.canWrite() && !opts.signal?.aborted && !view.isDestroyed && view.editable;
+    if (!current()) return null;
+    const stored = await host.uploadAttachment(file, current);
+    if (!stored) return null;
+    let placed = false;
+    try {
+      if (!current()) return null;
+      placed = insertAttachmentIntoView(view, {
+        uuid: stored.blobId, src: stored.src, meta: stored, uploaded: Promise.resolve(),
+      }).placed;
+      return placed ? stored.src : null;
+    } finally {
+      if (!placed) await host.rollbackUnplacedBlob(stored.blobId);
+    }
+  }
   const noteId = editorNote(view) || undefined;
   const place = (stored: { uuid: string; meta: AttachmentMeta; uploaded: Promise<void> }) =>
     insertAttachmentIntoView(view, stored);

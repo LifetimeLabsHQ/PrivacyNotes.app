@@ -7,12 +7,8 @@
 
 export const PHRASE_FILE_NAME = 'privacynotes-recovery-phrase.txt';
 
-/**
- * The words appear twice by design. The numbered list is for reading and
- * for copying onto paper; the single line under it is the only form the
- * sign-in field accepts, because BIP-39 validation splits the input on
- * single spaces and rejects a paste that carries numbering or line breaks.
- */
+/** The list is for copying onto paper. The plain line lets people paste
+ *  the words without the numbers, which would invalidate the phrase. */
 export function buildPhraseFile(
   phrase: string,
   strings: { title: string; oneLine: string; footer: string },

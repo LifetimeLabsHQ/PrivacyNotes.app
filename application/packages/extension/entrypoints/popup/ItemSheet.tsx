@@ -286,10 +286,11 @@ export function holdSheetDone(fn: () => void): void {
 }
 
 /** The send error, then the sticky Cancel and Save footer. */
-export function ItemSheetFooter({ error, busy, done, canSave, onCancel }: {
+export function ItemSheetFooter({ error, busy, done, doneLabel, canSave, onCancel }: {
   error: string | null;
   busy: boolean;
   done: boolean;
+  doneLabel?: string;
   canSave: boolean;
   onCancel: () => void;
 }) {
@@ -309,7 +310,7 @@ export function ItemSheetFooter({ error, busy, done, canSave, onCancel }: {
               icon={<FloppyDisk aria-hidden="true" />}
               label={t('common:actions.save')}
               busyLabel={t('common:state.saving')}
-              doneLabel={t('shell:checkIn.saved')}
+              doneLabel={doneLabel ?? t('shell:checkIn.saved')}
               className="w-full"
             />
           </HoverLabel>

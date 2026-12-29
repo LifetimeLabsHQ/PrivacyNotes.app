@@ -80,7 +80,7 @@ fun FillCrypto.openFillCopy(
     val plain = aesGcmDecrypt(fillKey, nonce, ct, aad)
     try {
         val json = JSONObject(String(plain, StandardCharsets.UTF_8))
-        val payload = FillCopyPayload.fromJson(json)
+        val payload = FillCopyPayload.fromJson(json, pending)
         require(payload.v == 1 && payload.account == account) { "account mismatch" }
         require(payload.items.size <= MAX_ITEMS) { "too many items" }
         return payload

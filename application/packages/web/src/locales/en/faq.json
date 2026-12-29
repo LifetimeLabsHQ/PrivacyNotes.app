@@ -486,6 +486,8 @@
       "q": "How do I autofill my passwords on my iPhone or Android phone?",
       "a": [
         "Turn on \"Autofill with PrivacyNotes\" in Settings > This device > Phone autofill in the app, even if you already picked PrivacyNotes in your phone settings. Add an app PIN if prompted. Autofill is free and works offline for passwords, passkeys and 2FA codes. PIN-protected items stay out. Android and iOS 26.2 or later also [offer to save new logins](/help/save-new-logins).",
+        "With Pro, open a Shared Space and turn on \"Use this Space for autofill\" in Space settings on each device. Open the Space on your phone to refresh shared passwords and finish pending saves. On desktop or web, choose which paired browsers can use the Space. The extension can fill online with both apps closed. Reopen the Space in the app that approved the browser to refresh passwords and finish pending saves within 14 days.",
+        "All matches shows passwords from enabled Spaces. Filtering does not change where new logins go. They start in Personal. Choose a Shared Space and confirm to share. You can move a simple password while editing. Moving it back to a private Space cannot take back copies others already have.",
         "On iPhone, tap \"Open iOS Settings\" and allow PrivacyNotes when prompted, or turn it on under General > AutoFill & Passwords. For keyboard suggestions, leave \"Show suggestions above the keyboard\" on in PrivacyNotes. On Android, tap \"Open Android Settings\" and choose PrivacyNotes as your preferred service. Chrome, Brave and Vivaldi each have [one more switch](/help/autofill-chrome-android). Unlock with your app PIN, passcode or biometrics when you fill."
       ]
     },
@@ -846,7 +848,7 @@
       "q": "Why does the browser extension warn me before filling a login?",
       "a": [
         "The [browser extension](/help/browser-extension) warns you if a site looks like a saved one or a form can send your login to another site. Compare the current address with the saved address. If you're unsure, leave autofill blocked and open the saved site yourself.",
-        "To trust a lookalike address, review it and confirm it a second time. That approval lasts only in this tab. For a form warning, check each destination before you fill. The extension blocks autofill if the form can send your login over HTTP. Scripts on the page can read filled values."
+        "To trust a lookalike address, review it and confirm it a second time. That approval lasts only in this tab. For a form warning, check each destination before you fill. The extension blocks autofill if an HTTPS page's form can send your login over HTTP, or if an HTTP form sends it to another address. On a plain HTTP page such as a local router, autofill works on the same address when the login is saved with http://. Scripts on the page can read filled values."
       ]
     },
     "contacts": {
@@ -1194,7 +1196,7 @@
     "leaving": {
       "q": "How do I leave PrivacyNotes completely?",
       "a": [
-        "Open **Settings > Backup & storage**. Under **Create a backup**, choose **Everything, not encrypted (.zip)** for a full copy and keep it somewhere private. Under **Export your data**, you can [export notes](/help/export) as Markdown or HTML and Vault items as Bitwarden or Credential Exchange JSON.",
+        "Open **Settings > Backup & storage**. Under **Create a backup**, choose **Everything, not encrypted (.zip)** for a full copy and keep it somewhere private. Under **Export your data**, you can [export notes](/help/export) as Markdown or HTML and Vault items as Bitwarden JSON, Bitwarden ZIP (with attached files), or Credential Exchange JSON.",
         "Check that your export opens and includes what you want to keep. [Cancel any active storage add-on](/help/manage-storage-addon). In **Settings > Account & sync > Plan & billing**, choose **Delete account & data...** and [follow the permanent deletion steps](/help/delete-account).",
         "Files you delete individually can remain for up to 30 days in file trash and 35 days in the EU backup. After account deletion, locked file trash can remain for up to 30 days. An upload in progress at deletion can leave an encrypted copy for up to 37 days."
       ]
@@ -1335,7 +1337,8 @@
       "q": "How do I sort or group my notes list?",
       "a": [
         "Click **Sort and view options**, the button beside the search field at the top of the list. Under **Sort by**, pick Date created, Date modified, Title or Size, and the ASC or DESC button beside them flips the order. **Group by** splits the list under headings by Date, First letter or Folder, and some lists add Type or Website. Pinned items always stay at the top, whatever the sort.",
-        "Click a group's heading to fold it, or right-click a heading for **Collapse all groups**. **A row shows** in the same panel picks what each row carries, such as the preview, the date or the cover. Inside a folder or a tag, **Keep for this folder** or **Keep for this tag** gives that one list its own sort, view and layout. Your sort and groups follow your account to your other devices, and all of it is free."
+        "When you group by **Folder**, subfolders start closed above the notes in each folder. Click the arrow to show or hide a folder's contents in place. Click a folder name to open it.",
+        "Right-click a heading for **Collapse all groups**. **A row shows** in the same panel picks what each row carries, such as the preview, the date or the cover. Inside a folder or a tag, **Keep for this folder** or **Keep for this tag** gives that one list its own sort, view and layout. Your sort and groups follow your account to your other devices, and all of it is free."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "How do I open two notes side by side?",
+      "q": "How do I open two notes side by side or one above the other?",
       "a": [
-        "Open one note, then right-click another in the list and choose **Open side by side**. You can also right-click a second [tab](/help/tabs). This is free on wider screens with the tab bar visible. If the option is missing, widen the window.",
-        "Each side has its own navigation history. You can follow a [note-link](/help/note-links) and go back on one side while keeping your draft open on the other. You can also dock Settings or the [graph](/help/graph-view) on either side of a note."
+        "Open a note, then right-click another note or [tab](/help/tabs) and choose **Open in split view**. This is free on desktops and tablets with enough room for both notes.",
+        "Wide windows show the notes side by side. Tall windows stack them. When both layouts fit, use **Stack panes** or **Show side by side** at the end of the tab bar. Your choice lasts until you close a pane.",
+        "Drag the divider to give either pane more room. Double-click it to reset to equal sizes. You can also focus the divider, resize with the arrow keys and reset with Enter.",
+        "To see a single note’s Markdown beside its formatted text, close one pane and choose **Show live preview** on the toolbar. The same resizing controls work there too.",
+        "Each pane has its own navigation history. Follow a [note-link](/help/note-links) and go back in one pane while keeping your draft open in the other. You can also dock Settings or the [graph](/help/graph-view) beside a note."
       ]
     },
     "places-map": {
@@ -1481,7 +1487,7 @@
       "q": "Can the Vault store my 2FA authenticator keys (TOTP / MFA codes)?",
       "a": [
         "Yes. You can import 2FA codes for free under Settings > Backup & storage > Import from another app. Import an unencrypted export from 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth or Proton Authenticator. You can also scan Google Authenticator transfer QR codes or import plain OTPAuth files. Password manager imports from [Bitwarden](/help/import/bitwarden), 1Password and Proton Pass also bring over saved authenticator keys.",
-        "For one login, use **Authenticator key (2FA)** to scan a setup QR code, upload a screenshot or paste the secret. The [Vault](/help/vault) generates rotating codes and can fill them in supported browsers and on phones. If you keep the password and code together, an unlocked Vault gives access to both. Keep the code in a separate authenticator if you want the two factors apart."
+        "For one login, use **Authenticator key (2FA)** to scan a setup QR code, upload a screenshot or paste the secret. The [Vault](/help/vault) generates rotating codes on each login and inside the **2FA codes** filter list for one-tap copy, and can fill them in supported browsers and on phones. If you keep the password and code together, an unlocked Vault gives access to both. Keep the code in a separate authenticator if you want the two factors apart."
       ]
     },
     "vault-health": {
@@ -1703,12 +1709,14 @@
     "table-formulas": {
       "q": "Can tables add up numbers, like a total or an average?",
       "a": [
-        "Yes. Type `=` in a table cell to pick a function, or write the formula yourself. The cell shows the answer instead of the text, and every answer updates the moment you change a cell it reads. Cells are named by column letter and row number, and the header counts as row 1, so your first row of data is row 2. The answers work on every account; picking from the menu is Pro.",
+        "Yes. Type `=SUM(B2:B4)` in a table cell to add the amounts in B2 through B4. The header is row 1. For an open range, `=SUM(B2:B)` adds everything in column B from row 2 to the last row and skips its own cell. Formulas are free. With Pro, type `=` to pick a function from the menu.",
+        "References adjust when you insert or delete rows or columns. Add a row just below row 4 and `=SUM(B2:B4)` grows to `=SUM(B2:B5)`. If the formulas in row 4 only use that row, the new row gets its own copies. For example, `=B4*C4` becomes `=B5*C5`.",
+        "Amounts with `$`, `€`, `£` or `¥` pass their symbol on to totals and averages. For example, two items at `$15` each give `$30`. Mixing symbols leaves the result as a plain number.",
         "To try everything at once, download the example note, then open Settings > Backup & storage > Import from another app, choose **Markdown files** and pick the file.",
         "[Example note (.md)](/help/table-formulas-examples.md)",
         "These are the functions, and they combine with `+`, `-`, `*`, `/`, `^` for a power, and brackets:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` and `COUNT` work across a range, as in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` and `LOG` work on one value, as in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` and `PHI` are constants, and `RAND` gives a random number\n- `=B7-B2` subtracts one cell from another, and `=SUM(B2:B10)*0.2` takes a percentage of a total",
-        "Click a cell that shows an answer and the formula comes back, ready to change. Your note stores the formula itself, never the result, so an export and any other Markdown app show `=SUM(B2:B10)` exactly as you wrote it."
+        "Click an answer to edit the formula. Your note and Markdown exports keep the formula itself. HTML and PDF exports show the answer."
       ]
     },
     "multi-column": {

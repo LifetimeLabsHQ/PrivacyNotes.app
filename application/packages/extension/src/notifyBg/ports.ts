@@ -1,4 +1,5 @@
 import { browser, type Browser } from 'wxt/browser';
+import { spaceLoginFingerprint } from '@notes/shared/extension';
 import { clearPopupDraft, entryDraftHash, writePopupDraft } from '../draft';
 import { displayHost } from '../favicon';
 import { originOf } from '../fill/choose';
@@ -9,6 +10,7 @@ import {
   type InnerCommand,
   type NotifyHostCommand,
 } from '../inlineTypes';
+import { canShareLogin, isSharedLogin, isSharedSpace } from '../loginSpaces';
 import { allEntries, isUnlocked, unlockId } from '../logins';
 import { advanceSiteTrust, clearSiteTrust, getSiteWarning } from '../lookalike';
 import { loginsOf, matchedUsername } from '../match';
@@ -46,6 +48,11 @@ async function verifyNotifyVisible(tabId: number): Promise<boolean> {
 
 const acting = new Set<number>();
 
+function validDestination(cmd: { spaceId?: string; shareConfirmed?: boolean }, spaces: { id: string }[] = [], original = 'personal') {
+  const id = cmd.spaceId ?? original;
+  return id === 'personal' || (spaces.some(s => s.id === id) && (!isSharedSpace(id) || cmd.shareConfirmed === true));
+}
+
 /** Recheck the rendered choices against the current unlocked copy, including pending replacements. */
 async function selectedLogin(
   slot: NotifyPortSlot,
@@ -57,10 +64,11 @@ async function selectedLogin(
   const choices = slot.choices;
   if (pending.mode !== 'update' || !choices || cmd.requestId !== choices.requestId ||
       pending.id !== choices.promptId || pending.notifyNonce !== choices.nonce ||
-      !cmd.itemId || !pending.candidateIds.includes(cmd.itemId)) return;
+      !cmd.itemId || !choices.hashes.has(cmd.itemId) ||
+      !(cmd.itemId.startsWith('shared:') ? pending.sharedCandidates : pending.candidateIds.includes(cmd.itemId))) return;
   const guided = pending.guided;
   const [found, prefs, passkeyActive, tab, unlock] = await Promise.all([
-    allEntries(), readPrefs(), hasActivePasskeyRequest(tabId), browser.tabs.get(tabId).catch(() => null),
+    allEntries('autofill'), readPrefs(), hasActivePasskeyRequest(tabId), browser.tabs.get(tabId).catch(() => null),
     guided ? unlockId() : null,
   ]);
   if (guided && (guided.unlock !== unlock || guided.item !== cmd.itemId || guided.hash !== choices.hashes.get(guided.item))) return;
@@ -77,7 +85,12 @@ async function selectedLogin(
   });
   if (decision.kind !== 'update' || decision.candidates.length !== choices.hashes.size ||
       decision.candidates.some((l) => choices.hashes.get(l.item) !== entryDraftHash(l))) return;
-  return decision.candidates.find((l) => l.item === cmd.itemId);
+  const target = decision.candidates.find(l => l.item === cmd.itemId);
+  if (!target || !validDestination(cmd, found.organizer?.spaces, target.spaceId)) return;
+  if (cmd.cmd === 'notifyEdit' && (isSharedLogin(target) || isSharedSpace(cmd.spaceId))) return;
+  if (cmd.spaceId && cmd.spaceId !== target.spaceId &&
+      (isSharedLogin(target) ? target.moveRestricted || isSharedSpace(cmd.spaceId) : isSharedSpace(cmd.spaceId) && !canShareLogin(target))) return;
+  return target;
 }
 
 async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: NotifyPortSlot): Promise<void> {
@@ -124,8 +137,9 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
   if (gen !== lockGeneration || livePorts.get(tabId) !== slot) return;
 
   if (cmd.cmd === 'notifySave' || cmd.cmd === 'notifySaveAsNew' || (cmd.cmd === 'notifyEdit' && pending.mode === 'add')) {
-    const [found, tab] = await Promise.all([allEntries(), browser.tabs.get(tabId).catch(() => null)]);
-    if (!found || !tab?.url || originOf(tab.url) !== originOf(pending.tabUrl) ||
+    const [found, tab] = await Promise.all([allEntries('autofill'), browser.tabs.get(tabId).catch(() => null)]);
+    if (!found || !validDestination(cmd, found.organizer?.spaces) || (pending.sharedCandidates && cmd.cmd === 'notifySaveAsNew') ||
+        !tab?.url || originOf(tab.url) !== originOf(pending.tabUrl) ||
         await getSiteWarning(tabId, tab.url, loginsOf(found.entries)) ||
         gen !== lockGeneration || livePorts.get(tabId) !== slot || slot.trustChallenge) return;
   }
@@ -153,6 +167,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
       if (pending.mode !== (cmd.cmd === 'notifySave' ? 'add' : 'update')) return;
       if (!(await isUnlocked()) || gen !== lockGeneration) return;
       const res = await saveLogin({
+        ...(cmd.spaceId ? { spaceId: cmd.spaceId } : {}),
         name: displayHost(pending.url),
         url: originOf(pending.url) ?? '',
         username: pending.username,
@@ -160,7 +175,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
       });
       clearInlineGeneratedContext(tabId);
       if (gen !== lockGeneration) return;
-      const labels = await labelsForNotify();
+      const labels = await labelsForNotify(isSharedSpace(cmd.spaceId));
       if (gen !== lockGeneration) return;
       if (res.state === 'sent' || res.state === 'queued') {
         await renderConfirmed(tabId, pending, labels.savedNotice, gen);
@@ -176,8 +191,11 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
       if (!(await isUnlocked()) || gen !== lockGeneration) return;
       const target = await selectedLogin(slot, pending, cmd, gen);
       if (gen !== lockGeneration || !target) return;
+      const shared = isSharedLogin(target) || isSharedSpace(cmd.spaceId);
       const res = await saveLoginEdit({
         item: target.item,
+        ...(shared ? { sourceFingerprint: spaceLoginFingerprint(target) } : {}),
+        ...(cmd.spaceId && cmd.spaceId !== (target.spaceId ?? 'personal') ? { spaceId: cmd.spaceId } : {}),
         set: {
           password: pending.password,
           ...(!target.username && pending.username && !matchedUsername(target, pending.username) ? { username: pending.username } : {}),
@@ -187,7 +205,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
       });
       clearInlineGeneratedContext(tabId);
       if (gen !== lockGeneration) return;
-      const labels = await labelsForNotify();
+      const labels = await labelsForNotify(shared);
       if (gen !== lockGeneration) return;
       if (res.state === 'sent' || res.state === 'queued') {
         await renderConfirmed(tabId, pending, labels.updatedNotice, gen);
@@ -198,7 +216,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
     }
 
     case 'notifyEdit': {
-      if (!(await isUnlocked()) || gen !== lockGeneration) return;
+      if (isSharedSpace(cmd.spaceId) || !(await isUnlocked()) || gen !== lockGeneration) return;
       if (pending.mode === 'update') {
         const target = await selectedLogin(slot, pending, cmd, gen);
         if (gen !== lockGeneration || !target) return;
@@ -206,7 +224,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
           kind: 'editLogin',
           itemId: target.item,
           baseHash: entryDraftHash(target),
-          data: editLoginDraftFromEntry(target, pending.password, pending.username),
+          data: { ...editLoginDraftFromEntry(target, pending.password, pending.username), spaceId: cmd.spaceId ?? target.spaceId },
         });
         if (gen !== lockGeneration) {
           await clearPopupDraft();
@@ -221,6 +239,7 @@ async function handleNotifyCommand(tabId: number, cmd: InnerCommand, slot: Notif
       await writePopupDraft({
         kind: 'addLogin',
         data: {
+          spaceId: cmd.spaceId,
           name: displayHost(pending.url),
           site: originOf(pending.url) ?? '',
           extraSites: [],

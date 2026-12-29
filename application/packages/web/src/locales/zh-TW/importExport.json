@@ -138,6 +138,7 @@
     "notesnook": "Notesnook 匯出的 .zip。匯出時選 HTML 可保留格式、筆記本、標籤與附件。",
     "notion": "在 Notion 中選擇 Settings > General > Export > Workspace content（或開啟頁面選單 > More > Export），選取「HTML」（保留多欄、文字顏色與螢光標記）或「Markdown & CSV」並開啟子頁面與資料夾，再把 .zip 拖到這裡。會從標題與資料夾名稱移除 Notion ID、將子頁面保留為資料夾、轉換多欄與標註並把內部連結轉成筆記連結，同時帶入圖片、檔案與資料庫列頁面。",
     "bear": "在 Bear 中選擇 File > Backup Notes...，然後把 .bear2bk 檔拖到這裡。標籤與巢狀標籤、釘選、封存、垃圾桶、帶顏色的螢光標記、筆記連結與附件都會一起帶過來。",
+    "lunatask": "在 Lunatask 桌面版開啟 Settings > Export，選擇 Export data。選取 .zip 檔即可匯入筆記、任務、日誌紀錄、習慣、心情和聯絡人。",
     "joplin": "從 File > Export all >「JEX - Joplin Export File」匯出的 .jex 檔。筆記本會變成資料夾，標籤、待辦事項、筆記連結與附件也會一起帶過來。",
     "anytype": "從 space settings > Export 匯出的 Any-Block v1 JSON .zip，並包含檔案與已封存的物件。Collections 會變成資料夾，標籤、任務、標註、摺疊區塊、表格、筆記連結與檔案都會一起帶過來。",
     "capacities": "Capacities 匯出的 .zip：Settings > Full Export > Manual Full Export，並包含媒體。物件類型會變成資料夾，標籤、屬性、日期、物件之間的連結、表格、圖片與檔案都會一起帶過來。",
@@ -247,6 +248,7 @@
     "decryptionFailed": "解密失敗。助憶詞錯誤或檔案已損毀。",
     "unreadable": "無法讀取這個檔案。請確認它是 {{importer}} 匯出的檔案，再試一次。",
     "outOfMemory": "這個檔案（{{size}}）太大，無法在這台裝置上開啟。",
+    "smallerExport": "請分批匯出成較小的檔案，再逐一匯入。",
     "importNothingChanged": "沒有匯入任何內容，你的筆記、資料夾和檔案都維持原樣。{{detail}}",
     "unprocessedImages_other": "匯入保留了 {{count}} 張原始圖片，因為無法處理它們。這些檔案可能仍包含中繼資料。",
     "blobImportFailed": "你的筆記已經匯入，但圖片與檔案沒有：{{detail}} 你選取的檔案內容完全沒有變動，所以可以刪除已匯入的筆記，再重新匯入一次。",
@@ -360,9 +362,10 @@
     "docxArchiveDesc": "每篇筆記一份 Word 文件（.docx），登入資訊、卡片與金鑰都以明文包含在內。適合在 Word、Google 文件或 Pages 中編輯，不適合用來還原。請存放在安全的地方。",
     "textBackupTitle": "所有文字（.json）",
     "textBackupDesc": "所有文字內容與中繼資料，純 JSON 格式，可供閱讀或給指令碼使用。不含圖片、音訊和檔案。未加密，請存放在安全的地方。",
-    "vaultExportTitle": "保險庫項目（.json）",
-    "vaultExportDesc": "登入資訊、卡片、身分、SSH 金鑰、Wi-Fi 網路、自訂項目和人設，連同各自的密碼金鑰。大多數密碼管理器都能匯入 Bitwarden 格式。Credential Exchange 是 FIDO Alliance 的標準。匯出檔不含附件和到期提醒，也未加密，請存放在安全的地方。",
+    "vaultExportTitle": "保險庫項目（.json、.zip）",
+    "vaultExportDesc": "包含登入資訊、卡片、身分、SSH 金鑰、Wi-Fi 網路、自訂項目和人設，以及各自的密碼金鑰。Bitwarden（.zip）也包含附件。大多數密碼管理器都能匯入 Bitwarden 格式。Credential Exchange 是 FIDO Alliance 的標準。匯出檔不含到期提醒，也未加密，請存放在安全的地方。",
     "vaultExportBitwarden": "Bitwarden（.json）",
+    "vaultExportBitwardenZip": "Bitwarden（.zip）",
     "vaultExportCxf": "Credential Exchange（.json）",
     "vaultTransferApp": "轉移到其他應用程式",
     "vaultAndroidTransferHint": "若要把登入資訊和密碼金鑰搬到這支手機上的其他應用程式，請在這裡開啟「手機自動填入」，然後在那個應用程式中開始匯入並選擇 PrivacyNotes。傳送任何內容之前，你需要用生物辨識或應用程式的 PIN 碼或通行碼解鎖。",
@@ -482,7 +485,8 @@
   "destination": {
     "none": "不放入資料夾",
     "newFolder": "新資料夾「{{name}}」",
-    "help": "來源中的資料夾會放進你選的資料夾裡，沒有資料夾的項目也會放進這個資料夾。"
+    "help": "來源中的資料夾會放進你選的資料夾裡，沒有資料夾的項目也會放進這個資料夾。",
+    "unavailable": "無法使用這個匯入位置。請選擇其他資料夾，或重新開啟匯入畫面。"
   },
   "auto": {
     "title": "自動備份",

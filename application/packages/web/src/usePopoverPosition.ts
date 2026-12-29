@@ -44,28 +44,34 @@ interface PopoverPositionOptions {
   placement?: 'vertical' | 'side';
 }
 
-/**
- * On touch, tapping outside a popover or menu dismisses it on pointerdown,
- * and the browser then fires a trailing click at the same point - which would
- * otherwise hit whatever button, link, or bottom-bar icon sits underneath
- * (GitHub #1090, #1140). Swallow only that trailing click; clear on the next
- * press or timeout so a scroll-dismiss never eats the following tap.
- */
-export function swallowNextTouchClick(): void {
+/** A dismissing tap can click the control underneath. Pass the pointer ID
+ *  on pointerdown to wait for its release and ignore keyboard activation. */
+export function swallowNextTouchClick(pointerId?: number): void {
   const cleanup = () => {
     window.removeEventListener('click', swallowClick, true);
     window.removeEventListener('pointerdown', cleanup, true);
+    window.removeEventListener('pointerup', finish, true);
+    window.removeEventListener('pointercancel', finish, true);
     window.clearTimeout(timer);
   };
+  const finish = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    if (ev.type === 'pointercancel') cleanup();
+    else if (ev.pointerType === 'touch') window.addEventListener('click', swallowClick, true);
+  };
   const swallowClick = (ev: MouseEvent) => {
+    if (pointerId !== undefined && ev.detail === 0) return;
     ev.preventDefault();
-    ev.stopPropagation();
     ev.stopImmediatePropagation();
     cleanup();
   };
   const timer = window.setTimeout(cleanup, 500);
-  window.addEventListener('click', swallowClick, true);
-  queueMicrotask(() => window.addEventListener('pointerdown', cleanup, true));
+  window.addEventListener('pointerdown', cleanup, true);
+  if (pointerId === undefined) window.addEventListener('click', swallowClick, true);
+  else {
+    window.addEventListener('pointerup', finish, true);
+    window.addEventListener('pointercancel', finish, true);
+  }
 }
 
 /**

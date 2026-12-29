@@ -259,6 +259,7 @@ export function renderImportModal(args: {
       onExportEncryptedZip={(ns) => void freshEncryptedFullBackup(ns)}
       decryptFullBackup={decryptFullBackup}
       onExportVault={gatedExportAll.exportVault}
+      onExportVaultZip={gatedExportAll.exportVaultZip}
       onExportVaultCxf={gatedExportAll.exportVaultCxf}
       onCxpExport={gatedExportAll.exportVaultCxp}
       onExportBookmarks={gatedExportAll.exportBookmarks}

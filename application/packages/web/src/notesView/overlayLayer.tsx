@@ -168,9 +168,10 @@ export function renderTemplatesModal(args: {
   return templates.templatesModal && (
     <Suspense fallback={null}>
       <TemplatesModal
-        key={templates.templatesModal.mode === 'create' ? (templates.templatesModal.initialFilter ?? 'all') : 'insert'}
+        key={templates.templatesModal.mode === 'create' ? `${templates.templatesModal.initialTab ?? 'my'}:${templates.templatesModal.initialFilter ?? 'all'}` : 'insert'}
         mode={templates.templatesModal.mode}
         initialFilter={templates.templatesModal.mode === 'create' ? templates.templatesModal.initialFilter : undefined}
+        initialTab={templates.templatesModal.mode === 'create' ? templates.templatesModal.initialTab : undefined}
         templates={templateNotes}
         defaultTemplates={userSettings.defaultTemplates}
         isPro={proUnlocked(auth.isPro)}
@@ -181,7 +182,14 @@ export function renderTemplatesModal(args: {
           else void templates.handleUseTemplate(tpl, templateOptions(templates, openCreatedTab, opts));
         }}
         onNewTemplate={(targetType, opts) => void templates.handleNewTemplate(targetType, templateOptions(templates, openCreatedTab, opts))}
+        onImportTemplates={(files, opts) => void templates.handleImportTemplates(files, templateOptions(templates, openCreatedTab, opts))}
         onAddStarter={(starter, opts) => void templates.handleAddStarter(starter, templateOptions(templates, openCreatedTab, opts))}
+        onUseGalleryTemplate={(tpl, opts) => {
+          const mode = templates.templatesModal?.mode;
+          const range = templates.templatesModal?.mode === 'insert' ? templates.templatesModal.range : undefined;
+          void templates.handleUseGalleryTemplate(tpl, { ...templateOptions(templates, openCreatedTab, opts), mode, range });
+        }}
+        onSaveGalleryTemplate={(tpl, opts) => void templates.handleSaveGalleryTemplate(tpl, templateOptions(templates, openCreatedTab, opts))}
         onEditTemplate={(tpl, opts) => templates.handleEditTemplate(tpl, templateOptions(templates, openCreatedTab, opts))}
         onDuplicateTemplate={(tpl, opts) => void templates.handleDuplicateTemplate(tpl, templateOptions(templates, openCreatedTab, opts))}
         onToggleDefault={templates.toggleTemplateDefault}

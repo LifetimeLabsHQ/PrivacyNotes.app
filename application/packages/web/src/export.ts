@@ -8,7 +8,7 @@
 
 export { missingItemsLabel, describeMissing } from './export/blobs';
 export type { MissingBlob } from './export/blobs';
-export { FULL_BACKUP_STEPS, HTML_ARCHIVE_STEPS, DRAWINGS_STEPS } from './export/save';
+export { FULL_BACKUP_STEPS, HTML_ARCHIVE_STEPS, DRAWINGS_STEPS, VAULT_ZIP_STEPS } from './export/save';
 export type { ExportStepName, ExportStep, BulkExportResult } from './export/save';
 export {
   exportTrackGpxFile,
@@ -34,7 +34,7 @@ export {
   decryptFullBackupZipWithForeignPhrase,
 } from './export/encryptedBackup';
 export type { DecryptedBackup } from './export/encryptedBackup';
-export { BW_OWN_FIELDS, BW_PERSONA_FIELDS, BW_EXPORTED_BY, bitwardenFido2Credentials, exportVaultBitwarden } from './export/bitwarden';
+export { BW_OWN_FIELDS, BW_PERSONA_FIELDS, BW_EXPORTED_BY, bitwardenFido2Credentials, bwAttachmentFolderName, exportVaultBitwarden, exportVaultBitwardenZip } from './export/bitwarden';
 export type { BwExportFido2 } from './export/bitwarden';
 export { CXF_OWN_FIELDS, CXF_OWN_GROUP, buildCxfPayload, exportVaultCxf } from './export/cxf';
 export { buildNoteHtmlDocument } from './export/noteHtml';

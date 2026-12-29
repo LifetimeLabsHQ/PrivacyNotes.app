@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useCallback, type Dispatch, type SetStateAction } from 'react';
 import { db, notesWriteCount, reopenDb, type LocalNote } from '../db';
+import { isLocalQuotaError } from '../attachmentLimits';
 
 /**
  * The first read of the local vault, the first sync, the re-read when the app comes back to the front, and the
@@ -26,6 +27,15 @@ export function useVaultLoad(args: {
   // Whether the first read of this device's vault has run: a shortcut looks
   // for its item from here, and only calls it missing after the first sync.
   const [localReadDone, setLocalReadDone] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<'quota' | 'connection' | null>(null);
+  const readFailed = useCallback((error: unknown) => {
+    setLoadFailure(isLocalQuotaError(error) ? 'quota' : 'connection');
+    setLoadError(true);
+  }, [setLoadError]);
+  const readSucceeded = useCallback(() => {
+    setLoadFailure(null);
+    setLoadError(false);
+  }, [setLoadError]);
   const lastWriteCountRef = useRef(-1);
   useEffect(() => {
     // Cleanup can interrupt a read. Only the current view should report it or start sync.
@@ -35,14 +45,14 @@ export function useVaultLoad(args: {
         await refresh();
         if (!active) return;
         lastWriteCountRef.current = notesWriteCount();
-        setLoadError(false);
+        readSucceeded();
       } catch (err) {
         if (!active) return;
         // listNotes already tried a reopen+retry; if it still failed the
         // local DB is unreachable. Show the fallback instead of a blank
         // screen, then still attempt sync.
         console.error('[load] initial notes read failed:', err);
-        setLoadError(true);
+        readFailed(err);
       }
       setLocalReadDone(true);
       await runSync().catch((err) => {
@@ -71,11 +81,11 @@ export function useVaultLoad(args: {
       refresh()
         .then(() => {
           lastWriteCountRef.current = notesWriteCount();
-          setLoadError(false);
+          readSucceeded();
         })
         .catch((err) => {
           console.error('[resume] notes re-read failed:', err);
-          setLoadError(true);
+          readFailed(err);
         });
     const revalidate = (e: Event) => {
       if (document.hidden) return;
@@ -87,10 +97,9 @@ export function useVaultLoad(args: {
       if (e.type === 'pageshow' && !(e as PageTransitionEvent).persisted) return;
       const isBfcache = e.type === 'pageshow';
       const writesNow = notesWriteCount();
-      if (!isBfcache && lastWriteCountRef.current >= 0 && writesNow === lastWriteCountRef.current) {
-        void db.kv.get('ownerPubkey')
-          .then(() => { setLoadError(false); })
-          .catch(reloadNotes);
+      // A successful key lookup cannot clear a failed note read.
+      if (!loadFailure && !isBfcache && lastWriteCountRef.current >= 0 && writesNow === lastWriteCountRef.current) {
+        void db.kv.get('ownerPubkey').catch(reloadNotes);
         return;
       }
       void reloadNotes();
@@ -101,7 +110,7 @@ export function useVaultLoad(args: {
       document.removeEventListener('visibilitychange', revalidate);
       window.removeEventListener('pageshow', revalidate);
     };
-  }, [refresh]);
+  }, [refresh, loadFailure, readFailed, readSucceeded]);
 
   // Manual recovery for the fallback UI: force a fresh connection, then
   // reload notes and kick a sync.
@@ -109,12 +118,12 @@ export function useVaultLoad(args: {
     try {
       await reopenDb();
       await refresh();
-      setLoadError(false);
+      readSucceeded();
       void runSync();
     } catch (err) {
       console.error('[reload] manual DB recovery failed:', err);
-      setLoadError(true);
+      readFailed(err);
     }
-  }, [refresh, runSync]);
-  return { freshVaultSessionRef, firstSyncDone, localReadDone, handleDbReload };
+  }, [refresh, runSync, readFailed, readSucceeded]);
+  return { freshVaultSessionRef, firstSyncDone, localReadDone, loadFailure, handleDbReload };
 }

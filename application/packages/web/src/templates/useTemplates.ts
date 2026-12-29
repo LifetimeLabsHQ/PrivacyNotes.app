@@ -2,8 +2,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { LocalNote } from '../db';
 import { createNote, duplicateNote, getNote, trashNote, updateNote, updateNoteFrom } from '../notesRepo';
 import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newItemTags, newJournalTitle } from '../newItem';
+import { HEADING_SIZES_KEY, NOTE_FONT_KEY, readHeadingSizes, readNoteFont, serializeNoteFont } from '../noteFont';
 import type { UserSettings } from '../userSettings';
-import { noteLookKey, noteOwnColor, noteOwnIcon, setItemLook } from '../itemStyles';
+import { noteLookKey, noteOwnColor, noteOwnIcon, setItemLook, type LookColor } from '../itemStyles';
 import { proUnlocked } from '../demo';
 import { dayAtNoon } from '../localDate';
 import { toLocalIso } from '../notesViewUtils';
@@ -18,8 +19,10 @@ import type { SlashRange, SlashTemplateCandidate } from '../SlashSuggestion';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import type { TemplatePrompt } from './templateEngine';
 import type { StarterTemplateDef } from './starterTemplates';
+import type { GalleryTemplate } from './templateGallery';
 import {
   FREE_TEMPLATE_LIMIT,
+  TEMPLATE_KEY,
   readTemplateMeta,
   writeTemplateMeta,
   type TemplateMeta,
@@ -41,7 +44,7 @@ export const TEMPLATE_PILLARS = {
 type TemplateOpenOptions = { keepOpen?: boolean; onCreated?: (id: string) => void };
 
 export type TemplatesModalState =
-  | { mode: 'create'; initialFilter?: TemplateTargetType; inNewTab?: boolean }
+  | { mode: 'create'; initialFilter?: TemplateTargetType; initialTab?: 'my' | 'gallery'; inNewTab?: boolean }
   | { mode: 'insert'; range: SlashRange | null; ownsEditor: () => boolean }
   | null;
 
@@ -54,6 +57,8 @@ export interface TemplateCreateOverrides {
   referenceDate?: Date;
   /** Optional schedule / tracker patch merged onto the created item (e.g. Quick Add or Calendar). */
   trackers?: Record<string, unknown>;
+  /** Optional note background tint color (e.g. Gallery templates with a warm or semantic tint). */
+  color?: LookColor;
   /** When set, apply the resolved body onto an existing reusable check-in entry instead of creating a second journal row. */
   reuseJournalEntry?: LocalNote;
   /** Keep the user inside Calendar view after creation. */
@@ -118,6 +123,16 @@ export interface UseTemplatesDeps {
   askForRemindersOnce: () => void;
   flashToast: (message: string) => void;
   t: (key: string) => string;
+}
+
+function templatePresentationTrackers(trackers: Record<string, unknown> | undefined) {
+  const font = serializeNoteFont(readNoteFont(trackers));
+  const headingSizes = readHeadingSizes(trackers);
+  if (!font && !headingSizes) return undefined;
+  return {
+    ...(font && { [NOTE_FONT_KEY]: font }),
+    ...(headingSizes && { [HEADING_SIZES_KEY]: headingSizes }),
+  };
 }
 
 async function readClipboardSafely(): Promise<string> {
@@ -292,6 +307,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
       ? overrides.titleOverride.trim()
       : (resolved.title.trim() || fallbackTitle);
     const finalBody = resolved.body === '' ? newItemBody(targetType, d.userSettings.editorMode) : resolved.body;
+    const presentation = templatePresentationTrackers(template.trackers);
 
     // Populate an existing empty check-in entry when reusing today/backfilled journal shell.
     if (overrides?.reuseJournalEntry) {
@@ -310,6 +326,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
           title: meta.defaultTitle?.trim() ? finalTitle : current.title,
           body: finalBody,
           tags: [...new Set([...current.tags, ...tags])],
+          ...(presentation && { trackers: { ...presentation, ...current.trackers } }),
         };
       });
       if (!written) {
@@ -338,7 +355,10 @@ export function useTemplates(deps: UseTemplatesDeps) {
 
     // An event the caller gave a time (the quick add) takes the timed default.
     const timed = !!overrides?.trackers?.time;
-    const { trackers, addedAlerts } = newItemDates(targetType, overrides?.trackers ? { ...overrides.trackers } : undefined, {
+    const base: Record<string, unknown> | undefined = presentation || overrides?.trackers
+      ? { ...presentation, ...overrides?.trackers } : undefined;
+    if (base) delete base[TEMPLATE_KEY];
+    const { trackers, addedAlerts } = newItemDates(targetType, base, {
       day: toLocalIso(referenceDate),
       calendarDay: toLocalIso(referenceDate),
       today: toLocalIso(new Date()),
@@ -358,6 +378,13 @@ export function useTemplates(deps: UseTemplatesDeps) {
 
     if (addedAlerts) d.askForRemindersOnce();
     copyOwnLook(template.id, created.id);
+    if (overrides?.color) {
+      const tint = overrides.color;
+      d.mutateSettings((prev) => {
+        const nextStyles = setItemLook(prev.itemStyles, noteLookKey(created.id), { color: tint });
+        return nextStyles === prev.itemStyles ? prev : { ...prev, itemStyles: nextStyles };
+      });
+    }
 
     if (overrides?.previousId && overrides.previousId !== created.id) {
       await d.discardIfEmpty(overrides.previousId);
@@ -606,6 +633,37 @@ export function useTemplates(deps: UseTemplatesDeps) {
     (opts?.onCreated ?? d.openTemplate)(created.id);
   }, [canAddTemplates]);
 
+  const handleImportTemplates = useCallback(async (files: File[], opts?: TemplateOpenOptions) => {
+    if (!canAddTemplates(Math.max(1, files.length)) || !files.length) return;
+    const d = depsRef.current;
+    const parsed = [];
+    try {
+      const { parseMarkdownFile, readImportText } = await import('../import/markdownFile');
+      // Read the batch before saving so an unreadable file can be retried without duplicates.
+      for (const file of files) parsed.push(parseMarkdownFile(file.name, await readImportText(file)));
+    } catch {
+      d.flashToast(d.t('shell:markdown.openFailed'));
+      return;
+    }
+    if (!canAddTemplates(parsed.length)) return;
+    let first: LocalNote | undefined;
+    try {
+      for (const { title, body, tags, trackers } of parsed) {
+        const created = await createNote(title, body, tags, false, 'template', null, {
+          counted: false, trackers: writeTemplateMeta(templatePresentationTrackers(trackers), readTemplateMeta(trackers)),
+        });
+        first ??= created;
+      }
+    } catch {
+      d.flashToast(d.t('shell:shareInbox.failed'));
+    }
+    if (!first) return;
+    await d.refresh();
+    d.scheduleSync();
+    if (!opts?.keepOpen) setTemplatesModal(null);
+    (opts?.onCreated ?? d.openTemplate)(first.id);
+  }, [canAddTemplates]);
+
   /** Create a template from one of the built-in starter blueprints. */
   const handleAddStarter = useCallback(async (
     starter: StarterTemplateDef,
@@ -635,6 +693,92 @@ export function useTemplates(deps: UseTemplatesDeps) {
     (opts?.onCreated ?? d.openTemplate)(created.id);
   }, [canAddTemplates]);
 
+  /** Build a transient LocalNote wrapper around an offline Gallery template. */
+  const galleryVirtualNote = useCallback((tpl: GalleryTemplate): LocalNote => {
+    const now = new Date().toISOString();
+    const baseTrackers: Record<string, unknown> = {
+      ...(tpl.font ? { [NOTE_FONT_KEY]: tpl.font } : {}),
+      ...(tpl.headingSizes ? { [HEADING_SIZES_KEY]: tpl.headingSizes } : {}),
+    };
+    return {
+      id: `gallery:${tpl.id}`,
+      title: tpl.name,
+      body: tpl.body,
+      tags: [...tpl.tags],
+      starred: 0,
+      locked: 0,
+      pinProtected: 0,
+      archived: 0,
+      trashed: 0,
+      deleted: 0,
+      dirty: 0,
+      type: 'template',
+      folderId: null,
+      createdAt: now,
+      updatedAt: now,
+      editedAt: now,
+      trackers: writeTemplateMeta(baseTrackers, {
+        targetType: tpl.targetType,
+        ...(tpl.defaultTitle ? { defaultTitle: tpl.defaultTitle } : {}),
+      }),
+    };
+  }, []);
+
+  /** Use an offline Gallery template immediately (free and unlimited; never touches the 3-slot cap). */
+  const handleUseGalleryTemplate = useCallback((
+    tpl: GalleryTemplate,
+    opts?: TemplateOpenOptions & { mode?: 'create' | 'insert'; range?: SlashRange | null },
+  ) => {
+    const virtual = galleryVirtualNote(tpl);
+    if (opts?.mode === 'insert') {
+      return handleInsertTemplate(virtual, opts.range, opts.keepOpen ? { keepOpen: true } : undefined);
+    }
+    return handleUseTemplate(virtual, {
+      ...opts,
+      overrides: tpl.color ? { color: tpl.color } : undefined,
+    });
+  }, [galleryVirtualNote, handleInsertTemplate, handleUseTemplate]);
+
+  /** Copy an offline Gallery template into My templates for editing (respects 3-slot Free cap). */
+  const handleSaveGalleryTemplate = useCallback(async (
+    tpl: GalleryTemplate,
+    opts?: TemplateOpenOptions,
+  ) => {
+    const d = depsRef.current;
+    if (!canAddTemplates(1)) return;
+    const baseTrackers: Record<string, unknown> = {
+      ...(tpl.font ? { [NOTE_FONT_KEY]: tpl.font } : {}),
+      ...(tpl.headingSizes ? { [HEADING_SIZES_KEY]: tpl.headingSizes } : {}),
+    };
+    const created = await createNote(
+      tpl.name,
+      tpl.body,
+      [...tpl.tags],
+      false,
+      'template',
+      null,
+      {
+        counted: false,
+        trackers: writeTemplateMeta(baseTrackers, {
+          targetType: tpl.targetType,
+          ...(tpl.defaultTitle ? { defaultTitle: tpl.defaultTitle } : {}),
+        }),
+      },
+    );
+    if (tpl.color) {
+      const tint = tpl.color;
+      d.mutateSettings((prev) => {
+        const nextStyles = setItemLook(prev.itemStyles, noteLookKey(created.id), { color: tint });
+        return nextStyles === prev.itemStyles ? prev : { ...prev, itemStyles: nextStyles };
+      });
+    }
+    await d.refresh();
+    d.scheduleSync();
+    d.flashToast(d.t('notes:templates.savedToast'));
+    if (!opts?.keepOpen) setTemplatesModal(null);
+    (opts?.onCreated ?? d.openTemplate)(created.id);
+  }, [canAddTemplates]);
+
   /** Save an existing note/task/journal/event as a reusable template. */
   const handleSaveAsTemplate = useCallback(async (source: LocalNote) => {
     const d = depsRef.current;
@@ -658,7 +802,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
       fresh.folderId ?? null,
       {
         counted: false,
-        trackers: writeTemplateMeta(undefined, { targetType: source.type }),
+        trackers: writeTemplateMeta(templatePresentationTrackers(fresh.trackers), { targetType: source.type }),
       },
     );
     copyOwnLook(source.id, created.id);
@@ -773,7 +917,10 @@ export function useTemplates(deps: UseTemplatesDeps) {
     handleFillSubmit,
     handleFillCancel,
     handleNewTemplate,
+    handleImportTemplates,
     handleAddStarter,
+    handleUseGalleryTemplate,
+    handleSaveGalleryTemplate,
     handleSaveAsTemplate,
     handleDuplicateTemplate,
     handleChangeMeta,

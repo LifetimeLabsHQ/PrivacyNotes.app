@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Davet eden kişinin cihaz anahtarı eksik. Kendisinden yeni bir davet bağlantısı oluşturmasını isteyin.",
     "inviteVerificationFailed": "Doğrulama başarısız oldu. Devam etmeyin. Sizi davet eden kişiden yeni bir davet bağlantısı isteyin.",
     "approvalVerificationFailed": "Cihaz doğrulaması başarısız oldu. İptal edip yeniden onay isteyin.",
-    "approvalDenied": "İsteğiniz reddedildi veya süresi doldu. Yeniden onay isteyin."
+    "approvalDenied": "İsteğiniz reddedildi veya süresi doldu. Yeniden onay isteyin.",
+    "deviceLimit": "Bu alan {{max}} cihaz sınırına ulaştı. Yeni bir cihazı kabul etmeden önce bir cihazı kaldırın."
   },
   "defaults": {
     "myDevice": "Cihazım",
@@ -125,6 +126,7 @@
     "decryptFailed": "Paylaşılan dosyanın şifresi çözülemedi",
     "noFileAttached": "Henüz dosya eklenmedi",
     "fileSizeBytes": "{{size}} bayt",
+    "fileSizeLimit": "1 ile {{max}} bayt arasında bir dosya seçin.",
     "perFileKeyHint": "Her dosyanın ayrı bir rastgele anahtarı vardır. Alan anahtarı yenilendiğinde dosya verileri yeniden yüklenmez.",
     "replaceFile": "Dosyayı değiştir",
     "attachFile": "Dosyayı şifrele ve ekle",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara artık sarmalanmış Alan anahtarına sahip ve {{spaceName}} alanında canlı düzenleme yapabilir."
   },
   "people": {
+    "autofill": "Otomatik doldurmada bu alanı kullan",
+    "autofillPhone": "Bu telefonda paylaşılan parolaları da kullanın. Parolaları yenilemek ve bekleyen kayıtları tamamlamak için bu alanı açın.",
+    "autofillBrowser": "Seçili tarayıcılar, uygulama kapalıyken bile çevrimiçi olduklarında bu alandaki parolaları otomatik doldurabilir. Parolaları yenilemek için bu alanı burada yeniden açın. Bekleyen kayıtların süresi 14 gün sonra dolar.",
+    "autofillPair": "Otomatik doldurmada bu alanı kullanmak için Ayarlar'dan bir tarayıcı eşleştirip Kasa erişimi verin.",
+    "autofillElsewhere": "Bu tarayıcıyı başka bir uygulama yönetiyor. Buradan eşitlemek için bu tarayıcı için erişimi kapatıp yeniden açın.",
+    "autofillError": "Tarayıcı erişimi eşitlenemedi. Hangi tarayıcıların erişimi olduğunu görmek için bu ayarları yeniden açın.",
     "title": "{{spaceName}} - Üyeler",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Üyeler ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Alan Sahibi belirler",
     "openOnLabel": "Açılış bölümü",
     "openOnDesc": "Üyeler bu alanı açtığında gösterilen varsayılan bölüm",
-    "privacyBoundaryNote": "Özel alanlarınızdaki sağlık takipleri ve personalar ile PIN kilitleri ve Ninja hiçbir zaman Paylaşılan alanlara dahil edilmez.",
+    "privacyBoundaryNote": "Özel sağlık takipleri, özel personalar ve PIN kilitleri hiçbir zaman paylaşılan alanlara dahil edilmez.",
     "exportSpace": "Paylaşılan alanı dışa aktar",
     "closeSpace": "Paylaşılan alanı kapat",
+    "rotationPending": "Üyeleri değiştirmeden önce bu alanın eşitlenmesini bekleyin.",
+    "rotationTooLarge": "Bu alan, anahtarı yenilenemeyecek kadar büyük. Alanın boyutunu küçültüp tekrar deneyin.",
     "closeSpaceConfirm": "Kalıcı olarak kapatılsın mı?",
-    "closeSpaceBody": "\"{{spaceName}}\" alanı kapatılsın ve tüm üyeler için eşitleme durdurulsun mu? Mevcut kopyalar her cihazda kalır ve yeni güncelleme paylaşılmaz.",
+    "closeSpaceBody": "\"{{spaceName}}\" alanı herkes için kapatılsın mı? Yerel kopya, önbellekteki dosyalar ve henüz eşitlenmemiş değişiklikler bu cihazdan silinir. Diğer cihazlarda kopyalar kalabilir. Çalışmanızı saklamak için önce dışa aktarın. Çöp kutusu ve dosya içerikleri dışa aktarılmaz. Dosyaları ayrıca indirin.",
     "leaveSpace": "Paylaşılan alandan ayrıl",
     "leaveSpaceConfirm": "Alandan ayrılmak istiyor musunuz?",
-    "leaveSpaceBody": "Bu cihazda \"{{spaceName}}\" alanından ayrılmak istiyor musunuz? Birisi sizi yeniden davet edene kadar güncelleme almazsınız."
+    "leaveSpaceBody": "Tüm cihazlarınızda \"{{spaceName}}\" alanından ayrılmak istiyor musunuz? Yerel kopya, önbellekteki dosyalar ve henüz eşitlenmemiş değişiklikler bu cihazdan silinir. Yeniden katılmak için yeni bir davet gerekir. Çalışmanızı saklamak için önce dışa aktarın. Çöp kutusu ve dosya içerikleri dışa aktarılmaz. Dosyaları ayrıca indirin."
   },
   "approval": {
     "title": "{{spaceName}} alanı için bu cihazı onayla",
@@ -250,6 +260,7 @@
     "keyVersion": "Anahtar v{{version}}",
     "statusRevoked": "Erişim sona erdi",
     "revokedBanner": "Bu Paylaşılan alana erişiminiz sona erdi. Yerel kopyalar salt okunur olarak kalır.",
+    "revokedDraft": "Bu Paylaşılan alana erişiminiz sona erdi. Gönderilmemiş değişiklikler bu cihazda salt okunur durumda. Saklamak için kopyalayın.",
     "statusLive": "Canlı eşitleme etkin",
     "statusReconnecting": "Yeniden bağlanılıyor",
     "activeCollaboratorsAria": "Etkin ortak çalışanlar",
@@ -281,6 +292,9 @@
     "errorMissingTrustAnchor": "Bu Paylaşılan alan için gereken yerel güven dayanağı eksik. Davet bağlantısıyla yeniden katılın veya önce bu cihazı onaylayın.",
     "errorSpaceUnavailable": "Bu Paylaşılan alan artık sunucuda kullanılamıyor.",
     "errorRequestApproval": "Cihaz onayı istenemedi",
+    "saveFailed": "Bu cihaz değişiklikleri kaydedemedi. Alanı açık tutun ve depolama alanınızı kontrol edin.",
+    "syncFailed": "Bu alan eşitlenemedi. Bağlantınızı kontrol edip yeniden deneyin.",
+    "syncTooLarge": "Bu değişiklikler eşitlenemeyecek kadar büyük. Çalışmanızın ayrı bir kopyasını saklayın.",
     "deviceCount_one": "{{count}} cihaz"
   },
   "model": {

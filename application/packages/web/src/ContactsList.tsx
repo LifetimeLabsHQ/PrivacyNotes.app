@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
 import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
 import { itemDragSelection } from './NoteRow';
-import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
+import { remainingRowHeights, WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
 import { ListSearchInput } from './ListSearchInput';
 import { ListPrefsPopover } from './ListPrefsPopover';
@@ -128,8 +128,13 @@ export function ContactsList({
     isNoteLocked,
     onContextMenu,
   });
-  const contactRowCount = grouping.entries ? grouping.entries.length : contacts.length;
-  const list = useItemList([search, activeFolderName, activeTag], contactRowCount, place);
+  const contactRows = grouping.entries ?? contacts;
+  const tailHeights = useMemo(
+    () => viewMode === 'list' && contactRows.length > 100
+      ? remainingRowHeights(contactRows, listPrefs, isNoteLocked) : undefined,
+    [viewMode, contactRows, listPrefs, isNoteLocked],
+  );
+  const list = useItemList([search, activeFolderName, activeTag], contactRows.length, place, tailHeights);
   // Draw the list down to the open contact, as NotesList does: a contact
   // opened from outside the list (a note-link, Ninja's random item) can sit
   // past the revealed slice, and its row would not exist to scroll to.
@@ -147,7 +152,7 @@ export function ContactsList({
     (activeFolderName !== null || activeTag !== null) &&
     // Held back until the revealed slice covers the whole list, so a long
     // filtered list never draws it mid-scroll and then pushes it down again.
-    (showSearchEntry || (contacts.length > 0 && list.reveal.visible >= contactRowCount));
+    (showSearchEntry || (contacts.length > 0 && list.reveal.visible >= contactRows.length));
 
   return (
     <div className="flex flex-col h-full min-h-0">

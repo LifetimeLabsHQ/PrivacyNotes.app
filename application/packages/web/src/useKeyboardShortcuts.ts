@@ -6,6 +6,8 @@ import { closeTopOverlay, hasOpenOverlay } from './useEscapeToClose';
 import { focusPane } from './paneFocus';
 import { singleKeysOn } from './singleKeys';
 import { editorCommands } from './editorCommands';
+import { COMMAND_PREFIX } from './commandPalette';
+import { CREATE_PREFIX } from './switcherQuery';
 import type { LocalNote } from './db';
 import type { View } from './views';
 import {
@@ -108,8 +110,12 @@ export interface KeyboardShortcutHandlers {
   /** A Calendar key; false when nothing ran (an item is open over it). */
   calendarKey: (key: 'today' | 'day' | 'week' | 'month' | 'new') => boolean;
   selectAllVisible: () => void;
-  /** True while a Shared Space is open: blocks private-vault shortcuts and allows only harmless global shortcuts. */
+  /** True while a Shared Space is open: blocks private-vault shortcuts and routes Ninja to the room. */
   inSharedSpace?: boolean;
+  /** Opens room-scoped Ninja when the active Shared Space is ready (absent during device approval/loading). */
+  openSharedNinja?: (seed?: string) => void;
+  /** True when the active Shared Space allows creating items (not revoked). */
+  sharedCanCreate?: boolean;
 }
 
 /**
@@ -386,7 +392,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   }
 
   // While a Shared Space is open, allow only harmless global app shortcuts
-  // and block every private-vault command, search, switcher, tab, and edit key.
+  // and room-scoped Ninja; block every private-vault command, search, switcher, tab, and edit key.
   if (h.inSharedSpace) {
     if (runLayoutShortcut() || runSettingsShortcut()) return true;
     if (is('closeTab')) {
@@ -400,11 +406,18 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
       if (h.zenMode) { h.setZenMode(false); return true; }
       return false;
     }
+    if (is('quickSwitcher')) {
+      if (behind && h.hotkeysOpen) h.setShowSettings(false);
+      if (h.openSharedNinja && (!behind || h.hotkeysOpen)) h.openSharedNinja('');
+      return true;
+    }
+    if (is('commandMode') && (e.metaKey || e.ctrlKey)) {
+      if (h.openSharedNinja && !behind) h.openSharedNinja(COMMAND_PREFIX);
+      return true;
+    }
     // Swallow private modifier shortcuts so browser defaults do not fire and private surfaces never open.
     if (
-      is('quickSwitcher')
-      || (is('commandMode') && (e.metaKey || e.ctrlKey))
-      || is('graph')
+      is('graph')
       || is('newNote')
       || is('newMenu')
       || is('switchSpace')
@@ -413,7 +426,18 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     ) {
       return true;
     }
-    return !typing && singleKeysOn() && runHelpShortcut();
+    if (!typing && singleKeysOn()) {
+      if (runHelpShortcut()) return true;
+      if (!behind && h.openSharedNinja && is('commandMode')) {
+        h.openSharedNinja(COMMAND_PREFIX);
+        return true;
+      }
+      if (!behind && h.openSharedNinja && h.sharedCanCreate && is('quickAdd')) {
+        h.openSharedNinja(CREATE_PREFIX);
+        return true;
+      }
+    }
+    return false;
   }
 
   if (is('graph')) {

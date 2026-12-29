@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Kopyalamaya veya eklemeye hazır yer tutucu metin"
       },
+      "templatesGallery": {
+        "label": "Şablon galerisi",
+        "detail": "Canlı formüller ve önizlemeler içeren, çevrimdışı kullanıma hazır şablonlar"
+      },
       "themes": {
         "detail": "Açık ve koyu renk temaları"
       }

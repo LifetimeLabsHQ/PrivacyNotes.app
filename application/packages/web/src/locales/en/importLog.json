@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Choose the original Lunatask export .zip with at least one item. Keep the CSV files and Markdown folders together.",
+    "table": "Skipped {{file}} because its columns did not match the Lunatask export.",
+    "untitledTask": "Untitled Lunatask task",
+    "longTitle": "Long task titles were shortened. Each full title is in the task notes.",
+    "skipped_one": "Skipped {{count}} invalid or repeated row.",
+    "skipped_other": "Skipped {{count}} invalid or repeated rows.",
+    "links_one": "Kept {{count}} Lunatask link because its target was missing or more than one note had that title.",
+    "links_other": "Kept {{count}} Lunatask links because their targets were missing or more than one note had the same title.",
+    "text": "Some tracker values appear only as text in the journal entry.",
+    "people": "Reconnect dates stay on contact cards. They do not set reminders.",
+    "omissions": "Lunatask leaves out pins and locks. Protect sensitive items again after import.",
+    "bodies": "A table has no Markdown files. If you expected text in those entries, check the original ZIP before importing.",
+    "orphan": "Skipped Markdown files with no matching row. Check that the ZIP contains the original CSV files."
+  },
   "authenticator": {
     "invalid": "Choose a valid export from the selected authenticator app.",
     "protected": "This file is encrypted. Export a temporary copy without a password and keep it private.",

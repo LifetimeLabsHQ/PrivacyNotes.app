@@ -17,7 +17,7 @@ import { VIEW_NOTE_TYPES, type View } from '../views';
 type WidgetSize = 's' | 'm' | 'l';
 export type WidgetGroup = 'today' | 'notes' | 'graph' | 'stats' | 'keep';
 /** What a widget points at, chosen by the person. */
-export type WidgetTarget = 'note' | 'tag' | 'folder' | 'tracker' | 'types' | 'counter' | 'smartView';
+export type WidgetTarget = 'note' | 'tag' | 'folder' | 'tracker' | 'types' | 'counter' | 'smartView' | 'countdown';
 /** Smallest, default, largest. */
 type Range = readonly [number, number, number];
 
@@ -65,6 +65,8 @@ const WIDGET_DEFS = {
   upcoming: { group: 'today', w: [1, 1, 4], h: [2, 5, 12] },
   today: { group: 'today', w: [1, 2, 4], h: [2, 3, 8] },
   tasks: { group: 'today', w: [1, 1, 4], h: [2, 5, 12] },
+  countdown: { group: 'today', w: [1, 1, 2], h: [2, 2, 4], target: 'countdown', pro: true },
+  countdowns: { group: 'today', w: [1, 2, 4], h: [2, 4, 12], pro: true },
   recent: { group: 'notes', w: [1, 2, 4], h: [2, 5, 12] },
   pinned: { group: 'notes', w: [1, 1, 4], h: [2, 4, 12] },
   note: { group: 'notes', w: [1, 2, 4], h: [2, 5, 12], target: 'note' },
@@ -538,7 +540,7 @@ export function fillHoles(
  *  across a tall empty column leaves a giant dead void instead of letting
  *  neighboring wide cards expand sideways. */
 const COMPACT_FILL: ReadonlySet<string> = new Set<WidgetKind>([
-  'checkIn', 'quickCapture', 'rewind', 'streak', 'checkInStreak', 'milestone', 'storage', 'vaultScore', 'counter', 'week', 'weekRecap',
+  'checkIn', 'quickCapture', 'rewind', 'streak', 'checkInStreak', 'milestone', 'storage', 'vaultScore', 'counter', 'countdown', 'week', 'weekRecap',
 ]);
 
 /** The rows a kind needs at a card width (`heightAt`), 0 when it asks for none. */

@@ -213,6 +213,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   importer('ia-writer', 'iA Writer'),
   importer('joplin', 'Joplin'),
   keyedImporter('kml-geojson', 'importExport:sourceLabel.kmlGeoJson'),
+  importer('lunatask', 'Lunatask'),
   keyedImporter('markdown-folder', 'importExport:sourceLabel.markdownFolder'),
   importer('microsoft-to-do', 'Microsoft To Do'),
   importer('nextcloud-notes', 'Nextcloud Notes'),

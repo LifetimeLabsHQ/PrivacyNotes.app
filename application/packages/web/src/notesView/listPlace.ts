@@ -14,9 +14,11 @@ import { createListeners } from '../listeners';
 import type { ViewAnchor } from '../viewSwitchAnchor';
 
 type ListPlace = { top: number; revealed: number };
+type ViewFilter = { folder: string | null; tag: string | null };
 
 const lists = new Map<string, ListPlace>();
 const selections = new Map<string, string | null>();
+const viewFilters = new Map<string, ViewFilter>();
 const anchors = new Map<string, ViewAnchor>();
 type ItemSize = { width: number; height: number };
 const itemSizes = new Map<string, Map<string, ItemSize>>();
@@ -50,6 +52,20 @@ export function rememberedSelection(scope: string): string | null | undefined {
   return selections.get(scope);
 }
 
+export function rememberViewFilter(space: string | null, view: string, filter: ViewFilter): void {
+  viewFilters.set(`${space ?? ''}:${view}`, filter);
+}
+
+export function rememberedViewFilter(space: string | null, view: string): ViewFilter | undefined {
+  return viewFilters.get(`${space ?? ''}:${view}`);
+}
+
+export function clearViewFiltersForFolder(folderIds: ReadonlySet<string>): void {
+  for (const [key, { folder, tag }] of viewFilters) {
+    if (folder !== null && folderIds.has(folder)) viewFilters.set(key, { folder: null, tag });
+  }
+}
+
 /** Null forgets the note's line: it was read from its top. */
 export function rememberNoteAnchor(id: string, anchor: ViewAnchor | null): void {
   anchors.delete(id);
@@ -66,6 +82,7 @@ export function noteAnchor(id: string): ViewAnchor | null {
 export function clearPlaces(): void {
   lists.clear();
   selections.clear();
+  viewFilters.clear();
   anchors.clear();
   itemSizes.clear();
 }

@@ -107,6 +107,7 @@
     "logins": "Logins",
     "passkeys": "Passkeys",
     "totp": "2FA codes",
+    "withFiles": "With files",
     "cards": "Cards",
     "personas": "Personas",
     "identities": "Identities",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Could not load your notes. The local database connection was interrupted. This can happen after the app has been in the background for a while.",
+    "localQuota": "Could not load your notes. PrivacyNotes reached its local storage limit on this device. Try Reload. If your notes still won't open, quit the app completely and reopen it. This may restore access without increasing the limit.",
     "storageOff": "Could not load your notes. This device turned off the storage PrivacyNotes keeps them in, which Lockdown Mode does. To fix it, open Settings, then Privacy & Security, then Lockdown Mode, then Customize Web Sites, and turn off PrivacyNotes. In Safari, turn off Lockdown Mode for this site in Website Settings.",
     "reload": "Reload"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Click to collapse · Drag to resize",
-    "hintExpand": "Click to expand · Drag to resize"
+    "hintExpand": "Click to expand · Drag to resize",
+    "hintPair": "Drag to resize · Double-click to reset"
   },
   "emptyEditor": {
     "selectFile": "Select a file to preview",
@@ -314,7 +317,7 @@
     "removeVisit": "Remove this visit",
     "pageNumber": "Page {{value}}",
     "backToGrid": "Back to grid",
-    "closeSide": "Close side",
+    "closeSide": "Close pane",
     "titlePlaceholder": "Untitled (click to edit or let it autogenerate)",
     "titlePlaceholderLogin": "e.g. GitHub",
     "titlePlaceholderCard": "e.g. Visa ending in 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Show in your lists again",
     "showFormatted": "Show formatted",
     "splitView": "Split view",
-    "showSplitView": "Show split view",
-    "hideSplitView": "Hide split view",
-    "splitViewNeedsWidth": "Widen window to enable split view",
+    "showSplitView": "Show live preview",
+    "hideSplitView": "Hide live preview",
+    "splitViewNeedsWidth": "Widen window to enable live preview",
     "swapSides": "Swap sides",
     "formattedOnly": "{{name}} works in the formatted view",
     "formattedOnlyHint": "Formatted view",
@@ -785,9 +788,15 @@
     "untitled": "Untitled template",
     "fromTemplate": "From template",
     "newTemplate": "New template",
+    "importMd": "Import .md",
     "saveAsTemplate": "Save as template",
     "savedToast": "Saved as template",
     "useTemplate": "Use template",
+    "useNow": "Use now",
+    "myTemplatesTab": "My templates",
+    "galleryBestOf": "Best of",
+    "galleryHint": "Free and offline. Use now never counts toward your 3 saved template slots.",
+    "galleryPrefillLabel": "When you click Use now:",
     "insertTemplate": "Insert template",
     "insertModeTitle": "Insert a template",
     "browseAll": "All templates",

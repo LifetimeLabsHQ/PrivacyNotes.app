@@ -174,13 +174,6 @@
 .rw-book-stage { flex: 1; min-height: 220px; display: flex; align-items: center; justify-content: center; }
 .rw-book-svg { width: min(100%, 620px); height: auto; max-height: min(50dvh, 400px); display: block; }
 .rw-book-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
-.rw-book-page { transform-origin: 210px 125px; animation: rw-page-turn 2.6s ease-in-out infinite; }
-@keyframes rw-page-turn {
-  0%, 14% { transform: scaleX(1); opacity: 1; }
-  48% { transform: scaleX(0.05); opacity: 0.94; }
-  52% { transform: scaleX(-0.05); opacity: 0.94; }
-  86%, 100% { transform: scaleX(-1); opacity: 0; }
-}
 
 /* Signature words Swiss stack */
 .rw-words-stack { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2dvh, 18px); }
@@ -407,7 +400,7 @@
   .rw-sheet { transform-box: fill-box; transform-origin: 50% 65%; animation: rw-sheet 480ms cubic-bezier(.2, .86, .39, 1.2) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-curtain, .rw-book-page { animation: none; }
+  .rw-curtain { animation: none; }
 }
 @keyframes rw-up { from { opacity: 0; transform: translateY(16px); } }
 @keyframes rw-in { from { opacity: 0; transform: translateY(10px); } }

@@ -93,14 +93,23 @@ export function resolveReferrer(referer: string, rows: SourceRow[]): string | nu
 }
 
 /**
- * Download tiles we count. Any other platform is not counted and redirects to
- * the marketing home, like an unresolved /go link.
+ * Counted download tiles; unknown keys redirect home uncounted. Copies live
+ * here because the Worker builds without DOM/React; A test
+ * and a test pin them to downloadLinks.ts and hosts.ts.
  */
 const DOWNLOAD_TARGETS: Record<string, string> = {
-  mac: 'https://releases.privacynotes.app/latest/mac',
-  windows: 'https://releases.privacynotes.app/latest/windows',
-  linux: 'https://releases.privacynotes.app/latest/linux',
-  apk: 'https://releases.privacynotes.app/latest/apk',
+  mac: 'https://releases.privacynotes.app/latest/PrivacyNotes_universal.dmg',
+  windows: 'https://releases.privacynotes.app/latest/PrivacyNotes_x64-setup.exe',
+  // Legacy alias kept for printed links; defaults to the primary x86_64 AppImage.
+  linux: 'https://releases.privacynotes.app/latest/PrivacyNotes_x86_64.AppImage',
+  'linux-x86-appimage': 'https://releases.privacynotes.app/latest/PrivacyNotes_x86_64.AppImage',
+  'linux-x86-deb': 'https://releases.privacynotes.app/latest/PrivacyNotes_amd64.deb',
+  'linux-arm-appimage': 'https://releases.privacynotes.app/latest/PrivacyNotes_aarch64.AppImage',
+  'linux-arm-deb': 'https://releases.privacynotes.app/latest/PrivacyNotes_arm64.deb',
+  apk: 'https://releases.privacynotes.app/latest/PrivacyNotes.apk',
+  zapstore: 'https://zapstore.dev/apps/app.privacynotes',
+  obtainium:
+    'https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D',
   play: 'https://play.google.com/store/apps/details?id=app.privacynotes',
   // APP_STORE_URL in src/hosts.ts, copied because that module reads `window`
   // and this file is type-checked without it. A test holds

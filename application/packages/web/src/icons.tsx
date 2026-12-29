@@ -227,7 +227,7 @@ export function iconExternal() {
 export function iconOpenInTab() {
   return <Browsers size={14} />;
 }
-/** "Open side by side": two columns, never the Split view's split square. */
+/** Two documents use separate panes. The split square belongs to Markdown. */
 export function iconSideBySide() {
   return <Columns size={14} />;
 }

@@ -85,7 +85,7 @@ async function readEntries(file: File): Promise<{ entries: Json[]; media: Map<st
   }
   let zip: JSZip;
   try {
-    zip = await openZip(await file.arrayBuffer());
+    zip = await openZip(file);
   } catch {
     throw new Error(msg('notDiarium'));
   }

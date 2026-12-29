@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Obre PrivacyNotes &gt; Configuració &gt; Aquest dispositiu &gt; Emplenament automàtic al telèfon per activar l\'Emplenament automàtic al telèfon.</string>
     <string name="pn_af_unencrypted_page">Pàgina HTTP sense xifrar. Cerca per emplenar un inici de sessió o un codi.</string>
     <string name="pn_af_for_this_site">Per a aquest lloc</string>
+    <string name="pn_af_all_matches">Totes les coincidències</string>
+    <string name="pn_af_shared_space_label">Compartit · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Vols desar-ho en un Espai compartit?</string>
+    <string name="pn_af_confirm_shared_login">Tothom de «{{space}}» pot fer servir aquest inici de sessió.</string>
+    <string name="pn_af_confirm_shared_changes">Tothom de «{{space}}» pot fer servir aquest inici de sessió. Vols desar els canvis?</string>
     <string name="pn_af_all_logins">Tots els inicis de sessió</string>
     <string name="pn_af_search_placeholder">Cerca inicis de sessió...</string>
     <string name="pn_af_no_matches">Cap inici de sessió coincident</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Les frases de pas requereixen PrivacyNotes Pro. Obre PrivacyNotes per millorar el pla.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Codi d\'accés incorrecte - queda {{count}} intent</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN incorrecte - queda {{count}} intent</string>
+    <string name="pn_af_space_label">Espai</string>
+    <string name="pn_af_personal_space">Personal</string>
+    <string name="pn_af_shared_space">Compartit</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Cancel·la</string>
     <string name="pn_af_done">Fet</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Contrasenya</string>
     <string name="pn_af_use_pin_instead">Fes servir el PIN</string>
     <string name="pn_af_use_passcode_instead">Fes servir el codi d\'accés</string>
-    <string name="pn_af_enter_pin">Introdueix el teu PIN</string>
-    <string name="pn_af_enter_passcode">Introdueix el teu codi d\'accés</string>
+    <string name="pn_af_enter_pin">PIN de PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">Codi d\'accés de PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Codi 2FA copiat</string>
     <string name="pn_af_create_passkey_button">Desa la clau d\'accés</string>

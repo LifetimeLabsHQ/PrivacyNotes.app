@@ -107,6 +107,7 @@
     "logins": "Logins",
     "passkeys": "Passkeys",
     "totp": "2FA-codes",
+    "withFiles": "Met bestanden",
     "cards": "Kaarten",
     "personas": "Persona's",
     "identities": "Identiteiten",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Kon je notities niet laden. De verbinding met de lokale database is onderbroken. Dit kan gebeuren als de app een tijd op de achtergrond heeft gestaan.",
+    "localQuota": "Kon je notities niet laden. PrivacyNotes heeft de limiet voor lokale opslag op dit apparaat bereikt. Kies Herladen. Kun je je notities nog steeds niet openen? Sluit de app dan helemaal af en open hem opnieuw. Zo krijg je mogelijk weer toegang zonder de limiet te verhogen.",
     "storageOff": "Kon je notities niet laden. Dit apparaat heeft de opslag uitgezet waarin PrivacyNotes ze bewaart, wat de isolatiemodus doet. Om dit op te lossen open je Instellingen, dan Privacy en beveiliging, dan Isolatiemodus, dan Pas websites aan, en schakel je PrivacyNotes uit. Schakel in Safari de isolatiemodus voor deze site uit in Website-instellingen.",
     "reload": "Herladen"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Klik om in te klappen · Sleep om de grootte aan te passen",
-    "hintExpand": "Klik om uit te klappen · Sleep om de grootte aan te passen"
+    "hintExpand": "Klik om uit te klappen · Sleep om de grootte aan te passen",
+    "hintPair": "Sleep om de grootte aan te passen · Dubbelklik om te herstellen"
   },
   "emptyEditor": {
     "selectFile": "Kies een bestand om te bekijken",
@@ -314,7 +317,7 @@
     "removeVisit": "Dit bezoek verwijderen",
     "pageNumber": "Pagina {{value}}",
     "backToGrid": "Terug naar raster",
-    "closeSide": "Deze kant sluiten",
+    "closeSide": "Paneel sluiten",
     "titlePlaceholder": "Naamloos (klik om te bewerken of laat hem automatisch ontstaan)",
     "titlePlaceholderLogin": "bijv. GitHub",
     "titlePlaceholderCard": "bijv. Visa eindigend op 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Weer in je lijsten tonen",
     "showFormatted": "Opgemaakt tonen",
     "splitView": "Gesplitste weergave",
-    "showSplitView": "Gesplitste weergave tonen",
-    "hideSplitView": "Gesplitste weergave verbergen",
-    "splitViewNeedsWidth": "Maak het venster breder voor de gesplitste weergave",
+    "showSplitView": "Livevoorbeeld tonen",
+    "hideSplitView": "Livevoorbeeld verbergen",
+    "splitViewNeedsWidth": "Maak het venster breder voor het livevoorbeeld",
     "swapSides": "Kanten wisselen",
     "formattedOnly": "{{name}} werkt in de opgemaakte weergave",
     "formattedOnlyHint": "Opgemaakte weergave",
@@ -785,9 +788,15 @@
     "untitled": "Naamloos sjabloon",
     "fromTemplate": "Uit sjabloon",
     "newTemplate": "Nieuw sjabloon",
+    "importMd": ".md importeren",
     "saveAsTemplate": "Opslaan als sjabloon",
     "savedToast": "Opgeslagen als sjabloon",
     "useTemplate": "Sjabloon gebruiken",
+    "useNow": "Nu gebruiken",
+    "myTemplatesTab": "Mijn sjablonen",
+    "galleryBestOf": "Uitgelicht",
+    "galleryHint": "Gratis en offline. ‘Nu gebruiken’ kost je geen van de 3 plekken voor eigen sjablonen.",
+    "galleryPrefillLabel": "Als je op ‘Nu gebruiken’ klikt:",
     "insertTemplate": "Sjabloon invoegen",
     "insertModeTitle": "Een sjabloon invoegen",
     "browseAll": "Alle sjablonen",

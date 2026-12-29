@@ -1,20 +1,23 @@
 import { TOUCH_ROW } from '../touchTarget';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { dateLabels } from './taskViews';
 import { useTranslation } from 'react-i18next';
-import { Archive, CalendarBlank, CalendarDots, CaretDown, CaretRight, Check, CheckCircle, CheckSquare,
-  CheckFat, Flag, FunnelSimple, Kanban, ListChecks, NotePencil, PencilSimpleSlash, Plus, Shield, Tray } from '../icons';
-import { IconButton, ListPaneHeader, ListSearchRow, SETTINGS_EYEBROW } from '../ui';
+import { Columns, iconOpenInTab, NEW_GLYPHS, PencilSimple, Archive, CalendarBlank, CalendarDots, CaretDown, CaretRight, Check, CheckCircle, CheckSquare,
+  CheckFat, Flag, FunnelSimple, Kanban, ListChecks, NotePencil, PencilSimpleSlash, Plus, Shield, SortAscending, SortDescending, Tray } from '../icons';
+import { IconButton, ListPaneHeader, ListSearchRow, SETTINGS_EYEBROW, SettingsSegmented } from '../ui';
 import { ListSearchInput } from '../ListSearchInput';
 import { ActionItem, Group, OptionsMenu, ToggleItem } from '../OptionsMenu';
 import { deriveDisplayTitle } from '../notesViewUtils';
 import { tabGestures } from '../listItem';
+import { taskViewTabId } from '../notesView/tabTargets';
+import type { ContextMenuItem } from '../ContextMenu';
 import type { LocalNote } from '../db';
-import type { ListPrefs } from '../listPrefs';
+import type { ListPrefs, TaskSort } from '../listPrefs';
 import type { TaskFilters, TaskView, taskViews } from './taskViews';
 import type { TaskPort } from '../notesView/useStandalone';
 import { taskPriorityLabel } from '../taskPrioritySyntax';
 import { useProgressiveReveal } from '../useProgressiveReveal';
+import { useIsTouchDevice } from '../useIsMobile';
 
 type Index = ReturnType<typeof taskViews>;
 type Navigation = {
@@ -23,16 +26,23 @@ type Navigation = {
   current: TaskView;
   select: (view: TaskView) => void;
   onOpenTaskTab: (owner: LocalNote) => void;
+  onOpenViewTab?: (id: string) => void;
+  onOpenTaskSplit?: (view: TaskView) => void;
+  splitOther?: TaskView;
+  onContextMenu?: (event: React.MouseEvent, items: ContextMenuItem[]) => void;
+  editGroup?: (group: LocalNote) => void;
   header: ReactNode;
   filterChips: ReactNode;
   search: RefObject<HTMLInputElement | null>;
   archive: () => void;
   create: () => void;
+  createBoard?: () => void;
 };
 export type Filtering = {
   facets: Map<number | string, number>;
   filters: TaskFilters;
   set: (next: TaskFilters) => void;
+  defaultIncludeDone?: boolean;
   prefs: ListPrefs;
   update: (prefs: ListPrefs) => void;
 };
@@ -54,14 +64,50 @@ export function useTaskLabels(index: Index) {
   };
 }
 
-export function TaskFilterButton({ facets, filters, set, prefs, update }: Filtering) {
+export function TaskSortButton({ sort, onChange }: { sort: TaskSort; onChange: (next: TaskSort) => void }) {
+  const { t } = useTranslation('shell');
+  const [openedBy, setOpenedBy] = useState<'keyboard' | 'pointer' | null>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const label = t('listPrefs.sortBy');
+  const options = [
+    { value: 'due', label: t('taskReminder.dueDate') },
+    { value: 'edited', label: t('vaultItem.lastEdited') },
+    { value: 'manual', label: t('importExport:shell.tabManual') },
+  ] as const;
+  function close() {
+    setOpenedBy(null);
+    ref.current?.focus({ preventScroll: true });
+  }
+  return (
+    <>
+      <IconButton label={t('tasksList.sortOptions')} ref={ref} data-tasks-sort="" position="below-end"
+        aria-haspopup="dialog" aria-expanded={!!openedBy}
+        onClick={e => setOpenedBy(openedBy ? null : e.detail === 0 ? 'keyboard' : 'pointer')}>
+        {sort === 'due' ? <SortAscending /> : <SortDescending />}
+      </IconButton>
+      {openedBy && (
+        <OptionsMenu label={label} anchorRef={ref} view="sort" picker="sort" className="w-max"
+          focusPressed={openedBy === 'keyboard'} onClose={close}>
+          <div className="grid p-2">
+            <SettingsSegmented label={label} value={sort} options={options}
+              className="max-w-full [&>button]:grow [&>button]:max-w-full [&>button]:[overflow-wrap:anywhere]"
+              onChange={next => { onChange(next); close(); }} />
+          </div>
+        </OptionsMenu>
+      )}
+    </>
+  );
+}
+
+export function TaskFilterButton({ facets, filters, set, defaultIncludeDone = false, prefs, update }: Filtering) {
   const { t } = useTranslation(['shell', 'notes', 'editor', 'common', 'trackers']);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement | null>(null);
   const value = (k: string | number, selected: boolean) => (
     <span className="inline-flex items-center gap-1 tabular-nums">{selected && <Check />}{facets.get(k) ?? 0}</span>
   );
-  const active = !!(filters.includeDone || filters.date || filters.priority || filters.hideBoards);
+  const includeDone = filters.includeDone ?? defaultIncludeDone;
+  const active = !!((filters.includeDone !== undefined && filters.includeDone !== defaultIncludeDone) || filters.date || filters.priority || filters.hideBoards);
   return (
     <>
       <IconButton label={t('notes:search.filters')} ref={ref} data-tasks-filter="" position="below-end" active={active}
@@ -69,8 +115,8 @@ export function TaskFilterButton({ facets, filters, set, prefs, update }: Filter
       {open && (
         <OptionsMenu label={t('notes:search.filters')} anchorRef={ref} view="filters" picker="filter" onClose={() => setOpen(false)}>
           <Group>
-            <ToggleItem label={t('standalone.includeDone')} icon={<CheckCircle />} checked={!!filters.includeDone}
-              onClick={() => set({ ...filters, includeDone: !filters.includeDone })} />
+            <ToggleItem label={t('standalone.includeDone')} icon={<CheckCircle />} checked={includeDone}
+              onClick={() => set({ ...filters, includeDone: !includeDone })} />
             <ToggleItem label={t('standalone.boards')} icon={<Kanban />} checked={!filters.hideBoards}
               onClick={() => set({ ...filters, hideBoards: !filters.hideBoards })} />
           </Group>
@@ -102,20 +148,65 @@ export function TaskFilterButton({ facets, filters, set, prefs, update }: Filter
   );
 }
 
-export function TaskNavigation({ current, index, select, onOpenTaskTab, port, header, filterChips, search, archive, create, ...filter }: Navigation & Filtering) {
+export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenViewTab, onOpenTaskSplit, splitOther, onContextMenu, editGroup,
+  port, header, filterChips, search, archive, create, createBoard, filters, set }: Navigation & Pick<Filtering, 'filters' | 'set'> & Partial<Filtering>) {
   const { t } = useTranslation('shell');
   const [showLists, setShowLists] = useState(true);
+  const [showBoards, setShowBoards] = useState(true);
   const [showSources, setShowSources] = useState(current.startsWith('document/'));
   const label = useTaskLabels(index);
-  const reveal = useProgressiveReveal();
   const documents = [...index.sources.keys()];
   const lists = [...index.groups.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const boards = [...index.boards.values()].sort((a, b) => deriveDisplayTitle(a).localeCompare(deriveDisplayTitle(b)));
+  const listCount = showLists ? lists.length : 0;
+  const boardCount = showBoards ? boards.length : 0;
+  const total = listCount + boardCount + (showSources ? documents.length : 0);
+  const rowHeight = useIsTouchDevice() ? 44 : 41;
+  const heights = useMemo(() => Float64Array.from({ length: total }, (_, i) => (total - i) * rowHeight), [total, rowHeight]);
+  const reveal = useProgressiveReveal(undefined, heights);
+  // Keep each section's heading and the Archive button below its missing rows.
+  const listGap = Math.max(0, listCount - reveal.visible) * rowHeight;
+  const afterLists = Math.max(0, reveal.visible - listCount);
+  const boardGap = Math.max(0, boardCount - afterLists) * rowHeight;
+  const sourceGap = reveal.reserved - listGap - boardGap;
+  const boardIcon = (id: string) => index.boardKinds.get(id) === 'matrix' ? <NEW_GLYPHS.matrix /> : <Kanban />;
+  const boardRow = (board: LocalNote) => {
+    const count = index.counts.get('board/' + board.id) ?? 0;
+    const openTab = () => onOpenTaskTab(board);
+    function menu(event: React.MouseEvent) {
+      if (!onContextMenu) return;
+      onContextMenu(event, [{ label: t('contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: openTab }]);
+    }
+    return (
+      <button key={board.id} type="button" data-tasks-board={board.id} onClick={() => port.inspect(board)}
+        {...tabGestures(() => openTab)}
+        onContextMenu={onContextMenu ? menu : undefined}
+        className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 border-transparent px-4 py-2.5 text-start text-body text-pn transition hover:bg-pn/5'}>
+        <span aria-hidden="true" className="text-pn-muted">{boardIcon(board.id)}</span>
+        <span className="flex-1 truncate" dir="auto">{deriveDisplayTitle(board)}</span>
+        {count > 0 && <span data-tasks-board-count={board.id} className="shrink-0 text-small tabular-nums text-pn-muted">{count}</span>}
+      </button>
+    );
+  };
   const row = (view: TaskView, icon: ReactNode, source?: LocalNote) => {
     const active = view === current;
     const count = index.counts.get(view) ?? 0;
+    const id = taskViewTabId(view);
+    const openTab = source ? () => onOpenTaskTab(source) : id && onOpenViewTab ? () => onOpenViewTab(id) : undefined;
+    function menu(event: React.MouseEvent) {
+      if (!id || !onContextMenu) return;
+      const items: ContextMenuItem[] = [];
+      if (openTab) items.push({ label: t('contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: openTab });
+      if (onOpenTaskSplit && !active && view !== splitOther) items.push({ label: t('contextMenu.openSideBySide'), icon: <Columns />,
+        onSelect: () => onOpenTaskSplit(view) });
+      const group = view.startsWith('group/') && index.groups.get(view.slice(6));
+      if (group && editGroup) items.push({ label: t('common:actions.edit'), icon: <PencilSimple />, onSelect: () => editGroup(group) });
+      if (items.length) onContextMenu(event, items);
+    }
     return (
       <button key={view} type="button" data-tasks-nav={view} onClick={() => select(view)} aria-current={active ? 'page' : undefined}
-        {...source && tabGestures(() => () => onOpenTaskTab(source))}
+        {...openTab && tabGestures(() => openTab)}
+        onContextMenu={id && onContextMenu ? menu : undefined}
         className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 px-4 py-2.5 text-start text-body transition ' +
           (active ? 'border-accent bg-accent/10 text-pn' : 'border-transparent text-pn hover:bg-pn/5')}>
         <span aria-hidden="true" className={active ? 'text-accent' : 'text-pn-muted'}>{icon}</span>
@@ -141,11 +232,11 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
       <ListPaneHeader>{header}</ListPaneHeader>
       {filterChips}
       <ListSearchRow>
-        <ListSearchInput inputRef={search} value={filter.filters.search ?? ''} onChange={value => filter.set({ ...filter.filters, search: value })}
+        <ListSearchInput inputRef={search} value={filters.search ?? ''} onChange={value => set({ ...filters, search: value })}
           placeholder={t('tasksList.searchPlaceholder')} />
       </ListSearchRow>
       <nav data-tasks-lists="" aria-label={t('calendar.kinds.task')} className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2"
-        onScroll={e => reveal.onScroll(e.currentTarget, Math.max(documents.length, lists.length))}>
+        onScroll={e => reveal.onScroll(e.currentTarget, total)}>
         {row('today', <CalendarBlank />)}
         {row('scheduled', <CalendarDots />)}
         {row('all', <CheckFat />)}
@@ -157,6 +248,16 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
           <>
             {row('inbox', <Tray />)}
             {lists.slice(0, reveal.visible).map(n => row(`group/${n.id}`, <ListChecks />))}
+            {listGap > 0 && <div aria-hidden="true" style={{ height: listGap }} />}
+          </>
+        )}
+        {boards.length > 0 && heading(t('standalone.myBoards'), showBoards, () => setShowBoards(!showBoards), port.writable && createBoard && (
+          <IconButton label={t('contextMenu.newKanban')} data-tasks-new-board="" onClick={createBoard}><Plus /></IconButton>
+        ))}
+        {boards.length > 0 && showBoards && (
+          <>
+            {boards.slice(0, afterLists).map(boardRow)}
+            {boardGap > 0 && <div aria-hidden="true" style={{ height: boardGap }} />}
           </>
         )}
         <h3 className={'mt-5 mb-1 px-4 ' + SETTINGS_EYEBROW + ' !text-pn-muted'}>{t('standalone.sources')}</h3>
@@ -169,7 +270,9 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, port, he
           <span className="flex-1 truncate">{t('standalone.browse')}</span><CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
         </button>
         {documents.length > 0 && heading(t('tasksList.itemsWithTasks'), showSources, () => setShowSources(!showSources))}
-        {showSources && documents.slice(0, reveal.visible).map(id => row(`document/${id}`, <NotePencil />, index.sources.get(id)))}
+        {showSources && documents.slice(0, Math.max(0, afterLists - boardCount)).map(id =>
+          row(`document/${id}`, index.boardKinds.has(id) ? boardIcon(id) : <NotePencil />, index.sources.get(id)))}
+        {sourceGap > 0 && <div aria-hidden="true" style={{ height: sourceGap }} />}
         <div className="mt-2 border-t border-divider pt-2">
           <button type="button" onClick={archive}
             className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 border-transparent px-4 py-2.5 text-start text-body text-pn transition hover:bg-pn/5'}>

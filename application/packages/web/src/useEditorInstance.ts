@@ -24,6 +24,7 @@ import { invisibleCharacterBuilders, LazyInvisibleCharacters } from './editorInv
 import { FaviconChips } from './editorFavicons';
 import { BlockDirection } from './editorDirection';
 import { NativeDelete } from './editorNativeDelete';
+import { registerSharedMediaView, unregisterSharedMediaView } from './image/sharedMediaBridge';
 import { EncryptedImage, sanitizePastedHtml } from './EncryptedImage';
 import { ClipboardSpacing } from './clipboardSpacing';
 import { EncryptedAttachment, holdsOneFile } from './EncryptedAttachment';
@@ -166,6 +167,7 @@ export function useEditorInstance({
   typedSymbolsRef,
   isProRef,
   hideEncryptedMedia,
+  sharedMedia,
   noteTitleRef,
   askForLink,
   editorRef,
@@ -200,6 +202,7 @@ export function useEditorInstance({
   typedSymbolsRef: RefObject<boolean>;
   isProRef: RefObject<boolean>;
   hideEncryptedMedia: EditorProps['hideEncryptedMedia'];
+  sharedMedia?: EditorProps['sharedMedia'];
   noteTitleRef: RefObject<string>;
   askForLink: () => void;
   editorRef: RefObject<TipTapEditor | null>;
@@ -378,9 +381,9 @@ export function useEditorInstance({
       // defines the `image` NODE TYPE, so without it every image is dropped on
       // load and the next keystroke saves the file without them.
       // The paste guard on the upload itself rides on the same flag:
-      EncryptedImage.configure({ plaintextOnly: !!hideEncryptedMedia, getNoteTitle: () => noteTitleRef.current, onEditLink: askForLink }),
+      EncryptedImage.configure({ plaintextOnly: !!hideEncryptedMedia, sharedMedia: !!sharedMedia, getNoteTitle: () => noteTitleRef.current, onEditLink: askForLink }),
       EncryptedAttachment.configure({
-        plaintextOnly: !!hideEncryptedMedia,
+        plaintextOnly: !!hideEncryptedMedia, sharedMedia: !!sharedMedia,
         onRename: (name: string) => {
           // A note whose name lives in its title as well holds exactly one
           // file: that is how the Files pillar creates it. A note holding
@@ -572,7 +575,7 @@ export function useEditorInstance({
       // Sort the pictures of pasted HTML: ours stay, the ones whose bytes the
       // device holds become pending pictures, the rest go, so no broken image
       // node is ever made. A Markdown folder note stores none of them.
-      transformPastedHTML: (html) => sanitizePastedHtml(html, { store: !hideEncryptedMedia, report: true }),
+      transformPastedHTML: (html) => sanitizePastedHtml(html, { store: !hideEncryptedMedia, report: true, sharedMedia }),
       // Long-press-to-paste shouldn't drag the keyboard up with it: the user
       // is reaching for the Cut/Copy/Paste bubble, not for the keys. The
       // selection handles and the bubble are unaffected by inputmode.
@@ -701,6 +704,12 @@ export function useEditorInstance({
     onBlur: () => onFocusChange?.(false),
   });
   endEditorCreate();
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed || !sharedMedia) return;
+    const view = editor.view;
+    registerSharedMediaView(view, sharedMedia);
+    return () => unregisterSharedMediaView(view);
+  }, [editor, sharedMedia]);
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
     setLinkVisibility(editor, showLinks);

@@ -104,6 +104,7 @@
     "logins": "登录信息",
     "passkeys": "通行密钥",
     "totp": "2FA 验证码",
+    "withFiles": "含文件",
     "cards": "卡片",
     "personas": "虚拟身份",
     "identities": "身份信息",
@@ -228,6 +229,7 @@
   },
   "loadError": {
     "message": "无法加载你的笔记。本地数据库连接已中断。App 在后台运行一段时间后可能会出现这种情况。",
+    "localQuota": "无法加载你的笔记。PrivacyNotes 已达到此设备的本地存储空间上限。试试“重新加载”。如果仍然打不开笔记，完全退出 App 后再打开。这样有可能在不提高上限的情况下恢复访问。",
     "storageOff": "无法加载你的笔记。此设备关闭了 PrivacyNotes 用来保存笔记的存储空间，锁定模式会这样做。要解决此问题，打开“设置”，然后依次前往“隐私与安全性”、“锁定模式”、“配置网页浏览”，为 PrivacyNotes 关闭锁定模式。在 Safari 中，在“网站设置”里为此网站关闭锁定模式。",
     "reload": "重新加载"
   },
@@ -265,7 +267,8 @@
   },
   "paneResize": {
     "hintCollapse": "点击收起 · 拖动调整大小",
-    "hintExpand": "点击展开 · 拖动调整大小"
+    "hintExpand": "点击展开 · 拖动调整大小",
+    "hintPair": "拖动调整大小 · 双击重置"
   },
   "emptyEditor": {
     "selectFile": "选择一个文件进行预览",
@@ -294,7 +297,7 @@
     "removeVisit": "移除此条访问记录",
     "pageNumber": "第 {{value}} 页",
     "backToGrid": "返回网格",
-    "closeSide": "关闭此侧",
+    "closeSide": "关闭窗格",
     "titlePlaceholder": "无标题（点击编辑，或让它自动生成）",
     "titlePlaceholderLogin": "例如 GitHub",
     "titlePlaceholderCard": "例如尾号 4242 的 Visa 卡",
@@ -311,9 +314,9 @@
     "unarchiveHint": "重新显示在你的列表中",
     "showFormatted": "显示排版视图",
     "splitView": "分屏视图",
-    "showSplitView": "显示分屏视图",
-    "hideSplitView": "隐藏分屏视图",
-    "splitViewNeedsWidth": "加宽窗口以启用分屏视图",
+    "showSplitView": "显示实时预览",
+    "hideSplitView": "隐藏实时预览",
+    "splitViewNeedsWidth": "加宽窗口以启用实时预览",
     "swapSides": "左右互换",
     "formattedOnly": "{{name}} 在排版视图中可用",
     "formattedOnlyHint": "排版视图",
@@ -745,9 +748,15 @@
     "untitled": "无标题模板",
     "fromTemplate": "从模板创建",
     "newTemplate": "新建模板",
+    "importMd": "导入 .md",
     "saveAsTemplate": "存为模板",
     "savedToast": "已存为模板",
     "useTemplate": "使用模板",
+    "useNow": "立即使用",
+    "myTemplatesTab": "我的模板",
+    "galleryBestOf": "精选",
+    "galleryHint": "免费，离线可用。点击“立即使用”不会占用 3 个模板保存名额。",
+    "galleryPrefillLabel": "点击“立即使用”时：",
     "insertTemplate": "插入模板",
     "insertModeTitle": "插入模板",
     "browseAll": "所有模板",

@@ -1,10 +1,10 @@
-import { APP_ORIGIN, APP_STORE_URL, PLAY_STORE_URL, RELEASES_ORIGIN } from '../src/hosts.ts';
+import { APP_ORIGIN, RELEASES_ORIGIN } from '../src/hosts.ts';
 import { LOCALE_TO_SLUG, helpPath } from '../src/localeRoutes.ts';
 import { ORIGIN } from '../src/marketingMeta.ts';
 import { VERSION } from '../src/version.ts';
 import {
-  ANDROID_APK_URL, HOMEBREW_CMD, LINUX_BUILDS, MAC_DMG_URL, OBTAINIUM_ADD_URL,
-  WINDOWS_SETUP_URL, WINGET_CMD, ZAPSTORE_LISTING_URL,
+  ANDROID_APK_URL, HOMEBREW_CMD, LINUX_BUILDS, MAC_DMG_URL,
+  WINDOWS_SETUP_URL, WINGET_CMD,
 } from '../src/downloadLinks.ts';
 import { advertisedShortcut } from '../src/extensionShortcutDefaults.ts';
 import { installLinks } from '../src/extensionStores.ts';
@@ -165,11 +165,18 @@ export function downloadsPage(locale = 'en') {
       isAccessibleForFree: true,
       publisher: { '@type': 'Organization', '@id': `${ORIGIN}/#organization`, name: 'PrivacyNotes', url: ORIGIN },
     });
+  // Marketing download buttons route through /dl/<platform> on the apex Worker
+  // so aggregate clicks are counted server-side (zero JS, cookies, or IPs).
+  // Checksum links stay direct to releases.privacynotes.app.
+  const dl = (platform: string) => `${ORIGIN}/dl/${platform}`;
   return alpinePage('/downloads', 'product', head,
     template('downloads', {
       ...productPreview(true, copy),
       macGet: get('macOS'), windowsGet: get('Windows'), iosGet: get(copy.t('alpineProduct.ios')), androidGet: get('Android'),
-      ...files, ios: APP_STORE_URL, play: PLAY_STORE_URL, zap: ZAPSTORE_LISTING_URL, obtainium: esc(OBTAINIUM_ADD_URL),
+      mac: dl('mac'), windows: dl('windows'),
+      x86App: dl('linux-x86-appimage'), x86Deb: dl('linux-x86-deb'),
+      armApp: dl('linux-arm-appimage'), armDeb: dl('linux-arm-deb'),
+      apk: dl('apk'), ios: dl('appstore'), play: dl('play'), zap: dl('zapstore'), obtainium: dl('obtainium'),
       brew: esc(HOMEBREW_CMD), winget: esc(WINGET_CMD), browsers,
       brewCopy: esc(copy.t('shell:vaultItem.copyField', { label: HOMEBREW_CMD })),
       wingetCopy: esc(copy.t('shell:vaultItem.copyField', { label: WINGET_CMD })),

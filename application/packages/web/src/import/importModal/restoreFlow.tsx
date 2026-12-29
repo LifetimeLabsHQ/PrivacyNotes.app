@@ -5,6 +5,10 @@
  * `settingsResetConfirm` are render functions: no hooks, never `<X />` (remounts).
  */
 import { useEffect, useState } from 'react';
+import { isChunkedZipBackup, ZIP_BACKUP_HEADER_BYTES } from '@notes/shared';
+import { readBlobRange } from '../../attachment/readBlob';
+import { openBackupPreview, releaseBackupFile } from '../../export/encryptedBackup';
+import { ensureImportLogLoaded } from '../../i18n';
 import type { TFunction } from 'i18next';
 import { parsePrivacyNotesBackup } from '../privacynotes';
 import { IMPORTERS, sourceLabel } from '../registry';
@@ -71,19 +75,30 @@ export function useRestoreFlow({
   }
 
   async function handleImportEncryptedFile(file: File, phrase?: string): Promise<string | null> {
-    const full = file.name.toLowerCase().endsWith('.pnbackupz');
+    let full = file.name.toLowerCase().endsWith('.pnbackupz');
     const backup = IMPORTERS.find((i) => i.restore);
     if (!backup) return null;
     // Only a backup opened by this vault's own key ring can resume feeds.
     const zipImporter: ImporterEntry = phrase === undefined ? { ...backup, parse: parsePrivacyNotesBackup } : backup;
     const imp = full ? zipImporter : encryptedBackupImporter();
     if (phrase === undefined) setPhase({ kind: 'parsing', importer: imp, status: t('status.decryptingBackup') });
-    const open = () => phrase === undefined ? decryptFullBackup(file) : decryptFullBackup(file, phrase);
     const session = flow.startSession();
+    const open = async () => {
+      await ensureImportLogLoaded();
+      const opened = await openBackupPreview(file, session.signal, decryptFullBackup, phrase);
+      if (session.signal.aborted || !session.current()) {
+        releaseBackupFile(opened);
+        throw new DOMException('', 'AbortError');
+      }
+      flow.selectedFileRef.current = opened;
+      return opened;
+    };
     if (!session.current()) return null;
     try {
-      // Both formats share a seal. A mislabeled archive must use the restore
-      // path for its contents, including the preview for a zip.
+      // A mislabeled stream must bypass the whole-file text reader. Legacy
+      // text and ZIP backups share a seal, so still check the opened bytes.
+      full ||= isChunkedZipBackup(await readBlobRange(file, 0, ZIP_BACKUP_HEADER_BYTES, session.signal));
+      if (!session.current()) return null;
       if (full) {
         const opened = await open();
         if (await opened.slice(0, 1).text() !== '{') {
@@ -108,7 +123,7 @@ export function useRestoreFlow({
         releaseLockReload();
       }
     } catch (err) {
-      if (!session.current()) return null;
+      if (session.signal.aborted || !session.current()) return null;
       if (err instanceof BackupWrongKeyError) {
         if (phrase !== undefined) return err.message;
         setPhase({ kind: 'foreignPhrase', importer: imp, file, format: full ? 'pnbackupz' : 'pnbackup' });
@@ -123,23 +138,21 @@ export function useRestoreFlow({
     return null;
   }
 
+  const handoff = phase.kind === 'pick' && restoreGate === 'open' ? initialRestoreFile : undefined;
   useEffect(() => {
-    if (!initialRestoreFile || startedInitialRestore.current) return;
-    // Wait on the calm RestorePickPhase callout until sync opens the gate,
-    // then start automatically without dropping the handed-in file.
-    if (restoreGate !== 'open') return;
+    if (!handoff || startedInitialRestore.current) return;
     startedInitialRestore.current = true;
-    const lower = initialRestoreFile.name.toLowerCase();
+    const lower = handoff.name.toLowerCase();
     if (lower.endsWith('.pnbackup') || lower.endsWith('.pnbackupz')) {
-      void handleImportEncryptedFile(initialRestoreFile);
+      void handleImportEncryptedFile(handoff);
       return;
     }
     const imp = IMPORTERS.find((i) => i.restore);
     if (!imp) return;
-    void runParseFlow(imp, initialRestoreFile);
+    void runParseFlow(imp, handoff);
     // Intentionally fires once for the initial file handed in on mount once the restore gate opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialRestoreFile, restoreGate]);
+  }, [handoff]);
 
   /** The .pnbackup restore runs in the parent (`onImportEncrypted`); this
    *  stands in for an importer on its progress and error screens, which

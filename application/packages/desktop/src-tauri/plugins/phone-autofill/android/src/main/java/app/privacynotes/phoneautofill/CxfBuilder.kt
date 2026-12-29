@@ -69,6 +69,7 @@ object CxfBuilder {
     }
 
     private fun item(entry: FillLoginEntry, now: Long, types: Set<String>?): JSONObject? {
+        if (entry.touchesShared) return null
         fun wants(type: String) = types == null || type in types
         val demoted = mutableListOf<JSONObject>()
         val urls = entry.urls.map { value ->

@@ -12,6 +12,7 @@ import { siteHref } from '../siteLinks';
 import { notePick, noteRecentCommand } from '../ninjaFeatures';
 
 export type OpenRowContext = {
+  isolated?: boolean;
   rows: Row[];
   query: string;
   q: string;
@@ -46,6 +47,7 @@ export type OpenRowContext = {
  *  bookmark itself, as a tab does. */
 export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: OpenRowContext): void {
   const {
+    isolated = false,
     rows, query, q, isTouch, keyboardUp, forceNewTab, canOpenInTab, t, tShell,
     linkAt, hideKeyboard, setQuery, setActive, setCreatingFilter, setHelpPreviewStack,
     quickAdd, onGoToDay, onCountDays, textTools, enterSubmenu, onOpen, onEditLink, onOpenFile, onOpenMarkdown,
@@ -112,8 +114,10 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
   }
   // A switch of space leaves Ninja open on an empty field: its rows are the new space's.
   if (row.kind === 'command' && row.entry.stay) {
-    noteRecentCommand(row.entry.id);
-    notePick(`>${row.entry.id}`);
+    if (!isolated) {
+      noteRecentCommand(row.entry.id);
+      notePick(`>${row.entry.id}`);
+    }
     row.entry.run();
     setQuery('');
     setActive(0);
@@ -125,16 +129,16 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
       ? quickAdd!.onCreate(row.parsed, row.type)
       : quickAdd!.onAppendNew(row.title, row.lines);
     if (started === false) return;
-    if (row.kind === 'create' && row.learn) notePick(`+${row.type}`);
+    if (!isolated && row.kind === 'create' && row.learn) notePick(`+${row.type}`);
     onClose();
     return;
   }
   if (row.kind === 'newFilter' && row.scope === 'folders') {
-    if (filters!.onCreateFolder(row.name) !== false) onClose();
+    if (filters?.onCreateFolder && filters.onCreateFolder(row.name) !== false) onClose();
     return;
   }
   if (row.kind === 'lorem' && row.action === 'create') {
-    if (textTools!.onCreate(generateLorem(row.spec), t('ninja.features.lorem.label')) !== false) onClose();
+    if (textTools?.onCreate && textTools.onCreate(generateLorem(row.spec), t('ninja.features.lorem.label')) !== false) onClose();
     return;
   }
   const link = linkAt(i);
@@ -166,16 +170,18 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
   else if (row.kind === 'text') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
   else if (row.kind === 'item') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
   else if (row.kind === 'file') onOpenFile(row.f);
-  else if (row.kind === 'markdown') onOpenMarkdown(row.e);
+  else if (row.kind === 'markdown') onOpenMarkdown?.(row.e);
   else if (row.kind === 'command') {
-    noteRecentCommand(row.entry.id);
-    notePick(`>${row.entry.id}`);
+    if (!isolated) {
+      noteRecentCommand(row.entry.id);
+      notePick(`>${row.entry.id}`);
+    }
     row.entry.run();
   }
   else if (row.kind === 'tag') filters!.onTag(row.tag);
   else if (row.kind === 'untagged') filters!.untagged!.onPick();
   else if (row.kind === 'folder') filters!.onFolder(row.id);
-  else if (row.kind === 'newFilter') filters!.onCreateTag(row.name);
+  else if (row.kind === 'newFilter') filters?.onCreateTag?.(row.name);
   else if (row.kind === 'search') listSearch!.run(q, row.everything);
   else if (row.kind === 'webSearch') openExternal(webSearchUrl(row.query), { browser: true });
   else if (row.kind === 'helpHit') openExternal(siteHref(`${helpPath(activeLocale())}/${row.hit.id}`));
@@ -185,5 +191,5 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
   }
   // The help center is a site, not a pane, as it is in the settings rail.
   else if (row.hit.entry.section === 'help') openExternal(siteHref(helpPath(activeLocale())));
-  else onOpenSetting(row.hit.entry);
+  else onOpenSetting?.(row.hit.entry);
 }

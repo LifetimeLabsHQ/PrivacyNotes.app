@@ -1,5 +1,5 @@
 import { MAC_DRAG_PROPS } from './macTitlebar';
-import React, { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import type { ScopedListPrefsStore } from './listPrefs';
@@ -210,7 +210,7 @@ export interface NotesListProps extends PillarListProps {
 type RowHandlers = {
   onClick: (e: React.MouseEvent) => void;
   onContextMenu: (e: React.MouseEvent) => void;
-  onTouchStart: () => void;
+  onTouchStart: React.TouchEventHandler<HTMLElement>;
   onToggleSelect: (e: React.MouseEvent) => void;
 };
 
@@ -339,15 +339,22 @@ export function NotesList({
 
   const [contextTargetId, setContextTargetId] = useContextTarget();
 
-  // One set of handlers per note id, the same functions on every render.
-  // The rows are memoized, and a fresh closure per row per render made every
-  // revealed row render again whenever this list did: after a pause in
-  // typing, that is every row the user ever scrolled past. The handlers read
-  // the latest props when they run, so none of them can act on a stale one.
-  const latest = useRef({ displayNotes, onRowClick, onContextMenu, buildNoteMenu, onLongPressStart, onLongPressEnd, onToggleSelected, onRangeSelect });
-  latest.current = { displayNotes, onRowClick, onContextMenu, buildNoteMenu, onLongPressStart, onLongPressEnd, onToggleSelected, onRangeSelect };
+  const press = useRef<{ id: string; top: number; scroll: number } | null>(null);
+  const beginPress = (id: string, item: HTMLElement) => {
+    if (viewMode === 'grid' && !selectionMode && list.ref.current) {
+      press.current = { id, top: item.getBoundingClientRect().top, scroll: list.ref.current.scrollTop };
+    }
+    onLongPressStart(id);
+  };
+
+  // Stable handlers let memoized rows skip list renders while still reading current props.
+  const latest = useRef({ displayNotes, onRowClick, onContextMenu, buildNoteMenu, beginPress, onLongPressEnd, onToggleSelected, onRangeSelect });
+  latest.current = { displayNotes, onRowClick, onContextMenu, buildNoteMenu, beginPress, onLongPressEnd, onToggleSelected, onRangeSelect };
   const rowHandlers = useRef(new Map<string, RowHandlers>()).current;
-  const endLongPress = useRef(() => latest.current.onLongPressEnd()).current;
+  const endLongPress = useRef(() => {
+    press.current = null;
+    latest.current.onLongPressEnd();
+  }).current;
   const handlersFor = (id: string): RowHandlers => {
     let h = rowHandlers.get(id);
     if (!h) {
@@ -359,7 +366,7 @@ export function NotesList({
           setContextTargetId(id);
           latest.current.onContextMenu(e, latest.current.buildNoteMenu(note));
         },
-        onTouchStart: () => latest.current.onLongPressStart(id),
+        onTouchStart: (e) => latest.current.beginPress(id, e.currentTarget),
         onToggleSelect: (e) => {
           if (e.shiftKey) latest.current.onRangeSelect(id);
           else latest.current.onToggleSelected(id);
@@ -369,7 +376,6 @@ export function NotesList({
     }
     return h;
   };
-
 
   /* Group headers (#448, #875, #896): decoupled Group by dropdown + universal
    * Pinned fold on mixed lists. */
@@ -400,15 +406,57 @@ export function NotesList({
   );
   /** What the progressive reveal counts: headers and shown items together. */
   const revealTotal = entries ? entries.length : displayNotes.length;
+  const showTotpRows = view === 'vault' && vaultFilter === 'totp';
   const tailHeights = useMemo(
     () => viewMode === 'list' && displayNotes.length > 100
-      ? remainingRowHeights(entries ?? displayNotes, listPrefs, isNoteLocked) : undefined,
-    [viewMode, displayNotes, entries, listPrefs, isNoteLocked],
+      ? remainingRowHeights(entries ?? displayNotes, listPrefs, isNoteLocked, undefined, showTotpRows) : undefined,
+    [viewMode, displayNotes, entries, listPrefs, isNoteLocked, showTotpRows],
   );
   // Only a change of list resets the slice. Editing rebuilds displayNotes.
   const list = useItemList([view, selectedTag, activeFolderName, search, vaultFilter, canvasFilter], revealTotal, place, tailHeights);
   const reveal = list.reveal;
   useListKeys(searchInputRef, list.ref, () => !selectionMode);
+
+  // Selection unfolds groups and swaps the header. Keep the pressed tile under
+  // the finger, then undo the adjustment on exit only if the user hasn't scrolled.
+  const selectionScroll = useRef<{ before: number; after: number } | null>(null);
+  useLayoutEffect(() => {
+    const root = list.ref.current;
+    if (viewMode !== 'grid' || !selectionMode || !root) return;
+    const moved = () => {
+      if (root.scrollTop !== selectionScroll.current?.after) selectionScroll.current = null;
+    };
+    root.addEventListener('scroll', moved);
+    return () => {
+      root.removeEventListener('scroll', moved);
+      const saved = selectionScroll.current;
+      selectionScroll.current = null;
+      if (saved) root.scrollTop = saved.before;
+    };
+  }, [selectionMode, viewMode, list.ref]);
+  useLayoutEffect(() => {
+    const anchor = press.current;
+    const root = list.ref.current;
+    if (!selectionMode || !root || !anchor || !selectedIds.has(anchor.id)) return;
+    const tile = root.querySelector(`[data-item-id="${CSS.escape(anchor.id)}"]`);
+    if (!tile) {
+      // Newly expanded groups can push the tile past the current reveal slice.
+      if (entries) reveal.ensure(entries.findIndex((e) => e.kind === 'note' && e.note.id === anchor.id));
+      return;
+    }
+    press.current = null;
+    const alignTile = () => {
+      root.scrollTop += tile.getBoundingClientRect().top - anchor.top;
+      selectionScroll.current = { before: anchor.scroll, after: root.scrollTop };
+    };
+    alignTile();
+    // Recheck once the browser has laid out newly visible lazy tiles above it.
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      if (selectionScroll.current && tile.isConnected) alignTile();
+    });
+    observer.observe(tile);
+  }, [selectionMode, selectedIds, entries, list.ref, reveal]);
 
   /* The standing import entry, shared with every other pillar that has an
      importer (ImportPrompt.tsx owns the rules). Pinned and Trash are left
@@ -532,14 +580,6 @@ export function NotesList({
 
   return (
     <>
-      {/* Title row - fixed h-14 so the bottom border aligns pixel-perfect
-          with the sidebar brand row (same h-14, same border). Contains
-          the view label (with an icon) and the big "+ New Note" button,
-          sized to match the PrivacyNotes logo on the left. Search was
-          moved below this border - users process "where am I" and
-          "make a new note" as one cluster, then "find something" second.
-          When multi-select is active the header is replaced with a
-          SelectionToolbar - same h-14, same border, no layout jump. */}
       {selectionMode && selectedIds.size > 0 ? (
         <SelectionToolbar
           mode={view === 'trash' ? 'trash' : 'normal'}
@@ -798,7 +838,8 @@ export function NotesList({
         />
       )}
       {view === 'calendar' && calendarBody ? calendarBody : view === 'dashboard' && dashboard ? dashboard.body : (
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
+      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
+        className={viewMode === 'grid' && selectionMode ? '[overflow-anchor:none]' : ''}>
         {todayHere && today && (
           <TodayRow cards={{ ...today, calendar: calendarHere }} open={todayOpen} grid={viewMode === 'grid'} />
         )}
@@ -945,6 +986,7 @@ export function NotesList({
             entryDays={view === 'journal'}
             trashTint={view === 'trash'}
             showArchived={view !== 'archive'}
+            showTotp={showTotpRows}
             /* A bookmark is a bookmark in every pillar: the same hover pair
                the Bookmarks pane draws, because a link row here opens its URL
                on click and would otherwise offer no way to edit or delete it.

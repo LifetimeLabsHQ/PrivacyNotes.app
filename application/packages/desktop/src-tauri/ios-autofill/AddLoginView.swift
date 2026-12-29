@@ -1,5 +1,76 @@
 import SwiftUI
 
+private extension FillSpace {
+  var title: String {
+    guard shared else { return name }
+    return AutofillStrings.text("sharedSpaceLabel", fallback: "Shared · {{space}}")
+      .replacingOccurrences(of: "{{space}}", with: name)
+  }
+}
+
+struct LoginSpaceLabel: View {
+  let entry: FillLoginEntry
+  @Environment(FillVaultSession.self) private var vault
+
+  var body: some View {
+    if vault.spaces.count > 1, let space = vault.spaces.first(where: { $0.id == entry.effectiveSpaceId }) {
+      Label(space.title, systemImage: space.shared ? "person.2.fill" : "folder")
+        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
+  }
+}
+
+struct LoginSpacePicker: View {
+  @Binding var selection: FillSpace?
+  var target: FillLoginEntry?
+  var filtering = false
+  @Environment(FillVaultSession.self) private var vault
+
+  var body: some View {
+    let spaces = target.map { vault.spaces.filter($0.allowsDestination) } ?? vault.spaces
+    if spaces.count > 1 {
+      HStack {
+        let label = AutofillStrings.text("spaceLabel", fallback: "Space")
+        Text(label).foregroundStyle(.secondary)
+        Spacer()
+        Picker(label, selection: $selection) {
+          if filtering {
+            Text(AutofillStrings.text("allMatches", fallback: "All matches")).tag(nil as FillSpace?)
+          }
+          ForEach(spaces) { space in
+            let current = !filtering && space.id == (target?.effectiveSpaceId ?? "personal")
+            Text(space.title).tag(current ? nil : space)
+          }
+        }.labelsHidden().pickerStyle(.menu)
+      }
+    }
+  }
+}
+
+struct LoginSaveButton<Content: View>: View {
+  let target: FillLoginEntry?
+  let destination: FillSpace?
+  let save: () -> Void
+  @ViewBuilder let label: () -> Content
+  @Environment(FillVaultSession.self) private var vault
+  @State private var confirming = false
+
+  var body: some View {
+    let selected = destination ?? vault.spaces.first { $0.id == target?.effectiveSpaceId }
+    Button {
+      if selected?.shared == true { confirming = true }
+      else { save() }
+    } label: { label() }
+    .alert(AutofillStrings.text("confirmSharedSave", fallback: "Save to a Shared Space?"), isPresented: $confirming) {
+      Button(AutofillStrings.text("cancel", fallback: "Cancel"), role: .cancel) {}
+      Button(AutofillStrings.text("save", fallback: "Save"), action: save)
+    } message: {
+      Text(AutofillStrings.text("confirmSharedLogin", fallback: "Everyone in {{space}} can use this login.")
+        .replacingOccurrences(of: "{{space}}", with: selected?.name ?? ""))
+    }
+  }
+}
+
 struct AddLoginView: View {
   let targetHost: String?
   let onSave: (FillLoginDraft) -> Bool
@@ -65,6 +136,7 @@ struct LoginEditor: View {
       VStack(alignment: .leading, spacing: 16) {
         PnBrandHeader().font(.headline)
         VStack(alignment: .leading, spacing: 14) {
+          LoginSpacePicker(selection: $draft.destination, target: original)
           TextField(AutofillStrings.text("fieldName", fallback: "Name"), text: $draft.name)
           Divider()
           if !SiteMatcher.isAppBoundLogin(urls: original?.urls ?? []) {
@@ -100,7 +172,7 @@ struct LoginEditor: View {
     }
     .autocorrectionDisabled().scrollDismissesKeyboard(.interactively)
     .safeAreaInset(edge: .bottom) {
-      Button {
+      LoginSaveButton(target: original, destination: draft.destination) {
         if !onSave(draft) {
           message = AutofillStrings.text("saveFailed", fallback: "Could not save. Check the website and try again.")
         }

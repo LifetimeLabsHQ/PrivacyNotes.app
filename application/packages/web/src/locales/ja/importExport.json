@@ -138,6 +138,7 @@
     "notesnook": "Notesnookの書き出しデータを.zipで。書き出し時にHTMLを選ぶと、書式、ノートブック、タグ、添付ファイルが保持されます。",
     "notion": "Notionで Settings > General > Export > Workspace content（またはページのメニュー > More > Export）を選び、サブページとフォルダを含める設定で「HTML」（カラム、文字色、ハイライトを保持）または「Markdown & CSV」を選んでから、その.zipをここにドロップしてください。タイトルとフォルダからNotionのIDを取り除き、サブページをフォルダとして保持し、カラムとコールアウトを変換し、内部リンクをノートリンクにして、画像、ファイル、データベースの行ページも一緒に読み込みます。",
     "bear": "BearでFile > Backup Notes...を選び、.bear2bkファイルをここにドロップしてください。タグと入れ子のタグ、ピン留め、アーカイブ、ゴミ箱、色付きのハイライト、ノートリンク、添付ファイルも引き継がれます。",
+    "lunatask": "Lunataskのデスクトップアプリで「Settings > Export」を開き、「Export data」を選びます。.zipファイルを選ぶと、ノート、タスク、ジャーナルの記録、習慣、気分、連絡先を読み込めます。",
     "joplin": "File > Export all > 「JEX - Joplin Export File」で書き出した.jexファイル。ノートブックはフォルダになり、タグ、ToDo、ノートリンク、添付ファイルも引き継がれます。",
     "anytype": "スペースの設定 > Export で、ファイルとアーカイブ済みのオブジェクトを含めて書き出したAny-Block v1 JSONの.zip。コレクションはフォルダになり、タグ、タスク、コールアウト、トグル、表、ノートリンク、ファイルも引き継がれます。",
     "capacities": "Capacitiesで Settings > Full Export > Manual Full Export を、メディアを含めて実行した.zip。オブジェクトタイプはフォルダになり、タグ、プロパティ、日付、オブジェクト間のリンク、表、画像、ファイルも引き継がれます。",
@@ -247,6 +248,7 @@
     "decryptionFailed": "復号に失敗しました。フレーズが違うか、ファイルが破損しています。",
     "unreadable": "このファイルを読み取れませんでした。{{importer}}で書き出したファイルか確認してから、もう一度お試しください。",
     "outOfMemory": "このファイル({{size}})は大きすぎるため、このデバイスでは開けません。",
+    "smallerExport": "小さなファイルに分けて書き出し、1つずつ読み込んでください。",
     "importNothingChanged": "何も読み込まれていません。ノート、フォルダ、ファイルは元のままです。{{detail}}",
     "unprocessedImages_other": "処理できなかったため、元の画像を{{count}}枚そのまま読み込みました。ファイルにメタデータが残っている場合があります。",
     "blobImportFailed": "ノートは読み込まれましたが、画像とファイルは読み込まれませんでした: {{detail}} 選んだファイルの中身は変更されていないので、読み込んだノートを削除してから、もう一度読み込みをやり直せます。",
@@ -360,9 +362,10 @@
     "docxArchiveDesc": "ノートごとに1つのWord文書(.docx)として、ログイン情報、カード、鍵もプレーンテキストで含めて書き出します。Word、Google ドキュメント、Pagesでの編集に向いていますが、復元には使えません。安全な場所に保管してください。",
     "textBackupTitle": "すべてのテキスト(.json)",
     "textBackupDesc": "すべてのテキスト内容とメタデータをプレーンなJSONで。読むためにもスクリプトにも使えます。画像、音声、ファイルは含まれません。暗号化されていないため、安全な場所に保管してください。",
-    "vaultExportTitle": "保管庫の項目(.json)",
-    "vaultExportDesc": "ログイン情報、カード、ID情報、SSH鍵、Wi-Fiネットワーク、カスタムアイテム、ペルソナをパスキーとともに書き出します。Bitwarden形式はほとんどのパスワードマネージャーで読み込めます。Credential Exchange は FIDO Alliance の標準規格です。添付ファイルと有効期限のリマインダーは含まれません。書き出したファイルは暗号化されていないため、安全な場所に保管してください。",
+    "vaultExportTitle": "保管庫の項目(.json, .zip)",
+    "vaultExportDesc": "ログイン情報、カード、ID情報、SSH鍵、Wi-Fiネットワーク、カスタムアイテム、ペルソナをパスキーとともに書き出します。Bitwarden (.zip) には添付ファイルも含まれます。Bitwarden形式はほとんどのパスワードマネージャーで読み込めます。Credential Exchange は FIDO Alliance の標準規格です。有効期限のリマインダーは含まれません。書き出したファイルは暗号化されていないため、安全な場所に保管してください。",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "ほかのアプリに移行",
     "vaultAndroidTransferHint": "このスマートフォンのほかのアプリにログイン情報とパスキーを移すには、ここでスマートフォンの自動入力をオンにしてから、そのアプリで読み込みを始めて PrivacyNotes を選んでください。何かが送られる前に、生体認証またはアプリの PIN かパスコードでロックを解除します。",
@@ -482,7 +485,8 @@
   "destination": {
     "none": "フォルダなし",
     "newFolder": "新規フォルダ「{{name}}」",
-    "help": "読み込み元のフォルダは選んだフォルダの中に入り、フォルダのない項目はそのフォルダに直接入ります。"
+    "help": "読み込み元のフォルダは選んだフォルダの中に入り、フォルダのない項目はそのフォルダに直接入ります。",
+    "unavailable": "読み込み先を利用できません。別のフォルダを選ぶか、読み込み画面を開き直してください。"
   },
   "auto": {
     "title": "自動バックアップ",

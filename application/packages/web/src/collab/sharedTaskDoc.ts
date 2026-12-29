@@ -5,7 +5,8 @@
  */
 
 import * as Y from 'yjs';
-import { bodyFragmentName, type SharedItemMeta } from './sharedSpaceModel';
+import { KANBAN_BODY } from '../tasks/kanbanSync';
+import { bodyFragmentName, isMarkdownSharedKind, readSharedBody, type SharedItemMeta } from './sharedSpaceModel';
 
 interface TaskXmlRef {
   el: Y.XmlElement;
@@ -73,12 +74,18 @@ function touchItemUpdatedAt(doc: Y.Doc, noteId: string): void {
   if (prev && !prev.deleted) items.set(noteId, { ...prev, updatedAt: Date.now() });
 }
 
+function canEditTasks(doc: Y.Doc, noteId: string): boolean {
+  const item = doc.getMap<SharedItemMeta>('items').get(noteId);
+  return !!item && !item.deleted && !item.trashed && !item.locked && isMarkdownSharedKind(item.kind) && !hasSharedXmlBoard(doc, noteId);
+}
+
 /** Toggle one checkbox directly on its `Y.XmlElement` inside `body:<noteId>`. */
 export function toggleSharedXmlTask(
   doc: Y.Doc,
   noteId: string,
   opts: { lineIdx: number; text: string; checked: boolean },
 ): boolean {
+  if (!canEditTasks(doc, noteId)) return false;
   const frag = doc.getXmlFragment(bodyFragmentName(noteId));
   const refs = collectTaskRefs(frag);
   if (refs.length === 0) return false;
@@ -100,36 +107,86 @@ export function toggleSharedXmlTask(
   return true;
 }
 
-/** Append a new unchecked task item to the last `taskList` (or create one) in `body:<noteId>`. */
-export function appendSharedXmlTask(doc: Y.Doc, noteId: string, text: string): boolean {
-  const clean = text.trim();
-  if (!clean) return false;
+function insertSharedXmlLines(
+  doc: Y.Doc,
+  noteId: string,
+  cleanLines: readonly string[],
+  asTasks: boolean,
+): boolean {
+  if (!canEditTasks(doc, noteId)) return false;
   const frag = doc.getXmlFragment(bodyFragmentName(noteId));
   doc.transact(() => {
-    let targetList: Y.XmlElement | null = null;
-    for (let i = frag.length - 1; i >= 0; i--) {
-      const child = frag.get(i);
-      if (child instanceof Y.XmlElement && child.nodeName === 'taskList') {
-        targetList = child;
-        break;
+    if (asTasks) {
+      let targetList: Y.XmlElement | null = null;
+      for (let i = frag.length - 1; i >= 0; i--) {
+        const child = frag.get(i);
+        if (child instanceof Y.XmlElement && child.nodeName === 'taskList') {
+          targetList = child;
+          break;
+        }
       }
-    }
-    const item = new Y.XmlElement('taskItem');
-    item.setAttribute('checked', false as unknown as string);
-    const p = new Y.XmlElement('paragraph');
-    p.insert(0, [new Y.XmlText(clean)]);
-    item.insert(0, [p]);
-
-    if (targetList) {
-      targetList.insert(targetList.length, [item]);
+      const items = cleanLines.map((clean) => {
+        const li = new Y.XmlElement('taskItem');
+        li.setAttribute('checked', false as unknown as string);
+        const p = new Y.XmlElement('paragraph');
+        p.insert(0, [new Y.XmlText(clean)]);
+        li.insert(0, [p]);
+        return li;
+      });
+      if (targetList) {
+        targetList.insert(targetList.length, items);
+      } else {
+        const list = new Y.XmlElement('taskList');
+        list.insert(0, items);
+        frag.insert(frag.length, [list]);
+      }
     } else {
-      const list = new Y.XmlElement('taskList');
-      list.insert(0, [item]);
-      frag.insert(frag.length, [list]);
+      const paragraphs = cleanLines.map((clean) => {
+        const p = new Y.XmlElement('paragraph');
+        p.insert(0, [new Y.XmlText(clean)]);
+        return p;
+      });
+      frag.insert(frag.length, paragraphs);
     }
     touchItemUpdatedAt(doc, noteId);
   });
   return true;
+}
+
+/** True when a shared markdown item holds a Kanban or Matrix callout board. */
+export function hasSharedXmlBoard(doc: Y.Doc, noteId: string): boolean {
+  const walk = (node: Y.XmlFragment | Y.XmlElement): boolean => {
+    for (let i = 0; i < node.length; i++) {
+      const child = node.get(i);
+      if (!(child instanceof Y.XmlElement)) continue;
+      if (child.nodeName === 'callout') {
+        const type = child.getAttribute('type');
+        if (type === 'kanban' || type === 'matrix') return true;
+      }
+      if (walk(child)) return true;
+    }
+    return false;
+  };
+  if (walk(doc.getXmlFragment(bodyFragmentName(noteId)))) return true;
+  return KANBAN_BODY.test(readSharedBody(doc, noteId) ?? '');
+}
+
+/** Append one or more task checkboxes or plain paragraphs directly to a live,
+ *  writable markdown shared item's `Y.XmlFragment` in one CRDT transaction. */
+export function appendSharedXmlLines(
+  doc: Y.Doc,
+  noteId: string,
+  lines: readonly string[],
+  asTasks: boolean,
+): boolean {
+  const cleanLines = lines.map((line) => line.trim()).filter(Boolean);
+  if (cleanLines.length === 0) return false;
+  return insertSharedXmlLines(doc, noteId, cleanLines, asTasks);
+}
+
+/** Append a new unchecked task item to the last `taskList` (or create one) in `body:<noteId>`. */
+export function appendSharedXmlTask(doc: Y.Doc, noteId: string, text: string): boolean {
+  return appendSharedXmlLines(doc, noteId, [text], true);
 }
 
 /** Task counts for `NoteOptionsMenu` task helper visibility inside Shared Spaces. */
@@ -151,6 +208,7 @@ export function sharedXmlTaskStats(doc: Y.Doc, noteId: string): { total: number;
 
 /** Uncheck every task checkbox in `body:<noteId>` without rewriting prose. */
 export function uncheckAllSharedXmlTasks(doc: Y.Doc, noteId: string): void {
+  if (!canEditTasks(doc, noteId)) return;
   const refs = collectTaskRefs(doc.getXmlFragment(bodyFragmentName(noteId)));
   if (!refs.some((r) => r.checked)) return;
   doc.transact(() => {
@@ -163,6 +221,7 @@ export function uncheckAllSharedXmlTasks(doc: Y.Doc, noteId: string): void {
 
 /** Delete every checked top-level/nested task item in `body:<noteId>`. */
 export function deleteCheckedSharedXmlTasks(doc: Y.Doc, noteId: string): void {
+  if (!canEditTasks(doc, noteId)) return;
   const frag = doc.getXmlFragment(bodyFragmentName(noteId));
   const refs = collectTaskRefs(frag).filter((r) => r.checked);
   if (refs.length === 0) return;

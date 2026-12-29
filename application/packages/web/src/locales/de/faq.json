@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Wie fülle ich meine Passwörter auf meinem iPhone oder Android-Handy automatisch aus?",
       "a": [
-        "Schalte in der App unter Einstellungen > Dieses Gerät > Handy-Autofill \"Automatisch ausfüllen mit PrivacyNotes\" ein, selbst wenn du PrivacyNotes schon in deinen Handyeinstellungen gewählt hast. Lege eine App-PIN an, falls du dazu aufgefordert wirst. Autofill ist kostenlos und funktioniert offline für Passwörter, Passkeys und 2FA-Codes. PIN-geschützte Einträge bleiben außen vor. Android und iOS 26.2 oder neuer [bieten außerdem an, neue Logins zu speichern](/de/help/save-new-logins).",
-        "Tippe auf dem iPhone auf \"iOS-Einstellungen öffnen\" und erlaube PrivacyNotes bei der Abfrage, oder schalte es unter Allgemein > Autom. ausfüllen & Passwörter ein. Für Tastaturvorschläge lasse \"Vorschläge über der Tastatur anzeigen\" in PrivacyNotes eingeschaltet. Tippe auf Android auf \"Android-Einstellungen öffnen\" und wähle PrivacyNotes als bevorzugten Dienst. Chrome, Brave und Vivaldi haben jeweils [einen weiteren Schalter](/de/help/autofill-chrome-android). Entsperre beim Ausfüllen mit deiner App-PIN, deinem Passcode oder Biometrie."
+        "Schalte in der App unter Einstellungen > Dieses Gerät > Handy-Autofill „Automatisch ausfüllen mit PrivacyNotes“ ein, auch wenn du PrivacyNotes schon in den Handyeinstellungen ausgewählt hast. Lege eine App-PIN fest, falls du dazu aufgefordert wirst. Autofill ist kostenlos und funktioniert offline für Passwörter, Passkeys und 2FA-Codes. PIN-geschützte Einträge sind ausgeschlossen. Android und das iPhone mit iOS 26.2 oder neuer [bieten außerdem an, neue Logins zu speichern](/de/help/save-new-logins).",
+        "Mit Pro öffnest du einen geteilten Bereich und schaltest auf jedem Gerät unter „Bereichseinstellungen“ die Option „Diesen Bereich für Autofill nutzen“ ein. Öffne den Bereich auf deinem Handy, um geteilte Passwörter zu aktualisieren und ausstehende Speichervorgänge abzuschließen. In der Desktop-App oder im Web wählst du aus, welche verbundenen Browser den Bereich nutzen dürfen. Die Erweiterung kann online Daten ausfüllen, auch wenn beide Apps geschlossen sind. Öffne den Bereich erneut in der App, die den Browser freigegeben hat, um die Passwörter zu aktualisieren und ausstehende Speichervorgänge innerhalb von 14 Tagen abzuschließen.",
+        "Unter „Alle Treffer“ siehst du Passwörter aus den aktivierten Bereichen. Der Filter ändert nicht, wo neue Logins gespeichert werden. Standardmäßig landen sie im Bereich „Privat“. Zum Teilen wählst du einen geteilten Bereich aus und bestätigst die Auswahl. Ein einfaches Passwort kannst du beim Bearbeiten verschieben. Wenn du es zurück in einen privaten Bereich verschiebst, behalten andere ihre vorhandenen Kopien.",
+        "Tippe auf dem iPhone auf „iOS-Einstellungen öffnen“ und lasse PrivacyNotes auf Nachfrage zu oder aktiviere PrivacyNotes unter Allgemein > Autom. ausfüllen & Passwörter. Für Tastaturvorschläge lass in PrivacyNotes „Vorschläge über der Tastatur anzeigen“ eingeschaltet. Tippe unter Android auf „Android-Einstellungen öffnen“ und wähle PrivacyNotes als bevorzugten Dienst. Chrome, Brave und Vivaldi haben jeweils [einen weiteren Schalter](/de/help/autofill-chrome-android). Entsperre beim Ausfüllen mit deiner App-PIN, deinem Passcode oder Biometrie."
       ]
     },
     "autofill-chrome-android": {
@@ -846,7 +848,7 @@
       "q": "Warum warnt mich die Browser-Erweiterung vor dem Ausfüllen eines Logins?",
       "a": [
         "Die [Browser-Erweiterung](/de/help/browser-extension) warnt dich, wenn eine Website einer gespeicherten ähnelt oder ein Formular deinen Login an eine andere Website senden kann. Vergleiche die aktuelle Adresse mit der gespeicherten. Wenn du unsicher bist, lass Autofill gesperrt und öffne die gespeicherte Website selbst.",
-        "Wenn du einer ähnlich aussehenden Adresse vertraust, prüfe sie und bestätige sie ein zweites Mal. Diese Freigabe gilt nur für den aktuellen Tab. Bei einer Formularwarnung prüfe vor dem Ausfüllen jede Zieladresse. Die Erweiterung blockiert Autofill, wenn das Formular deinen Login über HTTP senden kann. Skripte auf der Seite können die ausgefüllten Werte lesen."
+        "Um einer ähnlich aussehenden Adresse zu vertrauen, prüfe sie und bestätige sie ein zweites Mal. Diese Freigabe gilt nur für den aktuellen Tab. Prüfe bei einer Formularwarnung vor dem Ausfüllen jede Zieladresse. Die Erweiterung blockiert Autofill, wenn ein Formular auf einer HTTPS-Seite deinen Login über HTTP senden kann oder ein HTTP-Formular ihn an eine andere Adresse sendet. Auf einer unverschlüsselten HTTP-Seite, etwa der deines lokalen Routers, funktioniert Autofill für dieselbe Adresse, wenn du den Login mit http:// gespeichert hast. Skripte auf der Seite können die ausgefüllten Werte lesen."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Wie verlasse ich PrivacyNotes vollständig?",
       "a": [
-        "Öffne **Einstellungen > Backup & Speicher**. Wähle unter **Backup erstellen** **Alles, unverschlüsselt (.zip)** für eine vollständige Kopie und bewahre sie an einem privaten Ort auf. Unter **Deine Daten exportieren** kannst du [Notizen exportieren](/de/help/export) - als Markdown oder HTML - und Tresor-Einträge als Bitwarden- oder Credential-Exchange-JSON.",
-        "Prüfe, ob sich dein Export öffnen lässt und alles enthält, was du behalten willst. [Kündige jedes aktive Speicher-Add-on](/de/help/manage-storage-addon). Wähle unter **Einstellungen > Konto & Sync > Tarif & Abrechnung** **Konto und Daten löschen...** und [folge den Schritten zur endgültigen Löschung](/de/help/delete-account).",
-        "Einzeln gelöschte Dateien können bis zu 30 Tage im Datei-Papierkorb und 35 Tage im EU-Backup bleiben. Nach der Kontolöschung kann ein gesperrter Datei-Papierkorb bis zu 30 Tage bestehen bleiben. Ein Upload, der zum Zeitpunkt der Löschung noch lief, kann bis zu 37 Tage lang eine verschlüsselte Kopie hinterlassen."
+        "Öffne **Einstellungen > Backup & Speicher**. Wähle für eine vollständige Kopie unter **Backup erstellen** die Option **Alles, unverschlüsselt (.zip)** und bewahre die Kopie an einem privaten Ort auf. Unter **Deine Daten exportieren** kannst du [Notizen als Markdown oder HTML exportieren](/de/help/export). Für Tresor-Einträge stehen Bitwarden-JSON, Bitwarden-ZIP (mit angehängten Dateien) und Credential-Exchange-JSON zur Auswahl.",
+        "Prüfe, ob sich dein Export öffnen lässt und alles enthält, was du behalten willst. [Kündige jedes aktive Speicher-Add-on](/de/help/manage-storage-addon). Wähle unter **Einstellungen > Konto & Sync > Tarif & Abrechnung** die Option **Konto und Daten löschen...** und [folge den Schritten zur endgültigen Löschung](/de/help/delete-account).",
+        "Einzeln gelöschte Dateien können bis zu 30 Tage im Datei-Papierkorb und bis zu 35 Tage im EU-Backup bleiben. Nach der Kontolöschung kann der gesperrte Datei-Papierkorb bis zu 30 Tage bestehen bleiben. Läuft während der Löschung noch ein Upload, kann eine verschlüsselte Kopie bis zu 37 Tage erhalten bleiben."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Wie sortiere oder gruppiere ich meine Notizliste?",
       "a": [
-        "Klicke auf **Sortier- und Ansichtsoptionen**, den Button neben dem Suchfeld oben in der Liste. Wähle unter **Sortieren nach** Erstellungsdatum, Änderungsdatum, Titel oder Größe, und der Button AUF oder AB daneben dreht die Reihenfolge um. **Gruppieren nach** teilt die Liste unter Überschriften nach Datum, Anfangsbuchstabe oder Ordner auf, und manche Listen ergänzen Typ oder Website. Angepinnte Einträge bleiben immer oben, egal wie sortiert wird.",
-        "Klicke auf die Überschrift einer Gruppe, um sie einzuklappen, oder klicke eine Überschrift mit der rechten Maustaste an für **Alle Gruppen einklappen**. **Eine Zeile zeigt** im selben Bereich legt fest, was jede Zeile trägt, etwa die Vorschau, das Datum oder das Titelbild. In einem Ordner oder Tag gibt **Für diesen Ordner merken** oder **Für dieses Tag merken** genau dieser Liste ihre eigene Sortierung, Ansicht und ihr eigenes Layout. Deine Sortierung und Gruppen folgen deinem Konto auf deine anderen Geräte, und alles davon ist kostenlos."
+        "Klicke oben in der Liste neben dem Suchfeld auf **Sortier- und Ansichtsoptionen**. Wähle unter **Sortieren nach** Erstellungsdatum, Änderungsdatum, Titel oder Größe. Mit AUF oder AB daneben kehrst du die Reihenfolge um. Unter **Gruppieren nach** kannst du die Liste nach Datum, Anfangsbuchstabe oder Ordner gliedern. In manchen Listen stehen auch Art und Website zur Wahl. Angepinnte Einträge bleiben bei jeder Sortierung oben.",
+        "Wenn du nach **Ordner** gruppierst, stehen in jedem Ordner die Unterordner zunächst eingeklappt über den Notizen. Klicke auf den Pfeil, um den Inhalt direkt in der Liste ein- oder auszublenden. Klicke auf den Ordnernamen, um den Ordner zu öffnen.",
+        "Klicke mit der rechten Maustaste auf eine Überschrift und wähle **Alle Gruppen einklappen**. Unter **Eine Zeile zeigt** legst du im selben Menü fest, was in jeder Zeile zu sehen ist, etwa die Vorschau, das Datum oder das Titelbild. Mit **Für diesen Ordner merken** oder **Für dieses Tag merken** gibst du der jeweiligen Liste eine eigene Sortierung, Ansicht und ein eigenes Layout. Sortierung und Gruppierung werden über dein Konto mit deinen anderen Geräten synchronisiert. Das ist alles kostenlos."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Wie öffne ich zwei Notizen nebeneinander?",
+      "q": "Wie öffne ich zwei Notizen neben- oder untereinander?",
       "a": [
-        "Öffne eine Notiz, klicke in der Liste mit der rechten Maustaste auf eine andere und wähle **Nebeneinander öffnen**. Du kannst auch mit der rechten Maustaste auf einen zweiten [Tab](/de/help/tabs) klicken. Auf breiteren Bildschirmen mit sichtbarer Tableiste ist das kostenlos möglich. Falls die Option fehlt, ziehe das Fenster breiter.",
-        "Jede Seite hat ihren eigenen Navigationsverlauf. Du kannst auf einer Seite einem [Notiz-Link](/de/help/note-links) folgen und wieder zurückgehen, während dein Entwurf auf der anderen Seite geöffnet bleibt. Auch die Einstellungen oder den [Graphen](/de/help/graph-view) kannst du links oder rechts neben einer Notiz andocken."
+        "Öffne eine Notiz. Klicke dann mit der rechten Maustaste auf eine andere Notiz oder einen [Tab](/de/help/tabs) und wähle **In geteilter Ansicht öffnen**. Auf Computern und Tablets mit genug Platz für beide Notizen ist das kostenlos.",
+        "In breiten Fenstern stehen die Notizen nebeneinander, in hohen untereinander. Wenn beides möglich ist, wähle am Ende der Tableiste **Untereinander** oder **Nebeneinander**. Deine Auswahl gilt, bis du einen Teilbereich schließt.",
+        "Ziehe die Trennlinie, um einem Bereich mehr Platz zu geben. Ein Doppelklick darauf macht beide Bereiche wieder gleich groß. Du kannst die Trennlinie auch fokussieren, mit den Pfeiltasten verschieben und mit der Eingabetaste zurücksetzen.",
+        "Um den Markdown-Quelltext einer Notiz neben dem formatierten Text zu sehen, schließe einen Teilbereich und wähle in der Symbolleiste **Live-Vorschau anzeigen**. Die Größe passt du genauso an.",
+        "Jeder Bereich hat seinen eigenen Navigationsverlauf. Du kannst in einem Bereich einem [Notiz-Link](/de/help/note-links) folgen und wieder zurückgehen, während dein Entwurf im anderen geöffnet bleibt. Auch die Einstellungen oder den [Graphen](/de/help/graph-view) kannst du neben einer Notiz andocken."
       ]
     },
     "places-map": {
@@ -1481,7 +1487,7 @@
       "q": "Kann der Tresor meine 2FA-Authenticator-Schlüssel speichern (TOTP / MFA-Codes)?",
       "a": [
         "Ja. Unter Einstellungen > Backup & Speicher > Aus anderer App importieren kannst du kostenlos 2FA-Codes importieren. Wähle dafür einen unverschlüsselten Export aus 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth oder Proton Authenticator. Du kannst auch QR-Codes für die Übertragung aus Google Authenticator scannen oder unverschlüsselte OTPAuth-Dateien importieren. Beim Import aus den Passwortmanagern [Bitwarden](/de/help/import/bitwarden), 1Password und Proton Pass werden gespeicherte Authenticator-Schlüssel ebenfalls übernommen.",
-        "Für einen einzelnen Login kannst du unter **Authenticator-Schlüssel (2FA)** den QR-Code zur Einrichtung scannen, einen Screenshot hochladen oder den geheimen Schlüssel einfügen. Der [Tresor](/de/help/vault) erzeugt regelmäßig neue Codes und kann sie in unterstützten Browsern und auf Handys eintragen. Bewahrst du Passwort und Code zusammen auf, gibt der entsperrte Tresor Zugriff auf beides. Möchtest du die Faktoren trennen, nutze für den Code eine separate Authenticator-App."
+        "Für einen einzelnen Login kannst du unter **Authenticator-Schlüssel (2FA)** den QR-Code zur Einrichtung scannen, einen Screenshot hochladen oder den geheimen Schlüssel einfügen. Der [Tresor](/de/help/vault) erzeugt regelmäßig neue Codes. Du kannst sie bei jedem Login und in der Liste unter dem Filter **2FA-Codes** mit einem Tippen kopieren. Der Tresor kann sie auch in unterstützten Browsern und auf Handys ausfüllen. Bewahrst du Passwort und Code zusammen auf, gibt der entsperrte Tresor Zugriff auf beides. Möchtest du die Faktoren trennen, nutze für den Code eine separate Authenticator-App."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Können Tabellen Zahlen zusammenrechnen, etwa eine Summe oder einen Durchschnitt?",
       "a": [
-        "Ja. Tippe `=` in eine Tabellenzelle, um eine Funktion auszuwählen, oder schreibe die Formel selbst. Die Zelle zeigt dann das Ergebnis statt des Textes, und jedes Ergebnis aktualisiert sich sofort, wenn du eine Zelle änderst, die es liest. Zellen heißen nach Spaltenbuchstabe und Zeilennummer, die Kopfzeile zählt als Zeile 1, deine erste Datenzeile ist also Zeile 2. Die Ergebnisse funktionieren in jedem Konto; die Auswahl über das Menü ist Pro.",
-        "Um alles auf einmal auszuprobieren, lade die Beispielnotiz herunter, öffne dann Einstellungen > Backup & Speicher > Aus anderer App importieren, wähle **Markdown-Dateien** und nimm die Datei.",
+        "Ja. Gib `=SUM(B2:B4)` in eine Tabellenzelle ein, um die Beträge von B2 bis B4 zu addieren. Die Kopfzeile zählt als Zeile 1. Bei einem offenen Bereich addiert `=SUM(B2:B)` alle Werte in Spalte B von Zeile 2 bis zur letzten Zeile und überspringt die eigene Zelle. Formeln sind kostenlos. Mit Pro kannst du `=` eingeben, um eine Funktion aus dem Menü zu wählen.",
+        "Zellbezüge passen sich an, wenn du Zeilen oder Spalten einfügst oder löschst. Fügst du direkt unter Zeile 4 eine Zeile ein, wird aus `=SUM(B2:B4)` die Formel `=SUM(B2:B5)`. Beziehen sich die Formeln in Zeile 4 nur auf diese Zeile, erhält die neue Zeile eigene Kopien. So wird etwa aus `=B4*C4` die Formel `=B5*C5`.",
+        "Bei Beträgen mit `$`, `€`, `£` oder `¥` übernehmen Summen und Mittelwerte das Währungssymbol. Zwei Artikel zu je `$15` ergeben zum Beispiel `$30`. Bei verschiedenen Symbolen erscheint das Ergebnis als reine Zahl.",
+        "Lade die Beispielnotiz herunter, um alles auf einmal auszuprobieren. Öffne dann Einstellungen > Backup & Speicher > Aus anderer App importieren, wähle **Markdown-Dateien** und öffne die Datei.",
         "[Beispielnotiz (.md)](/help/table-formulas-examples.md)",
-        "Das sind die Funktionen, und sie lassen sich mit `+`, `-`, `*`, `/`, `^` für eine Potenz und Klammern kombinieren:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` und `COUNT` arbeiten über einen Bereich, wie in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` und `LOG` arbeiten mit einem einzelnen Wert, wie in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` und `PHI` sind Konstanten, und `RAND` liefert eine Zufallszahl\n- `=B7-B2` zieht eine Zelle von einer anderen ab, und `=SUM(B2:B10)*0.2` berechnet einen Prozentsatz einer Summe",
-        "Klicke auf eine Zelle, die ein Ergebnis zeigt, und die Formel kommt zurück, bereit zum Ändern. Deine Notiz speichert die Formel selbst, nie das Ergebnis, sodass ein Export und jede andere Markdown-App `=SUM(B2:B10)` genau so zeigen, wie du es geschrieben hast."
+        "Die folgenden Funktionen lassen sich mit `+`, `-`, `*`, `/`, `^` für Potenzen und Klammern kombinieren:",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` und `COUNT` arbeiten mit einem Zellbereich, wie in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` und `LOG` arbeiten mit einem einzelnen Wert, wie in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` und `PHI` sind Konstanten, und `RAND` liefert eine Zufallszahl\n- `=B7-B2` zieht den Wert von B2 vom Wert in B7 ab, und `=SUM(B2:B10)*0.2` berechnet einen Prozentsatz einer Summe",
+        "Klicke auf ein Ergebnis, um die Formel zu bearbeiten. In deiner Notiz und in Markdown-Exporten bleibt die Formel erhalten. HTML- und PDF-Exporte zeigen das Ergebnis."
       ]
     },
     "multi-column": {

@@ -81,13 +81,19 @@ export function setMeaningIndexReady(ready: boolean): void {
   for (const l of readyListeners) l();
 }
 
-export function useMeaningIndexReady(): boolean {
+const NOOP_SUBSCRIBE = () => () => {};
+const FALSE_SNAPSHOT = () => false;
+
+export function useMeaningIndexReady(enabled = true): boolean {
   return useSyncExternalStore(
-    (l) => {
-      readyListeners.add(l);
-      return () => readyListeners.delete(l);
-    },
-    () => indexReady,
+    enabled
+      ? (l) => {
+          readyListeners.add(l);
+          return () => { readyListeners.delete(l); };
+        }
+      : NOOP_SUBSCRIBE,
+    enabled ? () => indexReady : FALSE_SNAPSHOT,
+    enabled ? () => indexReady : FALSE_SNAPSHOT,
   );
 }
 

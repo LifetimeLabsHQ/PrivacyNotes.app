@@ -508,6 +508,10 @@
         "label": "Lorem ipsum",
         "detail": "預留位置文字，可直接複製或插入"
       },
+      "templatesGallery": {
+        "label": "範本庫",
+        "detail": "離線範本可直接套用，支援預覽和公式即時計算"
+      },
       "themes": {
         "detail": "淺色與深色的配色佈景主題"
       }

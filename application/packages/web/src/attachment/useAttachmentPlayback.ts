@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { isBlobDamaged } from '../blobDamaged';
-import { audioDurationFromBytes, claimMediaPlayback, getAttachmentStore, onVideoWipe, readError, releaseMediaPlayback, resolveDuration } from './store';
+import { audioDurationFromBytes, claimMediaPlayback, readAttachmentData, onVideoWipe, readError, releaseMediaPlayback, resolveDuration } from './store';
 
 type PlaybackArgs = {
   uuid: string | null;
@@ -80,9 +80,7 @@ export function useAttachmentPlayback({
 
   const fetchBlob = useCallback(async (): Promise<{ url: string; data: Uint8Array } | null> => {
     if (!uuid) return null;
-    const store = getAttachmentStore();
-    if (!store) return null;
-    const attachment = await store.getAttachment(uuid);
+    const attachment = await readAttachmentData(uuid);
     if (!attachment) return null;
     const mime = attachment.meta.mime || 'application/octet-stream';
     const blob = new Blob([attachment.data as BlobPart], { type: mime });

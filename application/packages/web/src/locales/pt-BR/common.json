@@ -516,6 +516,10 @@
         "label": "Lorem ipsum",
         "detail": "Texto de exemplo, pronto para copiar ou inserir"
       },
+      "templatesGallery": {
+        "label": "Galeria de modelos",
+        "detail": "Modelos prontos para uso offline, com fórmulas e prévias em tempo real"
+      },
       "themes": {
         "detail": "Temas de cor para claro e escuro"
       }

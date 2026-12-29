@@ -28,6 +28,7 @@ export function ExportPanel({
   onExportAllDocxZip,
   onExportAllJson,
   onExportVault,
+  onExportVaultZip,
   onExportVaultCxf,
   onCxpExport,
   onExportBookmarks,
@@ -43,6 +44,7 @@ export function ExportPanel({
   onExportAllDocxZip?: (ns: LocalNote[]) => void;
   onExportAllJson: (ns: LocalNote[]) => void;
   onExportVault: (ns: LocalNote[]) => void;
+  onExportVaultZip?: (ns: LocalNote[]) => void;
   onExportVaultCxf?: (ns: LocalNote[]) => void;
   onCxpExport?: (ns: LocalNote[]) => void;
   onExportBookmarks: (ns: LocalNote[]) => void;
@@ -125,10 +127,10 @@ export function ExportPanel({
     ...(placedForExport.length > 0 ? [{ setting: 'export.places', title: t('export.placesExportTitle'), desc: t('export.placesExportDesc'), icon: <RowIcon glyph={<MapPin size={20} aria-hidden="true" />} />, run: () => void gateExport(placedForExport, handleExportPlaces) }] : []),
     ...(hasVaultItems ? [{
       setting: 'export.vault', title: t('export.vaultExportTitle'), desc: t('export.vaultExportDesc'), icon: <RowIcon glyph={<Key size={20} aria-hidden="true" />} />, run: () => onExportVault(notes),
-      // Two file formats of the same items, each named on its own button,
-      // and on iOS 26 the transfer to another app.
-      ...(onExportVaultCxf || transfer ? { formats: [
+      // Each file format named on its own button, plus iOS 26 direct transfer.
+      ...(onExportVaultZip || onExportVaultCxf || transfer ? { formats: [
         { label: t('export.vaultExportBitwarden'), run: () => onExportVault(notes) },
+        ...(onExportVaultZip ? [{ label: t('export.vaultExportBitwardenZip'), run: () => onExportVaultZip(notes) }] : []),
         ...(onExportVaultCxf ? [{ label: t('export.vaultExportCxf'), run: () => onExportVaultCxf(notes) }] : []),
         ...(transfer ? [{ label: t('export.vaultTransferApp'), run: () => transfer(notes), icon: <ArrowsLeftRight aria-hidden="true" /> }] : []),
       ] } : {}),

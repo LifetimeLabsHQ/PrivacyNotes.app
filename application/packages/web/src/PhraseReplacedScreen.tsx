@@ -135,11 +135,11 @@ export function PhraseReplacedScreen() {
         </div>
         {error && <Callout tone="danger">{error}</Callout>}
         <ButtonRow>
-          <Button type="submit" action="next" disabled={busy || !phrase.trim()}>
-            {t('continue')}
-          </Button>
           <Button icon={<QrCode aria-hidden="true" />} disabled={busy} onClick={() => setScanning(true)}>
             {t('importPhrase.scanQr')}
+          </Button>
+          <Button type="submit" action="next" disabled={busy || !phrase.trim()}>
+            {t('continue')}
           </Button>
         </ButtonRow>
       </form>

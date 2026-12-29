@@ -21,8 +21,12 @@ const STORE_NAME: Record<ExtensionBrowser, string> = {
 /** Browsers with no store of their own that install the extension from the
  *  Chrome Web Store or Firefox Add-ons. Shown as their own install buttons,
  *  after the three stores, to show how far the extension reaches. */
-const CHROME_STORE_BROWSERS = ['Brave', 'Vivaldi', 'Opera', 'Opera GX', 'Arc', 'Dia', 'Ardia', 'Comet', 'Helium', 'Ulaa', 'Wavebox', 'Ecosia', 'Chromium'] as const;
-const FIREFOX_STORE_BROWSERS = ['LibreWolf', 'Zen', 'Waterfox', 'Floorp', 'Mullvad', 'Tor'] as const;
+const CHROME_STORE_BROWSERS = [
+  'Brave', 'Vivaldi', 'Opera',
+  'Opera GX', 'Opera Air', 'Arc', 'Dia', 'ChatGPT Atlas', 'Ardia', 'Comet', 'Helium',
+  'Ulaa', 'Wavebox', 'Sidekick', 'Yandex', 'Naver Whale', 'Ecosia', 'Thorium', 'Chromium',
+] as const;
+const FIREFOX_STORE_BROWSERS = ['LibreWolf', 'Zen', 'Waterfox', 'Floorp', 'Midori', 'FireDragon', 'Mullvad', 'Tor'] as const;
 export type InstallBrowser =
   | ExtensionBrowser
   | (typeof CHROME_STORE_BROWSERS)[number]

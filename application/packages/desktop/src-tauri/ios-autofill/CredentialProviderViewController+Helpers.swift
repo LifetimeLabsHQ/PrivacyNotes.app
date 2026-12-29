@@ -98,14 +98,16 @@ extension CredentialProviderViewController {
     cleanUrl: String,
     fallbackUrlLabel: String,
     username: String,
-    password: String
+    password: String,
+    destination: FillSpace? = nil,
+    fillKey: Data? = nil
   ) throws -> (rowId: String, clampedName: String, clampedUsername: String) {
     let trimmedFallback = fallbackUrlLabel.trimmingCharacters(in: .whitespacesAndNewlines)
     let fallbackName = SiteMatcher.matchableHost(cleanUrl)
       ?? (trimmedFallback.isEmpty ? username : trimmedFallback)
     let clampedName = PasskeyAuthenticator.clipUtf16(name.isEmpty ? fallbackName : name, maxUnits: 1000)
     let clampedUsername = PasskeyAuthenticator.clipUtf16(username, maxUnits: 1000)
-    let loginObj: [String: Any] = [
+    var loginObj: [String: Any] = [
       "v": 1,
       "id": rowId,
       "name": clampedName,
@@ -113,6 +115,7 @@ extension CredentialProviderViewController {
       "username": clampedUsername,
       "password": password,
     ]
+    try FillCrypto.routeNewLogin(&loginObj, to: destination, fillKey: fillKey, account: account, rowId: rowId)
     try sealOutboxItem(
       store: store, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: "login", payload: loginObj
     )

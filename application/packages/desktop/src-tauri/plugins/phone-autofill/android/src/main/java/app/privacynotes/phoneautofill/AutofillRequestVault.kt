@@ -32,6 +32,7 @@ data class SavePendingRequest(
     val webHost: String?,
     val username: String,
     val password: String,
+    val name: String? = null,
 )
 
 /**

@@ -6,11 +6,15 @@
 
 import * as Y from 'yjs';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS } from '../schedule';
+import { parseSharedMediaRef } from '../mediaRefs';
+import { isUuid } from '../uuid';
 import { LOCATION_KEY } from '../noteLocation';
 import { HEADING_SIZES_KEY, NOTE_FONT_KEY } from '../noteFont';
+import { isTemplateTargetType, readTemplateMeta, TEMPLATE_KEY } from '../templates/templateMeta';
+import { validateDefaultTemplates } from '../templates/defaultTemplates';
 import { isSpaceSection, parseHiddenSpaceSections } from '../spaces';
 export { mergeSharedPwGenPrefs, neutralSharedPwGen } from '../passwordGen';
-import type { SharedFolder, SharedItemKind, SharedItemMeta } from './sharedSpaceModel';
+import type { SharedFolder, SharedItemKind, SharedItemMeta, SharedMediaEntry } from './sharedSpaceModel';
 
 /** Legitimate non-wellness keys permitted on Shared Space item `trackers`. */
 const ALLOWED_SHARED_TRACKER_KEYS: ReadonlySet<string> = new Set([
@@ -27,6 +31,7 @@ const ALLOWED_SHARED_TRACKER_KEYS: ReadonlySet<string> = new Set([
   ...SCHEDULE_KEYS,
   NOTE_FONT_KEY,
   HEADING_SIZES_KEY,
+  TEMPLATE_KEY,
   LOCATION_KEY,
   CLIP_SOURCE_KEY,
 ]);
@@ -40,7 +45,13 @@ export function sanitizeSharedTrackers(
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(trackers)) {
     if (ALLOWED_SHARED_TRACKER_KEYS.has(key) && value !== undefined) {
-      out[key] = value;
+      if (key === TEMPLATE_KEY) {
+        const meta = readTemplateMeta(trackers);
+        const title = meta.defaultTitle?.replace(PRIVATE_MEDIA_REF, '');
+        if (title) meta.defaultTitle = title;
+        else delete meta.defaultTitle;
+        out[key] = meta;
+      } else out[key] = value;
     }
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -79,6 +90,49 @@ export function sanitizeSharedFolderId(doc: Y.Doc, folderId: string | null | und
 
 const PRIVATE_MEDIA_REF = /pn:(?:img|file)\/[\w-]*/gi;
 
+export function cleanSharedMediaEntry(entry: SharedMediaEntry | undefined): SharedMediaEntry | null {
+  if (!entry) return null;
+  const { fileKeyB64, mime, fileName, size } = entry;
+  if (typeof fileKeyB64 !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(fileKeyB64)
+    || typeof mime !== 'string' || typeof fileName !== 'string' || !Number.isSafeInteger(size) || size < 1) return null;
+  return { fileKeyB64, mime, fileName, size, ...(entry.format === 2 && { format: 2 }) };
+}
+
+function mediaSource(node: Y.XmlElement): string {
+  const src = (node.nodeName === 'image' || node.nodeName === 'attachment') && node.getAttribute('src');
+  return typeof src === 'string' ? src : '';
+}
+
+export function collectXmlBlobIds(frag: Y.XmlFragment): Set<string> {
+  const ids = new Set<string>();
+  for (const node of frag.createTreeWalker(() => true)) {
+    if (!(node instanceof Y.XmlElement)) continue;
+    const ref = parseSharedMediaRef(mediaSource(node));
+    if (ref) ids.add(ref.blobId);
+  }
+  return ids;
+}
+
+function findPrivateMedia(frag: Y.XmlFragment, fixes: Array<() => void>, template: boolean): void {
+  // Remove siblings from the end so earlier indexes stay valid.
+  const children = frag.toArray();
+  for (let i = children.length - 1; i >= 0; i--) {
+    const node = children[i];
+    // Template text and link marks can become media when expanded as Markdown.
+    if (template && node instanceof Y.XmlText) {
+      const raw = JSON.stringify(node.toDelta());
+      const clean = raw.replace(PRIVATE_MEDIA_REF, '');
+      if (raw !== clean) fixes.push(() => {
+        node.delete(0, node.length);
+        node.applyDelta(JSON.parse(clean));
+      });
+    }
+    if (!(node instanceof Y.XmlElement)) continue;
+    if (mediaSource(node).search(PRIVATE_MEDIA_REF) >= 0) fixes.push(() => frag.delete(i));
+    else if (node.length) findPrivateMedia(node, fixes, template);
+  }
+}
+
 // Drawing files and Canvas cards use src, but all three formats can carry
 // nested extra fields. Decode JSON escapes before matching (sharedSpaceCanvasIsolation.test.ts).
 function sanitizeCanvasBody(body: string) {
@@ -110,6 +164,10 @@ export function sanitizeSharedBody(
   body: string,
 ): { body: string; changed: boolean } {
   if (kind === 'drawing' || kind === 'canvas' || kind === 'doodle') return sanitizeCanvasBody(body);
+  if (kind === 'template' || isTemplateTargetType(kind)) {
+    const clean = body.replace(PRIVATE_MEDIA_REF, '');
+    return { body: clean, changed: clean !== body };
+  }
   if (!body || (kind !== 'login' && kind !== 'contact')) return { body, changed: false };
   let parsed: unknown;
   try {
@@ -183,7 +241,10 @@ export function sanitizeSharedItemMeta(
   const cleanTags = Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [];
   const tagsChanged = !Array.isArray(item.tags) || cleanTags.length !== item.tags.length;
   const folderChanged = cleanFolderId !== item.folderId;
-  const trackersChanged = badTrackers || (item.trackers !== undefined && cleanTrackers === undefined);
+  const trackersChanged = badTrackers || (item.trackers !== undefined && cleanTrackers === undefined)
+    || (item.trackers?.[TEMPLATE_KEY] !== undefined &&
+      JSON.stringify(item.trackers[TEMPLATE_KEY]) !== JSON.stringify(cleanTrackers?.[TEMPLATE_KEY]));
+  const title = item.kind === 'template' && typeof item.title === 'string' ? item.title.replace(PRIVATE_MEDIA_REF, '') : item.title;
   const cleanStarred = item.starred === true ? true : undefined;
   const cleanLocked = item.locked === true ? true : undefined;
   const cleanTrashed = item.trashed === true ? true : undefined;
@@ -196,13 +257,13 @@ export function sanitizeSharedItemMeta(
     item.trashed !== cleanTrashed ||
     item.trashedAt !== cleanTrashedAt;
 
-  if (!hasPinField && !folderChanged && !trackersChanged && !tagsChanged && !flagsChanged) {
+  if (!hasPinField && !folderChanged && !trackersChanged && !tagsChanged && !flagsChanged && item.title === title) {
     return { item, changed: false };
   }
   const next: SharedItemMeta = {
     id: item.id,
     kind: item.kind,
-    title: item.title,
+    title,
     folderId: cleanFolderId,
     tags: cleanTags,
     ...(item.createdAt !== undefined ? { createdAt: item.createdAt } : {}),
@@ -217,9 +278,22 @@ export function sanitizeSharedItemMeta(
   return { item: next, changed: true };
 }
 
+export function parseSharedDefaultTemplates(value: string | undefined) {
+  try {
+    return validateDefaultTemplates(value ? JSON.parse(value) : {});
+  } catch {
+    return {};
+  }
+}
+
 /** Sanitize a `spaceMeta` string entry so hiddenSections, defaultView, and icon
  *  only carry valid shared values (never private views, trackers, or private blobs). */
-function sanitizeSharedSpaceMetaValue(key: string, value: string): string {
+function sanitizeSharedSpaceMetaValue(key: string, value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  if (key === 'defaultTemplates') {
+    const clean = parseSharedDefaultTemplates(value);
+    return Object.keys(clean).length ? JSON.stringify(clean) : '';
+  }
   if (key === 'hiddenSections') {
     return parseHiddenSpaceSections(value).join(',');
   }
@@ -231,7 +305,7 @@ function sanitizeSharedSpaceMetaValue(key: string, value: string): string {
     if (!trimmed || trimmed.length > 64 || trimmed.startsWith('pn:img/')) return '';
     return trimmed;
   }
-  return value;
+  return key === 'name' ? value : null;
 }
 
 /** Scrub any boundary violation present in `doc` in-place. Returns `true` if
@@ -244,13 +318,21 @@ export function sanitizeSharedDocInPlace(doc: Y.Doc, origin: unknown): boolean {
   const bodies = doc.getMap<string>('bodies');
   const fields = doc.getMap<unknown>('fields');
 
-  const spaceMetaFixes: Array<[string, string]> = [];
+  const spaceMetaFixes: Array<[string, string | null]> = [];
   spaceMeta.forEach((value, key) => {
-    if (typeof value !== 'string') return;
     const clean = sanitizeSharedSpaceMetaValue(key, value);
-    if (clean !== value) {
+    if (clean === null || clean !== value) {
       violated = true;
       spaceMetaFixes.push([key, clean]);
+    }
+  });
+
+  const folders = doc.getMap<SharedFolder>('folders');
+  const live = liveSharedFolderIds(doc);
+  const folderFixes: Array<[string, SharedFolder]> = [];
+  folders.forEach((folder, key) => {
+    if (folder && folder.parentId !== null && (folder.parentId === folder.id || !live.has(folder.parentId))) {
+      folderFixes.push([key, { ...folder, parentId: null }]);
     }
   });
 
@@ -304,9 +386,18 @@ export function sanitizeSharedDocInPlace(doc: Y.Doc, origin: unknown): boolean {
     }
   });
 
-  if (!violated) return false;
+  const xmlFixes: Array<() => void> = [];
+  for (const name of doc.share.keys()) {
+    if (name.startsWith('body:')) findPrivateMedia(doc.getXmlFragment(name), xmlFixes, items.get(name.slice(5))?.kind === 'template');
+  }
+  if (!violated && !xmlFixes.length && !folderFixes.length) return false;
   doc.transact(() => {
-    for (const [k, v] of spaceMetaFixes) spaceMeta.set(k, v);
+    for (const remove of xmlFixes) remove();
+    for (const [k, v] of spaceMetaFixes) {
+      if (v === null) spaceMeta.delete(k);
+      else spaceMeta.set(k, v);
+    }
+    for (const [k, v] of folderFixes) folders.set(k, v);
     for (const [k, v] of metaFixes) items.set(k, v);
     for (const [k, v] of bodyFixes) bodies.set(k, v);
     for (const [k, v] of fieldFixes) fields.set(k, v);
@@ -329,8 +420,9 @@ export function cloneXmlFragmentNodes(src: Y.XmlFragment, dst: Y.XmlFragment): v
   const nodes: Array<Y.XmlElement | Y.XmlText> = [];
   for (let i = 0; i < src.length; i++) {
     const child = src.get(i);
-    if (child instanceof Y.XmlElement) nodes.push(cloneXmlElement(child));
-    else if (child instanceof Y.XmlText) {
+    if (child instanceof Y.XmlElement) {
+      if (mediaSource(child).search(PRIVATE_MEDIA_REF) < 0) nodes.push(cloneXmlElement(child));
+    } else if (child instanceof Y.XmlText) {
       const txt = new Y.XmlText();
       const delta = child.toDelta();
       if (delta.length > 0) txt.applyDelta(delta);
@@ -360,13 +452,17 @@ export function encodeCleanSharedDocUpdate(doc: Y.Doc): Uint8Array {
       const srcMeta = doc.getMap<string>('spaceMeta');
       const dstMeta = clean.getMap<string>('spaceMeta');
       srcMeta.forEach((v, k) => {
-        if (typeof v === 'string') dstMeta.set(k, sanitizeSharedSpaceMetaValue(k, v));
+        const value = sanitizeSharedSpaceMetaValue(k, v);
+        if (value !== null) dstMeta.set(k, value);
       });
 
       const srcFolders = doc.getMap<SharedFolder>('folders');
       const dstFolders = clean.getMap<SharedFolder>('folders');
+      const live = liveSharedFolderIds(doc);
       srcFolders.forEach((f, k) => {
-        if (f) dstFolders.set(k, { id: f.id, name: f.name, parentId: f.parentId ?? null });
+        if (!f) return;
+        const parentId = f.parentId && f.parentId !== f.id && live.has(f.parentId) ? f.parentId : null;
+        dstFolders.set(k, { id: f.id, name: f.name, parentId });
       });
 
       const srcItems = doc.getMap<SharedItemMeta>('items');
@@ -374,6 +470,7 @@ export function encodeCleanSharedDocUpdate(doc: Y.Doc): Uint8Array {
       const srcBodies = doc.getMap<string>('bodies');
       const dstBodies = clean.getMap<string>('bodies');
       const liveItemIds = new Set<string>();
+      const referenced = new Set<string>();
 
       srcItems.forEach((item, key) => {
         if (!item) return;
@@ -388,7 +485,14 @@ export function encodeCleanSharedDocUpdate(doc: Y.Doc): Uint8Array {
         const fragName = `body:${item.id}`;
         const srcFrag = doc.getXmlFragment(fragName);
         if (srcFrag.length > 0) {
-          cloneXmlFragmentNodes(srcFrag, clean.getXmlFragment(fragName));
+          const dstFrag = clean.getXmlFragment(fragName);
+          cloneXmlFragmentNodes(srcFrag, dstFrag);
+          if (safe.kind === 'template') {
+            const fixes: Array<() => void> = [];
+            findPrivateMedia(dstFrag, fixes, true);
+            for (const fix of fixes) fix();
+          }
+          for (const id of collectXmlBlobIds(dstFrag)) referenced.add(id);
         }
         const strokesName = `strokes:${item.id}`;
         const srcStrokes = doc.getArray(strokesName);
@@ -424,6 +528,18 @@ export function encodeCleanSharedDocUpdate(doc: Y.Doc): Uint8Array {
         }
         dstFields.set(k, v);
       });
+
+      dstItems.forEach((item) => {
+        if (item.deleted || item.kind !== 'file') return;
+        const legacy = dstFields.get(item.id) as Record<string, unknown> | undefined;
+        const id = dstFields.get(`${item.id}:blobId`) ?? legacy?.blobId;
+        if (isUuid(id)) referenced.add(id);
+      });
+      const media = doc.getMap<SharedMediaEntry>('media');
+      for (const id of referenced) {
+        const entry = cleanSharedMediaEntry(media.get(id));
+        if (entry) clean.getMap<SharedMediaEntry>('media').set(id, entry);
+      }
     });
     return Y.encodeStateAsUpdate(clean);
   } finally {

@@ -53,14 +53,14 @@ export async function restoreDavFile(
   }
 }
 
-async function* body(uuid: string, meta: AttachmentMeta, first: Uint8Array) {
+async function* body(uuid: string, meta: AttachmentMeta, first: Uint8Array, attempt?: string) {
   let bytes = first;
   for (let i = 1, left = meta.size; ; i++) {
     if (!bytes.length || bytes.length > CHUNKED_PLAIN_SIZE || bytes.length > left) throw new BlobDamagedError(uuid);
     yield bytes;
     left -= bytes.length;
     if (!left) return;
-    const row = await db.attachmentCache.get(prefix(uuid) + i);
+    const row = await db.attachmentCache.get(prefix(uuid, attempt) + i);
     if (!row || row.meta.size !== meta.size || row.meta.name !== meta.name || row.meta.mime !== meta.mime ||
         row.data.length !== Math.min(CHUNKED_PLAIN_SIZE, left)) throw new BlobDamagedError(uuid);
     bytes = row.data;
@@ -71,10 +71,10 @@ export async function restoredStream(uuid: string, inline = false) {
   if (!UUID_SHAPE.test(uuid)) return null;
   const first = await db.attachmentCache.get(prefix(uuid) + 0);
   if (!first) return null;
-  const { meta } = first;
+  const { restoreAttempt, ...meta } = first.meta;
   if (!Number.isSafeInteger(meta.size) || meta.size < 1) throw new BlobDamagedError(uuid);
   if (inline && meta.size > MAX_INLINE_FORMAT2_BYTES) throw new Format2TooLargeError(uuid, meta.size);
-  return { meta, chunks: body(uuid, meta, first.data) };
+  return { meta, chunks: body(uuid, meta, first.data, restoreAttempt) };
 }
 
 // The packed header can change length between readers. Map offsets in the
@@ -82,7 +82,7 @@ export async function restoredStream(uuid: string, inline = false) {
 async function repairSource(uuid: string, stopped: () => boolean) {
   const first = await db.attachmentCache.get(prefix(uuid) + 0);
   if (!first) throw new BlobDamagedError(uuid);
-  const { meta, data } = first;
+  const { data, meta: { restoreAttempt, ...meta } } = first;
   const initial = data.length;
   if (!initial || initial > CHUNKED_PLAIN_SIZE || !Number.isSafeInteger(meta.size) || initial > meta.size) {
     throw new BlobDamagedError(uuid);
@@ -94,7 +94,7 @@ async function repairSource(uuid: string, stopped: () => boolean) {
       if (stopped()) throw new DOMException('Repair canceled', 'AbortError');
       const n = pos < initial ? 0 : Math.floor((pos - initial) / CHUNKED_PLAIN_SIZE) + 1;
       const base = n ? initial + (n - 1) * CHUNKED_PLAIN_SIZE : 0;
-      const row = n ? await db.attachmentCache.get(prefix(uuid) + n) : first;
+      const row = n ? await db.attachmentCache.get(prefix(uuid, restoreAttempt) + n) : first;
       if (!row || row.meta.size !== meta.size || row.meta.name !== meta.name || row.meta.mime !== meta.mime ||
           row.data.length !== (n ? Math.min(CHUNKED_PLAIN_SIZE, meta.size - base) : initial)) throw new BlobDamagedError(uuid);
       const bytes = row.data.subarray(pos - base, end - base);

@@ -3,8 +3,9 @@
  * and encrypted shared-blob upload/download handlers for `SharedSpaceWorkspace`.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import type { CollabRole, CollabRosterMember } from '@notes/shared/collab';
 import {
   collabServerClient,
@@ -36,9 +37,20 @@ import {
   type StoredApprovalRequesterSas,
 } from './collabStore';
 import type { ActiveInviteLink } from './SharedSpaceModals';
+import { RELAY_LIMIT_ERROR, WAITING_FOR_SNAPSHOT } from './encryptedYjsSession';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
+import { countSharedBlobRefs } from './sharedSpaceModel';
+import type { DeleteSharedBlob, UploadSharedBlob } from './useSharedItemActions';
 import type { WorkspaceRuntime } from './useSharedSpaceRuntime';
-import { downloadEncryptedBlob, uploadEncryptedBlob } from './wsRelay';
+import type { SharedBlobTransport } from './sharedChunkedBlob';
+import { downloadEncryptedBlob, uploadEncryptedBlob, type BlobTicket } from './wsRelay';
+
+export function admissionBlocker(deviceCount: number): string | null {
+  return deviceCount < MAX_SHARED_MEMBERS ? null : i18n.t('collab:errors.deviceLimit', {
+    max: MAX_SHARED_MEMBERS,
+    defaultValue: 'This Space has reached its limit of {{max}} devices. Remove a device before admitting another.',
+  });
+}
 
 export function useSharedSpaceMembers({
   space,
@@ -256,7 +268,9 @@ export function useSharedSpaceMembers({
   };
 
   const handleAdmitServerInvite = async (invite: ServerSharedInviteRow, role: 'member' | 'backup') => {
-    if (!liveMode || !edgeCfg || members.length >= MAX_SHARED_MEMBERS) return;
+    if (!liveMode || !edgeCfg) return;
+    const blocker = admissionBlocker(session.getStatus().members.length);
+    if (blocker) throw new Error(blocker);
     const verified = verifiedInvites[invite.id];
     if (!verified || verified.status !== 'ready') {
       throw new Error(t('errors.inviteVerificationFailed'));
@@ -294,7 +308,9 @@ export function useSharedSpaceMembers({
   };
 
   const handleAdmitDemoPartner = async () => {
-    if (!partnerDevice || members.length >= MAX_SHARED_MEMBERS) return;
+    if (!partnerDevice) return;
+    const blocker = admissionBlocker(session.getStatus().members.length);
+    if (blocker) throw new Error(blocker);
     await session.admitMember({
       deviceId: partnerDevice.deviceId,
       boxPublicHex: partnerDevice.boxPublicHex,
@@ -324,6 +340,16 @@ export function useSharedSpaceMembers({
 
   const inSpace = (row: { space_id: string }) => row.space_id === space.spaceId;
 
+  const rotationError = (error: unknown): never => {
+    if (error instanceof Error && error.message === WAITING_FOR_SNAPSHOT) {
+      throw new Error(t('people.rotationPending', { defaultValue: 'Wait for this Space to finish syncing before changing members.' }));
+    }
+    if (error instanceof Error && error.message === RELAY_LIMIT_ERROR) {
+      throw new Error(t('people.rotationTooLarge', { defaultValue: 'This Space is too large to rotate its key. Reduce its size and try again.' }));
+    }
+    throw error;
+  };
+
   const handleRemoveMember = async (targetDeviceId: string) => {
     const snap = liveMode && edgeCfg ? await collabServerClient.list(edgeCfg) : null;
     const group = snap?.memberDeviceGroups?.find((g) => inSpace(g) && g.device_ids.includes(targetDeviceId));
@@ -333,7 +359,7 @@ export function useSharedSpaceMembers({
       siblingDeviceIds: group && !ownGroup ? group.device_ids : [],
       departedDeviceIds: (snap.departedMembers ?? []).filter(inSpace).map((m) => m.device_id),
       deviceGrants: (snap.deviceGrants ?? []).filter(inSpace).map((g) => g.device_grant),
-    } : undefined);
+    } : undefined).catch(rotationError);
     if (!prepared) return;
     if (liveMode && edgeCfg) {
       await collabServerClient.removeMember(edgeCfg, {
@@ -431,7 +457,7 @@ export function useSharedSpaceMembers({
       revokeOldDeviceId,
       departedDeviceIds: snap?.departedMembers?.filter(inSpace).map((m) => m.device_id),
       deviceGrants: (snap?.deviceGrants ?? []).filter(inSpace).map((g) => g.device_grant),
-    });
+    }).catch(rotationError);
     if (liveMode && edgeCfg) {
       await collabServerClient.approveDevice(edgeCfg, {
         approvalId: approval.id,
@@ -461,17 +487,6 @@ export function useSharedSpaceMembers({
     await refreshServerMeta();
   };
 
-  const handleUploadBlob = useCallback(async (blobId: string, ciphertext: Uint8Array) => {
-    if (!liveMode || !edgeCfg) return;
-    const reg = await collabServerClient.registerBlob(edgeCfg, {
-      spaceId: space.spaceId,
-      deviceId: session.device.deviceId,
-      blobId,
-      sizeBytes: ciphertext.byteLength,
-    });
-    if (reg.uploadTicket) await uploadEncryptedBlob(reg.uploadTicket, ciphertext);
-  }, [liveMode, edgeCfg, space.spaceId, session.device.deviceId]);
-
   const handleDownloadBlob = useCallback(async (blobId: string) => {
     if (!liveMode || !edgeCfg) return null;
     const { ticket } = await collabServerClient.blobTicket(edgeCfg, {
@@ -482,24 +497,97 @@ export function useSharedSpaceMembers({
     return downloadEncryptedBlob(ticket);
   }, [liveMode, edgeCfg, space.spaceId, session.device.deviceId]);
 
-  const handleDeleteBlob = useCallback(async (blobId: string) => {
-    await deleteSharedBlob(blobId);
-    if (liveMode && edgeCfg) {
-      await collabServerClient.deleteBlob(edgeCfg, {
+  const activeSession = useRef<typeof session | null>(null);
+  useLayoutEffect(() => {
+    activeSession.current = session;
+    return () => { activeSession.current = null; };
+  }, [session]);
+
+  const handleDeleteBlob = useCallback<DeleteSharedBlob>(async (blobId, reason) => {
+    // A closed room cannot see newly restored references. Only an unpublished upload
+    // belongs exclusively to the operation that staged it (sharedSpaceIntegrity.test.ts).
+    const unreferenced = () => (reason === 'unpublished' ||
+      (activeSession.current === session && !skipPersistRef.current && session.canRetireBlob())) &&
+      !countSharedBlobRefs(session.doc, blobId);
+    if (!unreferenced()) return;
+    if (liveMode) {
+      if (!edgeCfg) throw new Error(t('errors.actionFailed'));
+      const result = await collabServerClient.deleteBlob(edgeCfg, {
         spaceId: space.spaceId,
         deviceId: session.device.deviceId,
         blobId,
-      }).catch(() => {});
+      }, () => {
+        if (!unreferenced()) throw new Error(t('errors.actionFailed'));
+      });
+      if (result?.ok !== true) throw new Error(t('errors.actionFailed'));
     }
-  }, [liveMode, edgeCfg, space.spaceId, session.device.deviceId]);
+    if (unreferenced()) await deleteSharedBlob(blobId);
+  }, [liveMode, edgeCfg, space.spaceId, session, skipPersistRef, t]);
+
+  const blobTransport = useMemo<SharedBlobTransport | undefined>(() => {
+    if (!liveMode || !edgeCfg) return;
+    const spaceId = space.spaceId;
+    const deviceId = session.device.deviceId;
+    const scope = (blobId: string) => ({ spaceId, deviceId, blobId });
+    const validate = (blobId: string, ticket?: BlobTicket) => {
+      if (!ticket?.mac || ticket.spaceId !== spaceId || ticket.deviceId !== deviceId || ticket.blobId !== blobId ||
+          !Number.isSafeInteger(ticket.exp) || ticket.exp <= Date.now() / 1000) throw new Error(t('workspace.errorUploadTicket'));
+      return ticket;
+    };
+    return {
+      async registerMultipart(blobId, sizeBytes) {
+        const { uploadTicket } = await collabServerClient.registerBlob(edgeCfg, { ...scope(blobId), sizeBytes, multipart: true });
+        try {
+          const ticket = validate(blobId, uploadTicket);
+          if (!ticket.multipart || ticket.sizeBytes !== sizeBytes) throw new Error(t('workspace.errorUploadTicket'));
+          return ticket;
+        } catch (error) {
+          await handleDeleteBlob(blobId, 'unpublished');
+          throw error;
+        }
+      },
+      async refreshMultipart(blobId) {
+        return validate(blobId, (await collabServerClient.blobMpTicket(edgeCfg, scope(blobId))).ticket);
+      },
+      async getDownloadTicket(blobId) {
+        return validate(blobId, (await collabServerClient.blobTicket(edgeCfg, scope(blobId))).ticket);
+      },
+      deleteUnpublished: blobId => handleDeleteBlob(blobId, 'unpublished'),
+    };
+  }, [liveMode, edgeCfg, space.spaceId, session.device.deviceId, handleDeleteBlob, t]);
+
+  const handleUploadBlob = useCallback<UploadSharedBlob>(async (blobId, ciphertext, current) => {
+    if (!liveMode) return;
+    if (!edgeCfg) throw new Error(t('workspace.errorUploadTicket'));
+    const { uploadTicket } = await collabServerClient.registerBlob(edgeCfg, {
+      spaceId: space.spaceId,
+      deviceId: session.device.deviceId,
+      blobId,
+      sizeBytes: ciphertext.byteLength,
+    });
+    try {
+      if (!current() || !uploadTicket?.mac || uploadTicket.spaceId !== space.spaceId || uploadTicket.deviceId !== session.device.deviceId ||
+          uploadTicket.blobId !== blobId || uploadTicket.sizeBytes !== ciphertext.byteLength ||
+          !Number.isSafeInteger(uploadTicket.exp) || uploadTicket.exp <= Date.now() / 1000) {
+        throw new Error(t('workspace.errorUploadTicket'));
+      }
+      await uploadEncryptedBlob(uploadTicket, ciphertext);
+    } catch (err) {
+      await handleDeleteBlob(blobId, 'unpublished');
+      throw err;
+    }
+  }, [liveMode, edgeCfg, space.spaceId, session, handleDeleteBlob, t]);
 
   const exitAndForgetSpace = async (mode: 'leave' | 'close') => {
-    if (liveMode && edgeCfg) {
+    if (liveMode) {
+      if (!edgeCfg) throw new Error(t('errors.actionFailed'));
       const payload = { spaceId: space.spaceId, deviceId: session.device.deviceId };
-      if (mode === 'leave') await collabServerClient.leaveSpace(edgeCfg, payload);
-      else await collabServerClient.closeSpace(edgeCfg, payload);
+      const result = mode === 'leave' ? await collabServerClient.leaveSpace(edgeCfg, payload) : await collabServerClient.closeSpace(edgeCfg, payload);
+      if (result?.ok !== true) throw new Error(t('errors.actionFailed'));
     }
     skipPersistRef.current = true;
+    session.destroy();
+    await runtime.drainSaves?.();
     await deleteStoredSharedSpace(space.spaceId);
     onCloseModals();
     onDeleted();
@@ -563,6 +651,7 @@ export function useSharedSpaceMembers({
     handleChallengeDeviceApproval,
     handleApproveDevice,
     handleDenyDevice,
+    blobTransport,
     handleUploadBlob,
     handleDownloadBlob,
     handleDeleteBlob,

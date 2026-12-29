@@ -105,8 +105,11 @@ export async function commitFiling(scope: TaskScope, plan: FolderPlan, edit: Fol
       const move = moves.get(row.id);
       if (!move) continue;
       const { spaceId, groupId, folderId } = move;
+      const movedList = groupId !== value.groupId || spaceId !== value.spaceId;
       before.push(row);
-      after.push(projectRecord(changedRecord(row, { ...value, spaceId, groupId }, { folderId })));
+      after.push(projectRecord(changedRecord(row, {
+        ...value, spaceId, groupId, ...(movedList ? { sectionId: undefined, order: undefined } : {}),
+      }, { folderId })));
     }
     if (before.length !== moves.size) throw new TaskError('stale');
     await commandCapacity(scope, after, before);

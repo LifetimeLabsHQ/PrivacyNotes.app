@@ -101,6 +101,8 @@
     "off": "Pagina's opslaan staat uit voor deze browser. Zet Webclipper aan wanneer je hem verbindt."
   },
   "logins": {
+    "shareExtras": "Ook eventuele notities en geheime sleutels voor tweefactorauthenticatie (2FA) gaan mee.",
+    "folderSpace": "De map bepaalt de ruimte.",
     "unlockPin": "Voer je PIN in",
     "unlockPasscode": "Voer je toegangscode in",
     "useBiometric": "Biometrisch ontgrendelen gebruiken",
@@ -236,6 +238,10 @@
     "clearsIn": "Wordt gewist over {{seconds}} s",
     "copyFailed": "Kopiëren mislukt",
     "loginSaved": "Login opgeslagen",
+    "sent": "Verzonden",
+    "spaceSent": "Verzonden. Wacht op synchronisatie",
+    "spaceSync": "Open de ruimte binnen 14 dagen in de app waarin je deze browser hebt goedgekeurd.",
+    "spaceFailed": "Kon de ontvangst niet bevestigen. Controleer je verbinding en je toegang tot de gedeelde ruimte.",
     "cardSaved": "Kaart opgeslagen",
     "identitySaved": "Identiteit opgeslagen",
     "sshSaved": "SSH-sleutel opgeslagen",
@@ -273,6 +279,8 @@
     "fillAnyway": "Toch invullen"
   },
   "settings": {
+    "autofillSpaces": "Automatisch invullen in deze browser",
+    "sharedSpacesHelp": "Keur deze browser goed in de instellingen van de ruimte in de desktopapp of webapp. Voor gedeelde logins heb je internet nodig. Open de ruimte binnen 14 dagen in diezelfde app om wijzigingen uit de wachtrij op te slaan.",
     "codesHelp": "Actuele codes onder elke login.",
     "bar": "Aftelbalk",
     "disconnect": "Extensie loskoppelen",

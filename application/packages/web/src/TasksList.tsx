@@ -97,6 +97,8 @@ export interface TasksListProps extends PillarListProps {
   buildNoteMenu: (n: LocalNote) => ContextMenuItem[];
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
+  /** Parent already evaluated search (including structured queries) on activeNotes/allTasks. */
+  preFilteredSearch?: boolean;
 }
 
 export function TaskNewDropdown({ onNew, onNewKanban, onNewMatrix, templateOptions, onList, onDocument }:
@@ -205,6 +207,7 @@ export default function TasksList({
   onBulkExport,
   onBulkTrash,
   selectionMore,
+  preFilteredSearch = false,
   calendar,
 }: TasksListProps) {
   // Parent notes by id. The aggregate groups tasks by note, so it orders
@@ -413,7 +416,7 @@ export default function TasksList({
   // opens the gate.
   const taskGroups = useMemo(() => {
     const q = search.trim();
-    const match = q ? queryMatchesFields(q) : null;
+    const match = !preFilteredSearch && q ? queryMatchesFields(q) : null;
     const groups = new Map<
       string,
       { noteId: string; noteTitle: string; editedAt: string; tasks: TaskItem[] }
@@ -444,11 +447,11 @@ export default function TasksList({
       if (na && nb) return compareNotes(na, nb, listPrefs);
       return a.editedAt < b.editedAt ? 1 : -1;
     });
-  }, [visibleTasks, activePriorityFilter, activeDateFilter, matchesDateFilter, search, notesById, listPrefs]);
+  }, [visibleTasks, activePriorityFilter, activeDateFilter, matchesDateFilter, preFilteredSearch, search, notesById, listPrefs]);
 
   const taskContainingNotes = useMemo(
-    () => sourceBrowser?.documents ?? selectTaskNotes(activeNotes, allTasks, search, listPrefs, isNoteLocked, showDoneTasks),
-    [sourceBrowser, activeNotes, allTasks, search, listPrefs, isNoteLocked, showDoneTasks]
+    () => sourceBrowser?.documents ?? selectTaskNotes(activeNotes, allTasks, preFilteredSearch ? '' : search, listPrefs, isNoteLocked, showDoneTasks),
+    [sourceBrowser, activeNotes, allTasks, preFilteredSearch, search, listPrefs, isNoteLocked, showDoneTasks]
   );
 
   /* The pillar's two kinds of content. A note typed 'task' is a list made in

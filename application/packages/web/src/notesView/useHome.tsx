@@ -10,6 +10,8 @@ import type { LinkIndex } from '../connectionsIndex';
 import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
 import { clearOwnHome, dashboardWidgets, hasOwnHome, homeKeyFor, writeDashboardSetting } from '../dashboard/dashboardLayout';
 import { DashboardEnvContext, homeTaskTarget, type DashboardEnv } from '../dashboard/env';
+import { canSaveDateCounter, deleteDateCounter, resetDateCounter, saveDateCounter } from '../dateCounters/model';
+import { newRegisterId, REGISTER_ID } from '../registers';
 import type { LocalNote } from '../db';
 import { isDemoMode, proUnlocked } from '../demo';
 import type { EditorHandle } from '../Editor';
@@ -370,6 +372,19 @@ export function useHome(args: {
     folders: userSettings.folders,
     includeSubfolders: userSettings.includeSubfolders,
     trackerSettings: userSettings.trackerSettings,
+    dateCounters: userSettings.dateCounters,
+    saveDateCounter: (draft, id) => {
+      if (!canSaveDateCounter(userSettings.dateCounters, id)) return null;
+      const targetId = id && REGISTER_ID.test(id) ? id : newRegisterId();
+      mutateSettings((prev) => ({ ...prev, dateCounters: saveDateCounter(prev.dateCounters, draft, targetId).counters }));
+      return targetId;
+    },
+    deleteDateCounter: (id) => {
+      mutateSettings((prev) => ({ ...prev, dateCounters: deleteDateCounter(prev.dateCounters, id) }));
+    },
+    resetDateCounter: (id, today) => {
+      mutateSettings((prev) => ({ ...prev, dateCounters: resetDateCounter(prev.dateCounters, id, today) }));
+    },
     medications: userSettings.medications,
     factors: userSettings.factors,
     trackersVisible,

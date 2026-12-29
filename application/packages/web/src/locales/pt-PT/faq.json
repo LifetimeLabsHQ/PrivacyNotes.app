@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Como preencho automaticamente as minhas palavras-passe no iPhone ou no telemóvel Android?",
       "a": [
-        "Ativa \"Preenchimento automático com o PrivacyNotes\" em Definições > Este dispositivo > Preenchimento automático no telemóvel na app, mesmo que já tenhas escolhido o PrivacyNotes nas definições do telemóvel. Adiciona um PIN da app se for pedido. O preenchimento automático é gratuito e funciona offline para palavras-passe, passkeys e códigos 2FA. Os itens protegidos por PIN ficam de fora. O Android e o iOS 26.2 ou posterior também [se oferecem para guardar logins novos](/pt/help/save-new-logins).",
-        "No iPhone, toca em \"Abrir Definições do iOS\" e permite o PrivacyNotes quando for pedido, ou ativa-o em Geral > Preenchimento automático e palavras-passe. Para sugestões do teclado, deixa \"Mostrar sugestões acima do teclado\" ativo no PrivacyNotes. No Android, toca em \"Abrir Definições do Android\" e escolhe o PrivacyNotes como serviço preferido. O Chrome, o Brave e o Vivaldi têm, cada um, [mais um interruptor](/pt/help/autofill-chrome-android). Desbloqueia com o PIN da app, código de acesso ou biometria quando preencheres."
+        "Na app, abre Definições > Este dispositivo > Preenchimento automático no telemóvel e ativa «Preenchimento automático com o PrivacyNotes», mesmo que já tenhas escolhido o PrivacyNotes nas definições do telemóvel. Se a app te pedir, adiciona um PIN. O preenchimento automático é gratuito e funciona offline para palavras-passe, passkeys e códigos 2FA. Os itens protegidos por PIN ficam de fora. No Android e no iOS 26.2 ou posterior, também tens a [opção de guardar novos logins](/pt/help/save-new-logins).",
+        "Com o Pro, abre um Espaço partilhado em cada dispositivo e ativa «Usar este Espaço no preenchimento automático» em Definições do espaço. Abre o Espaço no telemóvel para atualizar as palavras-passe partilhadas e terminar de guardar as alterações pendentes. Na app para computador ou na web, escolhe quais dos navegadores ligados podem usar o Espaço. Com ligação à Internet, a extensão pode preencher palavras-passe mesmo com ambas as apps fechadas. Volta a abrir o Espaço na app onde aprovaste o navegador para atualizar as palavras-passe e terminar de guardar as alterações pendentes no prazo de 14 dias.",
+        "«Todas as correspondências» mostra as palavras-passe dos Espaços com o preenchimento automático ativo. O filtro não altera o destino dos novos logins. Por predefinição, são guardados em «Pessoal». Para partilhares um login, escolhe um Espaço partilhado e confirma. Ao editares um login simples com palavra-passe, podes movê-lo. Se o voltares a mover para um espaço privado, os outros membros mantêm as cópias que já têm.",
+        "No iPhone, toca em «Abrir Definições do iOS» e dá permissão ao PrivacyNotes quando te for pedido ou ativa-o em Geral > Preenchimento automático e palavras-passe. Para veres sugestões do teclado, mantém «Mostrar sugestões acima do teclado» ativo no PrivacyNotes. No Android, toca em «Abrir Definições do Android» e escolhe o PrivacyNotes como serviço preferido. No Chrome, no Brave e no Vivaldi, há [mais um interruptor](/pt/help/autofill-chrome-android) em cada navegador. Ao preencheres, desbloqueia com o PIN ou o código de acesso da app ou com biometria."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Porque é que a extensão do navegador me avisa antes de preencher um login?",
       "a": [
-        "A [extensão do navegador](/pt/help/browser-extension) avisa-te se um site for parecido com um que guardaste ou se um formulário puder enviar o teu login para outro site. Compara o endereço atual com o que guardaste. Em caso de dúvida, mantém o preenchimento automático bloqueado e abre o site que guardaste.",
-        "Para confiares num endereço parecido com outro, revê-o e confirma-o uma segunda vez. A aprovação só é válida neste separador. Se o aviso disser respeito a um formulário, verifica cada destino antes de o preencheres. A extensão bloqueia o preenchimento automático se o formulário puder enviar o teu login por HTTP. Os scripts da página podem ler os valores preenchidos."
+        "A [extensão do navegador](/pt/help/browser-extension) avisa-te se um site for parecido com um que guardaste ou se um formulário puder enviar o teu login para outro site. Compara o endereço atual com o endereço guardado. Em caso de dúvida, mantém o preenchimento automático bloqueado e abre diretamente o site que guardaste.",
+        "Para confiares num endereço parecido com outro, revê-o e confirma-o uma segunda vez. A aprovação só é válida neste separador. Se o aviso disser respeito a um formulário, verifica cada destino antes de o preencheres. A extensão bloqueia o preenchimento automático se um formulário numa página HTTPS puder enviar o teu login por HTTP ou se um formulário HTTP o enviar para outro endereço. Numa página HTTP sem encriptação, como a de um router local, o preenchimento automático funciona no mesmo endereço se o login estiver guardado com http://. Os scripts da página podem ler os valores preenchidos."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Como saio do PrivacyNotes por completo?",
       "a": [
-        "Abre **Definições > Backup e armazenamento**. Em **Criar um backup**, escolhe **Tudo, sem encriptação (.zip)** para uma cópia completa e guarda-a num sítio privado. Em **Exporta os teus dados**, podes [exportar notas](/pt/help/export) como Markdown ou HTML e itens do Cofre como JSON do Bitwarden ou Credential Exchange.",
-        "Verifica se a tua exportação abre e inclui o que queres manter. [Cancela qualquer complemento de armazenamento ativo](/pt/help/manage-storage-addon). Em **Definições > Conta e sincronização > Plano e faturação**, escolhe **Eliminar a conta e os dados...** e [segue os passos de eliminação permanente](/pt/help/delete-account).",
-        "Os ficheiros que eliminas individualmente podem ficar até 30 dias no lixo de ficheiros e 35 dias no backup na UE. Após a eliminação da conta, o lixo de ficheiros bloqueado pode ficar até 30 dias. Um carregamento em curso no momento da eliminação pode deixar uma cópia encriptada até 37 dias."
+        "Abre **Definições > Backup e armazenamento**. Em **Criar um backup**, escolhe **Tudo, sem encriptação (.zip)** para obteres uma cópia completa e guarda-a num local privado. Em **Exporta os teus dados**, podes [exportar notas](/pt/help/export) em Markdown ou HTML e itens do Cofre nos formatos Bitwarden JSON, Bitwarden ZIP (com os ficheiros anexados) ou Credential Exchange JSON.",
+        "Verifica se consegues abrir o ficheiro exportado e se inclui tudo o que queres guardar. [Cancela qualquer complemento de armazenamento ativo](/pt/help/manage-storage-addon). Em **Definições > Conta e sincronização > Plano e faturação**, escolhe **Eliminar a conta e os dados...** e [segue os passos para a eliminação permanente](/pt/help/delete-account).",
+        "Os ficheiros que eliminas individualmente podem ficar até 30 dias no lixo de ficheiros e até 35 dias no backup na UE. Após a eliminação da conta, o lixo de ficheiros bloqueado pode ser conservado por um máximo de 30 dias. Se estiveres a carregar um ficheiro no momento da eliminação, pode ficar uma cópia encriptada desse ficheiro até 37 dias."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Como ordeno ou agrupo a lista de notas?",
       "a": [
-        "Clica em **Opções de ordenação e vista**, o botão ao lado do campo de pesquisa no topo da lista. Em **Ordenar por**, escolhe Data de criação, Data de modificação, Título ou Tamanho, e o botão ASC ou DESC ao lado inverte a ordem. **Agrupar por** divide a lista sob títulos por Data, Primeira letra ou Pasta, e algumas listas acrescentam Tipo ou Site. Os itens fixados ficam sempre no topo, seja qual for a ordenação.",
-        "Clica no título de um grupo para o fechar, ou clica com o botão direito num título para **Recolher todos os grupos**. **Uma linha mostra**, no mesmo painel, escolhe o que cada linha traz, como a pré-visualização, a data ou a capa. Dentro de uma pasta ou etiqueta, **Manter nesta pasta** ou **Manter nesta etiqueta** dá a essa lista a sua própria ordenação, vista e disposição. A tua ordenação e os teus grupos seguem a tua conta para os teus outros dispositivos, e tudo isto é gratuito."
+        "Clica em **Opções de ordenação e vista**, o botão junto ao campo de pesquisa no topo da lista. Em **Ordenar por**, escolhe Data de criação, Data de modificação, Título ou Tamanho. Usa o botão CRESC ou DECR ao lado para inverter a ordem. Em **Agrupar por**, podes agrupar os itens por Data, Primeira letra ou Pasta. Algumas listas também permitem escolher Tipo ou Site. Os itens fixados ficam sempre no topo, seja qual for a ordenação.",
+        "Quando agrupas por **Pasta**, as subpastas aparecem inicialmente fechadas, acima das notas de cada pasta. Clica na seta para mostrar ou ocultar o conteúdo de uma pasta sem sair da lista. Clica no nome da pasta para a abrir.",
+        "Clica com o botão direito do rato no título de um grupo e escolhe **Recolher todos os grupos**. No mesmo painel, em **Uma linha mostra**, escolhe o que aparece em cada linha, como a pré-visualização, a data ou a capa. Dentro de uma pasta ou etiqueta, usa **Manter nesta pasta** ou **Manter nesta etiqueta** para definir uma ordenação, vista e disposição só para essa lista. A ordenação e os grupos sincronizam-se com os outros dispositivos da tua conta. Tudo isto é gratuito."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Como abro duas notas lado a lado?",
+      "q": "Como abro duas notas lado a lado ou uma por cima da outra?",
       "a": [
-        "Abre uma nota, clica com o botão direito do rato noutra nota da lista e escolhe **Abrir lado a lado**. Também podes clicar com o botão direito do rato num segundo [separador](/pt/help/tabs). Esta opção é gratuita em ecrãs mais largos com a barra de separadores visível. Se não aparecer, alarga a janela.",
-        "Cada lado tem o seu próprio histórico de navegação. Podes seguir uma [ligação entre notas](/pt/help/note-links) e voltar atrás de um lado enquanto manténs o rascunho aberto do outro. Também podes encaixar as Definições ou o [grafo](/pt/help/graph-view) de qualquer dos lados de uma nota."
+        "Abre uma nota, clica com o botão direito do rato noutra nota ou noutro [separador](/pt/help/tabs) e escolhe **Abrir em vista dividida**. Esta opção é gratuita em computadores e tablets com espaço suficiente para as duas notas.",
+        "Em janelas largas, as notas ficam lado a lado. Em janelas altas, ficam uma por cima da outra. Se houver espaço para ambas as disposições, usa **Empilhar painéis** ou **Mostrar lado a lado** no fim da barra de separadores. A tua escolha mantém-se até fechares um painel.",
+        "Arrasta a divisória para dar mais espaço a um dos painéis. Faz duplo clique na divisória para os dois voltarem a ter o mesmo tamanho. Também podes selecionar a divisória com o teclado, ajustar o tamanho com as teclas de seta e repor os tamanhos com Enter.",
+        "Para veres o Markdown de uma nota ao lado do respetivo texto formatado, fecha um painel e escolhe **Mostrar pré-visualização ao vivo** na barra de ferramentas. Podes ajustar o tamanho da mesma forma.",
+        "Cada painel tem o seu próprio histórico de navegação. Podes seguir uma [ligação entre notas](/pt/help/note-links) e voltar atrás num painel enquanto manténs o rascunho aberto no outro. Também podes encaixar as Definições ou o [grafo](/pt/help/graph-view) ao lado de uma nota."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "O Cofre pode guardar as minhas chaves 2FA (códigos TOTP / MFA)?",
       "a": [
-        "Sim. Podes importar códigos 2FA gratuitamente em Definições > Backup e armazenamento > Importar de outra app. Usa um ficheiro exportado sem encriptação pelo 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Também podes ler os códigos QR de transferência do Google Authenticator ou importar ficheiros OTPAuth em texto simples. As importações de gestores de palavras-passe como o [Bitwarden](/pt/help/import/bitwarden), o 1Password e o Proton Pass também incluem as chaves de autenticação guardadas.",
-        "Para um só login, usa **Chave de autenticação (2FA)** para leres um código QR de configuração, carregares uma captura de ecrã ou colares o segredo. O [Cofre](/pt/help/vault) gera códigos rotativos e pode preenchê-los em navegadores compatíveis e em telemóveis. Se guardares a palavra-passe e o código juntos, quem tiver acesso ao Cofre desbloqueado tem acesso a ambos. Guarda o código noutra app de autenticação se quiseres manter os dois fatores separados."
+        "Sim. Podes importar códigos 2FA gratuitamente em Definições > Backup e armazenamento > Importar de outra app. Importa um ficheiro exportado sem encriptação pelo 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Também podes ler os códigos QR de transferência do Google Authenticator ou importar ficheiros OTPAuth em texto simples. Ao importares dados dos gestores de palavras-passe [Bitwarden](/pt/help/import/bitwarden), 1Password e Proton Pass, também importas as chaves de autenticação guardadas.",
+        "Para um só login, usa **Chave de autenticação (2FA)** para leres um código QR de configuração, carregares uma captura de ecrã ou colares a chave secreta. O [Cofre](/pt/help/vault) gera códigos que mudam regularmente. Podes copiá-los com um toque em cada login ou na lista do filtro **Códigos 2FA**. O Cofre também pode preenchê-los em navegadores compatíveis e em telemóveis. Se guardares a palavra-passe e o código juntos, quem tiver acesso ao Cofre desbloqueado tem acesso a ambos. Se quiseres manter os dois fatores separados, guarda o código noutra app de autenticação."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "As tabelas conseguem somar números, como um total ou uma média?",
       "a": [
-        "Sim. Escreve `=` numa célula da tabela para escolher uma função, ou escreve tu a fórmula. A célula mostra a resposta em vez do texto, e cada resposta atualiza-se no instante em que mudas uma célula que ela lê. As células têm o nome da letra da coluna e do número da linha, e o cabeçalho conta como linha 1, por isso a tua primeira linha de dados é a linha 2. As respostas funcionam em todas as contas; escolher a partir do menu é Pro.",
+        "Sim. Escreve `=SUM(B2:B4)` numa célula da tabela para somar os valores de B2 a B4. O cabeçalho conta como linha 1. Para somar um intervalo aberto, usa `=SUM(B2:B)`. A fórmula soma os valores da coluna B desde a linha 2 até à última linha e ignora a própria célula. As fórmulas são gratuitas. Com o Pro, escreve `=` para escolheres uma função no menu.",
+        "As referências ajustam-se quando inseres ou eliminas linhas ou colunas. Se adicionares uma linha logo abaixo da linha 4, `=SUM(B2:B4)` passa a `=SUM(B2:B5)`. Se as fórmulas da linha 4 só usarem células dessa linha, são copiadas para a nova linha com as referências ajustadas. Por exemplo, `=B4*C4` passa a `=B5*C5`.",
+        "Se os valores incluírem `$`, `€`, `£` ou `¥`, os totais e as médias mantêm o símbolo da moeda. Por exemplo, dois artigos a `$15` cada dão um total de `$30`. Se misturares símbolos, o resultado aparece apenas como número.",
         "Para experimentares tudo de uma vez, transfere a nota de exemplo, abre Definições > Backup e armazenamento > Importar de outra app, escolhe **Ficheiros Markdown** e seleciona o ficheiro.",
         "[Nota de exemplo (.md)](/help/table-formulas-examples.md)",
-        "Estas são as funções, e combinam-se com `+`, `-`, `*`, `/`, `^` para uma potência, e parênteses:",
+        "Podes combinar as funções abaixo com os operadores `+`, `-`, `*`, `/` e `^` (potência) e usar parênteses:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` funcionam num intervalo, como em `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` funcionam com um só valor, como em `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` são constantes, e `RAND` dá um número aleatório\n- `=B7-B2` subtrai uma célula a outra, e `=SUM(B2:B10)*0.2` calcula uma percentagem de um total",
-        "Clica numa célula que mostra uma resposta e a fórmula volta, pronta a mudar. A tua nota guarda a própria fórmula, nunca o resultado, por isso uma exportação e qualquer outra app de Markdown mostram `=SUM(B2:B10)` exatamente como a escreveste."
+        "Clica num resultado para editar a fórmula. A nota e as exportações em Markdown mantêm a própria fórmula. As exportações em HTML e PDF mostram o resultado."
       ]
     },
     "multi-column": {

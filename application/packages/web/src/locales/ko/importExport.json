@@ -138,6 +138,7 @@
     "notesnook": "Notesnook 내보내기를 .zip으로. 내보낼 때 HTML을 선택하면 서식, 노트북, 태그, 첨부 파일이 유지돼요.",
     "notion": "Notion에서 Settings > General > Export > Workspace content(또는 페이지 메뉴 > More > Export)를 선택하고, 하위 페이지와 폴더를 켠 채 \"HTML\"(열, 글자 색, 형광펜 유지) 또는 \"Markdown & CSV\"를 고른 다음 .zip을 여기에 놓으세요. 제목과 폴더에서 Notion ID를 제거하고, 하위 페이지는 폴더로 유지하며, 열과 콜아웃을 변환하고 내부 링크를 노트 링크로 바꾸며, 이미지, 파일, 데이터베이스 행 페이지도 함께 가져와요.",
     "bear": "Bear에서 File > Backup Notes...를 선택하고 .bear2bk 파일을 여기에 놓으세요. 태그와 중첩 태그, 고정, 아카이브, 휴지통, 색상이 있는 형광펜, 노트 링크, 첨부 파일도 함께 와요.",
+    "lunatask": "Lunatask 데스크톱 앱에서 Settings > Export를 열고 Export data를 선택하세요. .zip 파일을 선택하면 노트, 할 일, 저널 항목, 습관, 기분, 인물 정보를 가져와요.",
     "joplin": "File > Export all > \"JEX - Joplin Export File\"로 내보낸 .jex 파일. 노트북은 폴더가 되고, 태그, 할 일, 노트 링크, 첨부 파일도 함께 와요.",
     "anytype": "공간 설정 > Export에서 파일과 아카이브된 개체를 포함해 만든 Any-Block v1 JSON .zip이에요. 컬렉션은 폴더가 되고, 태그, 할 일, 콜아웃, 토글, 표, 노트 링크, 파일도 함께 와요.",
     "capacities": "Capacities에서 Settings > Full Export > Manual Full Export로 미디어를 포함해 만든 .zip이에요. 개체 유형은 폴더가 되고, 태그, 속성, 날짜, 개체 사이의 링크, 표, 이미지, 파일도 함께 와요.",
@@ -247,6 +248,7 @@
     "decryptionFailed": "복호화에 실패했어요. 문구가 틀렸거나 파일이 손상됐어요.",
     "unreadable": "이 파일을 읽을 수 없어요. {{importer}}에서 내보낸 파일이 맞는지 확인한 다음 다시 시도하세요.",
     "outOfMemory": "이 파일({{size}})은 너무 커서 이 기기에서 열 수 없어요.",
+    "smallerExport": "더 작은 파일로 나눠 내보낸 다음 하나씩 가져오세요.",
     "importNothingChanged": "아무것도 가져오지 않았어요. 노트, 폴더, 파일은 그대로예요. {{detail}}",
     "unprocessedImages_other": "가져오기에서 처리하지 못한 원본 이미지 {{count}}개를 그대로 유지했어요. 이 파일에는 메타데이터가 남아 있을 수 있어요.",
     "blobImportFailed": "노트는 가져왔지만 이미지와 파일은 가져오지 못했어요: {{detail}} 선택한 파일 안의 내용은 전혀 바뀌지 않았으니, 가져온 노트를 지우고 다시 가져오기를 실행해도 괜찮아요.",
@@ -360,9 +362,10 @@
     "docxArchiveDesc": "노트마다 Word 문서(.docx) 하나씩이며, 로그인 항목, 카드, 키도 평문으로 들어가요. Word, Google Docs, Pages에서 편집하기에 좋고, 복원용은 아니에요. 안전한 곳에 보관하세요.",
     "textBackupTitle": "모든 텍스트 (.json)",
     "textBackupDesc": "모든 텍스트 콘텐츠와 메타데이터를 일반 JSON으로, 읽거나 스크립트에 쓰기 위해서예요. 이미지, 오디오, 파일은 제외돼요. 암호화되지 않으니 안전한 곳에 보관하세요.",
-    "vaultExportTitle": "보관함 항목 (.json)",
-    "vaultExportDesc": "로그인 항목, 카드, 신원, SSH 키, Wi-Fi 네트워크, 사용자 지정 항목, 페르소나를 패스키와 함께 내보내요. 대부분의 비밀번호 관리자는 Bitwarden 형식을 가져올 수 있어요. Credential Exchange는 FIDO Alliance의 표준이에요. 첨부 파일과 만료 미리 알림은 제외돼요. 암호화되지 않으니 안전한 곳에 보관하세요.",
+    "vaultExportTitle": "보관함 항목 (.json, .zip)",
+    "vaultExportDesc": "로그인 항목, 카드, 신원, SSH 키, Wi-Fi 네트워크, 사용자 지정 항목, 페르소나를 패스키와 함께 내보내요. Bitwarden (.zip)에는 첨부 파일도 포함돼요. 대부분의 비밀번호 관리자는 Bitwarden 형식을 가져올 수 있어요. Credential Exchange는 FIDO Alliance의 표준이에요. 만료 미리 알림은 제외돼요. 암호화되지 않으니 안전한 곳에 보관하세요.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "다른 앱으로 옮기기",
     "vaultAndroidTransferHint": "이 휴대폰의 다른 앱으로 로그인 항목과 패스키를 옮기려면, 여기서 휴대폰 자동 완성을 켠 다음 그 앱에서 가져오기를 시작하고 PrivacyNotes를 고르세요. 무엇이든 보내기 전에 생체 인증이나 앱 PIN 또는 패스코드로 잠금을 해제해요.",
@@ -482,7 +485,8 @@
   "destination": {
     "none": "폴더 없음",
     "newFolder": "새 폴더 \"{{name}}\"",
-    "help": "원본 앱의 폴더는 고른 폴더 안으로 들어가고, 폴더가 없는 항목도 그 폴더에 들어가요."
+    "help": "원본 앱의 폴더는 고른 폴더 안으로 들어가고, 폴더가 없는 항목도 그 폴더에 들어가요.",
+    "unavailable": "가져올 위치를 사용할 수 없어요. 다른 폴더를 선택하거나 가져오기를 다시 여세요."
   },
   "auto": {
     "title": "자동 백업",

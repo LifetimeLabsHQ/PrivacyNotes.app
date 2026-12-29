@@ -1,4 +1,5 @@
 import type { LocalNote } from '../db';
+import { TITLE_MAX_LENGTH } from '../itemLimits';
 import { isSpaceId } from '../spaceIds';
 import { readStandalone, type TaskBody, type TaskGroupBody } from './standaloneFormat';
 import { isStandaloneType } from './standaloneType';
@@ -16,15 +17,28 @@ export function standaloneOf(row: LocalNote) {
   return value;
 }
 
-export function projectRecord(row: LocalNote): LocalNote {
+export const CONFLICT_SUFFIX = ' (conflict)';
+
+export function taskCopyTitle(original: string, proposed: string) {
+  return proposed.length <= TITLE_MAX_LENGTH ? proposed : original;
+}
+
+export function projectRecord(row: LocalNote, strict = false): LocalNote {
   if (!isStandaloneType(row.type)) return row;
-  const d = readStandalone(row);
-  if (d.kind !== 'task' && d.kind !== 'group') return row;
+  // A generated suffix can hide an otherwise valid recovery copy. Restore
+  // only the original title, and only if the whole record then validates.
+  const source = row.title?.length > TITLE_MAX_LENGTH && row.title.endsWith(CONFLICT_SUFFIX)
+    ? { ...row, title: row.title.slice(0, -CONFLICT_SUFFIX.length) } : row;
+  const d = readStandalone(source);
+  if (d.kind !== 'task' && d.kind !== 'group') {
+    if (strict) throw new TaskError('invalid');
+    return row;
+  }
   const value = d.value;
   const trackers: Record<string, unknown> = { ...row.trackers, taskSpace: value.spaceId };
   if ('checked' in value) trackers.taskState = value.checked ? 'completed' : 'open';
   else delete trackers.taskState;
-  return { ...row, trackers };
+  return { ...source, trackers };
 }
 
 export function taskRevision(row: LocalNote) {

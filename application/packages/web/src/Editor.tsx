@@ -94,7 +94,7 @@ export type { EditorHandle };
  * (the note id) so switching notes remounts the editor with fresh content.
  */
 const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }>(function EditorInner(
-  { value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, editorKey, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate, collab },
+  { value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, editorKey, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, sharedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate, collab },
   ref
 ) {
   const { t } = useTranslation('editor');
@@ -297,7 +297,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   // Markdown sandwich, the DOM and key handlers (useEditorInstance.ts).
   const editor = useEditorInstance({
     t, placeholderRef, sinkCheckedRef, groupCheckedRef, taskDoneStampRef, openTaskReminderRef,
-    openTaskPriorityRef, typedSymbolsRef, isProRef, hideEncryptedMedia, noteTitleRef, askForLink,
+    openTaskPriorityRef, typedSymbolsRef, isProRef, hideEncryptedMedia, sharedMedia, noteTitleRef, askForLink,
     editorRef, onRenameFileRef, fileNote, preview, slashActionsRef, onOpenUpgradeRef,
     commandPaletteRef, templateCandidatesRef, onPickSlashTemplateRef, noteId, invisibles, cachedDoc,
     value, readOnly, isMobile, placeholder, spellcheck, longPress,
@@ -338,6 +338,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     }
   }, [isMobile, editor]);
 
+  const commandScope = collab ? 'shared' : 'private';
   const {
     rootStyle,
     bar,
@@ -356,7 +357,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     toggleReplace,
     swapBar,
     swapTerm,
-  } = useEditorPanels({ rootRef, editorRef, editor, readOnly, preview, toolbarVisible, isPro, onOpenUpgrade, idle, pillsSticky: !isPhone });
+  } = useEditorPanels({ rootRef, editorRef, editor, readOnly, preview, toolbarVisible, isPro, onOpenUpgrade, idle, pillsSticky: !isPhone, commandScope });
 
   /**
    * "Add a line at the top": an empty line above the first block, caret on it.
@@ -451,6 +452,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   const toolbar = !readOnly && !preview && (
     <Toolbar
       idle={idle}
+      commandScope={commandScope}
       editor={editor}
       place={place}
       onSetNotePlace={onSetNotePlace}
@@ -464,6 +466,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       onAudioStateChange={handleAudioStateChange}
       audioStopRef={audioStopRef}
       hideEncryptedMedia={hideEncryptedMedia}
+      sharedMedia={!!sharedMedia}
       onInsertFiles={onInsertFiles}
       onShowMarkdown={onShowMarkdown}
       sourcePreview={sourcePreview}

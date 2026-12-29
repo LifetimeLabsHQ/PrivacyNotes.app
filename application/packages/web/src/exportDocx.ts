@@ -281,6 +281,9 @@ function resolveExplicitRtl(doc: Document): void {
   for (const el of targets) {
     const current = el.getAttribute('dir');
     if (current === 'rtl' || current === 'ltr') continue;
+    // Keep list items aligned with a directed parent list so markers and
+    // checkboxes stay in one column in Word exports too.
+    if (el.tagName === 'LI' && el.closest('ul[dir="rtl"], ol[dir="rtl"], ul[dir="ltr"], ol[dir="ltr"]')) continue;
     const detected = blockTextDirection(el);
     if (detected === 'rtl') {
       el.setAttribute('dir', 'rtl');

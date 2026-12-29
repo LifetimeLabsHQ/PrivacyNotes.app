@@ -1,7 +1,7 @@
 import { NOTE_FONTS, NESTED_NUMBERS, noteFontStack } from '../theme';
 import { BookOpen, CaretDown, TextT, TextAlignJustify, FrameCorners, PencilLine, Paragraph, Hash, TextAa, ListNumbers, Check } from '../icons';
 import { setLineNumbersPref } from '../editorPrefs';
-import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsChipClass, settingsSegClass } from '../settingsUI';
+import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, SETTINGS_WRAP_TRACK, settingsChipClass, settingsSegClass } from '../settingsUI';
 import { TOUCH_HIT_Y } from '../touchTarget';
 import { PAGE_NUMBERS_FORMATS, PAGE_NUMBERS_PLACEMENTS, formatPageNumber } from '../pageNumbers';
 import { Switch } from '../Switch';
@@ -15,7 +15,6 @@ export function readingRows(t: SheetT, themeApi: ThemeApi, lineNumbers: boolean,
 ) {
   const { invisibles, setInvisibles } = themeApi;
   const row = SETTINGS_ROW;
-  const track = SETTINGS_TRACK;
   return {
     'appearance.textSize': (
       <div data-setting="appearance.textSize" className={row}>
@@ -23,7 +22,7 @@ export function readingRows(t: SheetT, themeApi: ThemeApi, lineNumbers: boolean,
           <RowTitle icon={TextT} hint={<DeviceOnlyTip />}>{t('appearance.textSizeTitle')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.textSizeDesc')}</p>
         </div>
-        <div className={track}>{textSizeButtons}</div>
+        <div className={SETTINGS_TRACK}>{textSizeButtons}</div>
       </div>
     ),
     'appearance.lineSpacing': (
@@ -32,7 +31,7 @@ export function readingRows(t: SheetT, themeApi: ThemeApi, lineNumbers: boolean,
           <RowTitle icon={TextAlignJustify}>{t('appearance.lineSpacingTitle')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.lineSpacingDesc')}</p>
         </div>
-        <div className={track}>{lineSpacingButtons}</div>
+        <div className={SETTINGS_WRAP_TRACK}>{lineSpacingButtons}</div>
       </div>
     ),
     'appearance.contentWidth': (
@@ -41,7 +40,7 @@ export function readingRows(t: SheetT, themeApi: ThemeApi, lineNumbers: boolean,
           <RowTitle icon={FrameCorners} hint={<DeviceOnlyTip />}>{t('appearance.contentWidthTitle')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.contentWidthDesc')}</p>
         </div>
-        <div className={track}>{contentWidthButtons}</div>
+        <div className={SETTINGS_WRAP_TRACK}>{contentWidthButtons}</div>
       </div>
     ),
     'appearance.invisibles': (
@@ -89,7 +88,8 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
   examples: ExampleToggles;
   segments: SegmentButtons;
 }) {
-  const { row, track, helpExplain } = layout;
+  const { row, helpExplain } = layout;
+  const track = SETTINGS_WRAP_TRACK;
   const { noteFont, setNoteFont, customFonts, setCustomFont } = themeApi;
   const { nestedNumbers, onNestedNumbersChange, pageNumbers, onPageNumbersChange } = settings;
   const { spacingExampleOpen, setSpacingExampleOpen, numbersExampleOpen, setNumbersExampleOpen } = examples;

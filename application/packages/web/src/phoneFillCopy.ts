@@ -1,6 +1,8 @@
 // Keep raw localDataKey and fillAppSubkey off Tauri IPC. JS opens app.wrap
 // with D_app. Importing this from pin.ts would pull fill_* into AboutWindow.
 // Preserve the strongest pending clear across retries to prevent stale logins.
+import { privateAutofillSpaces, loginFolders, excludedPhoneSpaces } from './security/autofillSpaces';
+import { loadLocalSettings } from './userSettings';
 import { buildQuickTypeIdentities } from './phoneFillCopyQuickType';
 import {
   collectPhoneAliasConfig,
@@ -200,6 +202,8 @@ async function collectFillLogins(entries: readonly CopyEntry[]): Promise<LoginCo
       v: e.v,
       kind: 'login',
       item: e.item,
+      ...(e.moveRestricted ? { moveRestricted: true } : {}),
+      ...(e.spaceId ? { spaceId: e.spaceId } : {}),
       name: e.name,
       pinned: e.pinned,
       username: e.username,
@@ -219,13 +223,28 @@ async function collectFillLogins(entries: readonly CopyEntry[]): Promise<LoginCo
   return logins;
 }
 
-async function collectFillBundle(): Promise<FillCopyBundle> {
+async function collectFillBundle(isPro: boolean): Promise<FillCopyBundle> {
   const { vaultCopy } = await import('./extensionSync');
-  const entries = await vaultCopy();
-  const items = await collectFillLogins(entries);
+  const settings = loadLocalSettings();
+  const spaces = privateAutofillSpaces(settings, isPro);
+  const excluded = excludedPhoneSpaces();
+  const entries = await vaultCopy(spaces.length ? loginFolders(settings) : undefined);
+  const items = (await collectFillLogins(entries)).filter(item => !excluded.has(item.spaceId ?? 'personal'));
+  if (isPro && !isDemoMode()) {
+    const { readSharedSpaceList } = await import('./collab/sharedSpacesIndex');
+    if (readSharedSpaceList().some(s => s.autofillDevice)) {
+      const { sharedAutofillCopy } = await import('./collab/autofill');
+      const shared = await sharedAutofillCopy();
+      if (shared.spaces.length && !spaces.length) {
+        spaces.push(...privateAutofillSpaces({ ...settings, spaces: true }, true).slice(0, 1));
+      }
+      spaces.push(...shared.spaces);
+      items.push(...shared.items);
+    }
+  }
   const { cards, identities } = extractFillCardsAndIdentities(entries);
   const aliasConfig = await collectPhoneAliasConfig();
-  return { items, cards, identities, ...(aliasConfig ? { aliasConfig } : {}) };
+  return { items, cards, identities, ...(spaces.length ? { spaces } : {}), ...(aliasConfig ? { aliasConfig } : {}) };
 }
 
 async function deriveCurrentInboxPublicB64(phrase: string): Promise<string> {
@@ -354,7 +373,7 @@ async function enablePhoneAutofillTracked(
     assertFillGeneration(gen);
     const appWrapJson = await buildAppWrapInJs(account, fillKey, localDataKey, currentKeyEpoch(), true);
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
-    const bundle = await collectFillBundle();
+    const bundle = await collectFillBundle(opts.isPro);
     const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
     return await publishFillCopy(account, bundle, fillKey, async (copy) => {
       assertFillGeneration(gen);
@@ -487,7 +506,7 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
 
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
     const quickTypeEnabled = opts.quickTypeEnabled ?? cachedQuickTypePref ?? status.quickTypeEnabled ?? true;
-    const bundle = await collectFillBundle();
+    const bundle = await collectFillBundle(opts.isPro);
     const hash = await computeFillSnapshotHash(
       bundle,
       opts.isPro,
@@ -665,7 +684,7 @@ async function resumePhoneAutofillTracked(
               args: { account, fillKeyB64: bytesToBase64(fillKey), enabled: true },
             }).catch(() => {});
           }
-          const bundle = await collectFillBundle();
+          const bundle = await collectFillBundle(opts.isPro);
           const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
           const refreshed = await publishFillCopy(account, bundle, fillKey, async (copy) => {
             assertFillGeneration(gen);

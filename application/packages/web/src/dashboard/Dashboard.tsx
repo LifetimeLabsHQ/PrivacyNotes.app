@@ -15,8 +15,8 @@ import {
   Badge, Button, ContextMenu, DragGrip, DragPreview, EmptyState, GridCard, IconButton, ProMark, SettingsSegmented, Snackbar, useContextMenu, usePointerReorder,
 } from '../ui';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarCheck, CaretLeft, CaretRight, Heartbeat, ClockClockwise, NotePencil, Notches, PenNib, Plus,
-  SquaresFour, Trash, NEW_GLYPHS, PILLAR_GLYPHS, iconExternal, iconSettings, iconSidebar, iconZen, type Icon,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CaretLeft, CaretRight, ClockClockwise, Notches, Plus,
+  SquaresFour, Trash, NEW_GLYPHS, iconExternal, iconSettings, iconSidebar, iconZen, type Icon,
 } from '../icons';
 import { addDays } from '../MonthGrid';
 import { useToday } from '../ListGroupHeader';
@@ -28,7 +28,7 @@ import { isTouchOnly } from '../touchOnly';
 import { itemTypeViewRows } from '../viewRows';
 import type { View } from '../views';
 import { useSteppedWidth } from '../useElementSize';
-import { WIDGET_GLYPH, WidgetGlyph, widgetNameKey } from './widgetGlyphs';
+import { LayoutGlyph, WIDGET_GLYPH, WidgetGlyph, widgetNameKey } from './widgetGlyphs';
 import { formatDay } from '../intlFormat';
 import { intlLocale } from '../languages';
 import { noteHasTag } from '../inlineTags';
@@ -52,6 +52,8 @@ import {
 } from './widgets';
 import { OnThisDayWidget } from './OnThisDayWidget';
 import { RewindWidget } from './RewindWidget';
+import { CountdownHeaderAction, CountdownModalHost, CountdownWidget, CountdownsWidget, countdownTarget } from './CountdownWidgets';
+import type { SavedDateCounter } from '../dateCounters/model';
 import { WidgetCatalog, TargetChooser, TRACKER_WIDGET_KINDS, type ChooserKind } from './WidgetCatalog';
 import { SmartViewWidget, smartViewLink, smartViewTarget } from './SmartViewWidget';
 import { useSmartViews } from '../search/smartViewsContext';
@@ -159,6 +161,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   const undoTo = (before: Widget[]) => () => onWrite(before);
   const [catalog, setCatalog] = useState(false);
   const [chooser, setChooser] = useState<{ kind: ChooserKind; widgetId?: string; initial?: string } | null>(null);
+  const [counterModal, setCounterModal] = useState<{ counter?: SavedDateCounter; addWidgetAfter?: boolean } | null>(null);
   const typeRows = useMemo(() => itemTypeViewRows(t), [t]);
   // The list shell every pane uses: the grid class, and the scroll place
   // kept across a phone's trip into a note and back.
@@ -678,6 +681,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       const c = activeCustomTrackers(env.trackerSettings.customTrackers).find((x) => x.id === r && x.type === 'counter');
       return c ? { state: 'ok', title: c.name } : { state: 'gone' };
     }
+    if (w.k === 'countdown') return countdownTarget(env.dateCounters, r);
     if (w.k === 'types') {
       const picked = new Set(parseItemTypes(r));
       const rows = typeRows.filter((row) => picked.has(row.key));
@@ -717,6 +721,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'milestone': return <MilestoneWidget stats={stats} />;
       case 'tracker': return <TrackerWidget trackerId={w.r!} />;
       case 'counter': return <InteractiveCounterWidget trackerId={w.r!} />;
+      case 'countdown': return <CountdownWidget counterId={w.r!} />;
+      case 'countdowns': return <CountdownsWidget onAdd={() => setCounterModal({})} onEdit={(counter) => setCounterModal({ counter })} />;
       case 'weekRecap': return <WeekRecapWidget back={recapBack} />;
       case 'files': return <FilesWidget />;
       case 'bookmarks': return <BookmarksWidget />;
@@ -1021,6 +1027,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
           <CaretRight aria-hidden="true" />
         </button>
       </div>
+    ) : (kind === 'countdown' || kind === 'countdowns') && canEdit && (kind === 'countdowns' || target.state === 'ok') ? (
+      <CountdownHeaderAction kind={kind} targetId={w.r} onAdd={() => setCounterModal({})} onEdit={(counter) => setCounterModal({ counter })} />
     ) : undefined;
     cards.push(
       <GridCard key={w.i} {...common} title={title} headerEnd={headerEnd} link={linkOf(kind, w, target)}>
@@ -1116,8 +1124,18 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
           trackers={trackers}
           onPick={chosen}
           onPickMany={!chooser.widgetId && chooser.kind !== 'types' ? chosenMany : undefined}
+          onNewDateCounter={chooser.kind === 'countdown' ? () => setCounterModal({ addWidgetAfter: true }) : undefined}
+          onEditDateCounter={chooser.kind === 'countdown' ? (counter) => setCounterModal({ counter }) : undefined}
           onClose={() => setChooser(null)}
         />
+      )}
+      {counterModal && (
+        <CountdownModalHost modal={counterModal} onClose={() => setCounterModal(null)} onAdded={(id) => {
+          if (widgets.some((x) => x.k === 'countdown' && x.r === id)) return;
+          const next = addWidget(widgets, 'countdown', { r: id });
+          save(next);
+          if (next !== widgets) scrollToEnd();
+        }} />
       )}
       {snack && (
         <Snackbar
@@ -1128,19 +1146,6 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       )}
     </>
   );
-}
-
-const LAYOUT_GLYPH: Record<LayoutId, typeof SquaresFour> = {
-  everyday: PILLAR_GLYPHS.dashboard,
-  journal: PenNib,
-  planner: CalendarCheck,
-  writer: NotePencil,
-  wellness: Heartbeat,
-};
-
-function LayoutGlyph({ id }: { id: LayoutId }) {
-  const Glyph = LAYOUT_GLYPH[id];
-  return <Glyph aria-hidden="true" />;
 }
 
 /** Whether Home shows a layout as it came: the same widgets at the same sizes. */

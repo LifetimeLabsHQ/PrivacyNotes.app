@@ -162,14 +162,23 @@ export function notifyMfaChanged(): void {
   dispatchMfaChanged(null);
 }
 
+type EnsureLevel2BaseOptions = {
+  factorId?: string;
+  background?: boolean;
+  onChallenge?: (challengeId: number) => void;
+  onBackgroundDismiss?: (identity: string) => void;
+  withSessionLease?: <T>(operation: () => Promise<T>) => Promise<T>;
+};
+
+// Fresh confirmation (`force: true`) requires an explicit `allowLocalUse` choice
+// so in-vault actions never accidentally hide the modal's Cancel button.
+type EnsureLevel2Options =
+  | (EnsureLevel2BaseOptions & { force: true; allowLocalUse: boolean })
+  | (EnsureLevel2BaseOptions & { force?: false; allowLocalUse?: boolean });
+
 export async function ensureLevel2(
   client: SupabaseClient,
-  options: {
-    force?: boolean; factorId?: string; allowLocalUse?: boolean; background?: boolean;
-    onChallenge?: (challengeId: number) => void;
-    onBackgroundDismiss?: (identity: string) => void;
-    withSessionLease?: <T>(operation: () => Promise<T>) => Promise<T>;
-  } = {},
+  options: EnsureLevel2Options = {},
 ): Promise<void> {
   if (isDemoMode()) return;
   const join = (active: Pending) => {

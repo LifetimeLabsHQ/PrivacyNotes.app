@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { LocalNote } from '../db';
+import { isTaskTabId, isViewTabId, parseViewTab, VIEW_TAB_PREFIX } from './tabTargets';
 import { isDemoMode } from '../demo';
 import { readReopenLastOpen, useReopenLastOpen } from './listPlace';
 import {
@@ -13,16 +14,16 @@ import {
 
 /**
  * The open items as tabs: an ordered list of ids. Unpinned tabs and the pair
- * stay per device (localStorage); pinned tabs sync via the encrypted settings
+ * stay per device, as do view pins. Item pins sync via the encrypted settings
  * blob (`pinnedTabs`) and cannot be closed until unpinned.
  */
 
+const isItemId = (id: string) => !id.startsWith(VIEW_TAB_PREFIX);
 const KEY = 'privacynotes.openTabs';
 
-/** Two items side by side: the ids on the left and on the right. Both always
- *  have a tab, so the pair goes when either tab goes. Which side is focused is
- *  not stored: it is the side whose id is `selectedId`. */
-export type SidePair = { left: string; right: string };
+/** The two slots keep their identity when stacked. Only a manual layout is
+ *  stored, so an automatic pair still follows the window after a reload. */
+export type SidePair = { left: string; right: string; layout?: 'columns' | 'stacked' };
 
 /** Synced pinned-tabs store passed by NotesView (backed by userSettings.pinnedTabs). */
 export interface SyncedPinnedTabs {
@@ -36,10 +37,15 @@ export interface SyncedPinnedTabs {
 
 type Stored = { ids: string[]; pinned: string[]; pair: SidePair | null };
 
+function canPair(left: string, right: string) {
+  return left !== right && ((isItemId(left) && isItemId(right)) || (isTaskTabId(left) && isTaskTabId(right)));
+}
+
 function pairOf(v: unknown): SidePair | null {
   if (!v || typeof v !== 'object') return null;
-  const { left, right } = v as Partial<SidePair>;
-  return typeof left === 'string' && typeof right === 'string' && left !== right ? { left, right } : null;
+  const { left, right, layout } = v as Partial<SidePair>;
+  if (typeof left !== 'string' || typeof right !== 'string' || !canPair(left, right)) return null;
+  return layout === 'columns' || layout === 'stacked' ? { left, right, layout } : { left, right };
 }
 
 /** The demo shares its origin with a real install, so it keeps its own tabs in
@@ -68,7 +74,7 @@ function unique(list: readonly string[]): string[] {
 function parseStored(raw: string | null): Stored {
   try {
     const parsed = JSON.parse(raw ?? '{}') as Partial<Stored>;
-    const ids = unique(strings(parsed.ids));
+    const ids = unique(strings(parsed.ids)).filter(id => isItemId(id) || isViewTabId(id));
     const pinned = unique(strings(parsed.pinned)).filter((id) => ids.includes(id));
     return {
       ids: [...pinned, ...ids.filter((id) => !pinned.includes(id))],
@@ -132,9 +138,17 @@ function tabMembership(source: LocalNote[], wanted: ReadonlySet<string>, visible
   const live = new Set<string>();
   const trashed = new Set<string>();
   const templates = new Set<string>();
+  const groups = new Map<string, string>();
+  for (const id of wanted) {
+    const target = parseViewTab(id);
+    if (target?.view === 'tasks' && target.groupId) groups.set(target.groupId, id);
+    else if (target) live.add(id);
+  }
   if (wanted.size > 0) {
     for (const n of source) {
       const id = n.id;
+      const groupTab = groups.get(id);
+      if (groupTab && n.type === 'taskGroup' && !n.deleted && !n.trashed) live.add(groupTab);
       if (!wanted.has(id)) continue;
       byId?.set(id, n);
       if (n.trashed === 0) live.add(id);
@@ -180,12 +194,13 @@ export function useOpenTabs(
 
   const hasRegister = syncedPinned ? hasPinnedTabsRegister(syncedPinned.setting) : false;
   const syncedList = useMemo(
-    () => (syncedPinned ? readPinnedTabs(syncedPinned.setting) : []),
+    () => (syncedPinned ? readPinnedTabs(syncedPinned.setting).filter(isItemId) : []),
     [syncedPinned?.setting],
   );
   // While the account has no synced register yet, keep showing any pre-upgrade
   // local pinned tabs until the migration effect or the first pull settles them.
-  const pinned = syncedPinned ? (hasRegister ? syncedList : state.pinned) : state.pinned;
+  const pinned = useMemo(() => hasRegister ? [...syncedList, ...state.pinned.filter(isViewTabId)] : state.pinned,
+    [hasRegister, syncedList, state.pinned]);
   const pinnedIds = useMemo(() => new Set(pinned), [pinned]);
   const unpinned = useMemo(
     () => state.ids.filter((id) => !pinnedIds.has(id)),
@@ -219,7 +234,7 @@ export function useOpenTabs(
   useEffect(() => {
     try {
       // Templates open as ephemeral session tabs and are never persisted across reloads.
-      const keep = (id: string) => !(shared ? shared.templates.has(id) : snapshot.isTemplate(id, wanted, visible));
+      const keep = (id: string) => !isItemId(id) || !(shared ? shared.templates.has(id) : snapshot.isTemplate(id, wanted, visible));
       const toPersist: Stored = {
         ids: state.ids.filter(keep),
         pinned: state.pinned.filter(keep),
@@ -229,7 +244,9 @@ export function useOpenTabs(
       if (!isDemoMode()) {
         if (reopenLastOpen) {
           sessionStorage.removeItem(KEY);
-        } else if (toPersist.pinned.length === 0) {
+        } else if (toPersist.pinned.length) {
+          localStorage.setItem(KEY, JSON.stringify({ ids: toPersist.pinned, pinned: toPersist.pinned }));
+        } else {
           localStorage.removeItem(KEY);
         }
       }
@@ -242,28 +259,18 @@ export function useOpenTabs(
   // (from here or from another device), drop the legacy local copy so old pins
   // can never resurrect after a later unpin-all ages out.
   useEffect(() => {
-    if (!syncedPinned) return;
-    if (hasRegister) {
-      if (state.pinned.length === 0) return;
-      const legacy = new Set(state.pinned);
-      setState((prev) => ({
-        ...prev,
-        ids: prev.ids.filter((id) => !legacy.has(id)),
-        pinned: [],
-      }));
-      return;
+    if (!syncedPinned || (!hasRegister && !everything.length)) return;
+    const legacy = new Set(state.pinned.filter(isItemId));
+    if (!legacy.size) return;
+    if (!hasRegister) {
+      const { live } = readMembership();
+      const liveLegacy = [...legacy].filter(id => live.has(id));
+      if (liveLegacy.length) syncedPinned.onChange(prev => migratePinnedTabs(prev, liveLegacy));
     }
-    if (state.pinned.length === 0 || everything.length === 0) return;
-    const { live } = readMembership();
-    const liveLegacy = state.pinned.filter((id) => live.has(id));
-    const legacy = new Set(state.pinned);
-    if (liveLegacy.length > 0) {
-      syncedPinned.onChange((prev) => migratePinnedTabs(prev, liveLegacy));
-    }
-    setState((prev) => ({
+    setState(prev => ({
       ...prev,
-      ids: prev.ids.filter((id) => !legacy.has(id)),
-      pinned: [],
+      ids: prev.ids.filter(id => !legacy.has(id)),
+      pinned: prev.pinned.filter(isViewTabId),
     }));
   }, [syncedPinned, hasRegister, state.pinned, everything, readMembership]);
 
@@ -295,12 +302,12 @@ export function useOpenTabs(
       }
       return { ids: nextIds, pinned: nextPinned, pair: nextPair };
     });
-    if (syncedPinned && hasRegister && pinned.length > 0) {
+    if (syncedPinned && hasRegister && syncedList.length > 0) {
       const shouldDrop = (id: string, rows: typeof membership) =>
         rows.trashed.has(id) || (canPruneMissing && !rows.live.has(id));
-      if (pinned.some((id) => shouldDrop(id, membership))) {
+      if (syncedList.some((id) => shouldDrop(id, membership))) {
         syncedPinned.onChange((prev) => {
-          const cur = readPinnedTabs(prev);
+          const cur = readPinnedTabs(prev).filter(isItemId);
           const rows = forUpdate(cur);
           const kept = cur.filter((id) => !shouldDrop(id, rows));
           return kept.length === cur.length ? prev : writePinnedTabs(prev, kept);
@@ -316,11 +323,17 @@ export function useOpenTabs(
     return allIds.map((id) => byId.get(id)).filter((n): n is LocalNote => !!n && n.trashed === 0);
   }, [allIds, byId]);
 
+  const orderedIds = useMemo(() => allIds.filter(id => {
+    const target = parseViewTab(id);
+    if (!target) return byId.get(id)?.trashed === 0;
+    return target.view !== 'tasks' || !target.groupId || readMembership().live.has(id);
+  }), [allIds, byId, readMembership]);
+
   /** Adds the ids that have no tab yet, in order, at the end. */
   const addTabs = useCallback((add: string[]) => {
     const { pinnedIds: curPinned } = latestRef.current;
     setState((prev) => {
-      const fresh = add.filter((id, i) => !curPinned.has(id) && !prev.ids.includes(id) && add.indexOf(id) === i);
+      const fresh = add.filter((id, i) => (isItemId(id) || isViewTabId(id)) && !curPinned.has(id) && !prev.ids.includes(id) && add.indexOf(id) === i);
       return fresh.length === 0 ? prev : { ...prev, ids: [...prev.ids, ...fresh] };
     });
   }, []);
@@ -345,9 +358,9 @@ export function useOpenTabs(
     if (curPinned.has(next)) return;
     setState((s) => {
       if (s.ids.includes(next)) return s;
-      if (prev !== null && s.ids.includes(prev) && !curPinned.has(prev) && !s.pinned.includes(prev)) {
+      if (prev !== null && !isViewTabId(prev) && s.ids.includes(prev) && !curPinned.has(prev) && !s.pinned.includes(prev)) {
         // A side that showed `prev` shows `next` now, as its tab does.
-        const nextPair = s.pair && { left: s.pair.left === prev ? next : s.pair.left, right: s.pair.right === prev ? next : s.pair.right };
+        const nextPair = s.pair && { ...s.pair, left: s.pair.left === prev ? next : s.pair.left, right: s.pair.right === prev ? next : s.pair.right };
         return { ...s, ids: s.ids.map((x) => (x === prev ? next : x)), pair: nextPair };
       }
       return { ...s, ids: [...s.ids, next] };
@@ -359,11 +372,11 @@ export function useOpenTabs(
   const setPinned = useCallback((id: string, pin: boolean) => {
     const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced, readMembership: readTabs } = latestRef.current;
     if (!curTabIds.has(id) || curPinnedSet.has(id) === pin) return;
-    if (pin && readTabs().templates.has(id)) return;
+    if (pin && isItemId(id) && readTabs().templates.has(id)) return;
     if (pin && curPinned.length >= MAX_PINNED_TABS) return;
-    if (synced) {
+    if (synced && isItemId(id)) {
       synced.onChange((prev) => {
-        const cur = hasPinnedTabsRegister(prev) ? readPinnedTabs(prev) : curPinned;
+        const cur = (hasPinnedTabsRegister(prev) ? readPinnedTabs(prev) : curPinned).filter(isItemId);
         if (pin) {
           if (cur.includes(id) || cur.length >= MAX_PINNED_TABS) return prev;
           return writePinnedTabs(prev, [...cur, id]);
@@ -374,7 +387,8 @@ export function useOpenTabs(
       setState((prev) => {
         const legacy = new Set(prev.pinned);
         const rest = prev.ids.filter((x) => x !== id && !legacy.has(x) && !curPinnedSet.has(x));
-        return { ...prev, ids: pin ? rest : [id, ...rest], pinned: [] };
+        const localPins = prev.pinned.filter(isViewTabId);
+        return { ...prev, ids: pin ? [...localPins, ...rest] : [...localPins, id, ...rest], pinned: localPins };
       });
       return;
     }
@@ -391,9 +405,9 @@ export function useOpenTabs(
   const moveTab = useCallback((id: string, beforeId: string | null) => {
     const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced } = latestRef.current;
     if (!curTabIds.has(id)) return;
-    if (synced && curPinnedSet.has(id)) {
+    if (synced && curPinnedSet.has(id) && isItemId(id)) {
       synced.onChange((prev) => {
-        const cur = hasPinnedTabsRegister(prev) ? readPinnedTabs(prev) : curPinned;
+        const cur = (hasPinnedTabsRegister(prev) ? readPinnedTabs(prev) : curPinned).filter(isItemId);
         if (!cur.includes(id)) return prev;
         const without = cur.filter((x) => x !== id);
         const at = beforeId !== null && without.includes(beforeId) ? without.indexOf(beforeId) : without.length;
@@ -403,17 +417,9 @@ export function useOpenTabs(
       return;
     }
     setState((prev) => {
-      if (synced) {
-        const rest = prev.ids.filter((x) => !curPinnedSet.has(x));
-        if (!rest.includes(id)) return prev;
-        const without = rest.filter((x) => x !== id);
-        const at = beforeId === null ? without.length : curPinnedSet.has(beforeId) ? 0 : without.indexOf(beforeId);
-        if (at < 0) return prev;
-        const next = [...without.slice(0, at), id, ...without.slice(at)];
-        return next.every((x, i) => x === rest[i]) ? prev : { ...prev, ids: next };
-      }
       const rest = prev.ids.filter((x) => x !== id);
-      const at = beforeId === null ? rest.length : rest.indexOf(beforeId);
+      const at = beforeId === null ? rest.length : synced && curPinnedSet.has(beforeId) && isItemId(beforeId)
+        ? 0 : rest.indexOf(beforeId);
       if (!prev.ids.includes(id) || at < 0) return prev;
       const ids = [...rest.slice(0, at), id, ...rest.slice(at)];
       const nextPinned = ids.filter((x) => prev.pinned.includes(x));
@@ -431,14 +437,14 @@ export function useOpenTabs(
     const { pinnedIds: curPinned } = latestRef.current;
     setState((prev) => {
       if (nextPair === null) return prev.pair === null ? prev : { ...prev, pair: null };
-      if (nextPair.left === nextPair.right) return prev;
-      if (prev.pair?.left === nextPair.left && prev.pair.right === nextPair.right) return prev;
+      if (!canPair(nextPair.left, nextPair.right)) return prev;
       const missing = [nextPair.left, nextPair.right].filter((id) => !curPinned.has(id) && !prev.ids.includes(id));
+      if (!missing.length && prev.pair?.left === nextPair.left && prev.pair.right === nextPair.right && prev.pair.layout === nextPair.layout) return prev;
       return { ...prev, ids: missing.length ? [...prev.ids, ...missing] : prev.ids, pair: nextPair };
     });
   }, []);
 
-  return { tabs, tabIds, pinnedIds, pair, setPair, addTabs, followTab, closeTabs, setPinned, moveTab };
+  return { tabs, orderedIds, tabIds, pinnedIds, pair, setPair, addTabs, followTab, closeTabs, setPinned, moveTab };
 }
 
 /**

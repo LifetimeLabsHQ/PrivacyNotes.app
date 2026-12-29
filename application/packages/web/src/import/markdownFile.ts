@@ -2,12 +2,30 @@ import { extractInlineTags, normalizeTag, parseYamlTags } from '../notesRepo';
 import { oneLineTitle } from '../oneLineTitle';
 import { FRONT_MATTER, SUPPORTED_EXT } from '../markdownFolder/adapter';
 import { isUntitledStem } from '../exportNames';
+import i18n from '../i18n';
+import { formatBytes } from '../formatBytes';
 import { parseTrackers, stripFrontMatterPadding, unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
 import { parseFolderPath } from './folderImport';
 import { linkifyNote } from './bareLinks';
 import { detailsToFold } from './detailsFold';
 import type { ImportedNote } from './types';
 import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, parseFrontMatterLocation } from '../noteLocation';
+
+export class ImportTextTooLargeError extends RangeError {
+  override name = 'ImportTextTooLargeError';
+}
+
+// Chromium can resolve text() to '' past its string limit. A UTF-8 BOM
+// alone also decodes to '', so check its bytes only for that tiny case.
+export async function readImportText(file: File): Promise<string> {
+  const text = await file.text();
+  if (text || !file.size) return text;
+  if (file.size === 3) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return '';
+  }
+  throw new ImportTextTooLargeError(i18n.t('importExport:errors.outOfMemory', { size: formatBytes(file.size) }));
+}
 
 /** Minimal YAML front-matter parser - just the fields we care about. */
 function parseFrontMatter(content: string): {

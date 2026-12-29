@@ -4,6 +4,7 @@ import { carrySideField } from '../localSeal';
 import { markCopiesPinProtected, nextStamp } from '../notesRepo';
 import { keepReplacedCopies, type PullReplacement } from '../replacedCopies';
 import { oneLineTitle } from '../oneLineTitle';
+import { isLocalQuotaError } from '../attachmentLimits';
 import { linkDedupeKey, parseLinkBody } from '../linkBody';
 import { addToContactMatchIndex, contactMatches, emptyContactMatchIndex } from '../contactBody';
 import { IMPORT_SOURCE_KEY } from '../schedule';
@@ -448,6 +449,7 @@ export async function applyImport(
       }
     }));
   } catch (err) {
+    if (isLocalQuotaError(err)) throw err;
     errors.push(
       err instanceof Error
         ? err.message

@@ -40,37 +40,21 @@ import { vaultAlertLeadLabel } from '../VaultExpiryFields';
 import { effectiveVaultAlerts, vaultExpiryDay, vaultExpiryStatus, type VaultDayAlert } from '../vaultExpiry';
 import { useVaultViewShortcuts } from './viewKeys';
 import { ExtraUrlRow, LoginTile, TypeBadge, shownUrl, useCopyTip } from './viewParts';
+import { useTotpClock } from './VaultTotpRow';
 
 const IdentityViewBody = lazy(() => import('../vaultPeopleForms').then((m) => ({ default: m.IdentityViewBody })));
 const PersonaViewBody = lazy(() => import('../vaultPeopleForms').then((m) => ({ default: m.PersonaViewBody })));
 const WifiViewBody = lazy(() => import('../WifiForm').then((m) => ({ default: m.WifiViewBody })));
 const CustomViewBody = lazy(() => import('../CustomForm').then((m) => ({ default: m.CustomViewBody })));
 
-/* The TOTP code is free on every tier: no Pro gate here. */
-function TotpField({ raw, copy, copied, showKeyHints }: {
-  raw: string;
+function TotpFieldLive({ params, copy, copied, showKeyHints }: {
+  params: NonNullable<ReturnType<typeof parseTotpInput>>;
   copy: CopyFn;
   copied: string | null;
   showKeyHints?: boolean;
 }) {
   const { t } = useTranslation('shell');
-  const params = useMemo(() => parseTotpInput(raw), [raw]);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!params) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [params]);
-
-  if (!params) {
-    return (
-      <DetailRow label={t('security:mfaPrompt.codeLabel')} icon={<Shield />}>
-        <span className="text-pn-muted italic">{t('vaultItem.totpInvalid')}</span>
-      </DetailRow>
-    );
-  }
-
+  const now = useTotpClock();
   const code = generateTotpCode(params, now);
   const secondsLeft = totpSecondsRemaining(params.period, now);
 
@@ -88,6 +72,27 @@ function TotpField({ raw, copy, copied, showKeyHints }: {
       </span>
     </DetailRow>
   );
+}
+
+/* The TOTP code is free on every tier: no Pro gate here. */
+function TotpField({ raw, copy, copied, showKeyHints }: {
+  raw: string;
+  copy: CopyFn;
+  copied: string | null;
+  showKeyHints?: boolean;
+}) {
+  const { t } = useTranslation('shell');
+  const params = useMemo(() => parseTotpInput(raw), [raw]);
+
+  if (!params) {
+    return (
+      <DetailRow label={t('security:mfaPrompt.codeLabel')} icon={<Shield />}>
+        <span className="text-pn-muted italic">{t('vaultItem.totpInvalid')}</span>
+      </DetailRow>
+    );
+  }
+
+  return <TotpFieldLive params={params} copy={copy} copied={copied} showKeyHints={showKeyHints} />;
 }
 
 /** Subtle reminder pill shown inside an item's Expires row when a reminder is active. */

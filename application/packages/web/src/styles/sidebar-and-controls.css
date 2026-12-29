@@ -19,7 +19,7 @@
 .pn-rail:is([data-fit='compact'], [data-fit='scroll']) {
   gap: 2px;
 }
-.pn-rail:is([data-fit='compact'], [data-fit='scroll']) button:not([role='menuitem']) {
+.pn-rail:is([data-fit='compact'], [data-fit='scroll']) button:not([role='menuitem']):not(.pn-logo-host) {
   width: 30px;
   height: 30px;
 }
@@ -76,10 +76,8 @@
   .pn-add-line-hint { animation: none; }
 }
 
-/* The sidebar narrows down to SIDEBAR_WIDTH_MIN. Below 230px the extras that
-   only add a hint go - the beta stamp in the header, the shortcut beside
-   Ninja, and the names on the Tags and Folders tabs - so the
-   space name, the New button and the tab icons keep their room. */
+/* The sidebar narrows down to SIDEBAR_WIDTH_MIN. Below 230px the beta
+   stamp and the Tags and Folders labels yield to the space name and icons. */
 .pn-sidebar {
   container: pn-sidebar / inline-size;
 }
@@ -174,6 +172,17 @@
    into the box before it. */
 .pn-new-slot:not(:empty) + .pn-new-fallback {
   display: none;
+}
+/* Both the Ninja button and the split caret keep their 44px touch targets. */
+@container pn-sidebar (width < 240px) {
+  .pn-side-actions {
+    padding-inline: 0.25rem;
+    gap: 0.25rem;
+  }
+  .pn-new-primary {
+    padding-inline: 0;
+    gap: 0.25rem;
+  }
 }
 @container pn-sidebar (max-width: 229px) {
   .pn-sb-wide {

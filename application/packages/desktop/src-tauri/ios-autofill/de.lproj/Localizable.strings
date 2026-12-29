@@ -15,6 +15,11 @@
 "notSetUpBody" = "Öffne PrivacyNotes > Einstellungen > Dieses Gerät > Handy-Autofill, um Handy-Autofill einzuschalten.";
 "unencryptedPage" = "Unverschlüsselte HTTP-Seite. Suche, um einen Login oder Code auszufüllen.";
 "forThisSite" = "Für diese Website";
+"allMatches" = "Alle Treffer";
+"sharedSpaceLabel" = "Geteilt · {{space}}";
+"confirmSharedSave" = "In einem geteilten Bereich speichern?";
+"confirmSharedLogin" = "Alle in „{{space}}“ können diesen Login verwenden.";
+"confirmSharedChanges" = "Alle in „{{space}}“ können diesen Login verwenden. Änderungen speichern?";
 "allLogins" = "Alle Logins";
 "searchPlaceholder" = "Logins durchsuchen...";
 "noMatches" = "Keine passenden Logins";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Für Passphrasen brauchst du PrivacyNotes Pro. Öffne PrivacyNotes für das Upgrade.";
 "wrongPasscodeRemaining_one" = "Falscher Passcode - noch {{count}} Versuch";
 "wrongPinRemaining_one" = "Falsche PIN - noch {{count}} Versuch";
+"spaceLabel" = "Bereich";
+"personalSpace" = "Privat";
+"sharedSpace" = "Geteilt";
 "title" = "PrivacyNotes";
 "cancel" = "Abbrechen";
 "done" = "Fertig";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Passwort";
 "usePinInstead" = "Stattdessen PIN";
 "usePasscodeInstead" = "Stattdessen Passcode";
-"enterPin" = "Gib deine PIN ein";
-"enterPasscode" = "Gib deinen Passcode ein";
+"enterPin" = "PrivacyNotes-PIN";
+"enterPasscode" = "PrivacyNotes-Passcode";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA-Code kopiert";
 "createPasskeyButton" = "Passkey speichern";

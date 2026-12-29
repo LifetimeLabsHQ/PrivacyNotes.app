@@ -608,7 +608,7 @@
     "extensionFirefoxDefaults": "Predvolené skratky vo Firefoxe",
     "extensionChromiumShortcuts": "V prehliadačoch Chrome, Edge a ďalších prehliadačoch založených na Chromiu má akcia Vyplniť prihlasovacie údaje tejto stránky predvolenú skratku. Ak chceš otvárať PrivacyNotes alebo ukladať stránku ako záložku klávesovou skratkou, priraď tieto príkazy v nastaveniach klávesových skratiek rozšírení svojho prehliadača.",
     "extensionAria": "Pridať rozšírenie do prehliadača {{name}}",
-    "extensionNote": "Funguje v akomkoľvek prehliadači založenom na Chromiu alebo Firefoxe. Iba na počítačoch."
+    "extensionNote": "Chýba tvoj prehliadač? Väčšina prehliadačov podporuje Chrome Web Store. Môžeš skúsiť aj Firefox Add-ons. Iba na počítačoch."
   },
   "ctaRepeat": {
     "getStarted": "Začať"

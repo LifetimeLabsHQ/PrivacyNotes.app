@@ -6,8 +6,11 @@ import { inSpace } from '../spaces';
 import { inSection } from '../sectionLock';
 import type { PinnedTabsSetting } from '../pinnedTabs';
 import { isDemoMode } from '../demo';
+import { isViewTabId, viewTabVisible } from './tabTargets';
 import { useOpenTabs } from './useOpenTabs';
-import { isOnCalendar } from '../notesViewUtils';
+import { deriveDisplayTitle, hasStructuredBody, isOnCalendar } from '../notesViewUtils';
+import { boardKind } from '../tasks/kanbanSync';
+import type { BoardType } from '../calloutKeywords';
 import { buildLinkKeyMap } from '../linkBody';
 import { useTrashAutoPurge } from '../useTrashAutoPurge';
 import type { UserSettings } from '../userSettings';
@@ -43,7 +46,7 @@ export function useNoteLists(args: {
     attachmentStoreRef, refresh, runSync,
   } = args;
   const { notes, shutViews, userSettings } = settingsBag;
-  const { filterSpace, spaceOfFolder } = spacesBag;
+  const { filterSpace, spaceOfFolder, effectiveHiddenViews } = spacesBag;
   const { localTruth, refreshStorage } = storageQuota;
   // Live reusable templates (never trashed), kept separate from regular pillars.
   const templateNotes = useMemo(
@@ -126,11 +129,15 @@ export function useNoteLists(args: {
     () => (spaceScope ? openTabs.tabs.filter((n) => n.type === 'template' || spaceScope(n)) : openTabs.tabs),
     [openTabs.tabs, spaceScope]
   );
-  const spaceTabIds = useMemo(
-    () => (spaceScope ? new Set(spaceTabList.map((n) => n.id)) : openTabs.tabIds),
-    [spaceScope, spaceTabList, openTabs.tabIds]
-  );
-  const spaceTabs = { ...openTabs, tabs: spaceTabList, tabIds: spaceTabIds };
+  const taskGroupsById = useMemo(() => new Map(notes
+    .filter(n => n.type === 'taskGroup' && !n.deleted && !n.trashed)
+    .map(n => [n.id, n])), [notes]);
+  const spaceOrderedIds = useMemo(() => {
+    const items = new Set(spaceTabList.map(n => n.id));
+    const scope = { shutViews, hiddenViews: effectiveHiddenViews, groupsById: taskGroupsById, spaceScope };
+    return openTabs.orderedIds.filter(id => isViewTabId(id) ? viewTabVisible(id, scope) : items.has(id));
+  }, [spaceTabList, openTabs.orderedIds, shutViews, effectiveHiddenViews, taskGroupsById, spaceScope]);
+  const spaceTabIds = useMemo(() => new Set(spaceOrderedIds), [spaceOrderedIds]);
   // What the lists and the counts show: live and not archived. An archived
   // item appears in the Archive view, and in a search of All, and nowhere
   // else.
@@ -138,6 +145,18 @@ export function useNoteLists(args: {
     () => activeNotes.filter((n) => n.archived !== 1),
     [activeNotes]
   );
+  const taskBoards = useMemo(() => {
+    const gated = gatedIdsKey ? new Set(gatedIdsKey.split(' ')) : null;
+    const out: Array<{ note: LocalNote; kind: BoardType }> = [];
+    for (const n of listedNotes) {
+      if (n.type === 'template' || hasStructuredBody(n.type) || gated?.has(n.id)) continue;
+      const kind = boardKind(n.body);
+      if (kind) out.push({ note: n, kind });
+    }
+    out.sort((a, b) => deriveDisplayTitle(a.note).localeCompare(deriveDisplayTitle(b.note)));
+    return out;
+  }, [listedNotes, gatedIdsKey]);
+  const spaceTabs = { ...openTabs, tabs: spaceTabList, orderedIds: spaceOrderedIds, tabIds: spaceTabIds, taskGroupsById, taskBoards };
   // Which lists draw the calendar card besides Journals: Notes and Tasks once
   // one of their items in the open space has a day, All once anything does.
   const datedLists = useMemo(() => {

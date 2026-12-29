@@ -142,6 +142,7 @@
     "notesnook": "Exportació de Notesnook com a .zip. Tria HTML en exportar per conservar el format, les llibretes, les etiquetes i els adjunts.",
     "notion": "A Notion, tria Settings > General > Export > Workspace content (o el menú d'una pàgina > More > Export), escull «HTML» (conserva les columnes, els colors del text i els ressaltats) o «Markdown & CSV» amb les subpàgines i les carpetes activades, i deixa anar aquí el .zip. Treu els identificadors de Notion dels títols i les carpetes, conserva les subpàgines com a carpetes, converteix les columnes i els requadres destacats i transforma els enllaços interns en enllaços entre notes, i també importa les imatges, els fitxers i les pàgines de fila de les bases de dades.",
     "bear": "A Bear, tria File > Backup Notes... i deixa anar aquí el fitxer .bear2bk. Hi venen les etiquetes i les etiquetes niades, les notes fixades, l'arxiu, la paperera, els ressaltats amb els seus colors, els enllaços entre notes i els adjunts.",
+    "lunatask": "A l'app d'escriptori de Lunatask, obre Settings > Export i tria Export data. Selecciona el fitxer .zip per importar notes, tasques, entrades de diari, hàbits, estats d'ànim i persones.",
     "joplin": "El fitxer .jex de File > Export all > \"JEX - Joplin Export File\". Les llibretes es converteixen en carpetes, i les etiquetes, les tasques pendents, els enllaços entre notes i els adjunts també hi vénen.",
     "anytype": "El .zip JSON d'Any-Block v1 de la configuració de l'espai > Export, amb els fitxers i els objectes arxivats inclosos. Les col·leccions es converteixen en carpetes, i les etiquetes, les tasques, els requadres destacats, les seccions plegables, les taules, els enllaços entre notes i els fitxers també hi venen.",
     "capacities": "El .zip de Capacities: Settings > Full Export > Manual Full Export, amb els fitxers multimèdia inclosos. Els tipus d'objecte es converteixen en carpetes, i les etiquetes, les propietats, les dates, els enllaços entre objectes, les taules, les imatges i els fitxers també hi venen.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "El desxifratge ha fallat. Frase incorrecta o fitxer malmès.",
     "unreadable": "No s'ha pogut llegir aquest fitxer. Comprova que sigui el fitxer que ha exportat {{importer}} i torna-ho a provar.",
     "outOfMemory": "Aquest fitxer ({{size}}) és massa gran per obrir-lo en aquest dispositiu.",
+    "smallerExport": "Exporta fitxers més petits i importa'ls d'un en un.",
     "importNothingChanged": "No s'ha importat res, i les teves notes, carpetes i fitxers continuen com estaven. {{detail}}",
     "unprocessedImages_other": "La importació ha conservat {{count}} imatges originals perquè no les ha pogut processar. És possible que els fitxers encara continguin metadades.",
     "unprocessedImages_one": "La importació ha conservat {{count}} imatge original perquè no l'ha pogut processar. És possible que el fitxer encara contingui metadades.",
@@ -397,9 +399,10 @@
     "docxArchiveDesc": "Un document de Word (.docx) per nota, amb els inicis de sessió, les targetes i les claus en text clar. Ideal per editar-los a Word, Google Docs o Pages, no per restaurar. Guarda'l en un lloc segur.",
     "textBackupTitle": "Tot el text (.json)",
     "textBackupDesc": "Tot el contingut de text i les metadades en JSON pla, per llegir-lo o per a scripts. No inclou imatges, àudio ni fitxers. No està xifrat, així que desa'l en un lloc segur.",
-    "vaultExportTitle": "Elements de la Caixa forta (.json)",
-    "vaultExportDesc": "Inicis de sessió, targetes, identitats, claus SSH, xarxes Wi-Fi, elements personalitzats i personatges, amb les seves claus d'accés. El format Bitwarden és el que importen la majoria de gestors de contrasenyes. Credential Exchange és l'estàndard de la FIDO Alliance. No inclou els fitxers adjunts ni els recordatoris de caducitat. El fitxer no està xifrat. Desa'l en un lloc segur.",
+    "vaultExportTitle": "Elements de la Caixa forta (.json, .zip)",
+    "vaultExportDesc": "Inicis de sessió, targetes, identitats, claus SSH, xarxes Wi-Fi, elements personalitzats i personatges, amb les seves claus d'accés. Bitwarden (.zip) inclou els fitxers adjunts. El format Bitwarden és el que importen la majoria de gestors de contrasenyes. Credential Exchange és l'estàndard de la FIDO Alliance. No s'exporten els recordatoris de caducitat. El fitxer no està xifrat. Desa'l en un lloc segur.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Transfereix a una altra app",
     "vaultAndroidTransferHint": "Per moure els teus inicis de sessió i claus d'accés a una altra app d'aquest telèfon, activa aquí l'Emplenament automàtic al telèfon, inicia la importació en aquella app i tria PrivacyNotes. Desbloqueges amb la biometria o amb el PIN o el codi d'accés de l'app abans que s'enviï res.",
@@ -536,7 +539,8 @@
   "destination": {
     "none": "Sense carpeta",
     "newFolder": "Carpeta nova \"{{name}}\"",
-    "help": "Les carpetes de l'origen van dins de la carpeta que triïs, i els elements sense carpeta hi van a parar."
+    "help": "Les carpetes de l'origen van dins de la carpeta que triïs, i els elements sense carpeta hi van a parar.",
+    "unavailable": "La destinació de la importació no està disponible. Tria una altra carpeta o torna a obrir la importació."
   },
   "auto": {
     "title": "Còpies de seguretat automàtiques",

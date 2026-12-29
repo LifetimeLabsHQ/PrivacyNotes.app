@@ -275,13 +275,19 @@ public final class FillStore {
     if main.updatedAt < floor {
       throw FillCryptoError.decryptFailed
     }
+    return mergingPending(into: main, fillKey: fillKey)
+  }
+
+  func mergingPending(into main: FillCopyPayload, fillKey: Data) -> [FillLoginEntry] {
     var merged = main.items
-    let pendingFloor = max(main.updatedAt, floor)
     if let pendingData = try? readRegular(pendingURL, maxBytes: Self.copyLimit),
-       let pending = try? FillCrypto.openFillCopy(pendingData, fillKey: fillKey, account: account, pending: true),
-       pending.updatedAt >= pendingFloor {
+       let pending = try? FillCrypto.openFillCopy(pendingData, fillKey: fillKey, account: main.account, pending: true),
+       pending.updatedAt >= main.updatedAt {
       let existingIds = Set(merged.map(\.item))
+      let spaces = Set((main.spaces ?? []).map(\.id))
       for item in pending.items {
+        guard item.effectiveSpaceId == "personal" || spaces.contains(item.effectiveSpaceId) else { continue }
+        if item.involvesSharedSpace && !existingIds.contains(item.item) && !item.item.hasPrefix("pending:") { continue }
         if existingIds.contains(item.item) {
           merged = merged.map { $0.item == item.item ? item : $0 }
         } else {

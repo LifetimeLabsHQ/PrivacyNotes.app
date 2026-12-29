@@ -37,6 +37,7 @@ import {
   OAUTH_FLAG_KEY,
   SHOW_PHRASE_ONCE_KEY,
   ownsLocalData,
+  readOwnerMirror,
   takePendingCustodyPhrase,
   clearFlushStashKeys,
   clearAccountScopedUiState,
@@ -114,13 +115,16 @@ export function buildSignOut(deps: {
     // needs it too, so this tab's old account never writes over the new one.
     endLiveSignIn();
     wipeMedia();
-    // Stale tab: another tab signed a different account in, so the shared
-    // database and localStorage are theirs. The final sync would push their rows
-    // to our account and the wipe would delete their notes, settings and phrase;
-    // a revoked device reaches this with no user intent. Keys are not zeroed: an
-    // in-flight sync would push garbage ciphertext. Every status reaches the
-    // wipe, so the pubkey is read off any status that carries one.
-    if (tabPubkey === null || parkedSwitch || !ownsLocalData(tabPubkey)) {
+    // A stale tab must neither flush nor wipe another account's rows. Always
+    // read the database mirror so a stale localStorage marker cannot override
+    // a foreign owner, then recheck the marker after the await (signOutOwnership.test.ts).
+    const lostOwner = async (key: string) => {
+      if (!ownsLocalData(key)) return true;
+      const mirror = await readOwnerMirror();
+      if (!ownsLocalData(key)) return true;
+      return mirror !== null ? mirror !== key : !ownsLocalData(key, false);
+    };
+    if (tabPubkey === null || parkedSwitch || await lostOwner(tabPubkey)) {
       // A pass from OUR account may still be in flight in this tab; the
       // shared cursor now belongs to the other account, so that pass
       // must not persist into it. resumeSync() runs on the next
@@ -209,7 +213,7 @@ export function buildSignOut(deps: {
     }
 
     // This tab owns the shared storage, so it tells the others, before its
-    // first await: the notice refuses their older work, so none of them
+    // first credential removal: the notice refuses their older work, so none of them
     // writes the phrase back after the wipe below, and each leaves the
     // vault. The stale-tab exit above must not say it, because the storage
     // belongs to the account another tab signed in.
@@ -217,7 +221,7 @@ export function buildSignOut(deps: {
     // The mark that this sign-out began: a page that ends before the last step
     // leaves it, and the next start finishes the job (signOutFinish.ts). A
     // sign-in that goes live meanwhile removes it, which the checks below read.
-    const signOutMark = beginSignOutMark('signout', { chosen: !opts?.keepUnsyncedNotes });
+    const signOutMark = beginSignOutMark('signout', { chosen: !opts?.keepUnsyncedNotes, owner: tabPubkey });
     const forgetMarkdown = !!opts?.keepUnsyncedNotes || !isTrustedDevice();
     markPhoneShareInboxPending('device');
     // The credentials go now, not after the flush, which can run for ten
@@ -240,6 +244,19 @@ export function buildSignOut(deps: {
     // them exists (the wipe below removes it), and no plan schedules behind
     // them, because the live sign-in ended above.
     await cancelPhoneReminders();
+    const takenOver = async () =>
+      !holdsSignOutMark(signOutMark) || await lostOwner(tabPubkey) || !holdsSignOutMark(signOutMark);
+    const leaveTab = () => {
+      endSignOutMark(signOutMark);
+      clearAccountTabState();
+      clearTabPinWrapCopy();
+      wipeVim('');
+      sessionRef.current = null;
+      logAuthEvent('auth:signout-early-return', { reason: 'taken-during-flush', status: curAuth.status });
+      setAuth({ status: 'onboarding' });
+      return;
+    };
+    if (await takenOver()) return leaveTab();
     // The flush below can outlive this function when it times out. Its
     // settings sync takes this stamp, which the notice at the end of the
     // sign-out makes stale, so a late answer writes nothing back.
@@ -370,21 +387,9 @@ export function buildSignOut(deps: {
 
     // The flush can take ten seconds, and another tab may have signed in
     // meanwhile: everything below would remove that sign-in's phrase, session
-    // and settings, or wipe notes it just pulled. So ask again: the owner marker
-    // for another account, the mark for any sign-in that went live. If either
-    // fails this tab only leaves, keys untouched as in the stale-tab exit.
-    const takenOver = () => !ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark);
-    const leaveTab = () => {
-      endSignOutMark(signOutMark);
-      clearAccountTabState();
-      clearTabPinWrapCopy();
-      wipeVim('');
-      sessionRef.current = null;
-      logAuthEvent('auth:signout-early-return', { reason: 'taken-during-flush', status: curAuth.status });
-      setAuth({ status: 'onboarding' });
-      return;
-    };
-    if (takenOver()) return leaveTab();
+    // and settings, or wipe notes it just pulled. Ask again before any shared
+    // wipe runs (signOutFinish.test.ts).
+    if (await takenOver()) return leaveTab();
 
     // A large upload this device began and did not finish keeps its parts
     // in the storage until it is aborted, and the wipe below forgets its
@@ -394,7 +399,7 @@ export function buildSignOut(deps: {
     // effort, at most 3 s.
     if (!localOnlySession) {
       await abortOpenUploads(supabase, tabPubkey, 3000);
-      if (takenOver()) return leaveTab();
+      if (await takenOver()) return leaveTab();
     }
 
     // Invariant: no key is zeroed while a timed-out flush runs; it would push undecryptable ciphertext over a
@@ -462,7 +467,7 @@ export function buildSignOut(deps: {
       // inherit them.
       clearPinCache();
       const [, storageCleared] = await Promise.all([downloads, forgotten]);
-      if (takenOver()) return leaveTab();
+      if (await takenOver()) return leaveTab();
       // Wipe notes and blob caches: they are the prior account's data and would
       // feed processPendingUploads on the next sign-in. PUBKEY_OWNER_KEY survives
       // so a same-user sign-in skips the mismatch wipe; forced sign-outs keep the
@@ -470,24 +475,27 @@ export function buildSignOut(deps: {
       // stop the rest, or the tab stays on a vault whose sign-in ended
       // (liveSignIn.ts); what it leaves is sealed under a key nobody holds.
       let cleared = true;
-      await clearLocalDatabase({ keepUnsyncedNotes: opts?.keepUnsyncedNotes }).catch((err: unknown) => {
+      await clearLocalDatabase({ keepUnsyncedNotes: opts?.keepUnsyncedNotes, owner: tabPubkey }).catch((err: unknown) => {
         cleared = false;
         logAuthEvent('auth:signout-wipe-failed', { name: (err as Error | null)?.name });
       });
+      if (await takenOver()) return leaveTab();
       await clearPhoneShareInbox('device');
-      await import('./collab/collabStore').then((m) => {
-        if (!takenOver()) return m.clearCollabStore();
-      }).catch(() => {});
-      await import('./collab/sharedSpacesIndex').then((m) => {
-        if (!takenOver()) m.clearSharedSpaceList();
-      }).catch(() => {});
+      const store = await import('./collab/collabStore').catch(() => null);
+      if (await takenOver()) return leaveTab();
+      await store?.clearCollabStore().catch(() => {});
+      const spaces = await import('./collab/sharedSpacesIndex').catch(() => null);
+      if (await takenOver()) return leaveTab();
+      spaces?.clearSharedSpaceList();
       if (!localOnlySession && !flushSettled) {
         keepFillOutbox = true;
       }
-      await import('./phoneFillCopy')
-        .then((m) => m.clearPhoneAutofill({ mode: keepFillOutbox ? 'keep-outbox' : 'all' }))
-        .catch(() => {});
+      const fill = await import('./phoneFillCopy').catch(() => null);
+      if (await takenOver()) return leaveTab();
+      await fill?.clearPhoneAutofill({ mode: keepFillOutbox ? 'keep-outbox' : 'all' }).catch(() => {});
+      if (await takenOver()) return leaveTab();
       await clearCxpPendingImport();
+      if (await takenOver()) return leaveTab();
       // Also clear the cached user-settings blob. Without this, signing
       // in as a different user in the same browser inherits the previous
       // user's `welcomeNoteSeeded: true` flag from localStorage, and the
@@ -522,7 +530,7 @@ export function buildSignOut(deps: {
         // The same question as after the flush, for the wait on the auth
         // server: a sign-in that went live meanwhile keeps its session,
         // phrase and settings, and no notice signs its tabs out.
-        if (!ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark)) {
+        if (await takenOver()) {
           endSignOutMark(signOutMark);
           clearAccountTabState();
           wipeVim('');
@@ -550,8 +558,8 @@ export function buildSignOut(deps: {
         // Only now: auth-js read the session through the seal for /logout.
         dropSessionSeal();
       } else {
-        void pendingRemote.then(() => {
-          if (!holdsSignOutMark(signOutMark)) return;
+        void pendingRemote.then(async () => {
+          if (await takenOver()) return;
           clearSupabaseAuthKeys();
           if (storageCleared) endSignOutMark(signOutMark);
           dropSessionSeal();

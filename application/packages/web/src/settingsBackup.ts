@@ -156,6 +156,7 @@ export const SETTINGS_BACKUP_REGISTER_RESTORE = [
   'themeIcons',
   'graphViews',
   'smartViews',
+  'dateCounters',
   'itemStyles',
   'spaceSlots',
 ] as const satisfies readonly (keyof UserSettings)[];
@@ -432,7 +433,7 @@ function detectGroups(
     groups.push('layout');
   }
   if ('formatBar' in account) groups.push('toolbar');
-  if ('dashboard' in account) groups.push('home');
+  if ('dashboard' in account || 'dateCounters' in account) groups.push('home');
   if (hasAny(['dateOrder', 'clock', 'weekStart', 'measurementUnits', 'journalTitleFormat', 'journalTitleSuffix', 'journalTitlePattern', 'dateTitleTypes', 'calendar'])
     || 'journalCalendarShown' in device
     || 'journalCalendarMood' in device

@@ -58,7 +58,7 @@ import { dismissSoftKeyboard, suppressSoftKeyboard } from './softKeyboard';
 import { readColorPref } from './editorPrefs';
 import { toggleCodeBlockSmart, ALIGNMENT_VALUES, COPY_BOX_LANGUAGE } from './editorExtensions';
 import { bindingKeyText, keyText } from './shortcutMatch';
-import { insertDateText, insertPlainText, registerEditorActions, registerEditorTextInserter, type LiveEditorAction } from './editorCommands';
+import { insertDateText, insertPlainText, registerEditorActions, registerEditorTextInserter, type EditorCommandScope, type LiveEditorAction } from './editorCommands';
 import { typeCalloutTrigger } from './CalloutSuggestion';
 import type { SlashAction } from './SlashSuggestion';
 import { insertKanbanBoard, insertMatrixBoard } from './KanbanBoard';
@@ -118,6 +118,7 @@ const ScanEditor = lazy(() => import('./scan/ScanEditor').then((m) => ({ default
 
 type ToolbarProps = Pick<EditorProps, 'noteFont' | 'onSetNoteFont' | 'headingSizes' | 'onSetHeadingSize'> & {
   idle?: boolean;
+  commandScope?: EditorCommandScope;
   editor: TipTapEditor | null;
   /** The note's own place: Insert > Location opens prefilled with it. */
   place?: NoteLocation;
@@ -140,6 +141,7 @@ type ToolbarProps = Pick<EditorProps, 'noteFont' | 'onSetNoteFont' | 'headingSiz
    * folder, so the Markdown pillar turns the group off and writes real files.
    */
   hideEncryptedMedia?: boolean;
+  sharedMedia?: boolean;
   /**
    * Where the picture and file buttons hand their files when the encrypted
    * group is hidden; without this prop the two buttons stay hidden too. The
@@ -173,7 +175,7 @@ export function Toolbar(props: ToolbarProps) {
   return <ToolbarBody {...props} editor={props.editor} />;
 }
 
-function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef, onInsertTemplate }: Omit<ToolbarProps, 'editor'> & { editor: TipTapEditor }) {
+function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, sharedMedia, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef, onInsertTemplate }: Omit<ToolbarProps, 'editor'> & { editor: TipTapEditor }) {
   const { t } = useTranslation('editor');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -461,8 +463,8 @@ function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteF
       return () => !editor.isDestroyed && editor.isEditable && editor.state.doc === doc && editor.state.selection.eq(selection);
     };
     const publish = () => {
-      const actions = registerEditorActions(() => ninjaActionsRef.current, capture);
-      const insert = registerEditorTextInserter((text) => insertPlainText(editor, text), capture);
+      const actions = registerEditorActions(() => ninjaActionsRef.current, capture, commandScope);
+      const insert = registerEditorTextInserter((text) => insertPlainText(editor, text), capture, commandScope);
       return () => { actions(); insert(); };
     };
     let remove = publish();
@@ -470,7 +472,7 @@ function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteF
     const activate = () => { remove(); remove = publish(); };
     if (idle === undefined) editor.on('focus', activate);
     return () => { editor.off('focus', activate); remove(); };
-  }, [editor, idle]);
+  }, [editor, idle, commandScope]);
 
   // Callout type picker, portaled like the color swatch to escape the toolbar's
   // overflow clipping. Its trigger must sit in this row inside calloutWrapRef: a
@@ -946,7 +948,7 @@ function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteF
     actions.image = { hint: null, active: false, run: () => fileInputRef.current?.click() };
     actions.attach = { hint: null, active: false, run: () => attachmentInputRef.current?.click() };
   }
-  if (!hideEncryptedMedia && pluginsShown()) {
+  if (!hideEncryptedMedia && !sharedMedia && pluginsShown()) {
     actions.scan = {
       hint: null,
       active: false,
@@ -985,6 +987,7 @@ function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteF
   // where there is room for it; on a phone that tab is reached through
   // Settings. No Pro mark on it: the tab says what Pro adds.
   const offered = (key: string) =>
+    !(sharedMedia && (key === 'audio' || key === 'scan')) &&
     !(hideEncryptedMedia && MEDIA.has(key)) && !(key === 'audio' && isLinuxNative()) &&
     !(key === 'customize' && !onCustomize) &&
     !(key === 'markdownView' && !onShowMarkdown) &&

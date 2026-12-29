@@ -34,6 +34,7 @@ export interface PendingEdit {
   /** When the post was accepted (ms). */
   at: number;
   set: LoginEditSet;
+  spaceId?: string;
   addPasskeys: SitePasskey[];
   setSignIn?: SignInProvider | null;
   /** Updated web extra URLs from Edit Login, laid over local copy immediately
@@ -299,18 +300,10 @@ function applyPendingExtras<T extends { notes?: string; fields?: InboxCustomFiel
   return next;
 }
 
-function applySet(
-  e: LoginCopyEntry,
-  set: LoginEditSet,
-  setExtraUrls?: string[],
-  pinned?: boolean,
-  setFields?: InboxCustomField[],
-  addFields?: InboxCustomField[],
-  setExpires?: string | null,
-  setSignIn?: SignInProvider | null,
-  setExtraUsernames?: string[],
-): LoginCopyEntry {
+function applySet(e: LoginCopyEntry, patch: PendingFollowUp): LoginCopyEntry {
+  const { set = {}, spaceId, setExtraUrls, pinned, setFields, addFields, setExpires, setSignIn, setExtraUsernames } = patch;
   const next = { ...e };
+  if (spaceId) next.spaceId = spaceId;
   if (set.name !== undefined) next.name = set.name;
   if (setSignIn === null) delete next.signIn;
   else if (setSignIn) next.signIn = setSignIn;
@@ -518,7 +511,7 @@ function normUrl(url: string): string {
 }
 
 function applyFollowUp(entry: CopyEntry, f: PendingFollowUp): CopyEntry {
-  if (entry.kind === 'login') return applySet(entry, f.set ?? {}, f.setExtraUrls, f.pinned, f.setFields, f.addFields, f.setExpires, f.setSignIn, f.setExtraUsernames);
+  if (entry.kind === 'login') return applySet(entry, f);
   if (entry.kind === 'card') return applyCardSet(entry, f.cardSet ?? {}, f.pinned, f.setFields, f.addFields);
   if (entry.kind === 'ssh') return applySshSet(entry, f.sshSet ?? {}, f.pinned, f.sshFingerprint, f.sshKeyType, f.setFields, f.addFields, f.setExpires);
   if (entry.kind === 'identity') return applyIdentitySet(entry, f.identitySet ?? {}, f.pinned, f.setFields, f.addFields, f.setExpires);
@@ -538,7 +531,7 @@ function buildPendingLoginEntry(id: string, edit: PendingEdit): LoginCopyEntry {
     totp: '',
     urls: edit.base.url ? [edit.base.url] : [],
   };
-  const baseEntry = applySet(made, edit.set, edit.setExtraUrls, edit.pinned, edit.setFields, edit.addFields, edit.setExpires, edit.setSignIn, edit.setExtraUsernames);
+  const baseEntry = applySet(made, edit);
   return edit.followUp ? applyFollowUp(baseEntry, edit.followUp) as LoginCopyEntry : baseEntry;
 }
 
@@ -591,6 +584,7 @@ function findArrivedNewItem(entries: readonly CopyEntry[], edit: PendingEdit, ch
     return entries.find((e) =>
       e.kind === 'login' &&
       fresh(e.item) &&
+      (!edit.spaceId || edit.spaceId === (e.spaceId ?? 'personal')) &&
       (e.name === name || e.name === fallbackName) &&
       e.username === username &&
       (e.signIn ?? null) === (edit.setSignIn ?? null) &&
@@ -857,6 +851,7 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
     const arrived = edit.item !== null && (changedAt.get(edit.item) ?? 0) > edit.at;
     const settled = arrived || (edit.item !== null && !addPasskeys.length && expired);
     const set = settled ? {} : edit.set;
+    const spaceId = settled ? undefined : edit.spaceId;
     const setSignIn = settled ? undefined : edit.setSignIn;
     const setExtraUrls = settled ? undefined : edit.setExtraUrls;
     const setExtraUsernames = settled ? undefined : edit.setExtraUsernames;
@@ -865,9 +860,10 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
     const addFields = settled ? undefined : edit.addFields;
     const setExpires = settled ? undefined : edit.setExpires;
     // A new login waits only for its passkeys; an edit for its fields, extra URLs/usernames, expiry, pin and passkeys.
-    const hasVisible = Object.keys(set).length > 0 || setSignIn !== undefined || setExtraUrls !== undefined || setExtraUsernames !== undefined || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
+    const hasVisible = Object.keys(set).length > 0 || spaceId !== undefined || setSignIn !== undefined || setExtraUrls !== undefined || setExtraUsernames !== undefined || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
     if (!addPasskeys.length && (edit.item === null || (!hasVisible && !queued.has(edit.row)))) continue;
     const left: PendingEdit = { ...edit, set, addPasskeys, ...(setExtraUrls !== undefined ? { setExtraUrls } : {}), ...(setExtraUsernames !== undefined ? { setExtraUsernames } : {}), ...(pinned !== undefined ? { pinned } : {}) };
+    if (spaceId === undefined) delete left.spaceId;
     if (setSignIn === undefined) delete left.setSignIn;
     if (setExtraUrls === undefined) delete left.setExtraUrls;
     if (setExtraUsernames === undefined) delete left.setExtraUsernames;
@@ -883,7 +879,7 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
     const at = edit.item !== null ? byItem.get(edit.item) : undefined;
     const target = at !== undefined ? out[at] : undefined;
     if (target && target.kind === 'login') {
-      out[at!] = withPasskeys(applySet(target, set, setExtraUrls, pinned, setFields, addFields, setExpires, setSignIn, setExtraUsernames), addPasskeys);
+      out[at!] = withPasskeys(applySet(target, left), addPasskeys);
       if (edit.item !== null) markState(edit.item, edit.row);
     } else {
       // A new login, or an edit whose login is gone: the app makes a new one.

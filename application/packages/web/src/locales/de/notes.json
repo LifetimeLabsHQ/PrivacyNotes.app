@@ -107,6 +107,7 @@
     "logins": "Logins",
     "passkeys": "Passkeys",
     "totp": "2FA-Codes",
+    "withFiles": "Mit Dateien",
     "cards": "Karten",
     "personas": "Personas",
     "identities": "Identitäten",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Deine Notizen konnten nicht geladen werden. Die Verbindung zur lokalen Datenbank wurde unterbrochen. Das kann passieren, wenn die App eine Weile im Hintergrund war.",
+    "localQuota": "Deine Notizen konnten nicht geladen werden. PrivacyNotes hat das lokale Speicherlimit auf diesem Gerät erreicht. Wähle „Neu laden“. Falls sich deine Notizen weiterhin nicht öffnen lassen, beende die App vollständig und öffne sie erneut. So erhältst du möglicherweise wieder Zugriff, ohne das Limit zu erhöhen.",
     "storageOff": "Deine Notizen konnten nicht geladen werden. Dieses Gerät hat den Speicher abgeschaltet, in dem PrivacyNotes sie ablegt. Das macht der Blockierungsmodus. Um das zu beheben, öffne Einstellungen, dann Datenschutz & Sicherheit, dann Blockierungsmodus, dann Websites anpassen, und deaktiviere PrivacyNotes. Deaktiviere in Safari unter Website-Einstellungen den Blockierungsmodus für diese Website.",
     "reload": "Neu laden"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Zum Einklappen klicken · Zum Anpassen ziehen",
-    "hintExpand": "Zum Ausklappen klicken · Zum Anpassen ziehen"
+    "hintExpand": "Zum Ausklappen klicken · Zum Anpassen ziehen",
+    "hintPair": "Zum Anpassen ziehen · Zum Zurücksetzen doppelklicken"
   },
   "emptyEditor": {
     "selectFile": "Wähle eine Datei zur Vorschau",
@@ -314,7 +317,7 @@
     "removeVisit": "Diesen Besuch entfernen",
     "pageNumber": "Seite {{value}}",
     "backToGrid": "Zurück zum Raster",
-    "closeSide": "Bereich schließen",
+    "closeSide": "Teilbereich schließen",
     "titlePlaceholder": "Ohne Titel (zum Bearbeiten klicken oder automatisch erstellen lassen)",
     "titlePlaceholderLogin": "z. B. GitHub",
     "titlePlaceholderCard": "z. B. Visa endend auf 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Wieder in deinen Listen anzeigen",
     "showFormatted": "Formatiert anzeigen",
     "splitView": "Geteilte Ansicht",
-    "showSplitView": "Geteilte Ansicht anzeigen",
-    "hideSplitView": "Geteilte Ansicht ausblenden",
-    "splitViewNeedsWidth": "Fenster verbreitern, um die geteilte Ansicht einzuschalten",
+    "showSplitView": "Live-Vorschau anzeigen",
+    "hideSplitView": "Live-Vorschau ausblenden",
+    "splitViewNeedsWidth": "Für die Live-Vorschau das Fenster breiter ziehen",
     "swapSides": "Seiten tauschen",
     "formattedOnly": "{{name}} funktioniert in der formatierten Ansicht",
     "formattedOnlyHint": "Formatierte Ansicht",
@@ -785,9 +788,15 @@
     "untitled": "Vorlage ohne Titel",
     "fromTemplate": "Aus Vorlage",
     "newTemplate": "Neue Vorlage",
+    "importMd": ".md importieren",
     "saveAsTemplate": "Als Vorlage speichern",
     "savedToast": "Als Vorlage gespeichert",
     "useTemplate": "Vorlage verwenden",
+    "useNow": "Jetzt verwenden",
+    "myTemplatesTab": "Meine Vorlagen",
+    "galleryBestOf": "Highlights",
+    "galleryHint": "Kostenlos und offline. „Jetzt verwenden“ belegt keinen deiner 3 Speicherplätze für Vorlagen.",
+    "galleryPrefillLabel": "Beim Klick auf „Jetzt verwenden“:",
     "insertTemplate": "Vorlage einfügen",
     "insertModeTitle": "Eine Vorlage einfügen",
     "browseAll": "Alle Vorlagen",

@@ -249,6 +249,47 @@ internal object AutofillUiChrome {
         CARDS(R.string.pn_af_filter_cards), IDENTITIES(R.string.pn_af_filter_identities)
     }
 
+    fun pickerSpaces(context: Context, spaces: List<FillSpace>) =
+        if (spaces.isEmpty() || spaces.any { it.id == "personal" }) spaces
+        else listOf(FillSpace("personal", context.getString(R.string.pn_af_personal_space), false)) + spaces
+
+    fun provenance(context: Context, spaces: List<FillSpace>, entry: FillLoginEntry): String? =
+        spaces.firstOrNull { it.id == entry.spaceId }?.let { spaceLabel(context, it) }
+
+    private fun spaceLabel(context: Context, space: FillSpace) = if (space.shared)
+        context.getString(R.string.pn_af_shared_space_label).replace("{{space}}", space.name) else space.name
+
+    fun spaceChips(context: Context, spaces: List<FillSpace>, selected: String?, filter: Boolean = false, choose: (FillSpace?) -> Unit): View {
+        val options = if (filter) listOf(null) + spaces else spaces
+        val labels = options.map { if (it == null) context.getString(R.string.pn_af_all_matches) else spaceLabel(context, it) }
+        return chips(context, labels, setOf(options.indexOfFirst { it?.id == selected })) { choose(options[it]) }
+    }
+
+    class LoginDestination(private val host: AutofillActivity, private val spaces: List<FillSpace>) {
+        val view = column(host)
+        private var selected: FillSpace? = null
+
+        fun reset(old: FillLoginEntry? = null) {
+            selected = spaces.firstOrNull { it.id == (old?.spaceId ?: "personal") }
+            view.removeAllViews()
+            val options = if (old == null) spaces else spaces.filter(old::allowsDestination)
+            if (options.size <= 1 || selected == null) return
+            view.addView(buildFieldLabel(host, host.getString(R.string.pn_af_space_label)))
+            view.addView(spaceChips(host, options, selected?.id) { selected = it })
+        }
+
+        fun submit(save: (FillSpace?) -> Unit) {
+            val space = selected
+            if (space?.shared != true) return save(space)
+            androidx.appcompat.app.AlertDialog.Builder(host)
+                .setTitle(R.string.pn_af_confirm_shared_save)
+                .setMessage(host.getString(R.string.pn_af_confirm_shared_changes).replace("{{space}}", space.name))
+                .setNegativeButton(R.string.pn_af_cancel, null)
+                .setPositiveButton(R.string.pn_af_save) { _, _ -> save(space) }
+                .protectedConfirmation().show()
+        }
+    }
+
     fun filterBar(context: Context, selected: Filter, action: (Filter) -> Unit) =
         chips(context, Filter.entries.map { context.getString(it.label) }, setOf(selected.ordinal)) { action(Filter.entries[it]) }
 

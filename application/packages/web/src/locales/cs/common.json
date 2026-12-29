@@ -526,6 +526,10 @@
         "label": "Lorem ipsum",
         "detail": "Výplňový text připravený ke zkopírování nebo vložení"
       },
+      "templatesGallery": {
+        "label": "Galerie šablon",
+        "detail": "Hotové šablony s náhledy a automatickým přepočtem vzorců i offline"
+      },
       "themes": {
         "detail": "Barevná témata pro světlý i tmavý režim"
       }

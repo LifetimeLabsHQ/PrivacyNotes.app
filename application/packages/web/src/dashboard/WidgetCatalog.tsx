@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge, Button, Checkbox, DeleteButton, EmptyState, IconButton, Modal, ModalFooter, ProMark, SectionEyebrow, SETTINGS_HELP, SettingsSegmented, useProGate,
 } from '../ui';
-import { CalendarDots, ChartLineUp, Check, Folder, Graph, Hash, ListBullets, ListMagnifyingGlass, Package, PencilSimple, SquaresFour, Tag, type Icon } from '../icons';
+import { CalendarDots, ChartLineUp, Check, Folder, Graph, Hash, Hourglass, ListBullets, ListMagnifyingGlass, Package, PencilSimple, SquaresFour, Tag, type Icon } from '../icons';
 import { ListSearchInput } from '../ListSearchInput';
 import NoteRow from '../NoteRow';
 import { ItemList, useItemList } from '../itemList';
@@ -20,6 +20,11 @@ import { trackerName } from '../stats/wellnessModel';
 import { TrackerTile } from '../stats/statsParts';
 import { CustomTrackerGlyph } from '../trackers/CustomTrackerGlyph';
 import { activeCustomTrackers } from '../trackerTypes';
+import type { SavedDateCounter } from '../dateCounters/model';
+import { resolveDateCounter, sortedDateCounters } from '../dateCounters/resolve';
+import { formatDateCounterValue } from '../dateCounters/format';
+import { DateCounterIcon } from '../dateCounters/DateCounterModal';
+import { toLocalIso } from '../intlFormat';
 import { WIDGETS, WIDGET_KINDS, formatItemTypes, parseItemTypes, type WidgetGroup, type WidgetKind, type WidgetTarget } from './dashboardLayout';
 import { itemTypeViewRows } from '../viewRows';
 import { useDashboardEnv } from './env';
@@ -33,7 +38,7 @@ export type ChooserKind = WidgetTarget;
 
 const GROUPS: readonly WidgetGroup[] = ['today', 'notes', 'graph', 'stats', 'keep'];
 /** The kinds that point at something can be on Home more than once. */
-const MANY: ReadonlySet<WidgetKind> = new Set(['note', 'tag', 'folder', 'tracker', 'counter', 'types', 'smartView']);
+const MANY: ReadonlySet<WidgetKind> = new Set(['note', 'tag', 'folder', 'tracker', 'counter', 'types', 'smartView', 'countdown']);
 
 const GROUP_ICON: Record<WidgetGroup, Icon> = {
   today: CalendarDots,
@@ -287,6 +292,7 @@ const TITLE: Record<ChooserKind, string> = {
   counter: 'dashboard.chooseCounter',
   types: 'dashboard.chooseTypes',
   smartView: 'dashboard.chooseSmartView',
+  countdown: 'dashboard.chooseCountdown',
 };
 
 const MULTI_TITLE: Record<Exclude<ChooserKind, 'types'>, string> = {
@@ -296,6 +302,7 @@ const MULTI_TITLE: Record<Exclude<ChooserKind, 'types'>, string> = {
   tracker: 'checkIn.chooseTrackers',
   counter: 'dashboard.chooseCounters',
   smartView: 'dashboard.chooseSmartViews',
+  countdown: 'dashboard.chooseCountdowns',
 };
 
 /** Shared multi-select state for every Home target chooser (item types, notes,
@@ -336,6 +343,8 @@ export function TargetChooser(props: {
   trackers: TrackerDescriptor[];
   onPick: (value: string) => void;
   onPickMany?: (values: string[]) => void;
+  onNewDateCounter?: () => void;
+  onEditDateCounter?: (counter: SavedDateCounter) => void;
   onClose: () => void;
 }) {
   if (props.kind === 'types') {
@@ -348,6 +357,8 @@ export function TargetChooser(props: {
       trackers={props.trackers}
       onPick={props.onPick}
       onPickMany={props.onPickMany}
+      onNewDateCounter={props.onNewDateCounter}
+      onEditDateCounter={props.onEditDateCounter}
       onClose={props.onClose}
     />
   );
@@ -402,12 +413,14 @@ function TypesChooser({ initial, onPick, onClose }: {
  *  becomes a multi-select checkbox list backed by `useMultiPick` with a
  *  Cancel / Add-or-Save footer; when omitted (retargeting one widget via its
  *  grip menu), a click picks that single target right away. */
-function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany, onClose }: {
+function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany, onNewDateCounter, onEditDateCounter, onClose }: {
   kind: Exclude<ChooserKind, 'types'>;
   activeTargets?: readonly string[];
   trackers: TrackerDescriptor[];
   onPick: (value: string) => void;
   onPickMany?: (values: string[]) => void;
+  onNewDateCounter?: () => void;
+  onEditDateCounter?: (counter: SavedDateCounter) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation(['shell', 'notes', 'stats', 'trackers']);
@@ -438,7 +451,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
   }, [kind, allNotes, env.gatedKey, q, match]);
   const list = useItemList([kind, q], notes.length);
 
-  const options = useMemo((): { value: string; label: string; count?: number; tracker?: TrackerDescriptor; counterIcon?: string }[] => {
+  const options = useMemo((): { value: string; label: string; count?: number; detail?: string; tracker?: TrackerDescriptor; counterIcon?: string; dateCounter?: SavedDateCounter }[] => {
     if (kind === 'tag') {
       return countTags(env.pool, 'entries', 'desc', env.isNoteLocked).tags.map(([tag, count]) => ({ value: tag, label: `#${tag}`, count }));
     }
@@ -449,12 +462,19 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
         .filter((c) => c.type === 'counter')
         .map((c) => ({ value: c.id, label: c.name, counterIcon: c.icon }));
     }
+    if (kind === 'countdown') {
+      const today = toLocalIso(new Date());
+      return sortedDateCounters(env.dateCounters, today).map((c) => {
+        const res = resolveDateCounter(c, today);
+        return { value: c.id, label: c.name, detail: formatDateCounterValue(res.span, c.unit, t), dateCounter: c };
+      });
+    }
     if (kind === 'smartView' && smartViews) return smartViews.views.map((sv) => ({ value: sv.id, label: sv.name, count: smartViewNotes(smartViews.scope, sv).length }));
     return [];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey invalidates when a PIN window opens or closes
-  }, [kind, env.pool, env.folders, env.trackerSettings.customTrackers, env.isNoteLocked, env.gatedKey, trackers, tStats, smartViews]);
+  }, [kind, env.pool, env.folders, env.trackerSettings.customTrackers, env.dateCounters, env.isNoteLocked, env.gatedKey, trackers, tStats, smartViews, t]);
   const shown = useMemo(() => options.filter((o) => !q || match(o.label) !== null), [options, q, match]);
-  const Glyph = kind === 'tag' ? Tag : kind === 'counter' ? Hash : kind === 'smartView' ? ListMagnifyingGlass : Folder;
+  const Glyph = kind === 'tag' ? Tag : kind === 'counter' ? Hash : kind === 'countdown' ? Hourglass : kind === 'smartView' ? ListMagnifyingGlass : Folder;
   const titleKey = multi ? MULTI_TITLE[kind] : TITLE[kind];
   const hasAny = kind === 'note' ? allNotes.length > 0 : options.length > 0;
 
@@ -480,8 +500,19 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
       className="max-w-md max-h-[85dvh] flex flex-col"
     >
       {hasAny && (
-        <div className="shrink-0 px-4 pt-3 pb-2 sm:px-6">
-          <ListSearchInput inputRef={field} value={query} onChange={setQuery} placeholder={t(`shell:${titleKey}`)} ariaLabel={t(`shell:${titleKey}`)} />
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <ListSearchInput inputRef={field} value={query} onChange={setQuery} placeholder={t(`shell:${titleKey}`)} ariaLabel={t(`shell:${titleKey}`)} />
+          </div>
+          {kind === 'countdown' && onNewDateCounter && !env.locked && (
+            <Button
+              action="create"
+              onClick={() => {
+                onClose();
+                onNewDateCounter();
+              }}
+            />
+          )}
         </div>
       )}
       {kind === 'note' && notes.length > 0 ? (
@@ -509,6 +540,8 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
               {shown.map((o) => {
                 const glyph = o.tracker ? (
                   <TrackerTile d={o.tracker} size={22} />
+                ) : o.dateCounter ? (
+                  <DateCounterIcon icon={o.dateCounter.icon} color={o.dateCounter.color} size={16} />
                 ) : o.counterIcon ? (
                   <CustomTrackerGlyph icon={o.counterIcon} />
                 ) : (
@@ -516,7 +549,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
                 );
                 // A Smart View opens its editor from here too (rename, the sidebar, delete), pinned or not.
                 const sv = kind === 'smartView' && smartViews && !smartViews.locked ? smartViews.views.find((v) => v.id === o.value) : undefined;
-                const editSv = sv && (
+                const editSv = sv ? (
                   <IconButton
                     data-smart-view-edit={sv.id}
                     label={`${t('notes:search.editView')}: ${sv.name}`}
@@ -528,7 +561,18 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
                   >
                     <PencilSimple aria-hidden="true" />
                   </IconButton>
-                );
+                ) : o.dateCounter && onEditDateCounter && !env.locked ? (
+                  <IconButton
+                    label={t('trackers:config.editHabit', { name: o.dateCounter.name })}
+                    position="above-end"
+                    onClick={() => {
+                      onClose();
+                      onEditDateCounter(o.dateCounter!);
+                    }}
+                  >
+                    <PencilSimple aria-hidden="true" />
+                  </IconButton>
+                ) : undefined;
                 if (multi) {
                   return (
                     <li key={o.value} className="flex items-center gap-1">
@@ -540,6 +584,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
                             {glyph}
                             <span className="min-w-0 flex-1 truncate" dir="auto">{o.label}</span>
                             {o.count !== undefined && <span className="shrink-0 text-meta text-pn-muted tabular-nums">{o.count}</span>}
+                            {o.detail && <span className="shrink-0 text-meta text-pn-muted tabular-nums">{o.detail}</span>}
                           </span>
                         }
                         className="min-w-0 flex-1 rounded-md px-3 py-2 hover:bg-pn/5 transition [&>span]:flex-1"
@@ -554,6 +599,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
                       {glyph}
                       <span className="min-w-0 flex-1 truncate" dir="auto">{o.label}</span>
                       {o.count !== undefined && <span className="shrink-0 text-meta text-pn-muted tabular-nums">{o.count}</span>}
+                      {o.detail && <span className="shrink-0 text-meta text-pn-muted tabular-nums">{o.detail}</span>}
                     </button>
                     {editSv}
                   </li>
@@ -572,6 +618,19 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
               >
                 {t('shell:dashboard.setupCounter')}
               </Button>
+            </div>
+          ) : kind === 'countdown' && !q ? (
+            <div className="flex flex-col items-center gap-2 py-4 text-center">
+              <EmptyState compact flush>{t('shell:dashboard.empty.countdowns')}</EmptyState>
+              {onNewDateCounter && !env.locked && (
+                <Button
+                  action="create"
+                  onClick={() => {
+                    onClose();
+                    onNewDateCounter();
+                  }}
+                />
+              )}
             </div>
           ) : kind === 'smartView' && !q && smartViews ? (
             <div className="flex flex-col items-center gap-2 py-4 text-center">

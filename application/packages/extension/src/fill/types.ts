@@ -50,6 +50,8 @@ export interface FillRequest {
   codeOnly?: boolean;
   /** Opt-in automatic fill on page load: never overwrite existing non-empty fields or fill codes. */
   onPageLoad?: boolean;
+  /** Background verified an explicit HTTP login (or loopback) for this same-origin HTTP frame. */
+  allowSameOriginHttp?: boolean;
 }
 
 export interface NewPasswordFillRequest {

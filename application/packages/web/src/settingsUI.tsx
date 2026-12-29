@@ -55,6 +55,8 @@ export const SETTINGS_ROW =
   'flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-5 lg:gap-y-2 py-3';
 /** A segmented track and its two option states, as in Settings > Design. */
 export const SETTINGS_TRACK = 'flex gap-1 rounded-md p-1 bg-track';
+/** Let whole options move to another line before breaking a long word. */
+export const SETTINGS_WRAP_TRACK = `${SETTINGS_TRACK} max-w-full flex-wrap [&>button]:max-w-full [&>button]:[overflow-wrap:break-word]`;
 /** `fill` keeps the options sharing the track at every width; without it a
  *  wide pane lets them hug their labels. */
 export const settingsSegClass = (on: boolean, fill = false) =>
@@ -85,7 +87,7 @@ export function SettingsSegmented<T extends string>({
   /** Layout-only classes (spacing, wrapping). */
   className?: string;
 }) {
-  const stretched = fill || /\bw-full\b/.test(className);
+  const stretched = fill || className.split(/\s+/).includes('w-full');
   return (
     <div
       role="group"

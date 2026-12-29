@@ -49,7 +49,7 @@ export async function parseGoogleJournal(file: File, onProgress?: (msg: string) 
   onProgress?.(i18n.t('importLog:shared.readingZip'));
   let zip: JSZip;
   try {
-    zip = await openZip(await file.arrayBuffer());
+    zip = await openZip(file);
   } catch {
     throw new Error(msg('notTakeout'));
   }

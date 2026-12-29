@@ -9,18 +9,20 @@ Click any answer below to see the formula behind it. Click away and the answer c
 
 ## A worked example
 
-Change a quantity and watch the whole column follow.
+Change a quantity and watch the totals update. The prices use dollars, so the line totals, tax and amount due keep the dollar sign. The quantity stays a plain number.
 
 | Item | Qty | Price | Line total |
 | --- | --- | --- | --- |
-| Desk | 2 | 249.50 | =B2*C2 |
-| Chair | 4 | 89 | =B3*C3 |
-| Lamp | 3 | 25 | =B4*C4 |
-| | | Subtotal | =SUM(D2:D4) |
+| Desk | 2 | $249.50 | =B2*C2 |
+| Chair | 4 | $89 | =B3*C3 |
+| Lamp | 3 | $25 | =B4*C4 |
+| Items | =SUM(B2:B) | Subtotal | =SUM(D2:D4) |
 | | | VAT 20% | =D5*0.2 |
 | | | Due | =D5+D6 |
 
-Cells are named by column letter and row number. The header is row 1, so the first row of data is row 2.
+The header is row 1. The open range in `=SUM(B2:B)` adds quantities from row 2 to the last row of column B and skips its own cell.
+
+Add a row below Lamp. The new line total is `=B5*C5`, and the subtotal grows to `=SUM(D2:D5)`. Enter a quantity and a price to try it.
 
 ## Every function
 
@@ -62,5 +64,5 @@ The four operators and brackets work anywhere, which is how you get a difference
 ## Three things worth knowing
 
 - A range can point at cells that are themselves formulas, so a subtotal and a tax row stack up correctly.
-- A range that covers its own cell skips itself, so `=SUM(B2:B99)` keeps working as you add rows.
+- When you delete a row or column, the remaining references adjust with the table.
 - A formula that cannot be worked out shows itself, so you can see what needs fixing.

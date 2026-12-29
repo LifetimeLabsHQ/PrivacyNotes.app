@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Como preencho minhas senhas automaticamente no iPhone ou no celular Android?",
       "a": [
-        "Ative \"Preencher automaticamente com o PrivacyNotes\" em Configurações > Este dispositivo > Preenchimento automático no celular no app, mesmo que você já tenha escolhido o PrivacyNotes nas configurações do celular. Adicione um PIN do app se solicitado. O preenchimento automático é grátis e funciona offline para senhas, passkeys e códigos 2FA. Itens protegidos por PIN ficam de fora. O Android e o iOS 26.2 ou mais recente também [oferecem salvar novos logins](/br/help/save-new-logins).",
-        "No iPhone, toque em \"Abrir Ajustes do iOS\" e permita o PrivacyNotes quando solicitado, ou ative em Geral > Preenchimento Automático e Senhas. Para sugestões no teclado, deixe \"Mostrar sugestões acima do teclado\" ativado no PrivacyNotes. No Android, toque em \"Abrir Configurações do Android\" e escolha o PrivacyNotes como seu serviço preferido. Chrome, Brave e Vivaldi têm cada um [mais uma opção](/br/help/autofill-chrome-android). Desbloqueie com o PIN do app, código de acesso ou biometria na hora de preencher."
+        "No app, abra Configurações > Este dispositivo > Preenchimento automático no celular e ative \"Preencher automaticamente com o PrivacyNotes\", mesmo que você já tenha escolhido o PrivacyNotes nas configurações do celular. Adicione um PIN do app se solicitado. O preenchimento automático é grátis e funciona offline para senhas, passkeys e códigos 2FA. Itens protegidos por PIN ficam de fora. No Android e no iPhone com iOS 26.2 ou posterior, o sistema também [sugere salvar novos logins](/br/help/save-new-logins).",
+        "Com o Pro, abra um Espaço compartilhado em cada dispositivo e ative \"Usar este espaço no preenchimento automático\" em Configurações do espaço. Abra o espaço no celular para atualizar as senhas compartilhadas e concluir os salvamentos pendentes. No app para computador ou na versão web, escolha quais navegadores pareados podem usar o espaço. A extensão pode preencher senhas online mesmo com os dois apps fechados. Em até 14 dias, reabra o espaço no app que aprovou o navegador para atualizar as senhas e concluir os salvamentos pendentes.",
+        "Em \"Todos os resultados\", você vê as senhas dos espaços com preenchimento automático ativado. Filtrar os resultados não muda o destino dos novos logins. Por padrão, eles são salvos no espaço Pessoal. Para compartilhar um login, escolha um Espaço compartilhado e confirme. Durante a edição, você pode mover um registro simples de senha. Se você o mover de volta para um espaço privado, as outras pessoas continuarão com as cópias que já têm.",
+        "No iPhone, toque em \"Abrir Ajustes do iOS\" e autorize o PrivacyNotes quando solicitado ou ative o PrivacyNotes em Geral > Preenchimento Automático e Senhas. Para ver sugestões no teclado, mantenha \"Mostrar sugestões acima do teclado\" ativado no PrivacyNotes. No Android, toque em \"Abrir Configurações do Android\" e escolha o PrivacyNotes como serviço preferido. No Chrome, no Brave e no Vivaldi, há [mais uma opção para ativar](/br/help/autofill-chrome-android) em cada navegador. Na hora de preencher, desbloqueie com o PIN ou o código de acesso do app ou com biometria."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Por que a extensão do navegador me avisa antes de preencher um login?",
       "a": [
-        "A [extensão do navegador](/br/help/browser-extension) avisa se um site se parece com um que você salvou ou se um formulário pode enviar seu login a outro site. Compare o endereço atual com o endereço salvo. Em caso de dúvida, mantenha o preenchimento automático bloqueado e abra o site pelo endereço salvo.",
-        "Para marcar um endereço parecido como confiável, confira o endereço e confirme pela segunda vez. A aprovação vale só nesta aba. Se o aviso for sobre um formulário, confira cada destino antes de preencher os campos. A extensão bloqueia o preenchimento automático se o formulário puder enviar seu login por HTTP. Os scripts da página podem ler os valores preenchidos."
+        "A [extensão do navegador](/br/help/browser-extension) avisa quando um site se parece com outro que você salvou ou quando um formulário pode enviar seu login para outro site. Compare o endereço atual com o endereço salvo. Em caso de dúvida, mantenha o preenchimento automático bloqueado e abra o site pelo endereço salvo.",
+        "Para marcar um endereço parecido como confiável, confira o endereço e confirme uma segunda vez. A aprovação vale só nesta aba. Se o aviso for sobre um formulário, confira cada destino antes de preencher os campos. A extensão bloqueia o preenchimento automático se um formulário em uma página HTTPS puder enviar seu login por HTTP ou se um formulário HTTP enviar seu login para outro endereço. Em uma página HTTP comum, como a de um roteador local, o preenchimento automático funciona no mesmo endereço quando o login foi salvo com http://. Os scripts da página podem ler os valores preenchidos."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Como eu saio do PrivacyNotes por completo?",
       "a": [
-        "Abra **Configurações > Backup e armazenamento**. Em **Criar um backup**, escolha **Tudo, sem criptografia (.zip)** para uma cópia completa e guarde-a em um lugar privado. Em **Exporte seus dados**, você pode [exportar notas](/br/help/export) como Markdown ou HTML e itens do Cofre como JSON do Bitwarden ou do Credential Exchange.",
-        "Confira se a sua exportação abre e inclui tudo o que você quer manter. [Cancele qualquer complemento de armazenamento ativo](/br/help/manage-storage-addon). Em **Configurações > Conta e sincronização > Plano e cobrança**, escolha **Excluir conta e dados...** e [siga os passos de exclusão permanente](/br/help/delete-account).",
-        "Arquivos excluídos individualmente podem ficar por até 30 dias na lixeira de arquivos e 35 dias no backup da UE. Após a exclusão da conta, a lixeira de arquivos bloqueada pode permanecer por até 30 dias. Um envio em andamento no momento da exclusão pode deixar uma cópia criptografada por até 37 dias."
+        "Abra **Configurações > Backup e armazenamento**. Em **Criar um backup**, escolha **Tudo, sem criptografia (.zip)** para obter uma cópia completa e guarde-a em um local ao qual só você tenha acesso. Em **Exporte seus dados**, você pode [exportar notas](/br/help/export) em Markdown ou HTML e itens do Cofre nos formatos Bitwarden JSON, Bitwarden ZIP (com arquivos anexados) ou Credential Exchange JSON.",
+        "Confira se o arquivo exportado abre e contém tudo o que você quer guardar. [Cancele qualquer complemento de armazenamento ativo](/br/help/manage-storage-addon). Em **Configurações > Conta e sincronização > Plano e cobrança**, escolha **Excluir conta e dados...** e [siga as etapas de exclusão permanente](/br/help/delete-account).",
+        "Os arquivos que você exclui individualmente podem permanecer por até 30 dias na lixeira de arquivos e por até 35 dias no backup na UE. Após a exclusão da conta, a lixeira de arquivos bloqueada pode permanecer por até 30 dias. Se houver um envio em andamento no momento da exclusão, uma cópia criptografada pode permanecer por até 37 dias."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Como ordeno ou agrupo minha lista de notas?",
       "a": [
-        "Clique em **Opções de ordenação e visão**, o botão ao lado do campo de busca no alto da lista. Em **Ordenar por**, escolha Data de criação, Data de modificação, Título ou Tamanho, e o botão CRESC ou DECR ao lado inverte a ordem. **Agrupar por** divide a lista em títulos por Data, Primeira letra ou Pasta, e algumas listas acrescentam Tipo ou Site. Os itens fixados sempre ficam no topo, seja qual for a ordenação.",
-        "Clique no título de um grupo para recolhê-lo, ou clique com o botão direito em um título para **Recolher todos os grupos**. **Uma linha mostra**, no mesmo painel, escolhe o que cada linha traz, como a prévia, a data ou a capa. Dentro de uma pasta ou etiqueta, **Manter nesta pasta** ou **Manter nesta etiqueta** dá a essa lista a própria ordenação, visão e layout. Sua ordenação e seus grupos acompanham a sua conta nos outros dispositivos, e tudo isso é grátis."
+        "Clique em **Opções de ordenação e visão**, ao lado do campo de busca no topo da lista. Em **Ordenar por**, escolha Data de criação, Data de modificação, Título ou Tamanho. Use o botão CRESC ou DECR ao lado para inverter a ordem. **Agrupar por** organiza a lista em grupos com títulos por Data, Primeira letra ou Pasta. Algumas listas também oferecem Tipo ou Site. Os itens fixados sempre ficam no topo, seja qual for a ordenação.",
+        "Ao agrupar por **Pasta**, as subpastas aparecem recolhidas acima das notas de cada pasta. Clique na seta para mostrar ou ocultar o conteúdo sem sair da lista. Clique no nome da pasta para abri-la.",
+        "Clique com o botão direito em um título de grupo e escolha **Recolher todos os grupos**. No mesmo painel, use **Uma linha mostra** para escolher o que aparece em cada linha, como a prévia, a data ou a capa. Dentro de uma pasta ou etiqueta, use **Manter nesta pasta** ou **Manter nesta etiqueta** para definir a ordenação, a visualização e o layout só dessa lista. A ordenação e os grupos acompanham sua conta nos outros dispositivos. Tudo isso é grátis."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Como abro duas notas lado a lado?",
+      "q": "Como abro duas notas lado a lado ou uma acima da outra?",
       "a": [
-        "Abra uma nota, clique com o botão direito em outra nota da lista e escolha **Abrir lado a lado**. Você também pode clicar com o botão direito em uma segunda [aba](/br/help/tabs). O recurso é gratuito em telas mais largas com a barra de abas visível. Se a opção não aparecer, aumente a largura da janela.",
-        "Cada lado tem seu próprio histórico de navegação. Você pode seguir um [link entre notas](/br/help/note-links) e voltar de um lado enquanto mantém seu rascunho aberto do outro. Também pode encaixar as Configurações ou o [grafo](/br/help/graph-view) em qualquer um dos lados da nota."
+        "Abra uma nota, clique com o botão direito em outra nota ou [aba](/br/help/tabs) e escolha **Abrir em visualização dividida**. O recurso é grátis em computadores e tablets com espaço para as duas notas.",
+        "Em janelas largas, as notas ficam lado a lado. Em janelas altas, ficam uma acima da outra. Se os dois layouts couberem, use **Empilhar painéis** ou **Mostrar lado a lado** no fim da barra de abas. Sua escolha vale até você fechar um painel.",
+        "Arraste a divisória para dar mais espaço a um dos painéis. Clique duas vezes nela para igualar os tamanhos. Você também pode colocar o foco na divisória, redimensionar os painéis com as setas do teclado e pressionar Enter para igualar os tamanhos.",
+        "Para ver o Markdown de uma nota ao lado do texto formatado, feche um painel e escolha **Mostrar prévia ao vivo** na barra de ferramentas. Os mesmos controles de redimensionamento funcionam na prévia.",
+        "Cada painel tem seu próprio histórico de navegação. Você pode seguir um [link entre notas](/br/help/note-links) e voltar em um painel enquanto mantém o rascunho aberto no outro. Também pode encaixar as Configurações ou o [grafo](/br/help/graph-view) ao lado de uma nota."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "O Cofre pode guardar minhas chaves 2FA (códigos TOTP / MFA)?",
       "a": [
-        "Sim. Você pode importar códigos 2FA de graça em Configurações > Backup e armazenamento > Importar de outro app. Use um arquivo exportado sem criptografia pelo 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Você também pode escanear os QR codes de transferência do Google Authenticator ou importar arquivos OTPAuth em texto simples. As importações dos gerenciadores de senhas [Bitwarden](/br/help/import/bitwarden), 1Password e Proton Pass também trazem as chaves de autenticação salvas.",
-        "Para configurar um login, use **Chave de autenticação (2FA)** para escanear o QR code de configuração, enviar uma captura de tela ou colar o segredo. O [Cofre](/br/help/vault) gera códigos que mudam periodicamente e pode preenchê-los em navegadores compatíveis e em celulares. Se você guardar a senha e o código juntos, o Cofre desbloqueado dará acesso aos dois. Para manter os fatores separados, guarde o código em outro autenticador."
+        "Sim. Você pode importar códigos 2FA de graça em Configurações > Backup e armazenamento > Importar de outro app. Importe um arquivo exportado sem criptografia pelo 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Você também pode escanear os QR codes de transferência do Google Authenticator ou importar arquivos OTPAuth em texto simples. As importações dos gerenciadores de senhas [Bitwarden](/br/help/import/bitwarden), 1Password e Proton Pass também trazem as chaves de autenticação salvas.",
+        "Para um único login, use **Chave de autenticação (2FA)** para escanear o QR code de configuração, enviar uma captura de tela ou colar a chave secreta. O [Cofre](/br/help/vault) gera códigos que mudam periodicamente. Você pode copiá-los com um toque em cada login ou na lista do filtro **Códigos 2FA**. O Cofre também pode preenchê-los em navegadores compatíveis e em celulares. Se você guardar a senha e o código juntos, o Cofre desbloqueado dará acesso aos dois. Para manter os fatores separados, guarde o código em outro autenticador."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "As tabelas conseguem somar números, como um total ou uma média?",
       "a": [
-        "Sim. Digite `=` em uma célula da tabela para escolher uma função, ou escreva a fórmula você mesmo. A célula mostra a resposta no lugar do texto, e cada resposta é atualizada assim que você muda uma célula que ela lê. As células são nomeadas pela letra da coluna e pelo número da linha, e o cabeçalho conta como linha 1, então a sua primeira linha de dados é a linha 2. As respostas funcionam em todas as contas; escolher pelo menu é Pro.",
-        "Para testar tudo de uma vez, baixe a nota de exemplo, depois abra Configurações > Backup e armazenamento > Importar de outro app, escolha **Arquivos Markdown** e selecione o arquivo.",
+        "Sim. Digite `=SUM(B2:B4)` em uma célula da tabela para somar os valores de B2 a B4. O cabeçalho é a linha 1. Para usar um intervalo aberto, digite `=SUM(B2:B)`. A fórmula soma a coluna B da linha 2 até a última e ignora a própria célula. As fórmulas são grátis. Com o Pro, digite `=` para escolher uma função no menu.",
+        "As referências se ajustam quando você insere ou exclui linhas ou colunas. Adicione uma linha logo abaixo da linha 4 e `=SUM(B2:B4)` passa a ser `=SUM(B2:B5)`. Se as fórmulas da linha 4 usarem apenas dados dessa linha, a nova linha receberá cópias adaptadas. Por exemplo, `=B4*C4` vira `=B5*C5`.",
+        "Os totais e as médias mantêm o símbolo dos valores em `$`, `€`, `£` ou `¥`. Por exemplo, dois itens de `$15` cada somam `$30`. Se você misturar símbolos, o resultado será apenas um número.",
+        "Para testar tudo de uma vez, baixe a nota de exemplo. Abra Configurações > Backup e armazenamento > Importar de outro app, escolha **Arquivos Markdown** e selecione o arquivo.",
         "[Nota de exemplo (.md)](/help/table-formulas-examples.md)",
-        "Estas são as funções, e elas se combinam com `+`, `-`, `*`, `/`, `^` para uma potência e parênteses:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` funcionam sobre um intervalo, como em `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` funcionam sobre um único valor, como em `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` são constantes, e `RAND` gera um número aleatório\n- `=B7-B2` subtrai uma célula de outra, e `=SUM(B2:B10)*0.2` calcula uma porcentagem de um total",
-        "Clique em uma célula que mostra uma resposta e a fórmula volta, pronta para alterar. A sua nota guarda a própria fórmula, nunca o resultado, então uma exportação e qualquer outro app de Markdown mostram `=SUM(B2:B10)` exatamente como você escreveu."
+        "Você pode combinar as funções abaixo com `+`, `-`, `*`, `/`, `^` para potências e parênteses:",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` operam em um intervalo, como em `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` operam em um único valor, como em `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` são constantes, e `RAND` gera um número aleatório\n- `=B7-B2` subtrai uma célula de outra, e `=SUM(B2:B10)*0.2` calcula uma porcentagem de um total",
+        "Clique no resultado para editar a fórmula. A nota e as exportações em Markdown mantêm a fórmula. As exportações em HTML e PDF mostram o resultado."
       ]
     },
     "multi-column": {

@@ -24,6 +24,7 @@ import {
   type InlineTotpItem,
   type PasswordSegment,
 } from '../inlineTypes';
+import { inlineSpaces } from '../loginSpaces';
 import { readLastFill } from '../lastFill';
 import { allEntries, proHint, watchUnlock } from '../logins';
 import { getSiteWarning } from '../lookalike';
@@ -82,7 +83,7 @@ export async function matchingPasskeysForTab(
   filterQuery = '',
 ): Promise<InlinePasskeyItem[]> {
   if (!passkeysReleased() || onlyPassword || isInsecureHttp(tabUrl) || isInsecureHttp(frameUrl)) return [];
-  const [prefs, found] = await Promise.all([readPrefs(), allEntries()]);
+  const [prefs, found] = await Promise.all([readPrefs(), allEntries('privateAutofill')]);
   if (!prefs.offerPasskeys || !found) return [];
   return matchingConditionalPasskeys(tabId, frameId, tabUrl, frameUrl, loginsOf(found.entries), prefs.favicons, filterQuery);
 }
@@ -141,7 +142,7 @@ function buildIdentityRows(identities: readonly IdentityCopyEntry[]): InlineIden
 
 export async function matchingLoginsForTab(tabUrl: string, frameUrl: string, filterQuery = '', available?: LoginCopyEntry[]): Promise<LoginCopyEntry[]> {
   const lastFill = await readLastFill();
-  const logins = available ?? loginsOf((await allEntries())?.entries ?? []);
+  const logins = available ?? loginsOf((await allEntries('privateAutofill'))?.entries ?? []);
   const byTab = matchLogins(logins, tabUrl, { lastFill });
   let combined = byTab;
   if (frameUrl && originOf(frameUrl) !== originOf(tabUrl)) {
@@ -207,6 +208,7 @@ function buildLoginRows(matches: readonly LoginCopyEntry[], state: TabState, fav
     const primaryUrl = l.urls.find((u) => /^https?:\/\//i.test(u)) ?? '';
     return {
       itemId: l.item,
+      spaceId: l.spaceId ?? 'personal',
       name: l.name || displayHost(primaryUrl) || l.username || 'Login',
       username: username || (l.passkeys?.length ? t('notes:vaultPasskey.hasPasskey') : ''),
       usernames: !custom && !state.onlyPassword && names.length > 1 ? names : undefined,
@@ -278,7 +280,7 @@ export async function renderState(state: TabState, opts?: { opening?: boolean; a
   let hasMatches = false;
   let shouldShowButton = Boolean(state.buttonRect);
   const unlocked = !!active;
-  const available = unlocked && state.listOpen ? await allEntries() : null;
+  const available = unlocked && state.listOpen ? await allEntries(state.fieldKind === 'login' ? 'autofill' : 'privateAutofill') : null;
   if (unlocked && state.listOpen && (!available || !(await active()))) return;
   const logins = available && loginsOf(available.entries);
   const risk = logins && await getSiteWarning(state.tabId, state.tabUrl, logins);
@@ -404,7 +406,7 @@ export async function renderState(state: TabState, opts?: { opening?: boolean; a
     };
   } else if (state.fieldKind === 'totp') {
     const check = state.listOpen && targetId ? active : null;
-    const matches = await matchingLoginsForTab(state.tabUrl, state.frameUrl, '', logins ?? undefined);
+    const matches = insecureHttp ? [] : await matchingLoginsForTab(state.tabUrl, state.frameUrl, '', logins ?? undefined);
     const totpItems = buildTotpRows(matches, prefs.favicons);
     hasMatches = totpItems.length > 0;
     if (!hasMatches) {
@@ -444,6 +446,7 @@ export async function renderState(state: TabState, opts?: { opening?: boolean; a
     state.offer = check ? { requestId, check, hashes: new Map(matches.map((l) => [l.item, entryDraftHash(l)])) } : undefined;
     listPayload = {
       mode: 'logins',
+      spaces: inlineSpaces(available?.organizer?.spaces, t, items.map(i => i.spaceId ?? 'personal')),
       requestId,
       theme: state.theme,
       dir,
@@ -572,7 +575,7 @@ async function tickTotpList(state: TabState): Promise<void> {
     await renderState(state);
     return;
   }
-  const available = await allEntries();
+  const available = await allEntries('privateAutofill');
   if (!available || !(await active()) || tabs.get(state.tabId) !== state || state.targetId !== targetId || !state.listOpen) return;
   const logins = loginsOf(available.entries);
   const risk = await getSiteWarning(state.tabId, state.tabUrl, logins);
@@ -583,6 +586,8 @@ async function tickTotpList(state: TabState): Promise<void> {
   }
   const matches = await matchingLoginsForTab(state.tabUrl, state.frameUrl, '', logins);
   if (!(await active()) || tabs.get(state.tabId) !== state || state.targetId !== targetId || !state.listOpen) return;
+  const insecureHttp = isInsecureHttp(state.tabUrl) || isInsecureHttp(state.frameUrl);
+  if (insecureHttp) return renderState(state);
   const totpItems = buildTotpRows(matches, prefs.favicons);
   const currentOffer = state.offer;
   const offerMatches = !targetId || (
@@ -599,7 +604,7 @@ async function tickTotpList(state: TabState): Promise<void> {
     requestId: currentOffer?.requestId ?? '',
     theme: state.theme,
     dir: uiDir(),
-    insecureHttp: isInsecureHttp(state.tabUrl) || isInsecureHttp(state.frameUrl),
+    insecureHttp,
     items: totpItems,
     labels,
     guardUntilMs: state.guardUntilMs,

@@ -99,6 +99,7 @@ export function useSidebarPanels(args: {
   effectiveBrowseMode: "folders" | "tags";
   handleBrowseChange: (mode: 'tags' | 'folders') => void;
   handleToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
+  onOpenViewTab?: (view: View) => void;
   sectionLockControls: SectionLockControls;
   openContextMenu: (e: MouseEvent, items: ContextMenuItem[]) => void;
 }) {
@@ -112,7 +113,7 @@ export function useSidebarPanels(args: {
     handleDeleteTag, handleDeleteTagAndNotes, mutateSettings, runSync, setQuickSwitcherQuery, setSideNewSlot, markdownDir,
     markdownTags, markdownDirFilter, setMarkdownDirFilter, markdownTagFilter, setMarkdownTagFilter, setNotesListCollapsed,
     handleSelectView, viewsCollapsed, setViewsCollapsed, railCounts, effectiveBrowseMode, handleBrowseChange,
-    handleToggleHiddenView, sectionLockControls, openContextMenu, openUnseen,
+    handleToggleHiddenView, sectionLockControls, openContextMenu, openUnseen, onOpenViewTab,
   } = args;
   const {
     setDrawerOpen, setImportExportModal, setShowFeedback, setShowRate, setShowSettings, setShowAppearance, openSyncVerify,
@@ -285,6 +286,7 @@ export function useSidebarPanels(args: {
       userSettings={userSettings}
       onToggleHidden={handleToggleHiddenView}
       sectionLock={sectionLockControls}
+      onOpenViewTab={onOpenViewTab}
       mobileTabIndex={mobileTabIndex}
     />
   );

@@ -4,6 +4,8 @@
  * URL), resolved as the note does. Recordings and other files keep their chip.
  */
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { isUuid } from './uuid';
+import { isSameOriginPath } from './sameOriginPath';
 import { allowedImageSource } from './markdownFolder/assetSource';
 
 export type MediaRef = {
@@ -29,6 +31,24 @@ export type MediaRef = {
 export const PICTURE_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 export const IMAGE_REF_PREFIX = 'pn:img/';
 export const FILE_REF_PREFIX = 'pn:file/';
+export const SHARED_IMAGE_REF_PREFIX = 'pn:simg/';
+export const SHARED_FILE_REF_PREFIX = 'pn:sfile/';
+
+export function parseSharedMediaRef(src: string): { kind: 'simg' | 'sfile'; blobId: string } | null {
+  const kind = src.startsWith(SHARED_IMAGE_REF_PREFIX) ? 'simg' : src.startsWith(SHARED_FILE_REF_PREFIX) ? 'sfile' : null;
+  if (!kind) return null;
+  const blobId = src.slice(kind === 'simg' ? SHARED_IMAGE_REF_PREFIX.length : SHARED_FILE_REF_PREFIX.length);
+  return isUuid(blobId) ? { kind, blobId } : null;
+}
+
+export function isSharedMediaRef(src: string): boolean {
+  return parseSharedMediaRef(src) !== null;
+}
+
+export function sharedPictureSource(src: string): boolean {
+  return isSharedMediaRef(src) || (isSameOriginPath(src) && allowedImageSource(src));
+}
+
 /** Every `pn:img/<uuid>` in a body; global, so reset `lastIndex` before an exec loop. */
 export const IMAGE_REF_RE = /pn:img\/([0-9a-f-]{36})/g;
 
@@ -72,7 +92,7 @@ export function isPdf(mime: string, name: string): boolean {
 }
 
 function isFileRef(ref: MediaRef): boolean {
-  return Boolean(ref.localFile) || ref.src.startsWith(FILE_REF_PREFIX);
+  return Boolean(ref.localFile) || ref.src.startsWith(FILE_REF_PREFIX) || parseSharedMediaRef(ref.src)?.kind === 'sfile';
 }
 
 export function isPdfRef(ref: MediaRef): boolean {
@@ -172,7 +192,7 @@ export function isDocumentRef(ref: MediaRef): boolean {
  * beside the position of each node. The position is what a node view knows about
  * itself, and it tells two references to one stored file apart, which the uuid cannot.
  */
-export function mediaInDoc(doc: PMNode, plaintextOnly = false): { refs: MediaRef[]; positions: number[] } {
+export function mediaInDoc(doc: PMNode, plaintextOnly = false, sharedMedia = false): { refs: MediaRef[]; positions: number[] } {
   const refs: MediaRef[] = [];
   const positions: number[] = [];
   doc.descendants((node, pos) => {
@@ -181,6 +201,7 @@ export function mediaInDoc(doc: PMNode, plaintextOnly = false): { refs: MediaRef
       const src = typeof node.attrs.src === 'string' ? node.attrs.src : '';
       // The image node shows no asset address that note text spelled, so the viewer does not either.
       if (plaintextOnly && (src.startsWith(IMAGE_REF_PREFIX) || src.startsWith(FILE_REF_PREFIX))) return false;
+      if (sharedMedia ? !sharedPictureSource(src) : src.startsWith('pn:s')) return false;
       if (src && allowedImageSource(src)) {
         const caption = typeof node.attrs.title === 'string' && node.attrs.title.trim() ? node.attrs.title.trim() : undefined;
         refs.push({
@@ -197,7 +218,8 @@ export function mediaInDoc(doc: PMNode, plaintextOnly = false): { refs: MediaRef
       const src = typeof node.attrs.src === 'string' ? node.attrs.src : '';
       const mime = typeof node.attrs.mimetype === 'string' ? node.attrs.mimetype : '';
       const file = typeof node.attrs.filename === 'string' ? node.attrs.filename : '';
-      if (src.startsWith(FILE_REF_PREFIX) && (isPictureMime(mime) || isPdf(mime, file) || isMail(mime, file) || isText(mime, file) || isRichDoc(mime, file))) {
+      const fileRef = sharedMedia ? parseSharedMediaRef(src)?.kind === 'sfile' : src.startsWith(FILE_REF_PREFIX);
+      if (fileRef && (isPictureMime(mime) || isPdf(mime, file) || isMail(mime, file) || isText(mime, file) || isRichDoc(mime, file))) {
         refs.push({ src, name: file, mime });
         positions.push(pos);
       }
@@ -236,8 +258,8 @@ export function openMediaViewer(req: ViewerRequest): void {
 }
 
 /** Open the viewer on the node at `pos`, moving through the rest of its note. */
-export function openMediaViewerInDoc(doc: PMNode, pos: number, onEditCurrent?: () => void, noteId?: string, plaintextOnly = false): void {
-  const { refs, positions } = mediaInDoc(doc, plaintextOnly);
+export function openMediaViewerInDoc(doc: PMNode, pos: number, onEditCurrent?: () => void, noteId?: string, plaintextOnly = false, sharedMedia = false): void {
+  const { refs, positions } = mediaInDoc(doc, plaintextOnly, sharedMedia);
   const index = positions.indexOf(pos);
   if (index >= 0) {
     if (noteId) for (const ref of refs) ref.noteId = noteId;

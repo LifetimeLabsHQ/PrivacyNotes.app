@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Wähle die ursprüngliche .zip-Datei aus dem Lunatask-Export mit mindestens einem Eintrag. Lass die CSV-Dateien und Markdown-Ordner zusammen.",
+    "table": "{{file}} wurde übersprungen, weil die Spalten nicht zum Lunatask-Export passten.",
+    "untitledTask": "Lunatask-Aufgabe ohne Titel",
+    "longTitle": "Lange Aufgabentitel wurden gekürzt. Den vollständigen Titel findest du in den jeweiligen Aufgabennotizen.",
+    "skipped_other": "{{count}} ungültige oder doppelte Zeilen wurden übersprungen.",
+    "links_other": "{{count}} Lunatask-Links blieben unverändert, weil das jeweilige Ziel fehlte oder mehrere Notizen denselben Titel hatten.",
+    "text": "Einige Tracker-Werte erscheinen nur als Text im Tagebucheintrag.",
+    "people": "Die Daten der letzten und nächsten Kontaktaufnahme bleiben auf den Kontaktkarten. Sie lösen keine Erinnerungen aus.",
+    "omissions": "Lunatask exportiert keine Pins oder Sperren. Schütze vertrauliche Einträge nach dem Import erneut.",
+    "bodies": "Zu einer Tabelle fehlen die Markdown-Dateien. Wenn du in diesen Einträgen Text erwartest, prüfe vor dem Import die ursprüngliche ZIP-Datei.",
+    "orphan": "Markdown-Dateien ohne passende Zeile wurden übersprungen. Prüfe, ob die ZIP-Datei die ursprünglichen CSV-Dateien enthält.",
+    "links_one": "{{count}} Lunatask-Link blieb unverändert, weil das Ziel fehlte oder mehrere Notizen diesen Titel hatten.",
+    "skipped_one": "{{count}} ungültige oder doppelte Zeile wurde übersprungen."
+  },
   "authenticator": {
     "invalid": "Wähle einen gültigen Export aus der ausgewählten Authenticator-App.",
     "protected": "Diese Datei ist verschlüsselt. Exportiere eine temporäre Kopie ohne Passwort und bewahre sie privat auf.",

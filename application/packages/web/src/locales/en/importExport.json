@@ -142,6 +142,7 @@
     "notesnook": "Notesnook export as .zip. Pick HTML when exporting to keep formatting, notebooks, tags, and attachments.",
     "notion": "In Notion, choose Settings > General > Export > Workspace content (or a page menu > More > Export), pick \"HTML\" (keeps columns, text colors, and highlights) or \"Markdown & CSV\" with subpages and folders on, then drop the .zip here. Strips Notion IDs from titles and folders, keeps subpages as folders, converts columns, callouts, and internal links to note-links, and brings images, files, and database row pages along.",
     "bear": "In Bear, choose File > Backup Notes... and drop the .bear2bk file here. Tags and nested tags, pins, the archive, the trash, highlights with their colors, note-links and attachments come along.",
+    "lunatask": "In the Lunatask desktop app, open Settings, select Export and click Export data. Select the .zip to import notes, tasks, journal entries, habits, moods and people.",
     "joplin": "The .jex file from File > Export all > \"JEX - Joplin Export File\". Notebooks become folders, and tags, to-dos, note links and attachments come along.",
     "anytype": "The Any-Block v1 JSON .zip from space settings > Export, with files and archived objects included. Collections become folders, and tags, tasks, callouts, toggles, tables, note-links and files come along.",
     "capacities": "The .zip from Capacities: Settings > Full Export > Manual Full Export, with media included. Object types become folders, and tags, properties, dates, links between objects, tables, images and files come along.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "Decryption failed. Wrong phrase or corrupted file.",
     "unreadable": "This file could not be read. Check that it is the file {{importer}} exported, then try again.",
     "outOfMemory": "This file ({{size}}) is too large to open on this device.",
+    "smallerExport": "Export smaller files and import them one at a time.",
     "importNothingChanged": "Nothing was imported, and your notes, folders and files are as they were. {{detail}}",
     "unprocessedImages_one": "The import kept {{count}} original image because it could not process it. The file may still contain metadata.",
     "unprocessedImages_other": "The import kept {{count}} original images because it could not process them. The files may still contain metadata.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "One Word document (.docx) per note, logins, cards and keys included in plain text. Good for editing in Word, Google Docs or Pages, not for restoring. Store it somewhere safe.",
     "textBackupTitle": "All text (.json)",
     "textBackupDesc": "All text content and metadata as plain JSON, for reading or for scripts. Leaves out images, audio and files. Not encrypted, so store it somewhere safe.",
-    "vaultExportTitle": "Vault items (.json)",
-    "vaultExportDesc": "Logins, cards, identities, SSH keys, Wi-Fi networks, custom items, and personas, with their passkeys. Bitwarden format is the one most password managers import. Credential Exchange is the FIDO Alliance's standard. Leaves out attached files and expiry reminders. Not encrypted, so store it somewhere safe.",
+    "vaultExportTitle": "Vault items (.json, .zip)",
+    "vaultExportDesc": "Logins, cards, identities, SSH keys, Wi-Fi networks, custom items, and personas, with their passkeys. Bitwarden (.zip) includes attached files. Bitwarden format is the one most password managers import. Credential Exchange is the FIDO Alliance's standard. Leaves out expiry reminders. Not encrypted, so store it somewhere safe.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Transfer to another app",
     "vaultAndroidTransferHint": "To move your logins and passkeys to another app on this phone, turn on Phone autofill here, then start the import in that app and choose PrivacyNotes. You unlock with biometrics or your app PIN or passcode before anything is sent.",
@@ -528,7 +531,8 @@
   "destination": {
     "none": "No folder",
     "newFolder": "New folder \"{{name}}\"",
-    "help": "Folders from the source go inside the folder you pick, and items without a folder go into it."
+    "help": "Folders from the source go inside the folder you pick, and items without a folder go into it.",
+    "unavailable": "The import destination is unavailable. Choose another folder or reopen the import."
   },
   "auto": {
     "title": "Automatic backups",

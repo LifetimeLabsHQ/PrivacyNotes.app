@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Otevři PrivacyNotes &gt; Nastavení &gt; Toto zařízení &gt; Automatické vyplňování v telefonu a zapni Automatické vyplňování v telefonu.</string>
     <string name="pn_af_unencrypted_page">Nešifrovaná HTTP stránka. Vyhledej přihlašovací údaje nebo kód pro vyplnění.</string>
     <string name="pn_af_for_this_site">Pro tento web</string>
+    <string name="pn_af_all_matches">Všechny shody</string>
+    <string name="pn_af_shared_space_label">Sdílený · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Uložit do Sdíleného prostoru?</string>
+    <string name="pn_af_confirm_shared_login">Tyto přihlašovací údaje můžou používat všichni v prostoru „{{space}}“.</string>
+    <string name="pn_af_confirm_shared_changes">Tyto přihlašovací údaje můžou používat všichni v prostoru „{{space}}“. Uložit změny?</string>
     <string name="pn_af_all_logins">Všechny přihlašovací údaje</string>
     <string name="pn_af_search_placeholder">Hledat přihlašovací údaje...</string>
     <string name="pn_af_no_matches">Žádné odpovídající přihlašovací údaje</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Přístupové fráze vyžadují PrivacyNotes Pro. Otevři PrivacyNotes a přejdi na Pro.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Nesprávný přístupový kód - zbývá {{count}} pokus</string>
     <string name="pn_af_wrong_pin_remaining_one">Nesprávný PIN - zbývá {{count}} pokus</string>
+    <string name="pn_af_space_label">Prostor</string>
+    <string name="pn_af_personal_space">Osobní</string>
+    <string name="pn_af_shared_space">Sdílený</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Zrušit</string>
     <string name="pn_af_done">Hotovo</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Heslo</string>
     <string name="pn_af_use_pin_instead">Použít PIN</string>
     <string name="pn_af_use_passcode_instead">Použít přístupový kód</string>
-    <string name="pn_af_enter_pin">Zadej svůj PIN</string>
-    <string name="pn_af_enter_passcode">Zadej svůj přístupový kód</string>
+    <string name="pn_af_enter_pin">PIN aplikace PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">Přístupový kód aplikace PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Kód 2FA zkopírován</string>
     <string name="pn_af_create_passkey_button">Uložit přístupový klíč</string>

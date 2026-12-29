@@ -142,6 +142,7 @@
     "notesnook": "Notesnook-Export als .zip. Wähle beim Exportieren HTML, um Formatierung, Notizbücher, Tags und Anhänge zu behalten.",
     "notion": "Wähle in Notion Settings > General > Export > Workspace content (oder im Seitenmenü > More > Export), wähle \"HTML\" (behält Spalten, Textfarben und Hervorhebungen) oder \"Markdown & CSV\" mit eingeschalteten Unterseiten und Ordnern und lege dann die .zip hier ab. Entfernt Notion-IDs aus Titeln und Ordnern, behält Unterseiten als Ordner, wandelt Spalten und Hinweisboxen um, macht interne Links zu Notiz-Links und bringt Bilder, Dateien und Seiten aus Datenbankzeilen mit.",
     "bear": "Wähle in Bear File > Backup Notes... und lege die .bear2bk-Datei hier ab. Tags und verschachtelte Tags, Pins, das Archiv, der Papierkorb, Hervorhebungen mit ihren Farben, Notiz-Links und Anhänge kommen mit.",
+    "lunatask": "Öffne in der Desktop-App von Lunatask Settings > Export und wähle Export data. Wähle die .zip-Datei aus, um Notizen, Aufgaben, Tagebucheinträge, Gewohnheiten, Stimmungen und Personen zu importieren.",
     "joplin": "Die .jex-Datei aus File > Export all > \"JEX - Joplin Export File\". Notizbücher werden zu Ordnern, und Tags, To-dos, Notiz-Links und Anhänge kommen mit.",
     "anytype": "Die Any-Block-v1-JSON-.zip aus den Space-Einstellungen > Export, mit Dateien und archivierten Objekten. Collections werden zu Ordnern, und Tags, Aufgaben, Hinweisboxen, Toggles, Tabellen, Notiz-Links und Dateien kommen mit.",
     "capacities": "Die .zip aus Capacities: Settings > Full Export > Manual Full Export, mit Medien. Objekttypen werden zu Ordnern, und Tags, Eigenschaften, Daten, Links zwischen Objekten, Tabellen, Bilder und Dateien kommen mit.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "Entschlüsselung fehlgeschlagen. Falsche Phrase oder beschädigte Datei.",
     "unreadable": "Diese Datei konnte nicht gelesen werden. Prüfe, ob es die Datei ist, die {{importer}} exportiert hat, und versuche es dann erneut.",
     "outOfMemory": "Diese Datei ({{size}}) ist zu groß, um sie auf diesem Gerät zu öffnen.",
+    "smallerExport": "Exportiere kleinere Dateien und importiere sie einzeln.",
     "importNothingChanged": "Es wurde nichts importiert, und deine Notizen, Ordner und Dateien sind unverändert. {{detail}}",
     "unprocessedImages_other": "Der Import hat {{count}} Originalbilder behalten, weil er sie nicht verarbeiten konnte. Die Dateien enthalten möglicherweise noch Metadaten.",
     "unprocessedImages_one": "Der Import hat {{count}} Originalbild behalten, weil er es nicht verarbeiten konnte. Die Datei enthält möglicherweise noch Metadaten.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Ein Word-Dokument (.docx) pro Notiz, Logins, Karten und Schlüssel im Klartext eingeschlossen. Gut zum Bearbeiten in Word, Google Docs oder Pages, nicht zum Wiederherstellen. Bewahre es an einem sicheren Ort auf.",
     "textBackupTitle": "Gesamter Text (.json)",
     "textBackupDesc": "Alle Textinhalte und Metadaten als einfaches JSON, zum Lesen oder für Skripte. Ohne Bilder, Audio und Dateien. Nicht verschlüsselt, also bewahre es an einem sicheren Ort auf.",
-    "vaultExportTitle": "Tresor-Einträge (.json)",
-    "vaultExportDesc": "Logins, Karten, Identitäten, SSH-Schlüssel, WLAN-Netzwerke, eigene Einträge und Personas samt Passkeys. Die meisten Passwort-Manager können das Bitwarden-Format importieren. Credential Exchange ist der Standard der FIDO Alliance. Angehängte Dateien und Ablauferinnerungen fehlen. Der Export ist nicht verschlüsselt. Bewahre ihn sicher auf.",
+    "vaultExportTitle": "Tresor-Einträge (.json, .zip)",
+    "vaultExportDesc": "Logins, Karten, Identitäten, SSH-Schlüssel, WLAN-Netzwerke, eigene Einträge und Personas samt Passkeys. Bitwarden (.zip) enthält auch angehängte Dateien. Die meisten Passwortmanager können das Bitwarden-Format importieren. Credential Exchange ist der Standard der FIDO Alliance. Ablauferinnerungen werden nicht exportiert. Der Export ist unverschlüsselt. Bewahre ihn sicher auf.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "An eine andere App übertragen",
     "vaultAndroidTransferHint": "Um deine Logins und Passkeys in eine andere App auf diesem Handy zu übertragen, schalte hier Handy-Autofill ein, starte dann den Import in dieser App und wähle PrivacyNotes. Bevor etwas gesendet wird, entsperrst du mit Biometrie oder deiner App-PIN bzw. deinem Passcode.",
@@ -528,7 +531,8 @@
   "destination": {
     "none": "Ohne Ordner",
     "newFolder": "Neuer Ordner „{{name}}“",
-    "help": "Ordner aus der Quelle landen in dem Ordner, den du auswählst, und Elemente ohne Ordner kommen direkt hinein."
+    "help": "Ordner aus der Quelle landen in dem Ordner, den du auswählst, und Elemente ohne Ordner kommen direkt hinein.",
+    "unavailable": "Das Importziel ist nicht verfügbar. Wähle einen anderen Ordner oder öffne den Import erneut."
   },
   "auto": {
     "title": "Automatische Backups",

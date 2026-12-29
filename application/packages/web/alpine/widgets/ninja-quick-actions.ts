@@ -35,7 +35,7 @@ export function render(t: Translate, locale: string) {
       <div class="ex-note ex-lines" aria-live="polite">
         ${primary.map(labels => `<div class="ex-chips" hidden>${buttons(labels)}</div>`).join('')}
         <span hidden>${esc(t('common:state.noResults'))}</span>
-        <div class="ex-chips" hidden>${buttons([t('editor:link.menuCopy'), t('alpineExamples.ninja.split'), t('shell:contextMenu.pin')])}</div>
+        <div class="ex-chips" hidden>${buttons([t('editor:link.menuCopy'), t('shell:contextMenu.openSideBySide'), t('shell:contextMenu.pin')])}</div>
         <bdi hidden></bdi>
       </div>
     </div>`,

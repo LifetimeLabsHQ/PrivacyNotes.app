@@ -7,7 +7,7 @@ import { SUPPORTED_EXT } from '../markdownFolder/adapter';
 import { commonRootPrefix } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import type { ImportedNote, ParsedImport } from './types';
-import { parseOneMd, type ParsedOne } from './markdownFile';
+import { parseOneMd, readImportText, type ParsedOne } from './markdownFile';
 
 export { parseFrontMatterDate, parseMarkdownFile } from './markdownFile';
 
@@ -45,7 +45,7 @@ async function parseZip(
   onProgress?.(i18n.t('importLog:shared.readingZip'));
   const [{ openZip }, { ATTACHMENT_EXT }, { FileKeys, fileResolver, keyFileRefs, readKeyedFiles }] =
     await Promise.all([import('./zipOpen'), import('./blobImport'), import('./fileRefs')]);
-  const zip = prepared ?? await openZip(await file.arrayBuffer());
+  const zip = prepared ?? await openZip(file);
 
   const allPaths: string[] = [];
   zip.forEach((path, entry) => {
@@ -166,7 +166,7 @@ async function readMarkdown(
   const { notes, folders, blobs, skippedAttachments, tooLarge, fmCount, inlineTagCount } = isZip
     ? await parseZip(file, onProgress, links, prepared)
     : await (async () => {
-        const one = parseSingleMd(file, await file.text());
+        const one = parseSingleMd(file, await readImportText(file));
         const notes = [one.note];
         const folders = one.note.folderPath ? (await import('./privacynotes')).rebuildFolders(notes).folders : [];
         return {

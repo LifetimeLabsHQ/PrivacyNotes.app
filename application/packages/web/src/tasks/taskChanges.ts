@@ -4,7 +4,7 @@ import type { SpaceId } from '../spaceIds';
 import { taskDoneNow } from '../taskDoneSyntax';
 import type { TaskPriority } from '../taskPrioritySyntax';
 import { nextTaskReminder, taskAlertPassed, type TaskReminder } from '../taskReminderSyntax';
-import type { TaskBody, TaskGroupBody, TaskStep, FinishedTask } from './standaloneFormat';
+import type { TaskBody, TaskGroupBody, TaskSection, TaskStep, FinishedTask } from './standaloneFormat';
 import { bodyOf } from './standaloneProjection';
 import { restoredContent } from './taskHistory';
 import { changedRecord } from './recordCommand';
@@ -15,6 +15,8 @@ export type TaskFields = {
   reminder?: TaskReminder | null;
   notes?: string;
   steps?: TaskStep[];
+  sectionId?: string | null;
+  order?: number | null;
   tags?: string[];
 };
 
@@ -22,7 +24,7 @@ export type TaskAction =
   | { kind: 'complete'; finishSteps?: boolean }
   | { kind: 'reopen' }
   | { kind: 'clearHistory' }
-  | { kind: 'edit' } & TaskFields
+  | { kind: 'edit'; sections?: TaskSection[] } & TaskFields
   | { kind: 'move'; spaceId: SpaceId; groupId: string | null; folderId: string | null; confirmed?: boolean }
   | { kind: 'trash'; memberCount?: number }
   | { kind: 'archive' | 'restore' | 'unarchive' }
@@ -33,7 +35,7 @@ export function silencePast(value: TaskBody, now: Date) {
   const { reminder: r, occurrence } = value;
   if (!r?.time || value.checked) return { ...value, suppression: undefined };
   const day = r.alertDay ?? r.day;
-  const passed = taskAlertPassed(r, taskDoneNow(now));
+  const passed = taskAlertPassed(r, now);
   return { ...value, suppression: passed ? { occurrence, day, time: r.time } : undefined };
 }
 
@@ -62,7 +64,8 @@ export function transition(row: LocalNote, action: TaskAction, now: Date, stamp:
   }
   if (row.trashed ? action.kind !== 'restore' : action.kind === 'restore') throw new TaskError('stale');
   if (row.archived && !row.trashed && action.kind !== 'unarchive' && action.kind !== 'trash') throw new TaskError('access');
-  if (row.locked && !(action.kind === 'lock' && !action.on)) throw new TaskError('access');
+  const recovering = (row.trashed && action.kind === 'restore') || (row.archived && action.kind === 'unarchive');
+  if (row.locked && !recovering && !(action.kind === 'lock' && !action.on)) throw new TaskError('access');
   switch (action.kind) {
     case 'trash': return write(current, { trashed: 1 });
     case 'restore': return write('checked' in current ? silencePast(current, now) : current, { trashed: 0 });
@@ -74,10 +77,13 @@ export function transition(row: LocalNote, action: TaskAction, now: Date, stamp:
     }
   }
   if (!('checked' in current)) {
-    if (action.kind !== 'edit' || !action.title || Object.keys(action).some(k => k !== 'title' && k !== 'kind')) {
+    if (action.kind !== 'edit' || (action.title === undefined && action.sections === undefined) ||
+        (action.title !== undefined && (typeof action.title !== 'string' || !action.title.trim())) ||
+        (action.sections !== undefined && !Array.isArray(action.sections)) ||
+        Object.keys(action).some(k => !['kind', 'title', 'sections'].includes(k))) {
       throw new TaskError('invalid');
     }
-    return write(current, { title: action.title.trim() });
+    return write({ ...current, sections: action.sections ?? current.sections }, { title: action.title?.trim() ?? row.title });
   }
   switch (action.kind) {
     case 'clearHistory': return write({ ...current, history: undefined });
@@ -86,16 +92,22 @@ export function transition(row: LocalNote, action: TaskAction, now: Date, stamp:
     case 'unarchive':
       if (!row.archived) throw new TaskError('stale');
       return write(silencePast(current, now), { archived: 0 });
-    case 'move':
+    case 'move': {
       if (current.spaceId !== action.spaceId && !action.confirmed) throw new TaskError('destination');
-      return write({ ...current, spaceId: action.spaceId, groupId: action.groupId }, { folderId: action.folderId });
+      const changed = current.groupId !== action.groupId || current.spaceId !== action.spaceId;
+      return write({ ...current, spaceId: action.spaceId, groupId: action.groupId,
+        ...(changed && { sectionId: undefined, order: undefined }) }, { folderId: action.folderId });
+    }
     case 'complete':
       return write(complete(row, current, !!action.finishSteps, stamp, now, groupTitle));
     case 'reopen':
       if (!current.checked) throw new TaskError('stale');
       return write(silencePast({ ...current, checked: false, done: undefined }, now));
     case 'edit': {
+      if (action.sections !== undefined) throw new TaskError('invalid');
       let value = { ...current };
+      if (action.sectionId !== undefined) value.sectionId = current.groupId ? action.sectionId ?? undefined : undefined;
+      if (action.order !== undefined) value.order = action.order ?? undefined;
       if (action.notes !== undefined) value.notes = action.notes || undefined;
       if (action.priority !== undefined) value.priority = action.priority ?? undefined;
       if (action.steps !== undefined) value.steps = action.steps.length ? action.steps : undefined;

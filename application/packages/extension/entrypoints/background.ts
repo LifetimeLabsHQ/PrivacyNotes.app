@@ -30,11 +30,12 @@ import { startI18n, t } from '../src/i18n';
 import { APP_URL } from '../src/config';
 import { readConnection, redeem } from '../src/connection';
 import { clearConnectDraft } from '../src/draft';
-import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, PENDING_SAVE_KEY, SESSION_KEY, setFollowUpPromoter, shortcutUrl, unlock } from '../src/logins';
+import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, PENDING_SAVE_KEY, SESSION_KEY, setFollowUpPromoter, shortcutUrl, unlock, watchUnlock } from '../src/logins';
 import { readLastFill } from '../src/lastFill';
 import { keyLogins, loginsOf, matchLogins, searchEntries } from '../src/match';
 import { clearAutoFillTab, clearDestination, fillLoginShortcut, handlePopupFill, maybeAutofillOnPageLoad, onCardFillProbe, onFillProbe, onIdentityFillProbe, registerInlineFillHook, registerShortcutPopupOpener, runFill } from '../src/fillRun';
-import { onTrustTabChanged } from '../src/lookalike';
+import { getSiteWarning, onTrustTabChanged } from '../src/lookalike';
+import { permitsLoginTransport } from '../src/fill/choose';
 import {
   clearInlineTab,
   configureInlineBg,
@@ -82,8 +83,8 @@ const COPY_MENU_MAX = 6;
 type Context = 'page' | 'selection' | 'link' | 'editable';
 const ALL_CONTEXTS: Context[] = ['page', 'selection', 'link', 'editable'];
 
-/** The logins the Copy login submenu was built from, by their menu id. */
-let copyMenuLogins = new Map<string, LoginCopyEntry>();
+/** Keep only item IDs so Copy resolves the current value for the live tab. */
+let copyMenuLogins = new Map<string, string>();
 /** The logins the Fill login rows were built from, by their menu id. */
 let fillMenuLogins = new Map<string, LoginCopyEntry>();
 /** The vault was locked when the menu was built: a click on Fill opens the window. */
@@ -172,16 +173,19 @@ async function buildMenus(): Promise<void> {
     menuItem(`${FILL_MENU}:unlock`, t('vault.unlockToCopy'), ALL_CONTEXTS, FILL_MENU);
     return menuItem(`${COPY_MENU}:unlock`, t('vault.unlockToCopy'), ALL_CONTEXTS, COPY_MENU);
   };
-  if (!(await isUnlocked())) return lockedMenus();
+  const unlocked = await watchUnlock();
+  if (!unlocked) return lockedMenus();
   await showLocked(false);
   const tab = await activeTab();
-  const found = tab?.url ? await allEntries() : null;
-  if (!(await isUnlocked())) return lockedMenus();
+  const found = tab?.url ? await allEntries('privateAutofill') : null;
+  if (!(await unlocked())) return lockedMenus();
   const logins = found ? loginsOf(found.entries) : [];
   if (tab?.id != null) await showSiteCount(tab.id, tab.url ? matchLogins(logins, tab.url).length : 0);
   // Equivalent domains need the saved site's name in the popup.
   const all = tab?.url ? keyLogins(logins, tab.url, await readLastFill()) : [];
-  if (!(await isUnlocked())) return lockedMenus();
+  const current = await activeTab();
+  if (!(await unlocked())) return lockedMenus();
+  if (!tab?.url || current?.url !== tab.url || current.id !== tab.id) return hideFill();
   const matches = all.slice(0, COPY_MENU_MAX);
   // Fill: one match is the row itself; two to six get a row each.
   const [only] = matches;
@@ -195,7 +199,7 @@ async function buildMenus(): Promise<void> {
     }
   }
   const valueRows = (parent: string, login: LoginCopyEntry) => {
-    copyMenuLogins.set(parent, login);
+    copyMenuLogins.set(parent, login.item);
     if (login.username) menuItem(`${parent}:username`, t('auth:loginForm.copyUsername'), ALL_CONTEXTS, parent);
     if (login.password) menuItem(`${parent}:password`, t('auth:loginForm.copyPassword'), ALL_CONTEXTS, parent);
     if (login.totp && parseTotpInput(login.totp)) menuItem(`${parent}:code`, t('logins.copyCode'), ALL_CONTEXTS, parent);
@@ -216,17 +220,16 @@ function refreshMenus(): void {
   });
 }
 
-/** Resolve a login by menu item id or active-tab top match when the MV3
- *  service worker woke cold and in-memory menu maps were cleared. */
+/** A cold worker has only the menu ID. A single-login row uses the site's top match. */
 async function resolveMenuLogin(itemId: string | null, tab?: Browser.tabs.Tab): Promise<LoginCopyEntry | null> {
-  if (!(await isUnlocked())) return null;
-  const found = await allEntries();
+  if (!tab?.url || tab.id == null || !(await isUnlocked())) return null;
+  const found = await allEntries('privateAutofill');
   if (!found) return null;
   const logins = loginsOf(found.entries);
-  if (itemId) return logins.find((l) => l.item === itemId) ?? null;
-  const url = tab?.url ?? (await activeTab())?.url;
-  if (!url) return null;
-  return keyLogins(logins, url, await readLastFill())[0] ?? null;
+  if (await getSiteWarning(tab.id, tab.url, logins)) return null;
+  const matches = keyLogins(logins, tab.url, await readLastFill());
+  const login = itemId ? matches.find(l => l.item === itemId) : matches[0];
+  return login && permitsLoginTransport(login, tab.url) ? login : null;
 }
 
 /** A click on a Copy login row: the value, cleared after 30 seconds. */
@@ -239,12 +242,11 @@ async function copyFromMenu(menuId: string, tab?: Browser.tabs.Tab): Promise<boo
   const at = menuId.lastIndexOf(':');
   const parent = menuId.slice(0, at);
   const field = menuId.slice(at + 1);
-  let login = copyMenuLogins.get(parent) ?? null;
-  if (!login) {
-    const itemId = parent.startsWith(`${COPY_MENU}:`) ? parent.slice(COPY_MENU.length + 1) : null;
-    login = await resolveMenuLogin(itemId, tab);
-  }
-  if (!login || !(await isUnlocked())) {
+  const itemId = copyMenuLogins.get(parent) ?? (parent.startsWith(`${COPY_MENU}:`) ? parent.slice(COPY_MENU.length + 1) : null);
+  const unlocked = await watchUnlock();
+  const login = unlocked && await resolveMenuLogin(itemId, tab);
+  const current = login ? await activeTab() : null;
+  if (!login || !tab?.url || current?.url !== tab.url || current.id !== tab.id || !(await unlocked())) {
     await flashBadge('problem');
     return true;
   }
@@ -487,7 +489,7 @@ const doorDeps: DoorDeps = {
   },
   passkeys: async () => {
     if (!(await isUnlocked())) return null;
-    const found = await allEntries();
+    const found = await allEntries('privateAutofill');
     return found ? loginsOf(found.entries).flatMap((l) => (isAppBoundLogin(l.urls) ? [] : l.passkeys ?? [])) : null;
   },
   refresh: refreshPasskeys,
@@ -802,7 +804,8 @@ export default defineBackground(() => {
       if (scriptPrefChanged || prevEx !== nextEx) syncScripts(true);
       if ('connection' in changes && !changes.connection?.newValue) {
         void onNotifySessionChanged(true);
-      } else if (prevEx !== nextEx) {
+      } else if (prevEx !== nextEx || JSON.stringify(prev.excludedSpaceIds) !== JSON.stringify(next.excludedSpaceIds)) {
+        refreshMenus();
         void onInlineSessionChanged();
         void onNotifySessionChanged();
       }

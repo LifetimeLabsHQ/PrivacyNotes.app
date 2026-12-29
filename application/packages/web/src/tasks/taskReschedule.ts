@@ -16,7 +16,7 @@ export type BatchMove = { operation: string; after: LocalNote; count: number };
 
 // Review the full filtered set, including rows below progressive reveal.
 export function duePlan(rows: TaskRow[], pending: (task: TaskItem) => boolean, paid: boolean, now: Date) {
-  const { day, time } = taskDoneNow(now);
+  const { day } = taskDoneNow(now);
   const past: TaskRow[] = [];
   const eligible: TaskRow[] = [];
   let skipped = 0;
@@ -29,7 +29,7 @@ export function duePlan(rows: TaskRow[], pending: (task: TaskItem) => boolean, p
       continue;
     }
     const r = moveTaskReminderToDay(task.reminder, day, null);
-    if (taskAlertPassed(r, { day, time })) past.push(row);
+    if (taskAlertPassed(r, now)) past.push(row);
     eligible.push(row);
   }
   return { eligible, past, skipped, day };

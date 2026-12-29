@@ -102,7 +102,7 @@ export function noteTypeGroupKey(type: string | undefined, mode: 'pillar' | 'vau
   return 'type:other';
 }
 
-/** Group key for a Files list category (`Images`, `Audio`, `Files`). */
+/** Group key for a Files list category (`Images`, `Audio`, `Other files`). */
 export function fileTypeGroupKey(category: 'image' | 'audio' | 'document'): string {
   return `type:${category}`;
 }
@@ -258,9 +258,8 @@ function compareLetterKeys(a: string, b: string, collator: Intl.Collator): numbe
 }
 
 /**
- * Order folder group keys in DFS tree order when `folderTree` is available
- * (matching the sidebar so parents always precede subfolders), falling back
- * to alphabetical by display name. Unfiled is always last.
+ * Use the layout's item order, falling back to alphabetical by display name.
+ * Unfiled is always last.
  */
 function compareFolderKeys(
   a: string,
@@ -500,77 +499,27 @@ export function buildGroups<T>(items: readonly T[], o: GroupOptions<T>): ListGro
  */
 export function buildFolderTreeGroups(groups: readonly ListGroup[], tree: FolderGroupTree): ListGroup[] {
   if (groups.length === 0 || tree.nodes.size === 0) return groups.slice();
-  const presentIds = new Set<string>();
-  for (const g of groups) {
-    if (g.key.startsWith('f:') && g.key !== UNFILED_GROUP_KEY) presentIds.add(g.key.slice(2));
-  }
-  const omitOpenRoot = !!tree.openBranchId && !presentIds.has(tree.openBranchId);
-  const depthShift = omitOpenRoot ? 1 : 0;
-
+  const direct = new Map(groups.map(g => [g.key, g]));
+  const omitRoot = tree.openBranchId && !direct.has(`f:${tree.openBranchId}`);
   const out: ListGroup[] = [];
-  const emitted = new Set<string>();
   const byKey = new Map<string, ListGroup>();
 
-  for (const g of groups) {
-    if (!g.key.startsWith('f:') || g.key === UNFILED_GROUP_KEY) {
-      const copy: ListGroup = { ...g, depth: 0, parentKey: null, subtreeCount: g.count };
-      out.push(copy);
-      byKey.set(copy.key, copy);
-      continue;
-    }
-    const id = g.key.slice(2);
-    const node = tree.nodes.get(id);
-    if (!node) {
-      const copy: ListGroup = { ...g, depth: 0, parentKey: null, subtreeCount: g.count };
-      out.push(copy);
-      byKey.set(copy.key, copy);
-      continue;
-    }
-
-    // Collect missing ancestors between this folder and the displayed top level.
-    const missing: string[] = [];
-    let curParent = node.parentId;
-    while (curParent && !(omitOpenRoot && curParent === tree.openBranchId)) {
-      if (emitted.has(curParent)) break;
-      const pNode = tree.nodes.get(curParent);
-      if (!pNode) break;
-      missing.push(curParent);
-      curParent = pNode.parentId;
-    }
-    for (let i = missing.length - 1; i >= 0; i--) {
-      const ancId = missing[i]!;
-      const ancNode = tree.nodes.get(ancId)!;
-      const ancParent =
-        ancNode.parentId && !(omitOpenRoot && ancNode.parentId === tree.openBranchId)
-          ? `f:${ancNode.parentId}`
-          : null;
-      const ancGroup: ListGroup = {
-        key: `f:${ancId}`,
-        start: g.start,
-        count: 0,
-        depth: Math.max(0, ancNode.depth - depthShift),
-        parentKey: ancParent,
-        subtreeCount: 0,
-      };
-      emitted.add(ancId);
-      out.push(ancGroup);
-      byKey.set(ancGroup.key, ancGroup);
-    }
-
-    const parentKey =
-      node.parentId && !(omitOpenRoot && node.parentId === tree.openBranchId)
-        ? `f:${node.parentId}`
-        : null;
-    const entry: ListGroup = {
-      ...g,
-      depth: Math.max(0, node.depth - depthShift),
-      parentKey,
-      subtreeCount: g.count,
+  // A child's items can come first, but its ancestors' headers must lead it.
+  function emit(key: string, start: number) {
+    if (byKey.has(key)) return;
+    const node = key.startsWith('f:') && key !== UNFILED_GROUP_KEY ? tree.nodes.get(key.slice(2)) : undefined;
+    const parentKey = node?.parentId && !(omitRoot && node.parentId === tree.openBranchId)
+      ? `f:${node.parentId}` : null;
+    if (parentKey) emit(parentKey, start);
+    const run = direct.get(key) ?? { key, start, count: 0 };
+    const entry = {
+      ...run, parentKey, subtreeCount: run.count,
+      depth: node ? node.depth - (omitRoot ? 1 : 0) : 0,
     };
-    emitted.add(id);
+    byKey.set(key, entry);
     out.push(entry);
-    byKey.set(entry.key, entry);
   }
+  for (const g of groups) emit(g.key, g.start);
 
   // Roll up direct counts into every ancestor's subtreeCount (post-order via reverse scan).
   for (let i = out.length - 1; i >= 0; i--) {

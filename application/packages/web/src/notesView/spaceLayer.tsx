@@ -28,7 +28,10 @@ export function renderCreateSpace(args: Pick<ReturnType<typeof useSpaceActions>,
   const { createSpaceOpen, setCreateSpaceOpen } = args;
   return createSpaceOpen && (
     <Suspense fallback={null}>
-      <CreateSpaceModalLazy onClose={() => setCreateSpaceOpen(false)} />
+      <CreateSpaceModalLazy
+        initialMode={createSpaceOpen === 'default' ? undefined : createSpaceOpen}
+        onClose={() => setCreateSpaceOpen(false)}
+      />
     </Suspense>
   );
 }

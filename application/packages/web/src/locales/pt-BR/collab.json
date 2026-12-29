@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Falta a chave do dispositivo de quem fez o convite. Peça a essa pessoa que gere um novo link de convite.",
     "inviteVerificationFailed": "A verificação falhou. Não continue. Peça um novo link de convite a quem convidou você.",
     "approvalVerificationFailed": "A verificação do dispositivo falhou. Cancele e peça aprovação novamente.",
-    "approvalDenied": "Seu pedido foi recusado ou expirou. Peça aprovação novamente."
+    "approvalDenied": "Seu pedido foi recusado ou expirou. Peça aprovação novamente.",
+    "deviceLimit": "Este espaço atingiu o limite de {{max}} dispositivos. Remova um dispositivo antes de aceitar outro."
   },
   "defaults": {
     "myDevice": "Meu dispositivo",
@@ -125,6 +126,7 @@
     "decryptFailed": "Não foi possível descriptografar o arquivo compartilhado",
     "noFileAttached": "Nenhum arquivo anexado ainda",
     "fileSizeBytes": "{{size}} bytes",
+    "fileSizeLimit": "Escolha um arquivo de 1 a {{max}} bytes.",
     "perFileKeyHint": "Cada arquivo tem uma chave aleatória própria. Rotacionar a chave do espaço nunca reenvia os dados dos arquivos.",
     "replaceFile": "Substituir arquivo",
     "attachFile": "Criptografar e anexar arquivo",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara recebeu a chave do espaço criptografada para o dispositivo dela e já pode editar em tempo real em {{spaceName}}."
   },
   "people": {
+    "autofill": "Usar este espaço no preenchimento automático",
+    "autofillPhone": "Inclua senhas compartilhadas neste celular. Abra este espaço para atualizar as senhas e concluir os salvamentos pendentes.",
+    "autofillBrowser": "Os navegadores selecionados podem preencher senhas deste espaço online mesmo com o app fechado. Reabra o espaço aqui para atualizar as senhas. Os salvamentos pendentes expiram em 14 dias.",
+    "autofillPair": "Nas Configurações, pareie um navegador com acesso ao Cofre para usar este espaço no preenchimento automático.",
+    "autofillElsewhere": "Outro app gerencia este navegador. Desative e reative o acesso para sincronizar por aqui.",
+    "autofillError": "Não foi possível sincronizar o acesso dos navegadores. Reabra estas configurações para ver quais navegadores têm acesso.",
     "title": "{{spaceName}} - Membros",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Membros ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Definido pelo dono do espaço",
     "openOnLabel": "Abrir em",
     "openOnDesc": "Seção inicial para os membros deste espaço",
-    "privacyBoundaryNote": "Rastreadores privados de bem-estar, personas privadas, bloqueios por PIN e o Ninja nunca fazem parte dos Espaços compartilhados.",
+    "privacyBoundaryNote": "Rastreadores privados de bem-estar, personas privadas e bloqueios por PIN nunca fazem parte dos Espaços compartilhados.",
     "exportSpace": "Exportar Espaço compartilhado",
     "closeSpace": "Encerrar Espaço compartilhado",
+    "rotationPending": "Aguarde a conclusão da sincronização deste espaço antes de alterar a lista de membros.",
+    "rotationTooLarge": "Este espaço é grande demais para rotacionar a chave. Reduza o tamanho do espaço e tente de novo.",
     "closeSpaceConfirm": "Encerrar para sempre?",
-    "closeSpaceBody": "Encerrar “{{spaceName}}” e interromper a sincronização para todos os membros? As cópias existentes ficam em cada dispositivo e nenhuma nova atualização será compartilhada.",
+    "closeSpaceBody": "Encerrar “{{spaceName}}” para todos? Isso remove deste dispositivo a cópia local, os arquivos em cache e as alterações não sincronizadas. Outros dispositivos podem manter cópias. Para guardar seu trabalho, exporte os dados primeiro. A exportação não inclui a Lixeira nem o conteúdo dos arquivos. Baixe os arquivos separadamente.",
     "leaveSpace": "Sair do Espaço compartilhado",
     "leaveSpaceConfirm": "Sair do espaço?",
-    "leaveSpaceBody": "Sair de “{{spaceName}}” neste dispositivo? Você só voltará a receber atualizações se alguém convidar você de novo."
+    "leaveSpaceBody": "Sair de “{{spaceName}}” em todos os seus dispositivos? Isso remove deste dispositivo a cópia local, os arquivos em cache e as alterações não sincronizadas. Você precisará de um novo convite para voltar. Para guardar seu trabalho, exporte os dados primeiro. A exportação não inclui a Lixeira nem o conteúdo dos arquivos. Baixe os arquivos separadamente."
   },
   "approval": {
     "title": "Aprovar este dispositivo para {{spaceName}}",
@@ -251,6 +261,7 @@
     "keyVersion": "Chave v{{version}}",
     "statusRevoked": "Acesso encerrado",
     "revokedBanner": "Seu acesso a este Espaço compartilhado terminou. As cópias locais continuam disponíveis somente para leitura.",
+    "revokedDraft": "Seu acesso a este Espaço compartilhado terminou. As alterações não enviadas estão disponíveis apenas para leitura neste dispositivo. Copie-as para guardá-las.",
     "statusLive": "Sincronizado em tempo real",
     "statusReconnecting": "Reconectando",
     "activeCollaboratorsAria": "Colaboradores ativos",
@@ -281,7 +292,10 @@
     "errorUploadTicket": "A autorização para enviar o arquivo compartilhado não está disponível",
     "errorMissingTrustAnchor": "Falta a âncora de confiança local deste Espaço compartilhado. Primeiro, entre de novo pelo convite ou aprove este dispositivo.",
     "errorSpaceUnavailable": "Este Espaço compartilhado não está mais disponível no servidor.",
-    "errorRequestApproval": "Não foi possível pedir a aprovação do dispositivo"
+    "errorRequestApproval": "Não foi possível pedir a aprovação do dispositivo",
+    "saveFailed": "Não foi possível salvar as alterações neste dispositivo. Mantenha o espaço aberto e verifique o armazenamento.",
+    "syncFailed": "Não foi possível sincronizar este espaço. Verifique a conexão e tente de novo.",
+    "syncTooLarge": "As alterações são grandes demais para sincronizar. Guarde uma cópia separada do seu trabalho."
   },
   "model": {
     "untitledFolder": "Pasta sem título"

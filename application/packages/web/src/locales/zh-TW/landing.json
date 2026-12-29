@@ -604,7 +604,7 @@
     "extensionFirefoxDefaults": "Firefox 預設快速鍵",
     "extensionChromiumShortcuts": "在 Chrome、Edge 與其他 Chromium 瀏覽器中，「填入這個網站的登入資訊」已有預設快速鍵。若要用快速鍵開啟 PrivacyNotes 或將網頁加入書籤，請在瀏覽器的擴充功能快速鍵設定中為這些指令指定按鍵。",
     "extensionAria": "將擴充功能加入 {{name}}",
-    "extensionNote": "支援任何基於 Chromium 或 Firefox 的瀏覽器。僅限電腦。"
+    "extensionNote": "找不到你的瀏覽器嗎？大多數瀏覽器都能從 Chrome 線上應用程式商店安裝擴充功能，也可以試試 Firefox 附加元件。僅限電腦。"
   },
   "ctaRepeat": {
     "getStarted": "開始使用"

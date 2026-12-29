@@ -4,7 +4,7 @@
  * (`INLINE_CLICK_GUARD_MS`); never receives vault passwords or TOTP seeds.
  */
 import { sandboxParent, INLINE_CLICK_GUARD_MS, INLINE_REPOSITION_GUARD_PX } from '../src/inlineSecurity';
-import { buildBrandSvg, svgEl, type InlineNotifyLabels, type InlineNotifyRender } from '../src/inlineTypes';
+import { buildBrandSvg, spacePicker, svgEl, type InlineNotifyLabels, type InlineNotifyRender } from '../src/inlineTypes';
 
 function makeCloseIcon(): SVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 16 16', width: '14', height: '14', fill: 'none', 'aria-hidden': 'true' });
@@ -53,11 +53,21 @@ export default defineUnlistedScript(() => {
 
   const { accept, send } = sandboxParent();
   let acting = false;
+  let destination: { id: string; shared: boolean } | undefined;
+  let shareConfirmed = false;
   const submit = (payload: Record<string, unknown>) => {
     if (acting) return;
     if (current?.mode === 'update' && (payload.cmd === 'notifyUpdate' || payload.cmd === 'notifyEdit' || payload.cmd === 'notifyConfirmChange')) {
       if (!chosenCandidateId) return;
       payload = { ...payload, itemId: chosenCandidateId, requestId: current.requestId };
+    }
+    if (current && (current.mode === 'add' || current.mode === 'update') && current.spaces &&
+        payload.cmd !== 'notifyClose' && payload.cmd !== 'notifyNever') {
+      if (!destination) return;
+      if (destination.shared && !shareConfirmed) return;
+      const original = current.mode === 'update' && current.candidates.find(c => c.itemId === chosenCandidateId)?.spaceId;
+      payload.spaceId = payload.cmd === 'notifySaveAsNew' && destination.id === original ? 'personal' : destination.id;
+      if (destination.shared) payload.shareConfirmed = true;
     }
     acting = true;
     for (const button of root.querySelectorAll<HTMLButtonElement>('button:not(.pn-icon-btn)')) button.disabled = true;
@@ -104,6 +114,8 @@ export default defineUnlistedScript(() => {
     const changedMode = current?.mode !== data.mode ||
       (current.mode === 'warning' && data.mode === 'warning' && current.requestId !== data.requestId);
     current = data;
+    destination = undefined;
+    shareConfirmed = false;
     chosenCandidateId = data.mode === 'update' && data.candidates.length === 1 ? data.chosenItemId : '';
     document.documentElement.dataset.theme = data.theme;
     document.documentElement.dir = data.dir;
@@ -193,6 +205,8 @@ export default defineUnlistedScript(() => {
           const opt = document.createElement('option');
           opt.value = c.itemId;
           opt.textContent = c.username ? `${c.name} (${c.username})` : c.name;
+          const space = data.spaces?.options.find(s => s.id === c.spaceId);
+          if (space) opt.textContent += ' · ' + space.name;
           select.appendChild(opt);
         }
         body.appendChild(select);
@@ -220,6 +234,48 @@ export default defineUnlistedScript(() => {
     }
 
     const actions = document.createElement('div');
+    const pickSpace = (save: HTMLButtonElement, edit: HTMLButtonElement) => {
+      if ((data.mode !== 'add' && data.mode !== 'update') || !data.spaces) return;
+      const candidate = data.mode === 'update' ? data.candidates.find(c => c.itemId === chosenCandidateId) : undefined;
+      const original = candidate?.spaceId ?? 'personal';
+      const sharedSource = original.startsWith('shared:');
+      const options = data.spaces.options.filter(s => s.id === original || (s.shared
+        ? data.mode === 'add' || (!sharedSource && candidate?.canMoveShared)
+        : !sharedSource || candidate?.canMoveShared));
+      const picker = spacePicker({ ...data.spaces, options }, original);
+      picker.disabled = data.mode === 'update' && !candidate;
+      const warning = document.createElement('label');
+      warning.className = 'pn-share';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      const update = () => {
+        const selected = options.find(s => s.id === picker.value);
+        destination = selected;
+        shareConfirmed = check.checked;
+        warning.hidden = !selected?.shared;
+        warning.replaceChildren(check, selected?.confirm ?? '');
+        save.disabled = picker.disabled || !selected || (selected.shared && !shareConfirmed);
+        edit.disabled = picker.disabled || !!selected?.shared || sharedSource;
+      };
+      check.addEventListener('change', e => {
+        if (!e.isTrusted || guardBlocksPointer() || acting || current !== data) check.checked = false;
+        update();
+      });
+      picker.addEventListener('change', e => {
+        if (!e.isTrusted || guardBlocksPointer() || acting || current !== data) {
+          picker.value = destination?.id ?? original;
+          return;
+        }
+        check.checked = false;
+        update();
+      });
+      update();
+      body.querySelector('.pn-spaces')?.remove();
+      const controls = document.createElement('div');
+      controls.className = 'pn-spaces';
+      controls.append(picker, warning);
+      body.insertBefore(controls, actions.parentNode === body ? actions : null);
+    };
     actions.className = 'pn-actions';
 
     if (data.mode === 'warning') {
@@ -263,7 +319,9 @@ export default defineUnlistedScript(() => {
         submit({ cmd: 'notifySave' });
       });
 
-      actions.append(saveBtn, makeEditButton(data.labels));
+      const editBtn = makeEditButton(data.labels);
+      pickSpace(saveBtn, editBtn);
+      actions.append(saveBtn, editBtn);
     } else if (data.mode === 'update') {
       actions.className = data.guided ? 'pn-actions pn-actions-stack' : 'pn-actions pn-actions-update';
       const updateBtn = document.createElement('button');
@@ -293,8 +351,11 @@ export default defineUnlistedScript(() => {
         if (!e.isTrusted || acting || current !== data) return;
         chosenCandidateId = data.candidates.find((c) => c.itemId === select.value)?.itemId ?? '';
         editBtn.disabled = updateBtn.disabled = !chosenCandidateId;
+        pickSpace(updateBtn, editBtn);
       });
-      actions.append(updateBtn, newBtn);
+      pickSpace(updateBtn, editBtn);
+      actions.appendChild(updateBtn);
+      if (!data.candidates.some(c => c.itemId.startsWith('shared:'))) actions.appendChild(newBtn);
       if (!data.guided) actions.appendChild(editBtn);
     }
 

@@ -149,6 +149,7 @@
     "notesnook": "Export z Notesnooku jako .zip. Při exportu zvol HTML, aby se zachovalo formátování, zápisníky, značky a přílohy.",
     "notion": "V Notionu zvol Settings > General > Export > Workspace content (nebo nabídku stránky > More > Export), vyber „HTML“ (zachová sloupce, barvy textu a zvýraznění) nebo „Markdown & CSV“ se zapnutými podstránkami a složkami a pak sem přetáhni .zip. Odstraní ID Notionu z názvů a složek, zachová podstránky jako složky, převede sloupce, callouty a interní odkazy na odkazy na poznámky a přenese obrázky, soubory i stránky řádků databází.",
     "bear": "V Bearu zvol File > Backup Notes... a přetáhni sem soubor .bear2bk. Přejdou s ním značky i vnořené značky, připnutí, archiv, koš, zvýraznění s jejich barvami, odkazy na poznámky i přílohy.",
+    "lunatask": "V aplikaci Lunatask na počítači otevři Settings > Export a zvol Export data. Vyber soubor .zip a importuj poznámky, úkoly, záznamy v deníku, návyky, nálady a osoby.",
     "joplin": "Soubor .jex z File > Export all > „JEX - Joplin Export File“. Zápisníky se stanou složkami a značky, úkoly, odkazy na poznámky i přílohy přejdou s nimi.",
     "anytype": "Soubor .zip ve formátu Any-Block v1 JSON z nastavení prostoru > Export, včetně souborů a archivovaných objektů. Kolekce se stanou složkami a značky, úkoly, callouty, rozbalovací bloky, tabulky, odkazy na poznámky i soubory přejdou s nimi.",
     "capacities": "Soubor .zip z Capacities: Settings > Full Export > Manual Full Export, včetně médií. Typy objektů se stanou složkami a značky, vlastnosti, data, odkazy mezi objekty, tabulky, obrázky i soubory přejdou s nimi.",
@@ -258,6 +259,7 @@
     "decryptionFailed": "Dešifrování selhalo. Špatná fráze nebo poškozený soubor.",
     "unreadable": "Tento soubor se nepodařilo přečíst. Zkontroluj, že jde o soubor exportovaný z aplikace {{importer}}, a zkus to znovu.",
     "outOfMemory": "Tento soubor ({{size}}) je příliš velký na to, aby se dal otevřít na tomto zařízení.",
+    "smallerExport": "Exportuj data do menších souborů a importuj je po jednom.",
     "importNothingChanged": "Nic se nenaimportovalo a tvoje poznámky, složky a soubory zůstaly beze změny. {{detail}}",
     "unprocessedImages_other": "Import ponechal {{count}} původních obrázků, protože je nedokázal zpracovat. Soubory mohou stále obsahovat metadata.",
     "unprocessedImages_one": "Import ponechal {{count}} původní obrázek, protože ho nedokázal zpracovat. Soubor může stále obsahovat metadata.",
@@ -433,9 +435,10 @@
     "docxArchiveDesc": "Jeden dokument Word (.docx) na každou poznámku, včetně přihlašovacích údajů, karet a klíčů jako nezašifrovaný text. Dobré pro úpravy ve Wordu, Google Docs nebo Pages, ne pro obnovu. Ulož ho na bezpečné místo.",
     "textBackupTitle": "Veškerý text (.json)",
     "textBackupDesc": "Veškerý textový obsah a metadata jako čistý JSON, ke čtení nebo pro skripty. Vynechává obrázky, zvuk a soubory. Soubor není zašifrovaný, proto ho ulož na bezpečné místo.",
-    "vaultExportTitle": "Položky trezoru (.json)",
-    "vaultExportDesc": "Přihlašovací údaje, karty, identity, SSH klíče, sítě Wi-Fi, vlastní položky a persony i s přístupovými klíči. Formát Bitwardenu umí importovat většina správců hesel. Credential Exchange je standard FIDO Alliance. Export vynechá přiložené soubory a připomínky vypršení platnosti. Soubor není šifrovaný, proto ho ulož na bezpečné místo.",
+    "vaultExportTitle": "Položky Trezoru (.json, .zip)",
+    "vaultExportDesc": "Přihlašovací údaje, karty, identity, SSH klíče, sítě Wi-Fi, vlastní položky a persony i s přístupovými klíči. Bitwarden (.zip) zahrnuje i přiložené soubory. Formát Bitwardenu umí importovat většina správců hesel. Credential Exchange je standard FIDO Alliance. Export nezahrnuje připomínky vypršení platnosti. Soubor není šifrovaný, proto ho ulož na bezpečné místo.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Přenést do jiné aplikace",
     "vaultAndroidTransferHint": "Pokud chceš přesunout přihlašovací údaje a přístupové klíče do jiné aplikace v tomto telefonu, zapni tady Automatické vyplňování v telefonu, pak spusť import v té aplikaci a vyber PrivacyNotes. Než se cokoli odešle, odemkneš biometrikou nebo PINem či přístupovým kódem aplikace.",
@@ -592,7 +595,8 @@
   "destination": {
     "none": "Bez složky",
     "newFolder": "Nová složka „{{name}}“",
-    "help": "Složky ze zdroje se vloží do složky, kterou vybereš, a položky bez složky skončí přímo v ní."
+    "help": "Složky ze zdroje se vloží do složky, kterou vybereš, a položky bez složky skončí přímo v ní.",
+    "unavailable": "Cíl importu není dostupný. Vyber jinou složku nebo znovu otevři import."
   },
   "auto": {
     "title": "Automatické zálohy",

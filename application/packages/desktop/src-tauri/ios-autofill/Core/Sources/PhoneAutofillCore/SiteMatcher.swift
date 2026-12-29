@@ -126,9 +126,10 @@ public enum SiteMatcher {
   }
 
   public static func pickerPartition(
-    _ entries: [FillLoginEntry], matching host: String?, eligible: (FillLoginEntry) -> Bool
+    _ entries: [FillLoginEntry], matching host: String?, spaceId: String? = nil,
+    eligible: (FillLoginEntry) -> Bool = { _ in true }
   ) -> (matches: [FillLoginEntry], other: [FillLoginEntry]) {
-    let candidates = entries.filter(eligible)
+    let candidates = entries.filter { (spaceId == nil || $0.effectiveSpaceId == spaceId) && eligible($0) }
     let matches = host.map { matchLogins(candidates, for: $0) } ?? []
     let matchedIDs = Set(matches.map(\.item))
     return (matches, candidates.filter { !matchedIDs.contains($0.item) })

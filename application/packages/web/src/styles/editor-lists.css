@@ -1,4 +1,34 @@
 @layer editor {
+  /* Keep list item paragraphs anchored beside their list's marker or checkbox
+     when an item mixes scripts (e.g. English inside a Persian list), while each
+     paragraph keeps its own dir for caret motion (#1121) and punctuation.
+     Explicit user text-align still wins via :not([style*='text-align']). */
+  :is(.prose, .ProseMirror) ul[data-type='taskList'] > li {
+    text-align: start;
+  }
+  :is(.prose, .ProseMirror) :is(ul, ol) li:dir(rtl) > :is(p, pn-p):not([style*='text-align']),
+  :is(.prose, .ProseMirror) :is(ul, ol) li:dir(rtl) > div > :is(p, pn-p):not([style*='text-align']) {
+    text-align: right; /* rtl-ok: align opposite-script item text to its RTL list edge */
+  }
+  :is(.prose, .ProseMirror) :is(ul, ol) li:dir(ltr) > :is(p, pn-p):not([style*='text-align']),
+  :is(.prose, .ProseMirror) :is(ul, ol) li:dir(ltr) > div > :is(p, pn-p):not([style*='text-align']) {
+    text-align: left; /* rtl-ok: align opposite-script item text to its LTR list edge */
+  }
+  /* Keep outside ::marker on <li>'s own list-direction gutter in WebKit:
+     unicode-bidi: plaintext on <li> flips the marker to the opposite margin
+     for mixed-script items, and an opposite-dir block <p> child pulls the
+     marker into <p>'s own line box. */
+  .ProseMirror :where(li),
+  .prose :where(:is(ul, ol)[dir] li) {
+    unicode-bidi: normal;
+  }
+  :is(.prose, .ProseMirror) :where(:is(ul:not([data-type='taskList']), ol) li:dir(rtl) > :is(p, pn-p):first-child:dir(ltr):not([style*='text-align: center']):not([style*='text-align: left'])),
+  :is(.prose, .ProseMirror) :where(:is(ul:not([data-type='taskList']), ol) li:dir(ltr) > :is(p, pn-p):first-child:dir(rtl):not([style*='text-align: center']):not([style*='text-align: right'])) {
+    display: inline-block;
+    width: 100%;
+    vertical-align: top;
+  }
+
   .prose {
     /* Every list declares its gutter as --pn-list-pad and feeds padding-inline-start
        from it, so the aligned-item rule below can take exactly that much back
@@ -69,14 +99,14 @@
        LTR lists, while physical left moves marker inside on RTL lists (the
        natural start side keeps its outside gutter). */
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)),
-    & :where(:is(ul, ol):not([dir='rtl']) > li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)),
-    & :where(:is(ul, ol)[dir='rtl'] > li:has(> :is(p, pn-p)[style*='text-align: left'])):not(:where([class~='not-prose'] *)) {
+    & :where(:is(ul, ol) > li:dir(ltr):has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)),
+    & :where(:is(ul, ol) > li:dir(rtl):has(> :is(p, pn-p)[style*='text-align: left'])):not(:where([class~='not-prose'] *)) {
       list-style-position: inside;
       margin-inline-start: calc(-1 * var(--pn-list-pad, 0px));
     }
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])) > :is(p, pn-p),
-    & :where(:is(ul, ol):not([dir='rtl']) > li:has(> :is(p, pn-p)[style*='text-align: right'])) > :is(p, pn-p),
-    & :where(:is(ul, ol)[dir='rtl'] > li:has(> :is(p, pn-p)[style*='text-align: left'])) > :is(p, pn-p) {
+    & :where(:is(ul, ol) > li:dir(ltr):has(> :is(p, pn-p)[style*='text-align: right'])) > :is(p, pn-p),
+    & :where(:is(ul, ol) > li:dir(rtl):has(> :is(p, pn-p)[style*='text-align: left'])) > :is(p, pn-p) {
       display: inline;
     }
     & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)) {
@@ -375,17 +405,17 @@
     }
     /* Flex main-axis reverses inside RTL items: flex-end is physical right in
        LTR and physical left in RTL. */
-    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: right']),
-    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: left']) {
+    & ul[data-type='taskList'] li:dir(ltr):has(> div > :is(p, pn-p)[style*='text-align: right']),
+    & ul[data-type='taskList'] li:dir(rtl):has(> div > :is(p, pn-p)[style*='text-align: left']) {
       justify-content: flex-end;
     }
-    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: right']),
-    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: left']) {
+    & ul[data-type='taskList'] li:dir(rtl):has(> div > :is(p, pn-p)[style*='text-align: right']),
+    & ul[data-type='taskList'] li:dir(ltr):has(> div > :is(p, pn-p)[style*='text-align: left']) {
       justify-content: flex-start;
     }
     & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: center']) > div,
-    & ul[data-type='taskList'] li:not([dir='rtl']):has(> div > :is(p, pn-p)[style*='text-align: right']) > div,
-    & ul[data-type='taskList'] li[dir='rtl']:has(> div > :is(p, pn-p)[style*='text-align: left']) > div {
+    & ul[data-type='taskList'] li:dir(ltr):has(> div > :is(p, pn-p)[style*='text-align: right']) > div,
+    & ul[data-type='taskList'] li:dir(rtl):has(> div > :is(p, pn-p)[style*='text-align: left']) > div {
       flex: 0 1 auto;
     }
     /* Same pattern as li > p above: first line flush against the checkbox,

@@ -7,7 +7,7 @@
 import type { AttachmentSaveOptions } from './attachmentStore';
 import { fetchLocalPicture, loadEncryptedImageUrl, readEncryptedImageUrl, saveStoredImage } from './EncryptedImage';
 import { loadAttachmentUrl, readAttachmentUrl, saveStoredAttachment } from './EncryptedAttachment';
-import { FILE_REF_PREFIX, IMAGE_REF_PREFIX, type MediaRef } from './mediaRefs';
+import { FILE_REF_PREFIX, IMAGE_REF_PREFIX, isSharedMediaRef, parseSharedMediaRef, type MediaRef } from './mediaRefs';
 import { saveBlob, type SaveResult } from './saveFile';
 import { isSameOriginPath } from './sameOriginPath';
 
@@ -16,6 +16,8 @@ import { isSameOriginPath } from './sameOriginPath';
  * a path or URL the note already renders as it stands, so it is used as-is.
  */
 export async function loadPictureUrl(src: string): Promise<string | null> {
+  const shared = parseSharedMediaRef(src);
+  if (shared) return shared.kind === 'simg' ? loadEncryptedImageUrl(src) : loadAttachmentUrl(src);
   if (src.startsWith(IMAGE_REF_PREFIX)) return loadEncryptedImageUrl(src.slice(IMAGE_REF_PREFIX.length));
   if (src.startsWith(FILE_REF_PREFIX)) return loadAttachmentUrl(src.slice(FILE_REF_PREFIX.length));
   return src;
@@ -23,6 +25,8 @@ export async function loadPictureUrl(src: string): Promise<string | null> {
 
 /** As loadPictureUrl, except that a read that failed throws, so the viewer can say the storage did not answer (fig 9). */
 export async function readPictureUrl(src: string): Promise<string | null> {
+  const shared = parseSharedMediaRef(src);
+  if (shared) return shared.kind === 'simg' ? readEncryptedImageUrl(src) : readAttachmentUrl(src);
   if (src.startsWith(IMAGE_REF_PREFIX)) return readEncryptedImageUrl(src.slice(IMAGE_REF_PREFIX.length));
   if (src.startsWith(FILE_REF_PREFIX)) return readAttachmentUrl(src.slice(FILE_REF_PREFIX.length));
   return src;
@@ -35,7 +39,7 @@ export async function readPictureUrl(src: string): Promise<string | null> {
  * picture bar in a note follows the same rule (`canSave` in EncryptedImage.tsx).
  */
 export function canSaveMedia(ref: MediaRef): boolean {
-  return ref.src.startsWith(FILE_REF_PREFIX) || ref.src.startsWith(IMAGE_REF_PREFIX) || isSameOriginPath(ref.src);
+  return isSharedMediaRef(ref.src) || ref.src.startsWith(FILE_REF_PREFIX) || ref.src.startsWith(IMAGE_REF_PREFIX) || isSameOriginPath(ref.src);
 }
 
 /**
@@ -44,6 +48,10 @@ export function canSaveMedia(ref: MediaRef): boolean {
  * bytes cannot be read.
  */
 export async function saveMedia(ref: MediaRef, opts?: AttachmentSaveOptions): Promise<SaveResult | null> {
+  const shared = parseSharedMediaRef(ref.src);
+  if (shared) return shared.kind === 'simg'
+    ? saveStoredImage(ref.src, ref.downloadName || ref.name)
+    : saveStoredAttachment(ref.src, ref.downloadName || ref.name, opts);
   if (ref.src.startsWith(IMAGE_REF_PREFIX)) {
     return saveStoredImage(ref.src.slice(IMAGE_REF_PREFIX.length), ref.downloadName || ref.name);
   }

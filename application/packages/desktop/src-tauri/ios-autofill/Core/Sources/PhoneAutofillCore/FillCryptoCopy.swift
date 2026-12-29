@@ -124,6 +124,18 @@ extension FillCrypto {
     }
     guard payload.v == 1, payload.account == account else { throw FillCryptoError.invalidEnvelope }
     guard payload.items.count <= maxItems else { throw FillCryptoError.tooManyItems }
+    let spaces = payload.spaces ?? []
+    let ids = Set(spaces.map(\.id))
+    guard ids.count == spaces.count, spaces.allSatisfy(\.valid),
+          Set(payload.items.map(\.item)).count == payload.items.count else { throw FillCryptoError.invalidEnvelope }
+    for entry in payload.items {
+      if entry.involvesSharedSpace {
+        guard entry.spaceId != nil, entry.passkeys?.isEmpty != false, pending || entry.canEditLogin
+        else { throw FillCryptoError.invalidEnvelope }
+      }
+      guard pending || entry.effectiveSpaceId == "personal" || ids.contains(entry.effectiveSpaceId)
+      else { throw FillCryptoError.invalidEnvelope }
+    }
     return payload
   }
 }

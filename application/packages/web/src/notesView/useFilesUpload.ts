@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SupabaseClient } from '@notes/shared';
@@ -14,6 +14,7 @@ import { currentImageOptions, isSupportedImage, processImage } from '../imagePro
 import type { LocalNote } from '../db';
 import { ensureImportLogLoaded } from '../i18n';
 import type { FolderDef } from '../folders';
+import type { SpaceId, SpaceView } from '../spaces';
 import { SUPPORTED_EXT } from '../markdownFolder/adapter';
 import { importSession } from '../import/importSession';
 import { signInStamp, signedOutSince } from '../liveSignIn';
@@ -75,6 +76,9 @@ export function useFilesUpload({
   refreshStorage,
   setSelectedId,
   setView,
+  view,
+  viewSpace = 'all',
+  sharedSpaceId,
   setImportToast,
   onImportFolders,
   onUndoImportFolders,
@@ -94,19 +98,17 @@ export function useFilesUpload({
   refreshStorage: () => void;
   setSelectedId: Dispatch<SetStateAction<string | null>>;
   setView: (next: View) => void;
+  view?: View;
+  viewSpace?: SpaceView;
+  sharedSpaceId?: string | null;
   setImportToast: Dispatch<SetStateAction<string | null>>;
   /** Merge a rebuilt folder tree into settings under `rootParent` (null: at
    *  the top); returns old id -> kept id, and the ids of the folders it made. */
-  onImportFolders?: (folders: FolderDef[], rootParent: string | null) => { idMap: Map<string, string>; created: string[] } | undefined;
+  onImportFolders?: (folders: FolderDef[], rootParent: string | null, space: SpaceView) => { idMap: Map<string, string>; created: string[] } | undefined;
   /** Take back the folders a file's failed import made (backlog 217). */
   onUndoImportFolders?: (ids: readonly string[]) => void;
-  /** The Import window's default "Add to", decided once per import before the
-   *  first await, so a space switch while the files are read cannot move the
-   *  import: null for none, else a function that makes (or reuses) the folder,
-   *  in Work one named after the source, since unfiled reads as Personal.
-   *  Called after the first file parses, so a failed parse leaves no empty
-   *  folder; only `{ id, created: true }` is rolled back if no notes are written. */
-  importDestination?: () => (() => string | { id: string; created: boolean } | null) | null;
+  /** Unfiled items belong to Personal. Elsewhere, only a folder made by this batch can be rolled back. */
+  importDestination?: (name: string, space: SpaceId) => { id: string; created: boolean } | null;
   /** Kick the pending-upload passes once blobs have landed locally. */
   onBlobsRestored?: () => void;
   /** The folder and tags the list the upload started from is filtered by. A
@@ -135,6 +137,10 @@ export function useFilesUpload({
   const dismissed = useRef<FileUploadEntry[]>([]);
   const nextEntryIdRef = useRef(1);
   const selectionId = useRef(0);
+  // A completed batch may reveal its result only in the view that started it, even on retry.
+  const origin = useMemo(() => ({ view, viewSpace, sharedSpaceId }), [view, viewSpace, sharedSpaceId]);
+  const currentView = useRef(origin);
+  currentView.current = origin;
 
   function releaseUnlessRetained(source: ShareSource) {
     const retained = (entriesRef.current ?? dismissed.current).some((row) =>
@@ -355,11 +361,7 @@ export function useFilesUpload({
       let unprocessedImages = 0;
       const isPro = (auth.status === undefined || auth.status === 'authenticated') && auth.isPro;
       const folderTags = !proUnlocked(isPro);
-      // Bind the destination now. Only the returned function creates a folder.
-      const makeTarget = importDestination?.() ?? null;
-      let target: string | null = null;
-      let createdTarget = false;
-      let targetResolved = false;
+      let destination: { id: string; created: boolean } | null = null;
 
       for (const file of files) {
         try {
@@ -367,31 +369,22 @@ export function useFilesUpload({
           if (!session.current()) return;
           const parsed = await parseMarkdown(file);
           if (!session.current()) return;
-          if (!targetResolved) {
-            const resolved = makeTarget ? makeTarget() : null;
-            if (makeTarget && resolved === null) {
+          if (!destination && viewSpace !== 'all' && viewSpace !== 'personal') {
+            destination = importDestination?.(t('importExport:sourceLabel.markdownFolder'), viewSpace) ?? null;
+            if (!destination) {
               // Parsing can outlive the prompt. Never replace a newer selection.
               if (selection === selectionId.current && !signedOutSince(stamp)) {
                 setPendingImportableFiles(current => current ?? pendingImportableFiles);
               }
               return;
             }
-            if (typeof resolved === 'string') {
-              target = resolved;
-              createdTarget = false;
-            } else if (resolved !== null) {
-              target = resolved.id;
-              createdTarget = resolved.created;
-            }
-            targetResolved = true;
           }
           const { runImport } = await import('../import/importRun');
-          // A multi-file batch shares `target`; if zero files write anything,
-          // the batch undo below removes `target` only when `createdTarget` is true.
+          // The batch owns the destination. A failed file can undo only its own subtree.
           const run = await runImport(
             parsed,
             {
-              target,
+              target: destination?.id ?? null,
               folderTags,
               browserTags: false,
               splitOversize: true,
@@ -399,7 +392,7 @@ export function useFilesUpload({
               sourceTag: 'markdown',
             },
             {
-              mergeFolders: onImportFolders ? (folders, _originalIds, rootParent) => onImportFolders(folders, rootParent) : undefined,
+              mergeFolders: onImportFolders ? (folders, _originalIds, rootParent) => onImportFolders(folders, rootParent, viewSpace) : undefined,
               undoFolders: onUndoImportFolders,
               blobsStored: onBlobsRestored,
             },
@@ -438,8 +431,8 @@ export function useFilesUpload({
       }
 
       if (!session.current()) return;
-      if (!anyWritten && totalImported === 0 && createdTarget && target !== null) {
-        onUndoImportFolders?.([target]);
+      if (!anyWritten && destination?.created) {
+        onUndoImportFolders?.([destination.id]);
       }
 
       if (anyWritten || totalImported > 0) {
@@ -459,10 +452,10 @@ export function useFilesUpload({
         await refresh();
         if (!session.current()) return;
         void runSync();
-        // Switch to Notes so the user sees the imported content immediately
-        // instead of staring at the Files pillar wondering if it worked.
-        if (pendingImportableFiles?.onCreated && firstImported) pendingImportableFiles.onCreated(firstImported);
-        else setView('all');
+        if (currentView.current === origin) {
+          if (pendingImportableFiles?.onCreated && firstImported) pendingImportableFiles.onCreated(firstImported);
+          else setView('all');
+        }
         clearNoticeLater();
       } else if (totalSkipped > 0) {
         setImportToast(t('shell:bookmarks.importSkipped', { count: totalSkipped }));
@@ -592,7 +585,7 @@ export function useFilesUpload({
       await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
       if (!current()) return;
       void runSync();
-      (job.onCreated ?? setSelectedId)(note.id);
+      job.onCreated?.(note.id);
       await uploaded;
       if (!current()) return;
       patchEntry(entryId, {
@@ -699,6 +692,9 @@ export function useFilesUpload({
     if (folderId === false) return [];
     if (pendingImportableFiles) setPendingImportableFiles(null);
     const filters = { folderId, tags: overrideFilters?.tags ?? inherited.tags };
+    const reveal = (id: string) => {
+      if (currentView.current === origin) (onCreated ?? setSelectedId)(id);
+    };
 
     const batchIds: string[] = [];
     const batchEntries: FileUploadEntry[] = fileArr.map((f) => {
@@ -709,7 +705,7 @@ export function useFilesUpload({
         stamp: uploadStamp,
         file: f instanceof File ? f : undefined,
         shared: f instanceof File ? undefined : f,
-        filters, onCreated,
+        filters, onCreated: reveal,
         lastBytes: 0,
         lastAt: 0,
         speedBps: 0,
@@ -857,7 +853,7 @@ export function useFilesUpload({
           await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
           if (!current()) return handled;
           void runSync();
-          (onCreated ?? setSelectedId)(note.id);
+          reveal(note.id);
           await finishSaved(job, note.id, meta.size, uploaded);
         }
       } catch (err) {
@@ -898,7 +894,7 @@ export function useFilesUpload({
       await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
       if (!current()) return handled;
       void runSync();
-      (onCreated ?? setSelectedId)(note.id);
+      reveal(note.id);
     }
 
     // Refresh the storage bar once the bytes have actually been charged.

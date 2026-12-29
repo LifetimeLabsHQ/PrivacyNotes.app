@@ -39,6 +39,7 @@ export interface ExportStep {
 export const FULL_BACKUP_STEPS: readonly ExportStepName[] = ['pictures', 'files', 'notes', 'zip'];
 export const HTML_ARCHIVE_STEPS: readonly ExportStepName[] = ['notes', 'zip'];
 export const DRAWINGS_STEPS: readonly ExportStepName[] = ['pictures', 'zip'];
+export const VAULT_ZIP_STEPS: readonly ExportStepName[] = ['files', 'zip'];
 
 /** What a bulk export saved: the blobs it left out, and where a native save
  *  put the file. */

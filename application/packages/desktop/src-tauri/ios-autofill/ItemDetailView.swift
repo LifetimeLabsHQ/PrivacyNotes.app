@@ -77,7 +77,7 @@ struct ItemDetailView: View {
       .pnSurface(palette).pnFeedback($message)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        if fill != nil, vault?.saveEdit != nil, UUID(uuidString: entry.item) != nil {
+        if fill != nil, vault?.saveEdit != nil, entry.canEditLogin {
           ToolbarItem(placement: .primaryAction) {
             Button(AutofillStrings.text("edit", fallback: "Edit")) { editing = true }
           }
@@ -119,6 +119,7 @@ struct LoginBadges: View {
 
   var body: some View {
     HStack(spacing: 6) {
+      LoginSpaceLabel(entry: entry)
       if entry.passkeys?.isEmpty == false {
         badge(AutofillStrings.text("badgePasskey", fallback: "Passkey"), systemImage: "person.badge.key")
       }

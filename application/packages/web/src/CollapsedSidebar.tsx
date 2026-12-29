@@ -3,9 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { LogoIcon } from './LogoIcon';
 import { HoverLabel } from './HoverLabel';
-import { CaretRight, Folder, Gear, Hash, LockSimple, LockSimpleOpen, Sidebar, Trash, UserPlus, UsersThree } from './icons';
+import { Folder, Gear, Hash, LockSimple, LockSimpleOpen, Sidebar, Trash, UserPlus, UsersThree } from './icons';
 import { KATANA_LINE, NinjaIcon } from './NinjaIcon';
 import { isViewShown, type View } from './views';
+import { tabGestures } from './listItem';
+import { viewTabIdFor } from './notesView/tabTargets';
 import { isProtectableView, type SectionLockControls } from './sectionLock';
 import { useLongPressContextMenu } from './ContextMenu';
 import { hiddenAtZero, viewRows } from './viewRows';
@@ -42,7 +44,6 @@ interface CollapsedSidebarProps {
   onJump: () => void;
   /** The space switch, while spaces are on. */
   spaces?: { active: SpaceView; onChange: (view: SpaceView) => void; locked?: boolean; noAll?: boolean };
-  onExpand: () => void;
   onExpandToTags: () => void;
   /** Expand the sidebar in Folders mode. */
   onExpandToFolders: () => void;
@@ -62,11 +63,16 @@ interface CollapsedSidebarProps {
   trashedCount: number;
   /** Section lock state and the row menu. */
   sectionLock: SectionLockControls;
+  onOpenViewTab?: (view: View) => void;
   /** Views switched off in the sidebar options menu; the wide rail hides the
    *  same rows. */
   hiddenViews: View[];
 }
 
+
+/** Collapsed rail glyph size: +2px over `SIDEBAR_ICON_PX` so unboxed outline
+ *  icons keep optical balance inside the 36px rail boxes without growing them. */
+const RAIL_ICON_PX = 22;
 
 /**
  * Fit tiers, cheapest first: `shed` drops the `.pn-rail-optional` items,
@@ -128,7 +134,6 @@ export function CollapsedSidebar({
   newSlotRef,
   onJump,
   spaces,
-  onExpand,
   onExpandToTags,
   onExpandToFolders,
   browse,
@@ -136,10 +141,11 @@ export function CollapsedSidebar({
   viewCounts: privateViewCounts,
   trashedCount: privateTrashedCount,
   sectionLock,
+  onOpenViewTab,
   hiddenViews,
 }: CollapsedSidebarProps) {
   const { t } = useTranslation('shell');
-  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const { activeSpace, activeNav: sharedNav } = useSharedSpacesContext();
   const view: View = sharedNav ? sharedNav.view : privateView;
   const handleSelectView = sharedNav ? sharedNav.onSelectView : privateSelectView;
   const viewCounts = sharedNav ? sharedNav.viewCounts : privateViewCounts;
@@ -161,7 +167,8 @@ export function CollapsedSidebar({
   const showRow = (v: View) => (sharedNav ? (v === 'starred' || sharedNav.allowedViews.has(v)) : isViewShown(v, activeHiddenViews, view));
   const railRef = useRef<HTMLDivElement>(null);
   useRailFit(railRef);
-  const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, isProtectableView);
+  const hasRowMenu = (v: View) => isProtectableView(v) || (!!onOpenViewTab && !sharedNav && !!viewTabIdFor(v));
+  const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, hasRowMenu);
   const effectiveLogoTarget: View = sharedNav
     ? (sharedNav.allowedViews.has('home') ? 'home' : ([...sharedNav.allowedViews][0] ?? 'home'))
     : logoTargetView;
@@ -370,7 +377,7 @@ export function CollapsedSidebar({
             aria-label={logoLabel}
             className="pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded"
           >
-            <LogoIcon size={34} tint />
+            <LogoIcon size={40} tint />
           </button>
         </HoverLabel>
       </div>
@@ -437,17 +444,18 @@ export function CollapsedSidebar({
         </>
       )}
 
-      {/* The quick switcher, as the wide rail's "Jump to" row. Hidden inside Shared Spaces. */}
-      {!sharedNav && (
+      {/* The quick switcher, as the wide rail's "Jump to" row. In Shared Spaces,
+          waits until the room is unlocked and opens room-scoped Ninja. */}
+      {(!activeSpace || sharedNav) && (
         <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`}>
           <button
             type="button"
-            onClick={onJump}
+            onClick={() => (sharedNav ? sharedNav.onOpenNinja('') : onJump())}
             aria-label={t('common:quickSwitcher.jumpTo')}
-            className={`pn-jump w-9 h-9 flex items-center justify-center rounded-lg bg-track text-pn-soft hover:bg-pn/10 transition ${TOUCH_TARGET}`}
+            className={`pn-jump pn-rail-ninja w-9 h-9 flex items-center justify-center rounded-lg text-pn-soft hover:bg-track transition ${TOUCH_TARGET}`}
           >
             <span className="pn-jump-charge" aria-hidden="true" />
-            <NinjaIcon size={28} />
+            <NinjaIcon size={24} />
           </button>
         </HoverLabel>
       )}
@@ -459,7 +467,7 @@ export function CollapsedSidebar({
         <div className="pn-new-fallback contents"><SideNewFallback label={t('notes:header.new')} /></div>
       </div>
 
-      <div className="w-7 border-t border-divider my-1" />
+      <div className="w-7 border-t border-divider my-1 shrink-0" />
 
       {/* Views, from the same shared list the wide rail draws. Collapsing the
           sidebar must not change which rows exist or what they are called, so
@@ -474,24 +482,28 @@ export function CollapsedSidebar({
           // A protected row shows no count, and a lock badge on its icon.
           const lock = sharedNav ? 'none' : sectionLock.stateOf(r.key);
           const active = view === r.key;
+          const openTab = onOpenViewTab && !sharedNav && lock !== 'shut' && !!viewTabIdFor(r.key) ? () => onOpenViewTab(r.key) : undefined;
           return (
             <HoverLabel key={r.key} label={r.label} keys={sharedNav ? undefined : sectionKeyText(i + 1)} count={lock === 'none' ? viewCounts[r.key] : undefined}>
               <button
                 type="button"
+                {...openTab && tabGestures(() => openTab)}
                 onClick={() => handleSelectView(r.key)}
                 {...(sharedNav ? {} : sectionMenuProps(r.key))}
                 style={{ WebkitTouchCallout: 'none' }}
                 className={`relative select-none ${iconBtn(active)}`}
                 aria-label={r.label}
               >
-                <r.icon size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} className={active ? 'text-accent' : undefined} />
-                {lock !== 'none' && <LockBadge open={lock === 'open'} />}
+                <span className="pn-rail-glyph relative inline-flex shrink-0">
+                  <r.icon size={RAIL_ICON_PX} weight={active ? 'fill' : undefined} className={active ? 'text-accent' : undefined} />
+                  {lock !== 'none' && <LockBadge open={lock === 'open'} />}
+                </span>
               </button>
             </HoverLabel>
           );
         })}
 
-      <div className="w-7 border-t border-divider my-1" />
+      <div className="w-7 border-t border-divider my-1 shrink-0" />
 
       {/* Tags - opens an anchored flyout beside the rail without expanding the sidebar. */}
       <HoverLabel label={tagsLabel} disabled={flyout === 'tags'}>
@@ -509,7 +521,7 @@ export function CollapsedSidebar({
               : iconBtn(tagsActive)
           }
         >
-          <Hash size={SIDEBAR_ICON_PX} className={tagsActive || dragOverTrigger === 'tags' ? 'text-accent' : undefined} />
+          <Hash size={RAIL_ICON_PX} className={tagsActive || dragOverTrigger === 'tags' ? 'text-accent' : undefined} />
         </button>
       </HoverLabel>
 
@@ -529,13 +541,13 @@ export function CollapsedSidebar({
               : iconBtn(foldersActive)
           }
         >
-          <Folder size={SIDEBAR_ICON_PX} weight={foldersActive ? 'fill' : undefined} className={foldersActive || dragOverTrigger === 'folders' ? 'text-accent' : undefined} />
+          <Folder size={RAIL_ICON_PX} weight={foldersActive ? 'fill' : undefined} className={foldersActive || dragOverTrigger === 'folders' ? 'text-accent' : undefined} />
         </button>
       </HoverLabel>
 
       {(!sharedNav || trashedCount > 0 || view === 'trash') && (
         <>
-          <div className="w-7 border-t border-divider my-1" />
+          <div className="w-7 border-t border-divider my-1 shrink-0" />
 
           {/* Trash */}
           <HoverLabel label={t('pillars.trash')} count={sharedNav || sectionLock.stateOf('trash') === 'none' ? trashedCount : undefined}>
@@ -547,28 +559,17 @@ export function CollapsedSidebar({
               className={`relative select-none ${dimIconBtn(view === 'trash')}`}
               aria-label={t('pillars.trash')}
             >
-              <Trash size={SIDEBAR_ICON_PX} />
-              {!sharedNav && sectionLock.stateOf('trash') !== 'none' && <LockBadge open={sectionLock.stateOf('trash') === 'open'} />}
+              <span className="pn-rail-glyph relative inline-flex shrink-0">
+                <Trash size={RAIL_ICON_PX} weight={view === 'trash' ? 'fill' : undefined} className={view === 'trash' ? 'text-accent' : undefined} />
+                {!sharedNav && sectionLock.stateOf('trash') !== 'none' && <LockBadge open={sectionLock.stateOf('trash') === 'open'} />}
+              </span>
             </button>
           </HoverLabel>
         </>
       )}
 
-      {/* Spacer to push bottom items down */}
+      {/* Spacer to keep items top-aligned when the rail has spare height */}
       <div className="flex-1" />
-
-      {/* Expand toggle - pn-rail-optional: shed on short rails (the edge
-          handle beside the rail is the permanent expand affordance). */}
-      <HoverLabel label={t('collapsedSidebar.expandSidebar')} keys={keyText('toggleSidebar')} className="pn-rail-optional">
-        <button
-          type="button"
-          onClick={onExpand}
-          aria-label={t('collapsedSidebar.expandSidebar')}
-          className={`w-9 h-9 flex items-center justify-center rounded-lg text-pn-muted hover:bg-pn/5 hover:text-accent dark:hover:text-accent transition ${TOUCH_TARGET}`}
-        >
-          <CaretRight />
-        </button>
-      </HoverLabel>
 
       {/* Anchored Tags / Folders flyout beside the collapsed rail (GitHub #1065).
           z-40 keeps the flyout below z-50 HoverLabel rail tooltips and nested
@@ -643,7 +644,7 @@ export function CollapsedSidebar({
 function LockBadge({ open }: { open: boolean }) {
   const Glyph = open ? LockSimpleOpen : LockSimple;
   return (
-    <span className="absolute -bottom-0.5 -end-0.5 inline-flex rounded-full bg-surface-1 p-px text-pn-muted" aria-hidden="true">
+    <span className="pn-rail-lock-badge absolute -bottom-1 -end-1.5 inline-flex rounded-full bg-surface-1 p-px text-pn-muted" aria-hidden="true">
       <Glyph size={11} weight="bold" />
     </span>
   );

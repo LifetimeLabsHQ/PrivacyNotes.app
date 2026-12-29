@@ -72,6 +72,7 @@ export function isVaultOnlyView(view: SavedPopupView | null | undefined): boolea
 }
 
 export interface LoginFormDraft {
+  spaceId?: string;
   oauth?: boolean;
   signIn?: SignInProvider | null;
   name: string;
@@ -293,6 +294,8 @@ export async function readPopupDraft(): Promise<PopupDraft | null> {
 }
 
 export async function writePopupDraft(draft: PopupDraft): Promise<void> {
+  if ((draft.kind === 'editLogin' && draft.itemId.startsWith('shared:')) ||
+      ((draft.kind === 'addLogin' || draft.kind === 'editLogin') && draft.data.spaceId?.startsWith('shared:'))) return clearPopupDraft();
   try {
     if (draft.kind === 'addCustom' || draft.kind === 'editCustom') {
       const mat = await draftSessionMaterial();

@@ -212,6 +212,7 @@ export interface ExtensionSyncDeps {
   /** Whether the account has Pro folders unlocked; when false, inbox folder ids
    *  are ignored and no folder names enter the extension's encrypted copy. */
   foldersUnlocked?: () => boolean;
+  loginSpaces?: () => { spaces: import('@notes/shared/extension').AutofillSpace[]; folders: Map<string, string> } | undefined;
   /** The account's live folder tree, for the single organizer copy row. */
   folders?: () => readonly FolderDef[];
   /** Sidebar sections locked behind a PIN: tags from notes inside them (and
@@ -253,7 +254,7 @@ export interface ExtensionSyncResult {
 /** What adoption needs; the copy's keys stay out. */
 export type AdoptDeps = Pick<ExtensionSyncDeps, 'store' | 'pubkey' | 'inboxSecret' | 'contentKey' | 'readKeys' | 'deviceId' | 'isCurrent' | 'storePicture' | 'agentFolder' | 'hasFolder' | 'ensureFolder' | 'foldersUnlocked' | 'folders' | 'now' | 'queuedAtRequiredFrom' | 'unsignedRefusedFrom' | 'settingsPulled' | 'hasPin'>;
 
-export const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'tabs', 'login', 'loginplus', 'note', 'loginedit', 'logineditplus', 'card', 'cardedit', 'ssh', 'sshedit', 'identity', 'identityedit', 'custom', 'customedit', 'keyhalf']);
+export const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'tabs', 'spacefill', 'login', 'loginplus', 'note', 'loginedit', 'logineditplus', 'card', 'cardedit', 'ssh', 'sshedit', 'identity', 'identityedit', 'custom', 'customedit', 'keyhalf']);
 export const EDIT_KINDS = new Set<string>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit', 'customedit']);
 
 export function decodeJson(plain: Uint8Array): unknown {

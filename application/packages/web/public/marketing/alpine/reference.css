@@ -16,7 +16,14 @@
 .mast { position: relative; isolation: isolate; background: linear-gradient(110deg, var(--sheet), var(--paper)); border-bottom: 1px solid var(--rule); }
 .mast::before {
   height: 100%;
-  mask-image: linear-gradient(to right, transparent 18%, #0001 36%, black 82%);
+}
+.mast:not(.help-hero)::before {
+  transform: scaleX(-1);
+  mask-image: linear-gradient(to left, transparent 14%, #0002 32%, black 62%);
+}
+.mast:not(.help-hero):dir(rtl)::before {
+  inset: auto auto 0 0;
+  transform: none;
 }
 .mast-in { display: flex; align-items: center; justify-content: space-between; padding-block: clamp(40px, 4vw, 64px); gap: 36px; }
 .mast-text { max-width: 650px; }
@@ -54,11 +61,12 @@
 .callout p { margin-top: 7px; font-size: .97rem; color: var(--ink-2); }
 .callout > div { flex: 1 1 300px; }
 @media (max-width: 960px) {
-  .mast::before { mask-image: linear-gradient(100deg, transparent 25%, #0001 54%, #000a); }
+  .mast:not(.help-hero)::before { mask-image: linear-gradient(260deg, transparent 20%, #0002 46%, #000b); }
   .toolbar .search { max-width: none; }
 }
 @media (max-width: 700px) {
-  .mast::before { height: min(100%, 40vw); mask-image: linear-gradient(transparent 12%, #0002 48%, #000b); }
+  .mast::before { height: min(100%, 40vw); }
+  .mast:not(.help-hero)::before { width: 100%; background-position: 22% bottom; mask-image: linear-gradient(transparent 12%, #0002 44%, #000c); }
   .mast-in { padding-block: 36px 56px; flex-direction: column; align-items: start; gap: 28px; }
   .mast .acts { gap: 10px; }
   .mast .btn-small { padding-inline: 12px; font-size: .875rem; }

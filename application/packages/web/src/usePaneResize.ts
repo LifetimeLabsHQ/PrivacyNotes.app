@@ -1,7 +1,6 @@
 /**
- * Drag-to-resize for the sidebar and notes-list panes: the expanded collapse strips
- * double as drag handles. The width is written as a CSS variable during a drag and
- * committed to state once, on release. A drag always ends; only a RELEASE collapses.
+ * Pane strips write a CSS variable during a drag and commit once on release.
+ * Only shell strips can collapse. Editor pairs always keep both panes.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 import { closeTopAnchoredOverlay } from './useEscapeToClose';
@@ -53,7 +52,7 @@ function inlineDelta(dx: number): number {
 
 type DragState = {
   pointerId: number;
-  startX: number;
+  start: number;
   startWidth: number;
   moved: boolean;
   lastWidth: number | null;
@@ -76,11 +75,8 @@ export type PaneResizeStripProps = {
 
 // This hook never persists a collapse boolean, and the collapse code never rewrites a width.
 export function usePaneResize(cfg: {
-  /** NotesView's root div - carries the CSS variable and the drag cursor class. */
+  /** Carries the CSS variable and drag cursor class. */
   rootRef: RefObject<HTMLDivElement | null>;
-  /** The fixed-position live-width badge (shared by both panes). */
-  badgeRef: RefObject<HTMLDivElement | null>;
-  cssVar: '--pn-sidebar-w' | '--pn-list-w' | '--pn-editor-w';
   min: number;
   /** Live drag ceiling - re-evaluated per clamp so it can depend on the
       viewport and sibling panes (the editor dock cap does). */
@@ -91,6 +87,10 @@ export function usePaneResize(cfg: {
   /** Committed width from state (the strip only renders while expanded). */
   width: number;
   onCommitWidth: (w: number) => void;
+} & ({
+  cssVar: '--pn-sidebar-w' | '--pn-list-w' | '--pn-editor-w';
+  badgeRef: RefObject<HTMLDivElement | null>;
+  stacked?: never;
   onCollapse: () => void;
   /** The badge text while a release would collapse the pane. */
   snapLabel: string;
@@ -98,19 +98,24 @@ export function usePaneResize(cfg: {
       list), 'max' when growing this pane squeezes out its neighbour (the
       docked editor, whose growth collapses the grid). */
   snapAt: 'min' | 'max';
-}): { stripProps: PaneResizeStripProps } {
+} | {
+  cssVar: '--pn-pane-start';
+  stacked: boolean;
+  onReset: () => void;
+  snapAt?: never;
+  badgeRef?: never;
+})): { stripProps: PaneResizeStripProps } {
   const dragRef = useRef<DragState | null>(null);
+  const dragClass = cfg.stacked ? 'pn-row-dragging' : 'pn-col-dragging';
 
   const clampWidth = (raw: number) =>
     Math.round(Math.max(cfg.min, Math.min(cfg.getMax(), raw)));
-  // The width is written imperatively on NotesView's root div, so it never re-renders
-  // mid-drag. The rendered width is `min(var(--pn-*-w), <max>px, <vw cap>)` in the pane's
-  // className: a viewport shrink clamps declaratively and the stored width survives it.
+  // Update just the grid or shell during a drag. React receives the final size.
   const setVar = (px: number) =>
     cfg.rootRef.current?.style.setProperty(cfg.cssVar, `${px}px`);
 
   const badge = (e: React.PointerEvent<HTMLElement>, text: string) => {
-    const el = cfg.badgeRef.current;
+    const el = cfg.badgeRef?.current;
     if (!el) return;
     el.dataset.on = '1';
     el.textContent = text;
@@ -127,8 +132,7 @@ export function usePaneResize(cfg: {
     drag.removeWindowListeners();
     delete drag.el.dataset.dragging;
     delete drag.el.dataset.snap;
-    cfg.rootRef.current?.classList.remove('pn-col-dragging');
-    const b = cfg.badgeRef.current;
+    const b = cfg.badgeRef?.current;
     if (b) delete b.dataset.on;
     try {
       drag.el.releasePointerCapture(drag.pointerId);
@@ -138,24 +142,14 @@ export function usePaneResize(cfg: {
     return drag;
   };
 
-  /** Normal end: commit the width (or treat as click if never moved).
-      A press that never moved collapses only when the pointer was
-      RELEASED. A pointer the platform cancels is not a click, and on
-      touch the platform cancels the finger resting on the strip every
-      time the device rotates, where a collapse is both unasked for and
-      persisted. Termination is unconditional either way; only the
-      collapse waits for a real release. */
+  // Rotating a touch screen cancels a resting finger. Only a real release
+  // can collapse a shell pane, and editor panes never collapse on a drag.
   const finishDrag = (released: boolean) => {
     const drag = teardown();
     if (!drag) return;
-    if (!drag.moved) {
-      // Clean click: the strip's historical collapse toggle.
-      if (released) cfg.onCollapse();
-      return;
-    }
-    if (drag.snap) {
-      setVar(cfg.width);
-      if (released) cfg.onCollapse();
+    if (!drag.moved || drag.snap) {
+      if (drag.snap) setVar(cfg.width);
+      if (released && cfg.snapAt) cfg.onCollapse();
       return;
     }
     if (drag.lastWidth !== null) cfg.onCommitWidth(drag.lastWidth);
@@ -168,11 +162,10 @@ export function usePaneResize(cfg: {
     if (drag.moved) setVar(cfg.width);
   };
 
-  // A drag must never outlive the strip: if this hook instance unmounts
-  // mid-drag (view switch, zen), end it gracefully.
+  // A horizontal drag must not continue along a new axis after rotation.
   const finishRef = useRef(finishDrag);
-  finishRef.current = finishDrag;
-  useEffect(() => () => finishRef.current(false), []);
+  finishRef.current = cfg.snapAt ? finishDrag : teardown;
+  useEffect(() => () => { finishRef.current(false); }, [cfg.stacked]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || dragRef.current) return;
@@ -195,13 +188,14 @@ export function usePaneResize(cfg: {
     window.addEventListener('keydown', onWinKey, true);
     dragRef.current = {
       pointerId,
-      startX: e.clientX,
+      start: cfg.stacked ? e.clientY : e.clientX,
       startWidth: cfg.width,
       moved: false,
       lastWidth: null,
       snap: false,
       el,
       removeWindowListeners: () => {
+        cfg.rootRef.current?.classList.remove(dragClass);
         window.removeEventListener('pointerup', onWinEnd, true);
         window.removeEventListener('pointercancel', onWinEnd, true);
         window.removeEventListener('keydown', onWinKey, true);
@@ -218,7 +212,7 @@ export function usePaneResize(cfg: {
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const rawDx = inlineDelta(e.clientX - drag.startX);
+    const rawDx = cfg.stacked ? e.clientY - drag.start : inlineDelta(e.clientX - drag.start);
     const dx = cfg.invert ? -rawDx : rawDx;
     if (!drag.moved) {
       if (Math.abs(dx) <= DRAG_THRESHOLD_PX) return;
@@ -226,19 +220,19 @@ export function usePaneResize(cfg: {
       // Anchored popovers only reposition on window resize, which a pane
       // drag never fires - close them instead of letting them float.
       closeTopAnchoredOverlay();
-      cfg.rootRef.current?.classList.add('pn-col-dragging');
+      cfg.rootRef.current?.classList.add(dragClass);
       drag.el.dataset.dragging = '1';
     }
     const raw = drag.startWidth + dx;
     const w = clampWidth(raw);
     // Past the limit by SNAP_PX the badge names the collapse and a release collapses;
     // the width itself stays at the limit.
-    drag.snap = cfg.snapAt === 'min' ? raw < cfg.min - SNAP_PX : raw > cfg.getMax() + SNAP_PX;
+    drag.snap = cfg.snapAt === 'min' ? raw < cfg.min - SNAP_PX : cfg.snapAt === 'max' && raw > cfg.getMax() + SNAP_PX;
     if (drag.snap) drag.el.dataset.snap = '1';
     else delete drag.el.dataset.snap;
     drag.lastWidth = w;
     setVar(w);
-    badge(e, drag.snap ? cfg.snapLabel : `${w}px`);
+    if (cfg.snapAt) badge(e, drag.snap ? cfg.snapLabel : `${w}px`);
   };
 
   const onRelease = () => finishDrag(true);
@@ -248,12 +242,16 @@ export function usePaneResize(cfg: {
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      cfg.onCollapse();
+      if (cfg.snapAt) cfg.onCollapse();
+      else cfg.onReset();
       return;
     }
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const back = cfg.stacked ? 'ArrowUp' : 'ArrowLeft';
+    const forward = cfg.stacked ? 'ArrowDown' : 'ArrowRight';
+    if (e.key !== back && e.key !== forward) return;
     e.preventDefault();
-    const rawStep = inlineDelta((e.key === 'ArrowRight' ? 1 : -1) * KEY_STEP_PX);
+    const step = e.key === forward ? KEY_STEP_PX : -KEY_STEP_PX;
+    const rawStep = cfg.stacked ? step : inlineDelta(step);
     const delta = cfg.invert ? -rawStep : rawStep;
     cfg.onCommitWidth(clampWidth(cfg.width + delta));
   };

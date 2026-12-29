@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Opvultekst, klaar om te kopiëren of in te voegen"
       },
+      "templatesGallery": {
+        "label": "Sjabloongalerij",
+        "detail": "Kant-en-klare offline sjablonen met livevoorbeelden en dynamische formules"
+      },
       "themes": {
         "detail": "Kleurthema's voor licht en donker"
       }

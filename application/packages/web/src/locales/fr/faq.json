@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Comment remplir automatiquement mes mots de passe sur mon iPhone ou mon téléphone Android ?",
       "a": [
-        "Active \"Remplissage automatique avec PrivacyNotes\" dans Paramètres > Cet appareil > Remplissage automatique sur téléphone dans l'app, même si tu as déjà choisi PrivacyNotes dans les paramètres de ton téléphone. Ajoute un PIN d'app si demandé. Le remplissage automatique est gratuit et fonctionne hors ligne pour les mots de passe, passkeys et codes 2FA. Les éléments protégés par PIN restent exclus. Android et iOS 26.2 ou plus récent [proposent aussi d'enregistrer les nouveaux identifiants](/fr/help/save-new-logins).",
-        "Sur iPhone, touche \"Ouvrir Réglages iOS\" et autorise PrivacyNotes quand c'est demandé, ou active-le sous Général > Remplissage automatique et mots de passe. Pour les suggestions du clavier, laisse \"Afficher les suggestions au-dessus du clavier\" activé dans PrivacyNotes. Sur Android, touche \"Ouvrir les paramètres Android\" et choisis PrivacyNotes comme service préféré. Chrome, Brave et Vivaldi ont chacun [une option de plus](/fr/help/autofill-chrome-android). Déverrouille avec ton PIN d'app, ton code d'accès ou la biométrie lors du remplissage."
+        "Dans l'app, va dans Paramètres > Cet appareil > Remplissage automatique sur téléphone et active « Remplissage automatique avec PrivacyNotes », même si tu as déjà choisi PrivacyNotes dans les paramètres de ton téléphone. Si nécessaire, ajoute un PIN pour l'app. Le remplissage automatique est gratuit et fonctionne hors ligne pour les mots de passe, les passkeys et les codes 2FA. Les éléments protégés par PIN restent exclus. Android et iOS 26.2 ou version ultérieure [proposent aussi d'enregistrer les nouveaux identifiants](/fr/help/save-new-logins).",
+        "Avec Pro, ouvre un Espace partagé et active « Utiliser cet espace pour le remplissage automatique » dans Paramètres de l'espace sur chaque appareil. Ouvre l'espace sur ton téléphone pour actualiser les mots de passe partagés et terminer les enregistrements en attente. Dans l'app pour ordinateur ou sur le web, choisis les navigateurs associés qui peuvent utiliser l'espace. En ligne, l'extension peut remplir les mots de passe même si les deux apps sont fermées. Dans les 14 jours, rouvre l'espace dans l'app utilisée pour approuver le navigateur afin d'actualiser les mots de passe et de terminer les enregistrements en attente.",
+        "« Tous les résultats » affiche les mots de passe des espaces pour lesquels tu as activé le remplissage automatique. Le filtre ne change pas la destination des nouveaux identifiants. Par défaut, ils sont enregistrés dans « Personnel ». Pour partager un identifiant, choisis un Espace partagé et confirme. Si la fiche du mot de passe est simple, tu peux la déplacer en la modifiant. Si tu la remets dans un espace privé, les autres gardent les copies qu'ils ont déjà.",
+        "Sur iPhone, touche « Ouvrir Réglages iOS » et autorise PrivacyNotes quand on te le demande, ou active PrivacyNotes dans Général > Remplissage automatique et mots de passe. Pour voir les suggestions du clavier, laisse l'option « Afficher les suggestions au-dessus du clavier » activée dans PrivacyNotes. Sur Android, touche « Ouvrir les paramètres Android » et choisis PrivacyNotes comme service préféré. Chrome, Brave et Vivaldi ont chacun [une option de plus à activer](/fr/help/autofill-chrome-android). Lors du remplissage, déverrouille avec le PIN de l'app, ton code d'accès ou la biométrie."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Pourquoi l'extension m'avertit-elle avant de remplir mes identifiants ?",
       "a": [
-        "L'[extension de navigateur](/fr/help/browser-extension) t'avertit si un site ressemble à un site enregistré ou si un formulaire peut envoyer tes identifiants à un autre site. Compare l'adresse actuelle à l'adresse enregistrée. En cas de doute, laisse le remplissage automatique bloqué et ouvre toi-même le site enregistré.",
-        "Pour faire confiance à une adresse qui ressemble à celle d'un site enregistré, vérifie-la et confirme une deuxième fois. Cette autorisation ne vaut que pour cet onglet. Si l'avertissement concerne un formulaire, vérifie chaque destination avant de le remplir. L'extension bloque le remplissage automatique si le formulaire peut envoyer tes identifiants via HTTP. Les scripts de la page peuvent lire les valeurs saisies."
+        "L'[extension de navigateur](/fr/help/browser-extension) t'avertit si un site ressemble à un site enregistré ou si un formulaire peut envoyer tes identifiants à un autre site. Compare l'adresse actuelle à celle que tu as enregistrée. En cas de doute, laisse le remplissage automatique bloqué et ouvre toi-même le site enregistré.",
+        "Pour faire confiance à une adresse qui ressemble à celle d'un site enregistré, vérifie-la et confirme ton choix une deuxième fois. Cette autorisation ne vaut que pour cet onglet. En cas d'alerte sur un formulaire, vérifie chaque destination avant de le remplir. L'extension bloque le remplissage automatique si le formulaire d'une page HTTPS peut envoyer tes identifiants en HTTP ou si un formulaire HTTP les envoie à une autre adresse. Sur une page HTTP non chiffrée, comme celle d'un routeur local, le remplissage automatique fonctionne à la même adresse si tu as enregistré l'identifiant avec http://. Les scripts de la page peuvent lire les valeurs remplies automatiquement."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Comment quitter complètement PrivacyNotes ?",
       "a": [
-        "Ouvre **Paramètres > Sauvegarde et stockage**. Sous **Créer une sauvegarde**, choisis **Tout, non chiffré (.zip)** pour une copie complète et garde-la dans un endroit privé. Sous **Exporter tes données**, tu peux [exporter tes notes](/fr/help/export) en Markdown ou HTML et les éléments du Coffre en JSON Bitwarden ou Credential Exchange.",
-        "Vérifie que ton export s'ouvre et contient ce que tu veux garder. [Résilie tout module de stockage actif](/fr/help/manage-storage-addon). Dans **Paramètres > Compte et synchro > Forfait et facturation**, choisis **Supprimer le compte et les données...** et [suis les étapes de suppression définitive](/fr/help/delete-account).",
-        "Les fichiers que tu supprimes individuellement peuvent rester jusqu'à 30 jours dans la corbeille de fichiers et 35 jours dans la sauvegarde en UE. Après la suppression du compte, la corbeille de fichiers verrouillée peut rester jusqu'à 30 jours. Un envoi en cours au moment de la suppression peut laisser une copie chiffrée jusqu'à 37 jours."
+        "Ouvre **Paramètres > Sauvegarde et stockage**. Sous **Créer une sauvegarde**, choisis **Tout, non chiffré (.zip)** pour obtenir une copie complète et conserve-la dans un endroit privé. Sous **Exporter tes données**, tu peux [exporter tes notes](/fr/help/export) en Markdown ou en HTML et les éléments du Coffre au format JSON Bitwarden, ZIP Bitwarden (avec les pièces jointes) ou JSON Credential Exchange.",
+        "Vérifie que tu peux ouvrir ton export et qu'il contient tout ce que tu veux garder. [Résilie tout module de stockage actif](/fr/help/manage-storage-addon). Dans **Paramètres > Compte et synchro > Forfait et facturation**, choisis **Supprimer le compte et les données...** puis [suis les étapes de suppression définitive](/fr/help/delete-account).",
+        "Les fichiers que tu supprimes individuellement peuvent rester jusqu'à 30 jours dans la corbeille de fichiers et jusqu'à 35 jours dans la sauvegarde conservée dans l'UE. Après la suppression du compte, la corbeille de fichiers verrouillée peut subsister jusqu'à 30 jours. Si un fichier était en cours d'envoi au moment de la suppression, une copie chiffrée peut subsister jusqu'à 37 jours."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Comment trier ou grouper ma liste de notes ?",
       "a": [
-        "Clique sur **Options de tri et d'affichage**, le bouton à côté du champ de recherche en haut de la liste. Sous **Trier par**, choisis Date de création, Date de modification, Titre ou Taille, et le bouton CROISS. ou DÉCROISS. à côté inverse l'ordre. **Grouper par** découpe la liste sous des titres par Date, Première lettre ou Dossier, et certaines listes ajoutent Type ou Site web. Les éléments épinglés restent toujours en haut, quel que soit le tri.",
-        "Clique sur le titre d'un groupe pour le replier, ou fais un clic droit sur un titre pour **Réduire tous les groupes**. **Une ligne affiche**, dans le même panneau, choisit ce que porte chaque ligne, comme l'aperçu, la date ou la couverture. Dans un dossier ou une étiquette, **Garder pour ce dossier** ou **Garder pour l'étiquette** donne à cette liste son propre tri, son propre affichage et sa propre disposition. Ton tri et tes groupes suivent ton compte sur tes autres appareils, et tout cela est gratuit."
+        "Clique sur **Options de tri et d'affichage** à côté du champ de recherche en haut de la liste. Sous **Trier par**, choisis Date de création, Date de modification, Titre ou Taille. Le bouton CROISS. ou DÉCROISS. juste à côté inverse l’ordre. **Grouper par** répartit les éléments sous des titres selon le critère choisi (Date, Première lettre ou Dossier). Certaines listes proposent aussi Type ou Site web. Quel que soit le tri, les éléments épinglés restent en haut.",
+        "Si tu regroupes les éléments par **Dossier**, les sous-dossiers apparaissent d’abord repliés au-dessus des notes de chaque dossier. Clique sur la flèche pour afficher ou masquer le contenu d’un dossier sur place. Clique sur son nom pour l’ouvrir.",
+        "Fais un clic droit sur un titre de groupe pour **Réduire tous les groupes**. Dans le même panneau, **Une ligne affiche** te permet de choisir ce qui apparaît sur chaque ligne, comme l’aperçu, la date ou la couverture. Dans un dossier ou une étiquette, sélectionne **Garder pour ce dossier** ou **Garder pour l'étiquette** pour personnaliser le tri, l’affichage et la disposition de cette seule liste. Ton tri et tes groupes se synchronisent sur les autres appareils connectés à ton compte. Tout est gratuit."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Comment ouvrir deux notes côte à côte ?",
+      "q": "Comment afficher deux notes côte à côte ou l’une au-dessus de l’autre ?",
       "a": [
-        "Ouvre une note, puis fais un clic droit sur une autre dans la liste et choisis **Ouvrir côte à côte**. Tu peux aussi faire un clic droit sur un deuxième [onglet](/fr/help/tabs). Cette fonction est gratuite sur les écrans assez larges quand la barre d'onglets est visible. Si l'option n'apparaît pas, élargis la fenêtre.",
-        "Chaque côté a son propre historique de navigation. Tu peux suivre un [lien de note](/fr/help/note-links) et revenir en arrière d'un côté tout en gardant ton brouillon ouvert de l'autre. Tu peux aussi ancrer les Paramètres ou le [graphe](/fr/help/graph-view) à gauche ou à droite d'une note."
+        "Ouvre une note, puis fais un clic droit sur une autre note ou sur un [onglet](/fr/help/tabs) et choisis **Ouvrir dans un autre volet**. C’est gratuit sur les ordinateurs et les tablettes qui ont assez de place pour afficher les deux notes.",
+        "Si la fenêtre est large, les notes s’affichent côte à côte. Si elle est haute, elles s’affichent l’une au-dessus de l’autre. Quand les deux dispositions sont possibles, choisis **Empiler les volets** ou **Afficher côte à côte** au bout de la barre d’onglets. Ton choix reste actif jusqu’à ce que tu fermes un volet.",
+        "Fais glisser le séparateur pour agrandir l’un des volets. Double-clique dessus pour leur redonner la même taille. Tu peux aussi sélectionner le séparateur au clavier, ajuster la taille avec les flèches et rétablir les dimensions initiales avec Entrée.",
+        "Pour voir le Markdown d’une note à côté du texte mis en forme, ferme un volet et choisis **Afficher l’aperçu en direct** dans la barre d’outils. Les mêmes commandes de redimensionnement fonctionnent aussi dans l’aperçu.",
+        "Chaque volet a son propre historique de navigation. Tu peux suivre un [lien de note](/fr/help/note-links) et revenir en arrière dans un volet tout en gardant ton brouillon ouvert dans l’autre. Tu peux aussi ancrer les Paramètres ou le [graphe](/fr/help/graph-view) à côté d’une note."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Le coffre peut-il stocker mes clés d'authentification 2FA (codes TOTP / MFA) ?",
       "a": [
-        "Oui. Tu peux importer gratuitement des codes 2FA dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app. Importe un fichier non chiffré exporté depuis 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Tu peux aussi scanner les QR codes de transfert de Google Authenticator ou importer des fichiers OTPAuth en clair. L'import depuis les gestionnaires de mots de passe [Bitwarden](/fr/help/import/bitwarden), 1Password et Proton Pass reprend aussi les clés d'authentification enregistrées.",
-        "Pour un seul identifiant, utilise **Clé d'authentification (2FA)** pour scanner un QR code de configuration, importer une capture d'écran ou coller le secret. Le [Coffre](/fr/help/vault) génère des codes qui se renouvellent régulièrement et peut les saisir pour toi dans les navigateurs compatibles et sur les téléphones. Si tu conserves le mot de passe et le code ensemble, déverrouiller le Coffre donne accès aux deux. Garde le code dans une autre app d'authentification si tu veux séparer les deux facteurs."
+        "Oui. Tu peux importer gratuitement des codes 2FA dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app. Importe un fichier non chiffré exporté depuis 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth ou Proton Authenticator. Tu peux aussi scanner les QR codes de transfert de Google Authenticator ou importer des fichiers OTPAuth en clair. Quand tu importes tes mots de passe depuis [Bitwarden](/fr/help/import/bitwarden), 1Password ou Proton Pass, les clés d'authentification enregistrées sont aussi importées.",
+        "Pour un seul identifiant, utilise **Clé d'authentification (2FA)** pour scanner un QR code de configuration, importer une capture d'écran ou coller la clé secrète. Le [Coffre](/fr/help/vault) génère des codes qui se renouvellent régulièrement. Tu peux les copier d'un seul appui dans la fiche de chaque identifiant ou dans la liste du filtre **Codes 2FA**. Le Coffre peut aussi les saisir pour toi dans les navigateurs compatibles et sur les téléphones. Si tu gardes le mot de passe et le code ensemble, le Coffre déverrouillé donne accès aux deux. Pour séparer les deux facteurs, garde le code dans une autre app d'authentification."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Les tableaux peuvent-ils additionner des nombres, comme un total ou une moyenne ?",
       "a": [
-        "Oui. Tape `=` dans une cellule de tableau pour choisir une fonction, ou écris la formule toi-même. La cellule affiche le résultat à la place du texte, et chaque résultat se met à jour dès que tu modifies une cellule qu'il lit. Les cellules se nomment par lettre de colonne et numéro de ligne, et l'en-tête compte pour la ligne 1 : ta première ligne de données est donc la ligne 2. Les résultats fonctionnent sur tous les comptes ; choisir dans le menu est réservé à Pro.",
+        "Oui. Tape `=SUM(B2:B4)` dans une cellule de tableau pour additionner les montants de B2 à B4. L’en-tête compte comme ligne 1. Pour une plage ouverte, `=SUM(B2:B)` additionne les valeurs de la colonne B de la ligne 2 à la dernière ligne, en ignorant la cellule qui contient la formule. Les formules sont gratuites. Avec Pro, tape `=` pour choisir une fonction dans le menu.",
+        "Les références s’adaptent quand tu insères ou supprimes des lignes ou des colonnes. Ajoute une ligne juste sous la ligne 4 et `=SUM(B2:B4)` devient `=SUM(B2:B5)`. Si les formules de la ligne 4 ne font référence qu’à cette ligne, elles sont recopiées et adaptées à la nouvelle ligne. Par exemple, `=B4*C4` devient `=B5*C5`.",
+        "Les totaux et les moyennes reprennent le symbole monétaire des montants (`$`, `€`, `£` ou `¥`). Par exemple, deux articles à `$15` chacun donnent `$30`. Si tu mélanges plusieurs symboles, le résultat s’affiche sans symbole.",
         "Pour tout essayer d'un coup, télécharge la note d'exemple, ouvre ensuite Paramètres > Sauvegarde et stockage > Importer depuis une autre app, choisis **Fichiers Markdown** et sélectionne le fichier.",
         "[Note d'exemple (.md)](/help/table-formulas-examples.md)",
-        "Voici les fonctions, et elles se combinent avec `+`, `-`, `*`, `/`, `^` pour une puissance, et des parenthèses :",
+        "Tu peux combiner les fonctions suivantes avec `+`, `-`, `*`, `/`, `^` (puissance) et des parenthèses :",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` et `COUNT` travaillent sur une plage, comme dans `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` et `LOG` travaillent sur une seule valeur, comme dans `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` et `PHI` sont des constantes, et `RAND` donne un nombre aléatoire\n- `=B7-B2` soustrait une cellule d'une autre, et `=SUM(B2:B10)*0.2` calcule un pourcentage d'un total",
-        "Clique sur une cellule qui affiche un résultat et la formule revient, prête à être modifiée. Ta note enregistre la formule elle-même, jamais le résultat : un export et toute autre app Markdown affichent donc `=SUM(B2:B10)` exactement comme tu l'as écrit."
+        "Clique sur un résultat pour modifier la formule. Ta note et les exports Markdown conservent la formule elle-même. Les exports HTML et PDF affichent le résultat."
       ]
     },
     "multi-column": {

@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Dreceres per defecte de Firefox",
     "extensionChromiumShortcuts": "A Chrome, Edge i altres navegadors Chromium, «Emplena l'inici de sessió d'aquest lloc» té una tecla per defecte. Per obrir PrivacyNotes o desar la pàgina com a marcador amb una tecla, assigna aquestes ordres a la configuració de dreceres d'extensions del navegador.",
     "extensionAria": "Afegeix l'extensió a {{name}}",
-    "extensionNote": "Funciona en qualsevol navegador basat en Chromium o Firefox. Només en ordinadors."
+    "extensionNote": "No hi veus el teu navegador? La majoria són compatibles amb Chrome Web Store. També pots provar Firefox Add-ons. Només en ordinadors."
   },
   "ctaRepeat": {
     "getStarted": "Comença"

@@ -842,6 +842,58 @@
         "Open [Canvas](/nl/help/canvas) in de zijbalk. Elke tekening krijgt de bestandsnaam als titel en blijft in de submap uit het .zip-bestand staan."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Je Lunatask-gegevens exporteren",
+      "metaTitle": "Zo exporteer je je Lunatask-gegevens - PrivacyNotes",
+      "lead": "Open Settings > Export in de desktopapp van Lunatask om je gegevens over te zetten naar PrivacyNotes. Je kiest zelf welke onderdelen van je account je meeneemt.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Settings in Lunatask met alle zes de gegevenstypen geselecteerd en de knop Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Kies wat je wilt exporteren",
+          "steps": [
+            "Wil je je Quick Note bewaren? Maak er dan eerst een gewone notitie van.",
+            "Klik in Lunatask op je computer op het tandwiel en kies Export.",
+            "Laat voor een volledige export alle zes de schakelaars aan. Dagboeknotities, gegevens over gewoonten en gegevens over je stemming hebben elk een eigen schakelaar.",
+            "Klik op Export data. Voer in Lunatask je hoofdwachtwoord voor Lunatask in en klik op Export.",
+            "Sla het .zip-bestand op en laat het intact. De CSV-bestanden bevatten de namen en datums. De tekst staat in de bijbehorende Markdown-bestanden."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes toont het aantal notities, taken, contacten en dagboeknotities in een ZIP-bestand van Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Controleer het voorbeeld",
+          "p": [
+            "Kies in PrivacyNotes onder Notities voor Lunatask en selecteer het ZIP-bestand. Controleer de aantallen voordat je importeert. Personen verschijnen als contacten. Gegevens over gewoonten en stemmingen komen in je dagboeknotities terecht en worden daarom niet apart geteld.",
+            "Kies een doelmap als je alles bij elkaar wilt houden. Elk notitieboek wordt een map. Notities behouden hun tags en aanmaakdatum. Een datum die je zelf aan een notitie hebt toegekend, staat boven de tekst. Links tussen notities worden notitielinks als de doelnotitie een unieke titel heeft."
+          ]
+        },
+        {
+          "h": "Waar je taken en contacten staan",
+          "p": [
+            "Open Taken om afgeronde en openstaande taken, de bijbehorende stappen en geplande datums te bekijken. Gebieden en doelen worden tags. Details zoals status, prioriteit en voortgang blijven in de taaknotities staan. Vergelijk eventuele herhalingen en tijdsinschattingen met die in Lunatask.",
+            "Open Contacten voor verjaardagen, e-mailadressen en andere gegevens. In de sectie Lunatask op een contactkaart staan details over de relatie en de datums van het laatste en volgende contact. Stel zelf de gewenste herinneringen in. In de export die we hebben getest, ontbraken notities over personen en gedeelde herinneringen."
+          ]
+        },
+        {
+          "h": "Controleer je dagboek en beveilig je gegevens",
+          "p": [
+            "Dagboeknotities van dezelfde dag blijven apart. De eerste bevat de check-in van die dag. Ook een dag met alleen trackerwaarden krijgt een eigen dagboeknotitie. Hoe vaak je een gewoonte hebt uitgevoerd, blijft in de tekst staan. Bij een aantal boven nul wordt de gewoonte afgevinkt. Heb je je check-in al aangepast? Dan kun je onder Instellingen > Trackers kiezen welke gewoonten je wilt zien.",
+            "Vergelijk een paar eerdere dagen voordat je iets verwijdert. Onze export uit een gratis account bevatte minder stemmingen dan we hadden vastgelegd. PrivacyNotes kan alleen de waarden uit het ZIP-bestand overnemen.",
+            "Vergrendel de gewenste items opnieuw, zet items weer vast en controleer alle gekoppelde afbeeldingen. Het ZIP-bestand bevat leesbare persoonlijke gegevens. Houd het privé en verwijder het zodra je de import hebt gecontroleerd."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Markdown-bestanden importeren",

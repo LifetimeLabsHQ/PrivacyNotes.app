@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Com omplo automàticament les meves contrasenyes a l'iPhone o al telèfon Android?",
       "a": [
-        "Activa «Emplenament automàtic amb PrivacyNotes» a Configuració > Aquest dispositiu > Emplenament automàtic al telèfon a l'app, encara que ja hagis triat PrivacyNotes a la configuració del telèfon. Afegeix un PIN de l'app si te'l demana. L'emplenament automàtic és gratuït i funciona fora de línia per a contrasenyes, claus d'accés i codis 2FA. Els elements protegits amb PIN en queden fora. Android i iOS 26.2 o posterior també [ofereixen desar inicis de sessió nous](/ca/help/save-new-logins).",
-        "A l'iPhone, toca «Obre la configuració d'iOS» i permet PrivacyNotes quan t'ho demani, o activa'l a General > Emplenament automàtic i contrasenyes. Per als suggeriments del teclat, deixa activat «Mostra suggeriments a sobre del teclat» a PrivacyNotes. A Android, toca «Obre la configuració d'Android» i tria PrivacyNotes com a servei preferit. Chrome, Brave i Vivaldi tenen cadascun [un interruptor més](/ca/help/autofill-chrome-android). Desbloqueja amb el PIN, el codi d'accés o la biometria de l'app quan emplenis."
+        "A l'app, activa «Emplenament automàtic amb PrivacyNotes» a Configuració > Aquest dispositiu > Emplenament automàtic al telèfon, encara que ja hagis triat PrivacyNotes a la configuració del telèfon. Afegeix un PIN de l'app si te'l demana. L'emplenament automàtic és gratuït i funciona fora de línia per a contrasenyes, claus d'accés i codis 2FA. Els elements protegits amb PIN en queden fora. Android i iOS 26.2 o posterior també [ofereixen desar inicis de sessió nous](/ca/help/save-new-logins).",
+        "Amb Pro, obre un Espai compartit i activa «Fes servir aquest Espai per a l'emplenament automàtic» a «Configuració de l'espai» en cada dispositiu. Obre l'Espai al telèfon per actualitzar les contrasenyes compartides i acabar de desar els canvis pendents. A l'app d'escriptori o al web, tria quins navegadors vinculats poden fer servir l'Espai. L'extensió pot emplenar dades en línia fins i tot amb totes dues apps tancades. Torna a obrir l'Espai a l'app que va aprovar el navegador per actualitzar les contrasenyes i acabar de desar els canvis pendents en un termini de 14 dies.",
+        "«Totes les coincidències» mostra les contrasenyes dels Espais activats. Els filtres no canvien on es desen els inicis de sessió nous. Per defecte es desen a «Personal». Per compartir-los, tria un Espai compartit i confirma-ho. Pots moure una contrasenya senzilla mentre l'edites. Si la tornes a moure a un Espai privat, els altres conservaran les còpies que ja en tinguin.",
+        "A l'iPhone, toca «Obre la configuració d'iOS» i dona permís a PrivacyNotes quan t'ho demani, o activa'l a General > Emplenament automàtic i contrasenyes. Per als suggeriments del teclat, deixa activat «Mostra suggeriments a sobre del teclat» a PrivacyNotes. A Android, toca «Obre la configuració d'Android» i tria PrivacyNotes com a servei preferit. Chrome, Brave i Vivaldi tenen cadascun [un interruptor més](/ca/help/autofill-chrome-android). Quan emplenis les dades, desbloqueja l'app amb el PIN, el codi d'accés o la biometria."
       ]
     },
     "autofill-chrome-android": {
@@ -846,7 +848,7 @@
       "q": "Per què m'avisa l'extensió del navegador abans d'emplenar un inici de sessió?",
       "a": [
         "L'[extensió del navegador](/ca/help/browser-extension) t'avisa si un lloc web s'assembla a un que tens desat o si un formulari pot enviar les dades d'inici de sessió a un altre lloc web. Compara l'adreça actual amb la desada. Si tens dubtes, mantén bloquejat l'emplenament automàtic i obre tu mateix el lloc desat.",
-        "Per confiar en una adreça semblant a una de desada, revisa-la i confirma-la una segona vegada. L'aprovació només és vàlida en aquesta pestanya. Si reps un avís sobre un formulari, comprova cada destinació abans d'emplenar-lo. L'extensió bloqueja l'emplenament automàtic si el formulari pot enviar les dades d'inici de sessió per HTTP. Els scripts de la pàgina poden llegir els valors emplenats."
+        "Per confiar en una adreça semblant a una de desada, revisa-la i confirma-la una segona vegada. L'aprovació només és vàlida en aquesta pestanya. Si reps un avís sobre un formulari, comprova cada destinació abans d'emplenar-lo. L'extensió bloqueja l'emplenament automàtic si un formulari d'una pàgina HTTPS pot enviar les dades d'inici de sessió per HTTP o si un formulari HTTP les envia a una altra adreça. En una pàgina HTTP sense xifrar, com la d'un encaminador local, l'emplenament automàtic funciona a la mateixa adreça si has desat l'inici de sessió amb http://. Els scripts de la pàgina poden llegir els valors emplenats."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Com marxo del tot de PrivacyNotes?",
       "a": [
-        "Obre **Configuració > Còpia de seguretat i emmagatzematge**. A **Crea una còpia de seguretat**, tria **Tot, sense xifrar (.zip)** per obtenir una còpia completa i guarda-la en un lloc privat. A **Exporta les teves dades**, pots [exportar notes](/ca/help/export) com a Markdown o HTML i elements de la Caixa forta com a JSON de Bitwarden o de Credential Exchange.",
+        "Obre **Configuració > Còpia de seguretat i emmagatzematge**. A **Crea una còpia de seguretat**, tria **Tot, sense xifrar (.zip)** per obtenir una còpia completa i guarda-la en un lloc privat. A **Exporta les teves dades**, pots [exportar notes](/ca/help/export) com a Markdown o HTML i elements de la Caixa forta en format JSON de Bitwarden, ZIP de Bitwarden (amb els fitxers adjunts) o JSON de Credential Exchange.",
         "Comprova que la teva exportació s'obre i inclou el que vols conservar. [Cancel·la qualsevol emmagatzematge addicional actiu](/ca/help/manage-storage-addon). A **Configuració > Compte i sincronització > Pla i facturació**, tria **Suprimeix el compte i les dades...** i [segueix els passos de supressió permanent](/ca/help/delete-account).",
-        "Els fitxers que suprimeixis individualment poden romandre fins a 30 dies a la paperera de fitxers i 35 dies a la còpia de seguretat de la UE. Després de suprimir el compte, la paperera de fitxers bloquejada pot romandre fins a 30 dies. Una pujada en curs en el moment de la supressió pot deixar una còpia xifrada fins a 37 dies."
+        "Els fitxers que suprimeixis individualment poden quedar fins a 30 dies a la paperera de fitxers i fins a 35 dies a la còpia de seguretat de la UE. Després de suprimir el compte, la paperera de fitxers bloquejada es pot conservar fins a 30 dies. Si en aquell moment s'està pujant un fitxer, en pot quedar una còpia xifrada fins a 37 dies."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Com ordeno o agrupo la llista de notes?",
       "a": [
-        "Fes clic a **Opcions d'ordenació i visualització**, el botó al costat del camp de cerca de la part superior de la llista. A **Ordena per**, tria Data de creació, Data de modificació, Títol o Mida, i el botó ASC o DESC del costat inverteix l'ordre. **Agrupa per** divideix la llista sota encapçalaments per Data, Primera lletra o Carpeta, i algunes llistes afegeixen Tipus o Lloc web. Els elements fixats es queden sempre a dalt, sigui quin sigui l'ordre.",
-        "Fes clic a l'encapçalament d'un grup per plegar-lo, o fes-hi clic dret per a **Replega tots els grups**. **Una fila mostra**, al mateix tauler, tria què porta cada fila, com la vista prèvia, la data o la portada. Dins d'una carpeta o d'una etiqueta, **Recorda per carpeta** o **Recorda per etiqueta** dona a aquella llista el seu propi ordre, vista i disposició. El teu ordre i els teus grups et segueixen als altres dispositius amb el compte, i tot és gratuït."
+        "Fes clic a **Opcions d'ordenació i visualització**, el botó que hi ha al costat del camp de cerca, a dalt de la llista. A **Ordena per**, tria Data de creació, Data de modificació, Títol o Mida. El botó ASC o DESC del costat inverteix l'ordre. **Agrupa per** divideix la llista en grups amb un encapçalament per Data, Primera lletra o Carpeta. Algunes llistes també permeten agrupar per Tipus o Lloc web. Els elements fixats sempre es queden a dalt, sigui quin sigui l'ordre.",
+        "Quan agrupes per **Carpeta**, les subcarpetes apareixen plegades damunt de les notes de cada carpeta. Fes clic a la fletxa per mostrar o amagar el contingut de la carpeta sense sortir de la llista. Fes clic al nom de la carpeta per obrir-la.",
+        "Fes clic amb el botó dret en un encapçalament i tria **Replega tots els grups**. Al mateix panell, a **Una fila mostra**, tria què vols veure a cada fila, com ara la previsualització, la data o la portada. Dins d'una carpeta o d'una etiqueta, **Recorda per carpeta** o **Recorda per etiqueta** et permet definir un ordre, una vista i una disposició propis per a aquella llista. L'ordre i els grups se sincronitzen amb els altres dispositius del compte. Tot és gratuït."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Com puc obrir dues notes l'una al costat de l'altra?",
+      "q": "Com puc obrir dues notes de costat o l'una damunt de l'altra?",
       "a": [
-        "Obre una nota, fes clic amb el botó dret en una altra de la llista i tria **Obre al costat**. També pots fer clic amb el botó dret en una segona [pestanya](/ca/help/tabs). Aquesta funció és gratuïta en pantalles prou amples amb la barra de pestanyes visible. Si no veus l'opció, eixampla la finestra.",
-        "Cada costat té el seu propi historial de navegació. Pots seguir un [enllaç entre notes](/ca/help/note-links) i tornar enrere en un costat mentre mantens l'esborrany obert a l'altre. També pots acoblar la Configuració o el [graf](/ca/help/graph-view) a qualsevol dels dos costats d'una nota."
+        "Obre una nota, fes clic amb el botó dret en una altra nota o [pestanya](/ca/help/tabs) i tria **Obre en vista dividida**. Aquesta funció és gratuïta en ordinadors i tauletes amb prou espai per a totes dues notes.",
+        "Les finestres amples mostren les notes de costat i les altes les apilen. Si hi caben totes dues disposicions, tria **Apila els panells** o **Mostra en paral·lel** al final de la barra de pestanyes. La tria es manté fins que tanques un panell.",
+        "Arrossega el separador per donar més espai a un dels panells. Fes-hi doble clic perquè tornin a tenir la mateixa mida. També pots situar el focus al separador, ajustar la mida amb les tecles de fletxa i prémer Retorn per restablir-la.",
+        "Per veure el Markdown d'una nota al costat del text amb format de la mateixa nota, tanca un panell i tria **Mostra la previsualització en viu** a la barra d'eines. Hi pots ajustar la mida amb els mateixos controls.",
+        "Cada panell té el seu propi historial de navegació. Pots seguir un [enllaç entre notes](/ca/help/note-links) i tornar enrere en un panell mentre mantens l'esborrany obert a l'altre. També pots acoblar la Configuració o el [graf](/ca/help/graph-view) al costat d'una nota."
       ]
     },
     "places-map": {
@@ -1481,7 +1487,7 @@
       "q": "La Caixa forta pot guardar les meves claus 2FA (codis TOTP / MFA)?",
       "a": [
         "Sí. Pots importar codis 2FA de franc a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app. Importa un fitxer exportat sense xifrar des de 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth o Proton Authenticator. També pots escanejar codis QR de transferència de Google Authenticator o importar fitxers OTPAuth en text clar. Quan importes dades dels gestors de contrasenyes [Bitwarden](/ca/help/import/bitwarden), 1Password o Proton Pass, també s'importen les claus d'autenticació desades.",
-        "Per a un sol inici de sessió, fes servir **Clau d'autenticació (2FA)** per escanejar un codi QR de configuració, pujar una captura de pantalla o enganxar el secret. La [Caixa forta](/ca/help/vault) genera codis que canvien periòdicament i els pot emplenar als navegadors compatibles i als telèfons. Si deses la contrasenya i el codi junts, en desbloquejar la Caixa forta tens accés a tots dos. Si vols separar els dos factors, desa el codi en un altre autenticador."
+        "Per a un sol inici de sessió, fes servir **Clau d'autenticació (2FA)** per escanejar un codi QR de configuració, pujar una captura de pantalla o enganxar el secret. La [Caixa forta](/ca/help/vault) genera codis que canvien periòdicament. Els pots copiar amb un toc a cada inici de sessió i a la llista del filtre **Codis 2FA**. La Caixa forta també els pot emplenar als navegadors compatibles i als telèfons. Si deses la contrasenya i el codi junts, en desbloquejar la Caixa forta tens accés a tots dos. Si vols separar els dos factors, desa el codi en un altre autenticador."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Les taules poden sumar nombres, com un total o una mitjana?",
       "a": [
-        "Sí. Escriu `=` en una cel·la de la taula per triar una funció, o escriu tu mateix la fórmula. La cel·la mostra el resultat en lloc del text, i cada resultat s'actualitza en el moment que canvies una cel·la que llegeix. Les cel·les es nomenen amb la lletra de la columna i el número de la fila, i la capçalera compta com a fila 1, de manera que la primera fila de dades és la fila 2. Els resultats funcionen a tots els comptes; triar des del menú és Pro.",
-        "Per provar-ho tot d'un cop, baixa la nota d'exemple, després obre Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app, tria **Fitxers Markdown** i selecciona el fitxer.",
+        "Sí. Escriu `=SUM(B2:B4)` en una cel·la de la taula per sumar els imports de B2 a B4. La capçalera és la fila 1. Per sumar un interval obert, `=SUM(B2:B)` suma tots els valors de la columna B des de la fila 2 fins a l'última i omet la cel·la de la fórmula. Les fórmules són gratuïtes. Amb Pro, escriu `=` per triar una funció del menú.",
+        "Les referències s'ajusten quan insereixes o suprimeixes files o columnes. Si afegeixes una fila just a sota de la fila 4, l'interval de `=SUM(B2:B4)` s'amplia a `=SUM(B2:B5)`. Si les fórmules de la fila 4 només fan servir cel·les d'aquella fila, es copien a la fila nova amb les referències ajustades. Per exemple, `=B4*C4` passa a ser `=B5*C5`.",
+        "Els totals i les mitjanes conserven el símbol dels imports en `$`, `€`, `£` o `¥`. Per exemple, dos articles de `$15` cadascun sumen `$30`. Si barreges símbols, el resultat és un nombre sense símbol.",
+        "Per provar-ho tot d'un cop, baixa la nota d'exemple. Després obre Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app, tria **Fitxers Markdown** i selecciona el fitxer.",
         "[Nota d'exemple (.md)](/help/table-formulas-examples.md)",
-        "Aquestes són les funcions, i es combinen amb `+`, `-`, `*`, `/`, `^` per a una potència, i parèntesis:",
+        "Pots combinar les funcions següents amb els operadors `+`, `-`, `*`, `/` i `^` (per a les potències) i amb parèntesis:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` i `COUNT` actuen sobre un interval, com a `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` i `LOG` actuen sobre un sol valor, com a `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` i `PHI` són constants, i `RAND` dona un nombre aleatori\n- `=B7-B2` resta una cel·la d'una altra, i `=SUM(B2:B10)*0.2` calcula un percentatge d'un total",
-        "Fes clic en una cel·la que mostra un resultat i la fórmula torna, a punt per canviar-la. La teva nota desa la fórmula mateixa, mai el resultat, així que una exportació i qualsevol altra app de Markdown mostren `=SUM(B2:B10)` exactament com ho vas escriure."
+        "Fes clic en un resultat per editar la fórmula. La nota i les exportacions en Markdown conserven la fórmula. Les exportacions en HTML i PDF mostren el resultat."
       ]
     },
     "multi-column": {

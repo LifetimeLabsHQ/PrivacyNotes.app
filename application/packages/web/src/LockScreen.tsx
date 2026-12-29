@@ -9,7 +9,7 @@ import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Fingerprint, Key, LockKeyOpen, Pause, Play } from './icons';
 import { Button, ButtonRow, Callout, GateCard, IconButton, PhraseInput, StatusLine } from './ui';
-import { PHRASE_INPUT_IDLE_CLEAR_SECONDS } from './PhraseInput';
+import { parsePhraseInput, PHRASE_INPUT_IDLE_CLEAR_SECONDS } from './PhraseInput';
 import { TypewriterRotation } from './LoadingScreen';
 import { linesStartPaused } from './typewriter';
 import {
@@ -43,7 +43,6 @@ import {
   verifyPin,
   verifyWithDuress,
 } from './pin';
-import { isValidPhrase } from '@notes/shared';
 import { hasPendingPhraseChange } from './authStorage';
 import { detectPlatform, isLinuxNative } from './devices';
 import { Brand } from './Brand';
@@ -775,15 +774,15 @@ function PhraseUnlock({
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit() {
-    const trimmed = input.trim().toLowerCase();
-    if (!isValidPhrase(trimmed)) {
+    const phrase = parsePhraseInput(input);
+    if (!phrase) {
       setError(t('auth:importPhrase.invalidPhrase'));
       return;
     }
     // Two different refusals, and they must not share a line. The checksum
     // above is about the words; this one is about whose they are, and the
     // words can be flawless and still belong elsewhere.
-    if (!(await onUnlock(trimmed, recover))) {
+    if (!(await onUnlock(phrase, recover))) {
       setError(t('pinRecovery.wrongPhrase'));
     }
   }

@@ -336,7 +336,8 @@ export function useOAuthFlows({
         // item 1). A start from a stored session asks for the code again,
         // with the same prompt as the gate above, and asks once more.
         if (refusal === 'mfa_required') {
-          await ensureLevel2(supabase, { force: true });
+          // Pre-vault OAuth hydration has no local notes to fall back to, so no Cancel button.
+          await ensureLevel2(supabase, { force: true, allowLocalUse: false });
           if (superseded()) return;
           const fresh = (await supabase.auth.getSession()).data.session;
           if (!fresh || fresh.user.id !== authUid || fresh.user.app_metadata?.pubkey !== existingPubkey) {

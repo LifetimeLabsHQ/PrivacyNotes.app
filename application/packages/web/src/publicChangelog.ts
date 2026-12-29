@@ -29,9 +29,203 @@ export type ChangelogRelease = {
   items: ChangelogItem[];
 };
 
+const CHANGELOG_VERSION_RE = /^(\d+)\.(\d+)(?:\.(\d+))?$/;
+
+function parseChangelogVersion(version: string): [number, number, number] | null {
+  const m = CHANGELOG_VERSION_RE.exec(version);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
+}
+
+export function compareChangelogVersion(a: string, b: string): number {
+  const pa = parseChangelogVersion(a);
+  const pb = parseChangelogVersion(b);
+  if (!pa || !pb) throw new Error(`Invalid changelog version: "${!pa ? a : b}"`);
+  return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
+}
+
+/**
+ * Checks newest-first ordering, unique card IDs, and the version.ts ceiling so
+ * split cards never copy an older version string (like '1.0') above a newer release.
+ */
+export function validateChangelogVersions(
+  releases: readonly Pick<ChangelogRelease, 'version' | 'slug' | 'title'>[],
+  appVersion?: string,
+): string[] {
+  const errors: string[] = [];
+  if (releases.length === 0) return ['publicChangelog.ts: PUBLIC_CHANGELOG is empty.'];
+  const parsedApp = appVersion ? parseChangelogVersion(appVersion) : null;
+  if (appVersion && !parsedApp) {
+    errors.push(`packages/web/src/version.ts: invalid app version "${appVersion}".`);
+  }
+  const seenIds = new Set<string>();
+  for (let i = 0; i < releases.length; i++) {
+    const r = releases[i];
+    if (!r) continue;
+    const parsed = parseChangelogVersion(r.version);
+    if (!parsed) {
+      errors.push(`publicChangelog.ts: entry #${i} ("${r.title}") has invalid version "${r.version}".`);
+      continue;
+    }
+    const id = r.slug ?? r.version;
+    if (seenIds.has(id)) {
+      errors.push(`publicChangelog.ts: duplicate release id "${id}" on entry #${i} ("${r.title}") - give extra cards of the same version a unique slug.`);
+    } else {
+      seenIds.add(id);
+    }
+    if (parsedApp && appVersion && compareChangelogVersion(r.version, appVersion) > 0) {
+      errors.push(`publicChangelog.ts: entry #${i} ("${r.title}") has version "${r.version}" above packages/web/src/version.ts ("${appVersion}") - never invent changelog versions above version.ts.`);
+    }
+    const prev = i > 0 ? releases[i - 1] : undefined;
+    if (prev && parseChangelogVersion(prev.version) && compareChangelogVersion(prev.version, r.version) < 0) {
+      const hint = appVersion ? ` ("${appVersion}")` : '';
+      errors.push(`publicChangelog.ts: entry #${i - 1} ("${prev.title}") has version "${prev.version}" older than following entry #${i} ("${r.version}") - use the current release version${hint} from packages/web/src/version.ts.`);
+    }
+  }
+  return errors;
+}
+
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
   {
-    version: '1.0',
+    version: '1.0.68',
+    slug: '1.0.55-templates',
+    date: '2026-12-29',
+    title: 'Offline Templates Gallery and /templates showcase',
+    items: [
+      { type: 'new', text: 'Browse ready-to-use Markdown templates in the new offline Gallery tab inside Templates, Settings > Templates or Ninja (Cmd/Ctrl+K), previewed live with working formulas and unlimited one-click use on Free and Pro without counting toward the Free custom template limit.', shot: 'templates-gallery' },
+      { type: 'new', text: 'Save a copy of any gallery template into My templates with its cover, font, heading sizes and tint preserved, or browse, preview and download templates on the web at /templates.', link: { phrase: '/templates', href: '/templates' }, shot: 'templates-web' },
+      { type: 'new', text: 'Import .md template files directly inside Templates and Settings > Templates, keeping template front matter intact.' },
+      { type: 'improved', text: 'Saving, duplicating, importing or using a template now preserves its per-note font and heading sizes.' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-tabs-split-view',
+    date: '2026-12-29',
+    title: 'View tabs, stacked split view and resizable panes',
+    items: [
+      { type: 'new', text: 'Open any sidebar view, built-in task view, board or standalone task list in its own desktop tab via the + button (Find existing... or Open view), Alt-click, middle-click or right-click Open in tab, and pin view tabs on this device.', shot: 'view-tabs' },
+      { type: 'new', text: 'Open two notes or task lists in stacked split view on portrait screens or side by side in landscape, switch layouts from the tab bar and drag or arrow-key the divider to resize panes.', issues: [1444], shot: 'stacked-split' },
+      { type: 'improved', text: 'Each view remembers its own folder and tag filters per space, so switching between Notes, Tasks, Vault or Contacts opens cleanly and restores your filters when you return.' },
+      { type: 'improved', text: 'Markdown source and formatted text side by side is now called Live preview and shares the resizable divider in both notes and local Markdown files.' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-tasks',
+    date: '2026-12-29',
+    title: 'Task sections, manual drag reorder and due-date sorting',
+    items: [
+      { type: 'new', text: 'Group tasks into collapsible named sections with an inline Add section button beside the composer, and reorder tasks freely with Manual sort by dragging or using the keyboard across named lists, Inbox and All tasks.', shot: 'task-sections' },
+      { type: 'new', text: 'View two task lists side by side or stacked in split panes and move tasks between lists in the same space with one click.', shot: 'split-task-panes' },
+      { type: 'new', text: 'Sort All, Inbox and each named task list by Due date or Last edited, with undated tasks placed at the bottom and Upcoming sorted by due date.' },
+      { type: 'new', text: 'Open Kanban and Eisenhower matrix boards straight from the new My boards section in Tasks with open card counts, clickable source headings, empty and all-done boards kept visible, and one-click Open in tab.' },
+      { type: 'improved', text: 'Collapse completed tasks into a grouped section under Settings > Tasks, keep completed items visible on lists under Keep in place or Move to bottom (toggleable via Filter > Include completed), keep empty legacy task lists clickable, and save step toggles automatically in task details.' },
+      { type: 'fixed', text: 'Standalone task sync conflicts keep titles, tags and filing intact, and alert-first due dates and daylight-saving transitions schedule at the expected time.', issues: [1429] },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-countdowns',
+    date: '2026-12-29',
+    title: 'Live Time Until and Time Since countdowns on Home',
+    items: [
+      { type: 'new', text: 'Create up to 40 synced Time until and Time since date counters (Pro) with Years/Months/Days, Total days or Weeks display, optional progress bars, yearly rollover, one-tap Reset today and custom icons and colors.', issues: [815] },
+      { type: 'new', text: 'Pin live Countdown hero cards or a grouped Countdowns list to Home (Pro), or turn any Calendar day count straight into a countdown with Save as countdown.', issues: [815], shot: 'home-countdowns' },
+      { type: 'improved', text: 'Calendar’s Count days strip now calculates exact calendar years, months and days across short months and leap years for everyone.', issues: [815], shot: 'calendar-day-count' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-shared-spaces',
+    date: '2026-12-29',
+    title: 'Inline media, templates, Ninja and 5 GB files in Shared Spaces',
+    items: [
+      { type: 'new', text: 'Add encrypted inline images, cover photos, inline files and PDFs to Shared Space notes and journals by toolbar, drag-and-drop, paste or Picture from Files.', issues: [1449] },
+      { type: 'new', text: 'Upload files up to 2 GB on the web and 5 GB in desktop and mobile apps inside Shared Spaces with streaming uploads, matching Private Spaces.' },
+      { type: 'new', text: 'Press Cmd/Ctrl+K or open Ninja inside a Shared Space to search, quick-add, run commands and append checklist items scoped strictly to that Space.' },
+      { type: 'new', text: 'Create and use room-scoped templates and change journal entry dates inside Shared Spaces.' },
+      { type: 'improved', text: 'Shared Spaces sync confirms writes durably, handles large rooms and revoked-member drafts cleanly, and explains clearly when an older app needs to update before joining or approving a device.', issues: [1446, 1447] },
+      { type: 'fixed', text: 'Creating a Shared Space journal entry from a past date on the calendar keeps the chosen date.' },
+      { type: 'fixed', text: 'Creating a Kanban or Eisenhower matrix board inside a Shared Space now opens a board instead of a plain task list.' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-autofill-spaces',
+    date: '2026-12-29',
+    title: 'Autofill passwords across Personal and Shared Spaces',
+    items: [
+      { type: 'new', text: 'Browse All matches or filter logins by Space in iPhone, Android and browser extension autofill, with confirmation before saving a new password to a Shared Space and easy moving when editing.' },
+      { type: 'new', text: 'Turn on Shared Space autofill for your phone or approve paired browsers in Space settings so the browser extension can fill shared logins even when the app is closed.' },
+      { type: 'improved', text: 'The browser extension can now autofill saved http:// logins on matching local network and localhost forms when explicitly saved with HTTP, while keeping HTTPS pages and downgrades protected.' },
+      { type: 'improved', text: 'Added Opera Air, ChatGPT Atlas, Sidekick, Yandex, Naver Whale, Thorium, Midori and FireDragon to the browser extension list.' },
+      { type: 'fixed', text: 'Pairing the browser extension works reliably on accounts with two-factor authentication enabled.', issues: [1443] },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-vault',
+    date: '2026-12-29',
+    title: 'Live 2FA codes in Vault list and Bitwarden ZIP export',
+    items: [
+      { type: 'new', text: 'See live rolling 6-digit 2FA codes with a countdown ring and one-tap copy right inside Vault list rows and grid cards when the 2FA codes filter is active.', issues: [1450], shot: 'vault-live-2fa' },
+      { type: 'new', text: 'Export Vault items with their attached files as a Bitwarden (.zip) archive from Settings > Backup & storage > Export, ready to round-trip back with attachments and dates intact.', issues: [1450], shot: 'vault-export-zip' },
+      { type: 'new', text: 'Filter Vault items with the new With files picker option and find attached Vault files using has:file, has:pdf, has:image and has:audio search filters.', issues: [1450], shot: 'vault-with-files' },
+      { type: 'improved', text: 'Balanced 2FA row alignment and countdown bars in the browser extension popup for cleaner scanning.' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-table-formulas',
+    date: '2026-12-29',
+    title: 'Auto-adjusting table formulas and currency inheritance',
+    items: [
+      { type: 'new', text: 'Inserting or deleting table rows and columns automatically shifts formula references and expands closed ranges like =SUM(B2:B4) in a single undo step.', issues: [1441] },
+      { type: 'new', text: 'Adding a new row below a data row carries row formulas down automatically, shifting cell references to the new row.', issues: [1441] },
+      { type: 'new', text: 'Table formulas inherit currency symbols ($, €, £, ¥) on sums, averages and line totals in both the editor and HTML or PDF exports.', shot: 'formula-currency' },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-folders-spaces-ui',
+    date: '2026-12-29',
+    title: 'Subfolders first in lists and simpler Spaces management',
+    items: [
+      { type: 'improved', text: 'In Group by Folder, subfolders appear collapsed above notes with per-list memory on this device; click the arrow to expand in place or click a folder name to open it while keeping your view and tag filter.', issues: [1409], shot: 'subfolders-first' },
+      { type: 'improved', text: 'Settings > Lists > Spaces splits Private and Shared spaces into clear groups, arranges sections per space in an even grid, and lets you remove an empty spare space directly from its row.', issues: [1426], shot: 'spaces-settings' },
+      { type: 'improved', text: 'Refined the Ninja icon with a subtle gaze that follows your typing, balanced the collapsed sidebar rail icons, and renamed the Files catch-all group to Other files.', issues: [1433] },
+      { type: 'fixed', text: 'Settings > Lists > Sidebar and All stays on compact single-line rows with a sticky header and easy touch reordering on phones.', issues: [1442] },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-lunatask-backups',
+    date: '2026-12-29',
+    title: 'Import from Lunatask and streaming large imports and backups',
+    items: [
+      { type: 'new', text: 'Import Lunatask desktop ZIP exports under Settings > Backup & storage > Import, bringing over notebooks as folders, note-links, standalone tasks, journal entries with habits and moods, and people as contacts.', issues: [1438], link: { phrase: 'Lunatask', href: '/help/import/lunatask' } },
+      { type: 'improved', text: 'Evernote .enex imports stream large files in chunks so gigabyte-sized exports import without running out of memory.', issues: [1430] },
+      { type: 'improved', text: 'Encrypted .pnbackupz backups stream in chunks with ZIP64 support for very large libraries while keeping older backups readable and preserving App Lock settings on restore.', issues: [1419] },
+    ],
+  },
+  {
+    version: '1.0.68',
+    slug: '1.0.55-rtl-mobile-fixes',
+    date: '2026-12-29',
+    title: 'Mixed-script RTL lists, Linux Arabic fixes and mobile polish',
+    items: [
+      { type: 'fixed', text: 'Arabic and Persian vowel marks sit cleanly on Linux desktop without colliding, and list and card text uses a balanced font size.', issues: [1341, 1425] },
+      { type: 'fixed', text: 'Bullet, numbered and checklist trees keep one aligned direction and marker column across mixed right-to-left and left-to-right items, and nested checkboxes stay intact when typing Korean.', issues: [1427, 1102] },
+      { type: 'fixed', text: 'Linux desktop raises its local browser storage limit so large imports no longer stop around 1 GiB.', issues: [1435] },
+      { type: 'fixed', text: 'Long-pressing a note card in Grid view keeps the card under your finger while selection opens.', issues: [1440] },
+      { type: 'fixed', text: 'Compact tables, toolbars, text-size controls, localized New buttons and wide or landscape iPhone screens stay aligned without clipping or overlap, and open PDFs redraw crisply when you change app zoom.', issues: [1428, 1432, 1434, 1437] },
+      { type: 'fixed', text: 'Typing or pasting a recovery phrase with extra spaces, tabs or line breaks no longer triggers a false invalid-phrase error, and phone autofill prompts point directly to your PrivacyNotes PIN.' },
+      { type: 'fixed', text: 'Updating on macOS no longer leaves a duplicate app icon in the Dock.', issues: [1436] },
+      { type: 'fixed', text: 'Rewind’s turning notebook page stays anchored to the spine on Linux desktop.', issues: [1455] },
+    ],
+  },
+  {
+    version: '1.0.24',
     slug: '1.0-search-controls',
     date: '2026-12-28',
     title: 'Search, filter and sort in one place',
@@ -42,7 +236,7 @@ export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
     ],
   },
   {
-    version: '1.0',
+    version: '1.0.24',
     slug: '1.0-right-to-left',
     date: '2026-12-28',
     title: 'Better right-to-left writing and exports',
@@ -54,7 +248,7 @@ export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
     ],
   },
   {
-    version: '1.0',
+    version: '1.0.24',
     slug: '1.0-device-approval',
     date: '2026-12-28',
     title: 'Verify new devices in Shared Spaces',
@@ -64,7 +258,7 @@ export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
     ],
   },
   {
-    version: '1.0',
+    version: '1.0.24',
     slug: '1.0-large-backups',
     date: '2026-12-28',
     title: 'Large backups, Android navigation and other fixes',

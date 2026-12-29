@@ -1,8 +1,10 @@
 import type { EditorState } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { FORMULA_NAMES, cellNumber, evaluateTable } from './tableFormula';
+import { FORMULA_NAMES, cellNumber, columnLetters, evaluateTable } from './tableFormula';
 import { formulaCellText, fitsTableGrid, tableCells } from './tableCells';
+
+export { columnLetters };
 
 /**
  * What the insert menu writes: picking SUM in an empty cell writes `=SUM(B2:B4)`
@@ -18,15 +20,6 @@ const IS_CONSTANT = new Set(['PI', 'E', 'TAU', 'PHI']);
 
 /** The menu rows, in the order they are offered. AVERAGE is hidden: it is AVG under another name. */
 export const FORMULA_MENU: readonly string[] = FORMULA_NAMES.filter((name) => name !== 'AVERAGE');
-
-/** Bijective base 26, the inverse of the parser's reader: 0 is A, 26 is AA. */
-export function columnLetters(index: number): string {
-  let letters = '';
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-  }
-  return letters;
-}
 
 export type CellAddress = { row: number; col: number };
 

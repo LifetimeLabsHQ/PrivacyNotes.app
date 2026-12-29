@@ -20,8 +20,16 @@ let loading: Promise<Engine> | null = null;
 export const attachmentIndexOn = (): boolean => !isDemoMode() && readFlag(INDEX_KEY);
 export const attachmentChanges = createListeners();
 
-export function useAttachmentIndexOn(): boolean {
-  return useSyncExternalStore(attachmentChanges.subscribe, attachmentIndexOn, attachmentIndexOn);
+const NOOP_SUBSCRIBE = () => () => {};
+const FALSE_SNAPSHOT = () => false;
+const ZERO_SNAPSHOT = () => 0;
+
+export function useAttachmentIndexOn(enabled = true): boolean {
+  return useSyncExternalStore(
+    enabled ? attachmentChanges.subscribe : NOOP_SUBSCRIBE,
+    enabled ? attachmentIndexOn : FALSE_SNAPSHOT,
+    enabled ? attachmentIndexOn : FALSE_SNAPSHOT,
+  );
 }
 
 if (typeof window !== 'undefined') window.addEventListener('storage', (event) => {
@@ -70,8 +78,12 @@ const revision = () => engine?.indexVersion() ?? -1;
 
 /** Both Ninja and the list may be the first search after a file arrives. */
 export function useFileText(active: boolean, sources: readonly LocalNote[], isGated: (n: LocalNote) => boolean, views?: readonly View[]): number {
-  const version = useSyncExternalStore(attachmentChanges.subscribe, revision, revision);
-  const files = engine?.cacheVersion() ?? 0;
+  const version = useSyncExternalStore(
+    active ? attachmentChanges.subscribe : NOOP_SUBSCRIBE,
+    active ? revision : ZERO_SNAPSHOT,
+    active ? revision : ZERO_SNAPSHOT,
+  );
+  const files = active ? (engine?.cacheVersion() ?? 0) : 0;
   useEffect(() => {
     if (!active) return;
     let current = true;

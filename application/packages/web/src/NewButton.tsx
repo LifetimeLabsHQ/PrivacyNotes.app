@@ -9,7 +9,7 @@ import { keyText } from './shortcutMatch';
 import { isTouchOnly } from './touchOnly';
 import { useEscapeToClose } from './useEscapeToClose';
 import { useIsPhoneLayout, useIsSmallScreen } from './useIsMobile';
-import { usePopoverPosition } from './usePopoverPosition';
+import { swallowNextTouchClick, usePopoverPosition } from './usePopoverPosition';
 import { Kbd, PhoneSheet } from './ui/misc';
 import { IconButton } from './ui';
 import { useWindowFocus } from './ui/Modal';
@@ -60,7 +60,7 @@ export type NewMenuOption = {
   searchOnly?: boolean;
 };
 
-type NewMenuGroup = 'notes' | 'tasks' | 'web' | 'canvas' | 'vault' | 'plan' | 'templates';
+type NewMenuGroup = 'open' | 'notes' | 'tasks' | 'web' | 'canvas' | 'vault' | 'plan' | 'templates';
 
 /** The full New menu: its groups, their headings and the column each stands
  *  in. The same panel opens from the New button, the phone bar's long press
@@ -103,8 +103,14 @@ const DOCKED_LOOK = 'inline-flex h-11 w-11 items-center justify-center rounded-l
 // the row is the one place with room for the word. The height and the corner
 // are Ninja's beside it, the fill is the header button's. On the rail it is
 // the rail's 36px square.
-const SIDE_LOOK = `flex h-8 w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md px-2 bg-accent-fill hover:bg-accent-fill-hover active:scale-[0.98] text-body font-semibold text-white transition cursor-pointer ${TOUCH_ROW}`;
+const SIDE_PRIMARY = `pn-new-primary flex w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden px-2 hover:bg-accent-fill-hover active:scale-[0.98] transition cursor-pointer ${TOUCH_ROW}`;
+const SIDE_LOOK = `${SIDE_PRIMARY} h-8 rounded-md bg-accent-fill text-body font-semibold text-white`;
 const RAIL_LOOK = `inline-flex h-9 w-9 items-center justify-center rounded-lg bg-accent-fill hover:bg-accent-fill-hover active:scale-95 text-white transition cursor-pointer ${TOUCH_TARGET}`;
+
+function SidebarNewLabel() {
+  const { t } = useTranslation('notes');
+  return <span className="truncate">{t('footer.newNote')}</span>;
+}
 
 /** One row of a New menu. */
 function NewMenuRow({
@@ -177,10 +183,19 @@ function NewMenuRows({
 }) {
   const { t } = useTranslation('notes');
   if (options.some((o) => o.group)) {
+    const open = options.filter(o => o.group === 'open');
     const templates = options.filter(o => o.group === 'templates');
     const tools = options.filter(o => !o.group);
     return (
       <div className="w-full md:w-[26.25rem] max-w-full [overflow-wrap:anywhere]">
+        {open.length > 0 && (
+          <div role="group" aria-label={t('shell:contextMenu.openInTab')} className="border-b border-divider pb-1">
+            <SectionEyebrow className="px-2 sm:px-3 pt-2 pb-0.5">{t('shell:contextMenu.openInTab')}</SectionEyebrow>
+            <div className="grid grid-cols-2">
+              {open.map(option => <NewMenuRow key={option.key} option={option} onClose={onClose} onOpenSubpage={onOpenSubpage} />)}
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2">
           {NEW_MENU_COLUMNS.map((column, i) => (
             <div key={i} className="min-w-0">
@@ -362,6 +377,14 @@ function NewMenuPanel({ panelRef, pages, options, title, onClose, isPhone, float
   );
 }
 
+function dismissOutsideNewMenu(e: PointerEvent | MouseEvent, panel: HTMLElement | null, onClose: () => void, anchor?: HTMLElement | null) {
+  const target = e.target;
+  if (!panel || !(target instanceof Node) || panel.contains(target) || anchor?.contains(target)) return;
+  if (target instanceof Element && target.closest('[data-pn-sheet-backdrop]')) return;
+  if ('pointerType' in e && e.pointerType === 'touch') swallowNextTouchClick(e.pointerId);
+  onClose();
+}
+
 /**
  * The full New menu at a point of the window, for the right-click menu's New row.
  * With `beside` (the row's box) it opens next to it, on the side with room;
@@ -373,7 +396,7 @@ export function FloatingNewMenu({ at, beside, options, title, onClose }: { at: {
   const small = useIsSmallScreen();
   const phoneLayout = useIsPhoneLayout();
   const isPhone = small || (!!title && phoneLayout);
-  const pages = useNewMenuPages(ref, isPhone);
+  const pages = useNewMenuPages(options, ref, isPhone);
   useEscapeToClose(onClose);
   // A hover submenu leaves the parent context menu in charge of the keys.
   useWindowFocus(ref, !beside && (isPhone || !!pos));
@@ -391,12 +414,10 @@ export function FloatingNewMenu({ at, beside, options, title, onClose }: { at: {
       left: Math.max(8, Math.min(x, window.innerWidth - box.width - 8)),
       top: Math.max(8, Math.min(beside ? beside.top - 5 : at.y, window.innerHeight - box.height - 8)),
     });
-  }, [at.x, at.y, beside, isPhone, pages.active?.triggerKey]);
+  }, [at.x, at.y, beside, isPhone, pages.active?.triggerKey, pages.active?.page.options.length]);
   useEffect(() => {
     if (isPhone) return;
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && e.target instanceof Node && !ref.current.contains(e.target)) onClose();
-    };
+    const onDown = (e: PointerEvent) => dismissOutsideNewMenu(e, ref.current, onClose);
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [isPhone, onClose]);
@@ -429,7 +450,7 @@ function NewMenuList({
 }) {
   const isPhone = useIsSmallScreen();
   const ref = useRef<HTMLDivElement | null>(null);
-  const pages = useNewMenuPages(ref, isPhone);
+  const pages = useNewMenuPages(options, ref, isPhone);
   const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   // Portal to document.body so a scrolling/compact collapsed rail (.pn-rail)
   // neither clips the menu with overflow-x:hidden nor crushes menuitem buttons.
@@ -439,20 +460,15 @@ function NewMenuList({
     preferAbove: docked,
     gap: docked || side === 'rail' ? 8 : 4,
     shrink: true,
-    contentKey: `${options.length}:${pages.active?.triggerKey ?? ''}`,
+    contentKey: `${options.length}:${pages.active?.triggerKey ?? ''}:${pages.active?.page.options.length ?? 0}`,
   });
   useWindowFocus(ref, isPhone || !!pos);
   useEffect(() => {
     if (isPhone) return;
-    const handler = (e: PointerEvent | MouseEvent) => {
-      const target = e.target as Node | null;
-      if (target instanceof Element && target.closest('[data-pn-sheet-backdrop]')) return;
-      if (ref.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
-    };
+    const handler = (e: PointerEvent | MouseEvent) => dismissOutsideNewMenu(e, ref.current, onClose, anchorRef.current);
     const evt = typeof PointerEvent !== 'undefined' ? 'pointerdown' : 'mousedown';
-    document.addEventListener(evt, handler as EventListener, true);
-    return () => document.removeEventListener(evt, handler as EventListener, true);
+    document.addEventListener(evt, handler, true);
+    return () => document.removeEventListener(evt, handler, true);
   }, [isPhone, anchorRef, onClose]);
 
   return (
@@ -525,7 +541,6 @@ export function NewButton({
   children?: ReactNode;
 }) {
   const { docked, slot, allOptions, side, inPlace } = useContext(NewButtonDock);
-  const { t } = useTranslation('notes');
   const [longPressOpen, setLongPressOpen] = useState(false);
   const internalWrapRef = useRef<HTMLDivElement | null>(null);
   const pressRef = useRef<{
@@ -687,18 +702,7 @@ export function NewButton({
           className={docked ? DOCKED_LOOK : side === 'wide' ? SIDE_LOOK : side === 'rail' ? RAIL_LOOK : `${HEADER_LOOK} ${popup ? 'gap-1 px-2' : 'w-9'}`}
         >
           <BarePlus size={docked ? 22 : 20} weight="regular" className="shrink-0" aria-hidden="true" />
-          {/* The word shows whole or not at all, in every language and at
-              every sidebar width, with no script measuring it: its box is one
-              line high and wraps, so a word wider than the room left for it
-              drops to a second line that the box cuts off, and the plus
-              stands alone. The empty first item is what lets a single word
-              wrap (a lone item never leaves its line). */}
-          {side === 'wide' && (
-            <span className="flex h-5 min-w-0 flex-wrap overflow-hidden leading-5">
-              <span aria-hidden="true" className="h-5 w-0" />
-              <span className="whitespace-nowrap">{t('footer.newNote')}</span>
-            </span>
-          )}
+          {side === 'wide' && <SidebarNewLabel />}
           {/* In the header and the open sidebar a caret marks the buttons
               that open a menu or a calendar. The bar's button and the rail's
               stay plain squares. */}
@@ -825,17 +829,12 @@ export function NewSplitButton({
             aria-label={label}
             className={
               isWide
-                ? `flex h-full w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-s-md px-2 hover:bg-accent-fill-hover active:scale-[0.98] transition cursor-pointer ${TOUCH_ROW}`
+                ? `${SIDE_PRIMARY} h-full rounded-s-md`
                 : `inline-flex h-full w-9 items-center justify-center rounded-s-lg hover:bg-accent-fill-hover active:scale-95 transition cursor-pointer ${TOUCH_TARGET}`
             }
           >
             <BarePlus size={20} weight="regular" className="shrink-0" aria-hidden="true" />
-            {isWide && (
-              <span className="flex h-5 min-w-0 flex-wrap overflow-hidden leading-5">
-                <span aria-hidden="true" className="h-5 w-0" />
-                <span className="whitespace-nowrap">{t('footer.newNote')}</span>
-              </span>
-            )}
+            {isWide && <SidebarNewLabel />}
           </button>
         </HoverLabel>
         <span aria-hidden="true" className="w-px self-stretch bg-white/20 shrink-0" />

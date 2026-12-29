@@ -142,6 +142,7 @@
     "notesnook": "Exportação do Notesnook como .zip. Escolhe HTML ao exportar para manteres a formatação, os cadernos, as etiquetas e os anexos.",
     "notion": "No Notion, escolhe Settings > General > Export > Workspace content (ou o menu de uma página > More > Export), seleciona \"HTML\" (mantém as colunas, as cores do texto e os realces) ou \"Markdown & CSV\" com subpáginas e pastas ativadas e larga o .zip aqui. Remove os ID do Notion dos títulos e das pastas, mantém as subpáginas como pastas, converte as colunas e os avisos, transforma as ligações internas em ligações entre notas, e traz as imagens, os ficheiros e as páginas de linhas de bases de dados.",
     "bear": "No Bear, escolhe File > Backup Notes... e larga aqui o ficheiro .bear2bk. As etiquetas e as etiquetas aninhadas, as notas fixadas, o arquivo, o lixo, os realces com as suas cores, as ligações entre notas e os anexos vêm incluídos.",
+    "lunatask": "Na app do Lunatask para computador, abre Settings > Export e escolhe Export data. Seleciona o ficheiro .zip para importar notas, tarefas, entradas de diário, hábitos, estados de humor e pessoas.",
     "joplin": "O ficheiro .jex de File > Export all > \"JEX - Joplin Export File\". Os cadernos passam a pastas, e as etiquetas, as tarefas, as ligações entre notas e os anexos vêm com eles.",
     "anytype": "O .zip JSON Any-Block v1 de space settings > Export, com os ficheiros e os objetos arquivados incluídos. As coleções passam a pastas, e as etiquetas, as tarefas, os avisos, os blocos expansíveis, as tabelas, as ligações entre notas e os ficheiros vêm com elas.",
     "capacities": "O .zip do Capacities: Settings > Full Export > Manual Full Export, com os ficheiros multimédia incluídos. Os tipos de objeto passam a pastas, e as etiquetas, as propriedades, as datas, as ligações entre objetos, as tabelas, as imagens e os ficheiros vêm com eles.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "A desencriptação falhou. Frase errada ou ficheiro corrompido.",
     "unreadable": "Não foi possível ler este ficheiro. Verifica se é o ficheiro exportado pela app {{importer}} e tenta outra vez.",
     "outOfMemory": "Este ficheiro ({{size}}) é demasiado grande para abrir neste dispositivo.",
+    "smallerExport": "Exporta ficheiros mais pequenos e importa um de cada vez.",
     "importNothingChanged": "Nada foi importado, e as tuas notas, pastas e ficheiros continuam como estavam. {{detail}}",
     "unprocessedImages_other": "A importação manteve {{count}} imagens originais porque não foi possível processá-las. Os ficheiros ainda podem conter metadados.",
     "unprocessedImages_one": "A importação manteve {{count}} imagem original porque não foi possível processá-la. O ficheiro ainda pode conter metadados.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Um documento Word (.docx) por nota, com logins, cartões e chaves incluídos em texto simples. Bom para editar no Word, Google Docs ou Pages, não para restaurar. Guarda-o num local seguro.",
     "textBackupTitle": "Todo o texto (.json)",
     "textBackupDesc": "Todo o conteúdo de texto e metadados em JSON simples, para ler ou usar em scripts. Deixa de fora imagens, áudio e ficheiros. Não é encriptado, por isso guarda-o num sítio seguro.",
-    "vaultExportTitle": "Itens do Cofre (.json)",
-    "vaultExportDesc": "Logins, cartões, identidades, chaves SSH, redes Wi-Fi, itens personalizados e personas, com as respetivas passkeys. A maioria dos gestores de palavras-passe importa o formato Bitwarden. O Credential Exchange é a norma da FIDO Alliance. A exportação não inclui ficheiros anexados nem lembretes de validade. Guarda-a num local seguro, pois não está encriptada.",
+    "vaultExportTitle": "Itens do Cofre (.json, .zip)",
+    "vaultExportDesc": "Logins, cartões, identidades, chaves SSH, redes Wi-Fi, itens personalizados e personas, com as respetivas passkeys. O formato Bitwarden (.zip) inclui os ficheiros anexados. A maioria dos gestores de palavras-passe importa o formato Bitwarden. O Credential Exchange é a norma da FIDO Alliance. A exportação não inclui lembretes de validade. Guarda-a num local seguro, pois não está encriptada.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Transferir para outra app",
     "vaultAndroidTransferHint": "Para mover os teus logins e passkeys para outra app neste telemóvel, ativa aqui o Preenchimento automático no telemóvel, depois inicia a importação nessa app e escolhe o PrivacyNotes. Desbloqueias com biometria ou com o PIN ou código de acesso da app antes de qualquer envio.",
@@ -529,7 +532,8 @@
   "destination": {
     "none": "Sem pasta",
     "newFolder": "Nova pasta \"{{name}}\"",
-    "help": "As pastas da origem ficam dentro da pasta que escolheres, e os itens sem pasta vão para ela."
+    "help": "As pastas da origem ficam dentro da pasta que escolheres, e os itens sem pasta vão para ela.",
+    "unavailable": "O destino da importação não está disponível. Escolhe outra pasta ou volta a abrir a importação."
   },
   "auto": {
     "title": "Backups automáticos",

@@ -4,28 +4,38 @@
  * Trash against an isolated Space Y.Doc.
  */
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CollabRole } from '@notes/shared/collab';
 import { lazyPart } from '../chunkLoad';
 import { ConfirmModal } from '../ConfirmModal';
 import type { LocalNote } from '../db';
-import { runAfterDraftLeave } from '../editorMergeGuard';
+import { requestLeaveVaultEdit, runAfterDraftLeave } from '../editorMergeGuard';
 import { FolderPicker } from '../FolderPicker';
 import { ArrowLeft, NEW_GLYPHS, UsersThree, WifiHigh } from '../icons';
 import { buildLinkKeyMap } from '../linkBody';
 import type { NewMenuOption } from '../NewButton';
+import { journalDaysIndex } from '../notesViewUtils';
+import { isTemplateTargetType } from '../templates/templateMeta';
 import { useCalendarPillar } from '../notesView/useCalendarPillar';
 import type { GeneratorTab } from '../passwordGen';
 import { countSelectedTags, TagPicker } from '../TagPicker';
 import { BackRow, Banner, Button, Callout, EmptyState, FeedbackButton, Snackbar } from '../ui';
+import { extractAllTasks } from '../tasks';
+import { useLazySearchVersion } from '../search/lazySearch';
 import { viewRows } from '../viewRows';
 import type { View } from '../views';
+import { useAuth } from '../auth';
+import { isPhoneAutofillPlatform } from '../phoneAutofillRelease';
+import { attachAutofillSpace } from './autofill';
+import { useBrowserAutofill } from './useBrowserAutofill';
+import { RELAY_LIMIT_ERROR } from './encryptedYjsSession';
 import { SharedBrowsePanel } from './SharedBrowsePanel';
 import {
   buildSharedCalendarIndex,
   defaultSharedNoteTypeForView,
   filterSharedNotes,
+  filterSharedTasks,
   listSharedFolderDefs,
   listSharedLocalNotes,
   listSharedTrashedNotes,
@@ -33,6 +43,8 @@ import {
   sharedFolderCounts,
   sharedTagCounts,
   sharedViewCounts,
+  viewForSharedNoteType,
+  willSharedNoteLeaveScope,
 } from './sharedSpaceAdapter';
 import { SharedSpaceEditorPane } from './SharedSpaceEditorPane';
 import { SharedSpaceListPane, type SharedSpaceDockInput, type SharedSpaceSwitchInput } from './SharedSpaceListPane';
@@ -42,6 +54,7 @@ import {
   SharedSpacePeopleModal,
   type SharedSpaceModalTab,
 } from './SharedSpaceModals';
+import { SharedSpaceNinja, useSharedNinjaController, type SharedSpaceShellCommands } from './SharedSpaceNinja';
 import {
   exportSharedSpaceSnapshot,
   peerColorForDevice,
@@ -50,7 +63,6 @@ import {
   readSharedSpaceIcon,
   readSharedSpaceName,
   toggleSharedHiddenSection,
-  updateSharedItemMeta,
   writeSharedDefaultView,
   writeSharedSpaceIcon,
   writeSharedSpaceName,
@@ -59,38 +71,37 @@ import { buildSharedCanvasNewOptions, buildSharedNewOptions, SharedSpaceProvider
 import { useSharedSpacesContext } from './SharedSpacesContext';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
 import { useSharedExports } from './useSharedExports';
+import { useSharedMedia } from './useSharedMedia';
 import { useSharedItemActions } from './useSharedItemActions';
+import { useSharedTemplates } from './useSharedTemplates';
 import { useSharedSpaceMembers } from './useSharedSpaceMembers';
 import { useSharedSpaceRuntime, type WorkspaceRuntime } from './useSharedSpaceRuntime';
 
 const CalendarPaneLazy = lazyPart(() => import('../CalendarPane').then((m) => m.default));
+const TemplatesModal = lazyPart(() => import('../templates/TemplatesModal').then(m => m.TemplatesModal));
+const TemplateFillModal = lazyPart(() => import('../templates/TemplateFillModal').then(m => m.TemplateFillModal));
 
-function SharedSpaceWorkspaceBody({
-  space,
-  spaces,
-  newButtonDock,
-  isPro,
-  onOpenDrawer,
-  onOpenGenerator,
-  runtime,
-  skipPersistRef,
-  onReloadRuntime,
-  onExit,
-  onSummaryChange,
-  onDeleted,
-}: {
+type SharedWorkspaceProps = {
   space: SharedSpaceSummary;
   spaces?: SharedSpaceSwitchInput;
   newButtonDock?: SharedSpaceDockInput;
   isPro?: boolean | null;
+  shellCommands?: SharedSpaceShellCommands;
   onOpenDrawer: () => void;
   onOpenGenerator: (mode?: GeneratorTab) => void;
+  onExit: () => void;
+  onSummaryChange: (patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon' | 'autofillDevice' | 'browserGrants'>>) => void;
+  onDeleted: () => void;
+};
+
+function SharedSpaceWorkspaceBody({
+  space, spaces, newButtonDock, isPro, shellCommands, onOpenDrawer, onOpenGenerator,
+  runtime, saveFailed, skipPersistRef, onReloadRuntime, onExit, onSummaryChange, onDeleted,
+}: SharedWorkspaceProps & {
   runtime: WorkspaceRuntime;
+  saveFailed: boolean;
   skipPersistRef: React.MutableRefObject<boolean>;
   onReloadRuntime: () => void;
-  onExit: () => void;
-  onSummaryChange: (patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>>) => void;
-  onDeleted: () => void;
 }) {
   const { t } = useTranslation(['collab', 'common', 'editor', 'notes', 'settings', 'security', 'shell']);
   const { t: tShell } = useTranslation('shell');
@@ -98,15 +109,25 @@ function SharedSpaceWorkspaceBody({
   const { session, liveMode, selfPubkey, sasWords } = runtime;
   const status = useSyncExternalStore((cb) => session.subscribe(cb), () => session.getStatus());
 
+  const { auth } = useAuth();
+  const optedIn = space.autofillDevice === session.device.deviceId;
+  const phone = isPhoneAutofillPlatform();
+  const autofill = !!(liveMode && isPro && !status.revoked);
+
   const [docTick, setDocTick] = useState(0);
   const [sharedView, setSharedView] = useState<View>(() =>
     readSharedDefaultView(session.doc, sharedAllowedViewsForHidden(readSharedHiddenSections(session.doc))),
   );
   const userPickedViewRef = useRef(false);
   const [search, setSearch] = useState('');
+  const [searchReset, setSearchReset] = useState(0);
   const [folderFilter, setFolderFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string | null; seq: number }>({ id: null, seq: 0 });
+  const selectedId = selection.id;
+  const setSelectedId = useCallback<Dispatch<SetStateAction<string | null>>>((next) => {
+    setSelection((prev) => ({ id: typeof next === 'function' ? next(prev.id) : next, seq: prev.seq + 1 }));
+  }, []);
   const [calendarInspecting, setCalendarInspecting] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -140,12 +161,17 @@ function SharedSpaceWorkspaceBody({
     [selfMember?.label, session.device.deviceId, t],
   );
 
+  const caughtUp = status.connected && !status.pendingOfflineUpdates && !status.audiencePause && !status.lastError && !saveFailed;
+  const { connect, refresh: refreshBrowsers, settings: browserAutofill } =
+    useBrowserAutofill(session, space, autofill && !phone, caughtUp, !!roomModalTab, onSummaryChange);
   useEffect(() => { session.awareness.setLocalStateField('user', selfUser); }, [session, selfUser]);
   useEffect(() => {
     const bump = () => setDocTick((n) => n + 1);
     session.doc.on('update', bump);
-    return () => { session.doc.off('update', bump); };
-  }, [session]);
+    const enabled = phone && autofill && optedIn && status.connected;
+    const detach = enabled && auth.status === 'authenticated' ? attachAutofillSpace(session) : connect();
+    return () => { session.doc.off('update', bump); detach?.(); };
+  }, [autofill, optedIn, session, auth.status, phone, status.connected, connect]);
   useEffect(() => {
     const syncPeers = () => {
       const seen: Array<{ clientId: number; deviceId?: string; name: string; color: string }> = [];
@@ -172,7 +198,7 @@ function SharedSpaceWorkspaceBody({
     [status.revoked, activePeers, memberDeviceIds, session.device.deviceId],
   );
   const canInvite = !status.revoked && (selfRole === 'owner' || selfRole === 'backup');
-  const syncState = status.revoked ? 'revoked' : status.offline ? 'offline' : status.connected ? 'live' : 'reconnecting';
+  const syncState = status.revoked ? 'revoked' : status.offline ? 'offline' : caughtUp ? 'live' : 'reconnecting';
   const openPeople = useCallback(() => setRoomModalTab('members'), []);
   const openSettings = useCallback(() => setRoomModalTab('settings'), []);
   const openInvite = useCallback(() => setInviteOpen(true), []);
@@ -186,12 +212,15 @@ function SharedSpaceWorkspaceBody({
   const syncedIcon = useMemo(() => { void docTick; return readSharedSpaceIcon(session.doc); }, [session, docTick]);
   useEffect(() => {
     const syncedName = readSharedSpaceName(session.doc);
-    const patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>> = {};
+    const patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon' | 'autofillDevice' | 'browserGrants'>> = {};
+    if (status.revoked && optedIn) patch.autofillDevice = undefined;
+    if (status.revoked && space.browserGrants) patch.browserGrants = undefined;
     if (syncedName && syncedName !== space.name) patch.name = syncedName;
     if (syncedIcon !== null && syncedIcon !== space.icon) patch.icon = syncedIcon;
     if (status.members.length > 0 && status.members.length !== space.memberCount) patch.memberCount = status.members.length;
     if (Object.keys(patch).length > 0) onSummaryChange(patch);
-  }, [docTick, syncedIcon, status.members.length, space.name, space.icon, space.memberCount, session, onSummaryChange]);
+    return refreshBrowsers();
+  }, [docTick, refreshBrowsers, syncedIcon, status.revoked, optedIn, space.browserGrants, status.members.length, space.name, space.icon, space.memberCount, session, onSummaryChange]);
 
   const membersApi = useSharedSpaceMembers({
     space,
@@ -220,41 +249,119 @@ function SharedSpaceWorkspaceBody({
   }, [allowedViews, sharedView, defaultView, fallbackView]);
 
   const exportsApi = useSharedExports(folders, useCallback((msg: string) => flashToast(msg, 'danger'), [flashToast]));
+  const templates = useSharedTemplates({
+    session, docTick, readOnly: status.revoked, folderFilter, tagFilter, flashToast,
+    openItem: (id, type) => runAfterDraftLeave(() => {
+      userPickedViewRef.current = true;
+      const view = type === 'template' ? (sharedView === 'trash' ? fallbackView : sharedView)
+        : sharedView === 'home' ? 'home' : viewForSharedNoteType(type);
+      setSharedView(view);
+      setSearch('');
+      if (tagFilter === '__untagged__') setTagFilter(null);
+      setSelectedId(id);
+      setCalendarInspecting(view === 'calendar');
+      setMobileOpen(true);
+    }),
+  });
+  const { templates: templateNotes, templatesModal, fillModal } = templates;
   const notesById = useMemo(() => {
     const map = new Map<string, LocalNote>();
     for (const n of allNotes) map.set(n.id, n);
+    for (const n of templateNotes) map.set(n.id, n);
     for (const n of trashedNotes) map.set(n.id, n);
     return map;
-  }, [allNotes, trashedNotes]);
+  }, [allNotes, templateNotes, trashedNotes]);
   const viewCounts = useMemo(() => sharedViewCounts(allNotes), [allNotes]);
   const tagCounts = useMemo(() => sharedTagCounts(allNotes), [allNotes]);
   const folderCounts = useMemo(() => sharedFolderCounts(allNotes), [allNotes]);
   const bookmarkKeys = useMemo(() => buildLinkKeyMap(allNotes.filter((n) => n.type === 'link')), [allNotes]);
   const calendarDays = useMemo(() => buildSharedCalendarIndex(allNotes), [allNotes]);
+  const journalDays = useMemo(() => journalDaysIndex(allNotes), [allNotes]);
 
+  const lazySearchVersion = useLazySearchVersion();
+  const activeLazySearchVersion = search.trim() ? lazySearchVersion : 0;
   const sourceList = sharedView === 'trash' ? trashedNotes : allNotes;
-  const filteredNotes = useMemo(
-    () => filterSharedNotes(sourceList, { view: sharedView, folderId: sharedView === 'trash' ? null : folderFilter, tag: sharedView === 'trash' ? null : tagFilter, search }),
-    [sourceList, sharedView, folderFilter, tagFilter, search],
-  );
+  const notesForSearch = useCallback((query: string) => {
+    void activeLazySearchVersion;
+    return filterSharedNotes(sourceList, {
+      view: sharedView === 'tasks' ? 'home' : sharedView,
+      folderId: sharedView === 'trash' ? null : folderFilter,
+      tag: sharedView === 'trash' ? null : tagFilter,
+      search: sharedView === 'tasks' ? '' : query,
+      folders,
+    });
+  }, [sourceList, sharedView, folderFilter, tagFilter, folders, activeLazySearchVersion]);
+  const scopedNotes = useMemo(() => notesForSearch(search), [notesForSearch, search]);
+  const rawSharedTasks = useMemo(() => sharedView === 'tasks' ? extractAllTasks(scopedNotes) : [], [sharedView, scopedNotes]);
+  const sharedTasks = useMemo(() => {
+    if (sharedView !== 'tasks') return [];
+    void activeLazySearchVersion;
+    return filterSharedTasks(rawSharedTasks, notesById, search, folders);
+  }, [sharedView, rawSharedTasks, notesById, search, folders, activeLazySearchVersion]);
+  const filteredNotes = useMemo(() => {
+    if (sharedView !== 'tasks') return scopedNotes;
+    void activeLazySearchVersion;
+    const sources = new Set(rawSharedTasks.map((task) => task.noteId));
+    const taskPool = scopedNotes.filter((n) => n.type === 'task' || sources.has(n.id));
+    if (!search.trim()) return taskPool;
+    const taskMatchIds = new Set(sharedTasks.map((task) => task.noteId));
+    const noteMatchIds = new Set(filterSharedNotes(taskPool, { view: 'home', folderId: null, tag: null, search, folders }).map((n) => n.id));
+    return taskPool.filter((n) => taskMatchIds.has(n.id) || noteMatchIds.has(n.id));
+  }, [sharedView, scopedNotes, rawSharedTasks, sharedTasks, search, folders, activeLazySearchVersion]);
+  const filterKey = `${sharedView}\0${folderFilter ?? ''}\0${tagFilter ?? ''}\0${search}`;
+  const lastVisibleRef = useRef<{ id: string | null; seq: number; filterKey: string }>({ id: null, seq: 0, filterKey });
   const activeNote = useMemo(() => {
-    const bySel = filteredNotes.find((n) => n.id === selectedId);
-    if (bySel) return bySel;
+    if (sharedView !== 'trash' && selection.id) {
+      const selected = notesById.get(selection.id);
+      if (selected?.type === 'template' && !selected.trashed) return selected;
+    }
+    if (selection.seq !== lastVisibleRef.current.seq) {
+      const bySel = filteredNotes.find((n) => n.id === selection.id);
+      if (bySel) return bySel;
+    }
     if (sharedView === 'calendar' && !calendarInspecting) return null;
+    if (filterKey === lastVisibleRef.current.filterKey && lastVisibleRef.current.id) {
+      const byVisible = filteredNotes.find((n) => n.id === lastVisibleRef.current.id);
+      if (byVisible) return byVisible;
+    }
+    const bySel = filteredNotes.find((n) => n.id === selection.id);
+    if (bySel) return bySel;
+    if (sharedView === 'tasks') return filteredNotes.find((n) => n.type === 'task') ?? null;
     return filteredNotes[0] ?? null;
-  }, [filteredNotes, selectedId, sharedView, calendarInspecting]);
+  }, [filteredNotes, selection, sharedView, calendarInspecting, filterKey, notesById]);
+  lastVisibleRef.current = { id: activeNote?.id ?? null, seq: selection.seq, filterKey };
+
+  const willEvictActive = useCallback((id: string, patch: Partial<LocalNote>) => (
+    Boolean(activeNote && activeNote.id === id && willSharedNoteLeaveScope(activeNote, patch, {
+      view: sharedView, folderId: folderFilter, tag: tagFilter, search, folders,
+      tasks: sharedView === 'tasks' ? extractAllTasks([{ ...activeNote, ...patch }]) : undefined,
+    }))
+  ), [activeNote, sharedView, folderFilter, tagFilter, search, folders]);
+
+  const changeSearch = (next: string) => {
+    if (next === search) return;
+    const blocked = requestLeaveVaultEdit(() => setSearch(next), (id) => {
+      if (id !== activeNote?.id) return false;
+      const matches = notesForSearch(next);
+      return (matches.find((n) => n.id === selectedId) ?? matches[0])?.id !== id;
+    });
+    // The debounced field already echoes the proposed query when the guard opens.
+    if (blocked) setSearchReset((n) => n + 1);
+    else setSearch(next);
+  };
 
   const selectSharedView = useCallback((next: View) => {
     runAfterDraftLeave(() => {
       userPickedViewRef.current = true;
       const valid = next === 'trash' || next === 'starred' || allowedViews.has(next);
       setSharedView(valid ? next : fallbackView);
+      if (activeNote?.type === 'template') setSelectedId(null);
       setFolderFilter(null);
       setTagFilter(null);
       setCalendarInspecting(false);
       setMobileOpen(false);
     });
-  }, [allowedViews, fallbackView]);
+  }, [allowedViews, fallbackView, activeNote?.type, setSelectedId]);
 
   const calendarPillar = useCalendarPillar({
     view: sharedView,
@@ -263,38 +370,44 @@ function SharedSpaceWorkspaceBody({
     selectView: selectSharedView,
   });
 
+  const ninja = useSharedNinjaController({
+    session, filteredNotes, activeNote, folders, search, folderFilter, tagFilter, sharedView, allowedViews, fallbackView,
+    userPickedViewRef, setSearch, setFolderFilter, setTagFilter, setSharedView, setSelectedId,
+    setCalendarInspecting, setMobileOpen,
+  });
+  const { recordRecent, openNinja, toggleNinja, closeNinja } = ninja;
+
   const guardedSelectNote = useCallback((id: string) => {
     runAfterDraftLeave(() => {
+      recordRecent(id);
       setSelectedId(id);
       if (sharedView === 'calendar') setCalendarInspecting(true);
       setMobileOpen(true);
     });
-  }, [sharedView]);
-  const closeItem = () => runAfterDraftLeave(() => { setMobileOpen(false); setCalendarInspecting(false); });
+  }, [recordRecent, sharedView, setSelectedId]);
+  const closeItem = () => runAfterDraftLeave(() => {
+    if (activeNote?.type === 'template') setSelectedId(null);
+    setMobileOpen(false);
+    setCalendarInspecting(false);
+  });
   const guardedExit = useCallback(() => { runAfterDraftLeave(() => { onExit(); }); }, [onExit]);
 
   const defaultNewType = defaultSharedNoteTypeForView(sharedView === 'trash' || sharedView === 'starred' ? 'home' : sharedView, allowedViews);
+  const sharedMedia = useSharedMedia({
+    session, liveMode, readOnly: status.revoked,
+    blobTransport: membersApi.blobTransport,
+    onUploadBlob: membersApi.handleUploadBlob,
+    onDownloadBlob: membersApi.handleDownloadBlob,
+    onDeleteBlob: membersApi.handleDeleteBlob,
+    onError: useCallback((msg: string) => flashToast(msg, 'danger'), [flashToast]),
+  });
   const actions = useSharedItemActions({
-    session,
-    spaceName: space.name,
-    liveMode,
-    revokedRef,
-    sharedView,
-    allowedViews,
-    defaultNewType,
-    folderFilter,
-    selectedId,
-    activeNote,
-    allNotes,
-    notesById,
-    t,
-    setSharedView,
-    setSelectedId,
-    setFolderFilter,
-    setTagFilter,
-    setMobileOpen,
-    setCalendarInspecting,
-    flashToast,
+    session, spaceName: space.name, liveMode, revokedRef, sharedView, allowedViews, userPickedViewRef, defaultNewType,
+    applyDefaultTemplateFor: templates.applyDefaultTemplateFor,
+    queuePendingInit: templates.queuePendingInit,
+    folderFilter, selectedId, activeNote, tagFilter, willEvictActive, setSearch, notesById, t,
+    setSharedView, setSelectedId, setFolderFilter, setTagFilter, setMobileOpen, setCalendarInspecting, flashToast,
+    blobTransport: membersApi.blobTransport,
     onUploadBlob: membersApi.handleUploadBlob,
     onDeleteBlob: membersApi.handleDeleteBlob,
   });
@@ -307,6 +420,7 @@ function SharedSpaceWorkspaceBody({
     handleDeleteTag,
   } = actions;
 
+  const canEditRoom = !status.revoked && session.canEdit();
   useEffect(() => {
     if (runtime.needsDeviceApproval) { setActiveNav(null); return; }
     setActiveNav({
@@ -324,10 +438,14 @@ function SharedSpaceWorkspaceBody({
       syncState,
       keyVersion: status.keyVersion,
       canInvite,
+      canCreate: canEditRoom,
       mobileEditorOpen: mobileOpen && Boolean(activeNote),
       onOpenPeople: openPeople,
       onOpenSettings: openSettings,
       onOpenInvite: openInvite,
+      onOpenNinja: openNinja,
+      onToggleNinja: toggleNinja,
+      onCloseNinja: closeNinja,
       renderBrowse: (mode, onPick) => (
         <SharedBrowsePanel
           mode={mode}
@@ -341,7 +459,7 @@ function SharedSpaceWorkspaceBody({
             setTagFilter(null);
             setMobileOpen(false);
           })}
-          onCreateFolder={(name, parentId) => { void handleCreateFolder(name, parentId ?? null); }}
+          onCreateFolder={(name, parentId) => runAfterDraftLeave(() => { void handleCreateFolder(name, parentId ?? null); })}
           onRenameFolder={handleRenameFolder}
           onDeleteFolder={handleDeleteFolder}
           tagCounts={tagCounts}
@@ -360,10 +478,11 @@ function SharedSpaceWorkspaceBody({
       ),
     });
   }, [
-    runtime.needsDeviceApproval, setActiveNav, sharedView, selectSharedView, allowedViews, fallbackView,
+    runtime.needsDeviceApproval, setActiveNav, canEditRoom, sharedView, selectSharedView, allowedViews, fallbackView,
     viewCounts, trashedNotes.length, folders, folderCounts, folderFilter, tagCounts, tagFilter,
     status.revoked, status.members.length, status.keyVersion, space.name, space.icon, syncedIcon,
     onlinePeers, syncState, canInvite, mobileOpen, activeNote, openPeople, openSettings, openInvite,
+    openNinja, toggleNinja, closeNinja,
     handleCreateFolder, handleRenameFolder, handleDeleteFolder, handleRenameTag, handleDeleteTag,
   ]);
   useEffect(() => () => setActiveNav(null), [setActiveNav]);
@@ -372,9 +491,12 @@ function SharedSpaceWorkspaceBody({
     setSelectedId(id);
     setMobileOpen(true);
     if (sharedView !== 'home' && sharedView !== 'vault') setSharedView('vault');
-  }, [sharedView]);
+  }, [sharedView, setSelectedId]);
 
-  const newOptions: NewMenuOption[] = useMemo(() => buildSharedNewOptions(t, actions.addItem, allowedViews), [t, actions.addItem, allowedViews]);
+  const newOptions = buildSharedNewOptions(t, actions.addItem, allowedViews, canEditRoom ? templates.onOpenTemplates : undefined);
+  const pillarTemplateOptions = canEditRoom && isTemplateTargetType(defaultNewType)
+    ? templates.buildPillarTemplateOptions(defaultNewType, sharedView === 'calendar' ? calendarPillar.newDay() : undefined)
+    : undefined;
   const canvasNewOptions: NewMenuOption[] = useMemo(() => buildSharedCanvasNewOptions(t, actions.addItem, allowedViews), [t, actions.addItem, allowedViews]);
 
   const handleExportSpace = () => {
@@ -413,7 +535,7 @@ function SharedSpaceWorkspaceBody({
     ? t('shell:folders.unfiled')
     : folderFilter ? (folderNameMap.get(folderFilter) ?? null) : null;
 
-  const hairlineTone = status.revoked ? 'bg-danger' : status.audiencePause || status.offline || !status.connected ? 'bg-warning' : 'bg-accent-fill';
+  const hairlineTone = status.revoked ? 'bg-danger' : caughtUp ? 'bg-accent-fill' : 'bg-warning';
   const tagPickerNotes = tagPickerIds ? tagPickerIds.map((id) => notesById.get(id)).filter((n): n is LocalNote => Boolean(n)) : [];
   const tagPickerCounts = tagPickerNotes.length > 0 ? countSelectedTags(tagPickerNotes, (n) => n.pinProtected === 1) : undefined;
   const folderPickerCurrent = folderPickerIds && folderPickerIds.length === 1 ? (notesById.get(folderPickerIds[0]!)?.folderId ?? null) : undefined;
@@ -427,6 +549,7 @@ function SharedSpaceWorkspaceBody({
       folderNameMap={folderNameMap}
       folderFilter={folderFilter}
       revoked={status.revoked}
+      commandPalette={ninja.sharedPalette}
       onSelectNote={guardedSelectNote}
       onOpenNewLogin={handleOpenNewLogin}
     >
@@ -445,7 +568,9 @@ function SharedSpaceWorkspaceBody({
 
         {status.revoked ? (
           <Banner tone="danger" action={<FeedbackButton action="back" onClick={guardedExit}>{t('workspace.mySpaces')}</FeedbackButton>}>
-            {t('workspace.revokedBanner')}
+            {status.pendingOfflineUpdates
+              ? t('workspace.revokedDraft', { defaultValue: 'Your access to this Shared Space ended. Unsent changes are read-only on this device. Copy them to keep them.' })
+              : t('workspace.revokedBanner')}
           </Banner>
         ) : status.audiencePause ? (
           <Banner
@@ -461,6 +586,21 @@ function SharedSpaceWorkspaceBody({
           >
             <strong className="font-semibold">{t('workspace.audiencePauseTitle')}</strong>{' - '}{t('workspace.audiencePauseBody')}
           </Banner>
+        ) : saveFailed ? (
+          <Banner tone="danger">
+            {t('workspace.saveFailed', { defaultValue: 'This device could not save changes. Keep the Space open and check your storage.' })}
+          </Banner>
+        ) : status.lastError === RELAY_LIMIT_ERROR ? (
+          <Banner tone="warning">
+            {t('workspace.syncTooLarge', { defaultValue: 'These changes are too large to sync. Keep a separate copy of your work.' })}
+          </Banner>
+        ) : status.lastError && status.connected ? (
+          <Banner
+            tone="warning"
+            action={<FeedbackButton action="retry" onClick={() => void session.setOffline(true).then(() => session.setOffline(false))} />}
+          >
+            {t('workspace.syncFailed', { defaultValue: 'This Space could not sync. Check your connection and try again.' })}
+          </Banner>
         ) : (status.offline || !status.connected) ? (
           <Banner
             tone="warning"
@@ -472,6 +612,8 @@ function SharedSpaceWorkspaceBody({
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <SharedSpaceListPane
+            key={searchReset}
+            sharedTasks={sharedTasks}
             spaceId={space.spaceId}
             view={sharedView}
             allowedViews={allowedViews}
@@ -485,6 +627,7 @@ function SharedSpaceWorkspaceBody({
             bookmarkKeys={bookmarkKeys}
             selectedId={activeNote?.id ?? null}
             search={search}
+            searchInputRef={ninja.searchInputRef}
             folderFilter={folderFilter}
             activeFolderLabel={activeFolderLabel}
             tagFilter={tagFilter}
@@ -502,12 +645,13 @@ function SharedSpaceWorkspaceBody({
             spaces={spaces}
             newButtonDock={newButtonDock}
             newOptions={newOptions}
+            pillarTemplateOptions={pillarTemplateOptions}
             canvasNewOptions={canvasNewOptions}
             isPro={isPro}
             exportsApi={exportsApi}
             onSelectView={selectSharedView}
             onSelectNote={guardedSelectNote}
-            onSearchChange={setSearch}
+            onSearchChange={changeSearch}
             onClearFolder={() => runAfterDraftLeave(() => setFolderFilter(null))}
             onClearTag={() => runAfterDraftLeave(() => setTagFilter(null))}
             onSelectFolder={(id) => runAfterDraftLeave(() => { setFolderFilter(id); setTagFilter(null); setMobileOpen(false); })}
@@ -518,7 +662,8 @@ function SharedSpaceWorkspaceBody({
             onOpenInvite={openInvite}
             onOpenGenerator={onOpenGenerator}
             onNew={actions.handleNewFromList}
-            onCreateEvent={() => actions.addItem('event')}
+            onBackfillDate={actions.handleBackfillDate}
+            onCreateEvent={(day) => actions.addItem('event', undefined, day ?? calendarPillar.newDay())}
             onAddQuickTask={actions.handleAddQuickTask}
             onToggleTask={actions.handleToggleTask}
             onAddBookmarkUrl={actions.handleAddBookmarkUrl}
@@ -563,6 +708,10 @@ function SharedSpaceWorkspaceBody({
                 <SharedSpaceEditorPane
                   key={activeNote.id}
                   session={session}
+                  sharedMedia={sharedMedia}
+                  templates={templates.editorProps(activeNote)}
+                  journalDays={journalDays}
+                  onSetJournalDate={actions.handleSetJournalDate}
                   note={activeNote}
                   allNotes={allNotes}
                   notesById={notesById}
@@ -593,6 +742,7 @@ function SharedSpaceWorkspaceBody({
                   onTrash={() => actions.handleTrashItems([activeNote.id])}
                   onRestore={() => actions.handleRestoreItems([activeNote.id])}
                   onDeleteForever={() => setDeleteForeverConfirm({ ids: [activeNote.id] })}
+                  blobTransport={membersApi.blobTransport}
                   onUploadBlob={liveMode ? membersApi.handleUploadBlob : undefined}
                   onDownloadBlob={liveMode ? membersApi.handleDownloadBlob : undefined}
                   onDeleteBlob={membersApi.handleDeleteBlob}
@@ -625,36 +775,26 @@ function SharedSpaceWorkspaceBody({
 
         {toast && <Snackbar tone={toast.tone}>{toast.text}</Snackbar>}
 
+        {canEditRoom && templatesModal && (
+          <Suspense fallback={null}>
+            <TemplatesModal {...templates.pickerProps} mode={templatesModal.mode}
+              initialFilter={templatesModal.mode === 'create' ? templatesModal.initialFilter : undefined} />
+          </Suspense>
+        )}
+        {canEditRoom && fillModal && (
+          <Suspense fallback={null}>
+            <TemplateFillModal templateName={fillModal.template.title} mode={fillModal.mode}
+              prompts={fillModal.prompts} onSubmit={templates.onSubmit} onCancel={templates.onCancel} />
+          </Suspense>
+        )}
+
         {tagPickerIds && (
           <TagPicker
             allTags={tagCounts.tags}
             selectedCount={tagPickerIds.length}
             selectedTagCounts={tagPickerCounts}
-            onSelect={(tag) => {
-              if (revokedRef.current) return;
-              session.doc.transact(() => {
-                for (const id of tagPickerIds) {
-                  const cur = notesById.get(id);
-                  if (!cur) continue;
-                  if (!cur.tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) {
-                    updateSharedItemMeta(session.doc, id, { tags: [...cur.tags, tag] });
-                  }
-                }
-              });
-              if (tagPickerIds.length === 1) setTagPickerIds(null);
-            }}
-            onRemove={(tag) => {
-              if (revokedRef.current) return;
-              const lower = tag.toLowerCase();
-              session.doc.transact(() => {
-                for (const id of tagPickerIds) {
-                  const cur = notesById.get(id);
-                  if (!cur) continue;
-                  updateSharedItemMeta(session.doc, id, { tags: cur.tags.filter((existing) => existing.toLowerCase() !== lower) });
-                }
-              });
-              if (tagPickerIds.length === 1) setTagPickerIds(null);
-            }}
+            onSelect={(tag) => actions.handleBulkTagChange(tagPickerIds, tag, 'add', () => setTagPickerIds(null))}
+            onRemove={(tag) => actions.handleBulkTagChange(tagPickerIds, tag, 'remove', () => setTagPickerIds(null))}
             onClose={() => setTagPickerIds(null)}
           />
         )}
@@ -672,7 +812,7 @@ function SharedSpaceWorkspaceBody({
               setFolderPickerIds(null);
             }}
             onReorderFolders={() => {}}
-            onCreateFolder={(name, parentId) => actions.handleCreateFolder(name, parentId)}
+            onCreateFolder={(name, parentId) => actions.handleCreateFolder(name, parentId, false)}
             onRenameFolder={(id, name) => { actions.handleRenameFolder(id, name); }}
             onClose={() => setFolderPickerIds(null)}
           />
@@ -701,6 +841,7 @@ function SharedSpaceWorkspaceBody({
             spaceName={space.name}
             spaceId={space.spaceId}
             selfDeviceId={session.device.deviceId}
+            deviceCount={status.members.length}
             liveMode={liveMode}
             activeInvite={membersApi.activeInvite}
             pendingInvites={membersApi.pendingInvites}
@@ -720,6 +861,11 @@ function SharedSpaceWorkspaceBody({
           <SharedSpacePeopleModal
             key={roomModalTab}
             initialTab={roomModalTab}
+            browserAutofill={browserAutofill}
+            autofill={autofill && phone ? {
+              enabled: optedIn, ready: caughtUp,
+              set: checked => onSummaryChange({ autofillDevice: checked ? session.device.deviceId : undefined }),
+            } : undefined}
             spaceName={space.name}
             spaceIcon={syncedIcon ?? space.icon}
             selfDevice={session.device}
@@ -751,38 +897,49 @@ function SharedSpaceWorkspaceBody({
             onClose={() => setRoomModalTab(null)}
           />
         )}
+
+        <SharedSpaceNinja
+          open={ninja.ninjaOpen} onClose={ninja.closeNinja} session={session} spaceName={space.name}
+          spaceIcon={syncedIcon ?? space.icon} readOnly={status.revoked} canInvite={canInvite}
+          sharedView={sharedView} allowedViews={allowedViews} fallbackView={fallbackView}
+          allNotes={allNotes} shownNotes={filteredNotes} trashedCount={trashedNotes.length}
+          notesById={notesById} folders={folders} tagCounts={tagCounts} selectedId={activeNote?.id ?? null}
+          activeNote={activeNote} recentIds={ninja.recentIds} searchInputRef={ninja.searchInputRef}
+          folderFilter={folderFilter} tagFilter={tagFilter} exportsApi={exportsApi}
+          onSelectView={selectSharedView} onRevealNote={ninja.revealSharedNote}
+          onSelectTag={(tg) => runAfterDraftLeave(() => {
+            if (sharedView === 'trash') setSharedView(fallbackView);
+            setTagFilter(tg); setFolderFilter(null); setMobileOpen(false);
+          })}
+          onSelectFolder={(id) => runAfterDraftLeave(() => {
+            if (sharedView === 'trash') setSharedView(fallbackView);
+            setFolderFilter(id); setTagFilter(null); setMobileOpen(false);
+          })}
+          onClearFilters={ninja.clearSharedFilters} onSearchRun={ninja.handleNinjaSearchRun}
+          onOpenPeople={openPeople} onOpenSettings={openSettings} onOpenInvite={openInvite}
+          onExportSpace={handleExportSpace}
+          onPickFiles={() => filePickerRef.current?.click()}
+          onPinActiveNote={() => { if (activeNote && selectedId !== activeNote.id) setSelectedId(activeNote.id); }}
+          onRequestEmptyTrash={() => setDeleteForeverConfirm({ ids: trashedNotes.map((n) => n.id), emptyTrash: true })}
+          onOpenTagPicker={setTagPickerIds} onOpenFolderPicker={setFolderPickerIds}
+          onRequestDeleteForever={(ids) => setDeleteForeverConfirm({ ids })}
+          onExit={guardedExit} onOpenGenerator={onOpenGenerator} actions={actions}
+          flashToast={flashToast} calendarPillar={calendarPillar} shellCommands={shellCommands}
+        />
       </div>
     </SharedSpaceProviders>
   );
 }
 
 export default function SharedSpaceWorkspace({
-  space,
-  spaces,
-  newButtonDock,
-  isPro,
-  onOpenDrawer,
-  onOpenGenerator,
-  isPendingCreate = false,
-  onSpaceCreated,
-  onExit,
-  onSummaryChange,
-  onDeleted,
-}: {
-  space: SharedSpaceSummary;
-  spaces?: SharedSpaceSwitchInput;
-  newButtonDock?: SharedSpaceDockInput;
-  isPro?: boolean | null;
-  onOpenDrawer: () => void;
-  onOpenGenerator: (mode?: GeneratorTab) => void;
+  isPendingCreate = false, onSpaceCreated, ...props
+}: SharedWorkspaceProps & {
   isPendingCreate?: boolean;
   onSpaceCreated?: () => void;
-  onExit: () => void;
-  onSummaryChange: (patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>>) => void;
-  onDeleted: () => void;
 }) {
+  const { space, onExit } = props;
   const { t } = useTranslation('collab');
-  const { runtime, setupError, skipPersistRef, reloadRuntime } = useSharedSpaceRuntime({
+  const { runtime, setupError, saveFailed, skipPersistRef, reloadRuntime } = useSharedSpaceRuntime({
     space,
     isPendingCreate,
     onSpaceCreated,
@@ -813,18 +970,12 @@ export default function SharedSpaceWorkspace({
 
   return (
     <SharedSpaceWorkspaceBody
-      space={space}
-      spaces={spaces}
-      newButtonDock={newButtonDock}
-      isPro={isPro}
-      onOpenDrawer={onOpenDrawer}
-      onOpenGenerator={onOpenGenerator}
+      key={runtime.session.doc.guid}
+      {...props}
       runtime={runtime}
+      saveFailed={saveFailed}
       skipPersistRef={skipPersistRef}
       onReloadRuntime={reloadRuntime}
-      onExit={onExit}
-      onSummaryChange={onSummaryChange}
-      onDeleted={onDeleted}
     />
   );
 }

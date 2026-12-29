@@ -118,16 +118,15 @@ export function renderTaskListHtml(block: string): string | null {
   });
   const listLetter = firstLetterOfHtml(parsedItems.map((it) => it.inner).join(''));
   const listDir = listLetter ? letterDirection(listLetter) : null;
+  const listRtl = listDir === 'rtl';
   const items = parsedItems.map(({ checked, align, inner }) => {
-    const itemLetter = firstLetterOfHtml(inner);
-    const itemRtl = (itemLetter ? letterDirection(itemLetter) : listDir) === 'rtl';
     const justify =
       align === 'center' ? ';justify-content:center'
-      : align === 'right' ? (itemRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
-      : align === 'left' ? (itemRtl ? ';justify-content:flex-end' : '')
+      : align === 'right' ? (listRtl ? ';justify-content:flex-start' : ';justify-content:flex-end')
+      : align === 'left' ? (listRtl ? ';justify-content:flex-end' : '')
       : '';
     return (
-      `<li${dirAttr(itemLetter)} style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${justify}">` +
+      `<li style="list-style:none;display:flex;align-items:flex-start;gap:0.5em;margin:0.2em 0${justify}">` +
         taskCheckboxHtml(checked) +
         taskTextHtml(checked, inner, '') +
       `</li>`

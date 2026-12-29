@@ -90,7 +90,7 @@ async function readCsvSources(file: File): Promise<{ sources: CsvSource[]; fromZ
   }
   let zip: JSZip;
   try {
-    zip = await openZip(await file.arrayBuffer());
+    zip = await openZip(file);
   } catch {
     throw new Error(msg('notTodoist'));
   }

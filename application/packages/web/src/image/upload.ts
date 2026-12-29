@@ -6,7 +6,8 @@ import i18n from '../i18n';
 import { IMAGE_FIT_PX, currentImageOptions, processImage, shouldSuggestPhotoLocation, type ImageOptions } from '../imageProcessing';
 import type { ImageStore, PreparedImage } from '../imageStore';
 import { isBoard, isColumn } from '../kanban';
-import type { MediaRef } from '../mediaRefs';
+import { sharedMediaForView } from './sharedMediaBridge';
+import { isSharedMediaRef, parseSharedMediaRef, sharedPictureSource, type MediaRef } from '../mediaRefs';
 import { estimateBlobBytes } from '../notesViewUtils';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { liveAccount } from '../liveSignIn';
@@ -46,8 +47,13 @@ export function invalidatePictureSession(view: EditorView): void {
 }
 
 export function pictureSession(view?: EditorView): () => boolean {
-  const started = generation;
   const editorGeneration = view && viewGenerations.get(view);
+  const host = view && sharedMediaForView(view);
+  if (view && host !== undefined) {
+    return () => !!host && host === sharedMediaForView(view) && host.canWrite()
+      && editorGeneration === viewGenerations.get(view) && !view.isDestroyed && view.editable;
+  }
+  const started = generation;
   const ctx = _uploadContext;
   return () => started === generation && _uploadContext === ctx && !ctx?.imageStore.ownershipLost?.()
     && (!view || (editorGeneration === viewGenerations.get(view) && !view.isDestroyed && view.editable));
@@ -229,7 +235,30 @@ export function registerPhotoGpsHandler(
   else photoGpsHandlers.delete(view);
 }
 
+export function canPlacePicture(view: EditorView, src: string) {
+  const host = sharedMediaForView(view);
+  if (host === undefined) return !isSharedMediaRef(src);
+  if (!host?.canWrite() || !sharedPictureSource(src)) return false;
+  const ref = parseSharedMediaRef(src);
+  return !ref || host.hasBlob(ref.blobId);
+}
+
+export async function uploadViewPicture(
+  view: EditorView, file: File, current: () => boolean, onAccepted?: () => void,
+) {
+  const host = sharedMediaForView(view);
+  const opts = currentImageOptions();
+  if (host !== undefined) {
+    if (!host) return null;
+    const stored = await host.uploadImage(file, opts, onAccepted, current);
+    return stored && { ...stored, rollback: () => host.rollbackUnplacedBlob(stored.blobId) };
+  }
+  const stored = await storePicture(file, opts, onAccepted, false, current);
+  return stored && { src: IMAGE_URI_PREFIX + stored.uuid, name: stored.name, rollback: undefined };
+}
+
 type ImageSibling = {
+  signal: AbortSignal;
   position: () => number | undefined;
   placed: (node: ProseMirrorNode) => void;
 };
@@ -243,7 +272,8 @@ export async function handleImageUpload(
   // A Markdown folder note keeps its pictures as files beside it, never in
   // the encrypted store. The guard sits on the upload itself, so every door
   // into it is covered.
-  const current = pictureSession(view);
+  const session = pictureSession(view);
+  const current = () => !sibling?.signal.aborted && session();
   if (!current() || plaintextViews.has(view)) return null;
   // Read EXIF GPS on-device BEFORE processImage strips metadata, when the
   // user's "Suggest note location from photos" setting is enabled.
@@ -265,22 +295,24 @@ export async function handleImageUpload(
   // pipeline and taken down again however the pipeline ends.
   if (!current()) return null;
   let placeholderId = '';
-  const stored = await storePicture(file, currentImageOptions(), () => {
+  const stored = await uploadViewPicture(view, file, current, () => {
     const at = sibling ? sibling.position() : pos;
     if (at !== undefined && !view.isDestroyed) placeholderId = addPlaceholder(view, at, file.name);
-  }, false, current);
-  if (view.isDestroyed) return null;
-  const placeholderPos = placeholderId ? findPlaceholderPos(view, placeholderId) : null;
-  if (placeholderId) removePlaceholder(view, placeholderId);
-  if (!stored || !current()) return null;
-  const src = `${IMAGE_URI_PREFIX}${stored.uuid}`;
-  const at = sibling ? sibling.position() : placeholderPos ?? view.state.selection.to;
-  if (at === undefined) return null;
-  const placed = placeImage(view, src, stored.name, at, sibling);
-  if (placed && detectedGps && !view.isDestroyed) {
-    photoGpsHandlers.get(view)?.(detectedGps);
+  });
+  let placed = false;
+  try {
+    if (view.isDestroyed) return null;
+    const placeholderPos = placeholderId ? findPlaceholderPos(view, placeholderId) : null;
+    if (placeholderId) removePlaceholder(view, placeholderId);
+    if (!stored || !current()) return null;
+    const at = sibling ? sibling.position() : placeholderPos ?? view.state.selection.to;
+    if (at === undefined) return null;
+    placed = placeImage(view, stored.src, stored.name, at, sibling);
+    if (placed && detectedGps && !view.isDestroyed) photoGpsHandlers.get(view)?.(detectedGps);
+    return placed ? stored.src : null;
+  } finally {
+    if (!placed) await stored?.rollback?.();
   }
-  return placed ? src : null;
 }
 
 /**
@@ -372,6 +404,7 @@ export function placeImage(view: EditorView, src: string, alt: string, targetPos
  * findRefsInOtherNotes).
  */
 export function insertPictureRef(view: EditorView, ref: MediaRef): void {
+  if (view.isDestroyed || !canPlacePicture(view, ref.src)) return;
   placeImage(view, ref.src, ref.name, view.state.selection.to);
   view.focus();
 }

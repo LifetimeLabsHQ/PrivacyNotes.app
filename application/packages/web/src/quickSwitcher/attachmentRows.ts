@@ -21,7 +21,7 @@ export function useAttachmentRows(a: {
   const { on, q, bodyOf, taken, folders } = a;
   const { live: notes, findLive } = a.search;
   const folderPaths = useMemo(() => switcherFolderPaths(folders), [folders]);
-  const active = useAttachmentIndexOn() && on && q.trim().length >= TEXT_MIN;
+  const active = useAttachmentIndexOn(on) && on && q.trim().length >= TEXT_MIN;
   const isGated = useCallback((n: LocalNote) => bodyOf.current(n) === null, [bodyOf]);
   const version = useFileText(active, notes, isGated);
   return useMemo(() => {

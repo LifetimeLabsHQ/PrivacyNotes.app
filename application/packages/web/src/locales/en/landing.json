@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Firefox default shortcuts",
     "extensionChromiumShortcuts": "In Chrome, Edge, and other Chromium browsers, Fill this site's login has a default key. To open PrivacyNotes or save the page as a bookmark with a key, assign those commands in your browser's extension shortcuts settings.",
     "extensionAria": "Add the extension to {{name}}",
-    "extensionNote": "Works in any Chromium or Firefox-based browser. On computers only."
+    "extensionNote": "Not seeing your browser? Most work with the Chrome Web Store, or try Firefox Add-ons. On computers only."
   },
   "ctaRepeat": {
     "getStarted": "Get started"

@@ -1,13 +1,16 @@
-import { Suspense, useRef, useState, type RefObject } from 'react';
+import { Suspense, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
+import type { LocalNote } from '../db';
 import type { View } from '../views';
+import { viewRows } from '../viewRows';
 import type { SpaceSection } from '../spaces';
 import { type CanvasItemKind, CANVAS_MENU_GROUPS, CANVAS_KIND_META } from '../canvas/meta';
 import type { NewMenuOption } from '../NewButton';
 import { keyText } from '../shortcutMatch';
 import { Button, Modal, ModalFooter, NinjaIcon, TextField } from '../ui';
-import { NEW_GLYPHS, ClipboardText, CreditCard, DotsThree, IdentificationCard, ListChecks } from '../icons';
-import { toLocalIso } from '../notesViewUtils';
+import { Browsers, CalendarBlank, CalendarDots, Kanban, NEW_GLYPHS, ClipboardText, CreditCard, DotsThree, IdentificationCard, ListChecks, Tray } from '../icons';
+import { deriveDisplayTitle, toLocalIso } from '../notesViewUtils';
+import { taskViewTabId, viewTabIdFor, type ViewTabId } from './tabTargets';
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { normalizeUrl } from '../linkBody';
 import { buildVaultMoreOptions } from '../customNewMenuOptions';
@@ -19,6 +22,8 @@ import type { useCalendarItems } from './useCalendarItems';
 import type { useCalendarPillar } from './useCalendarPillar';
 import type { useClipper } from './useClipper';
 import type { useFilesUpload } from './useFilesUpload';
+import type { useNoteLists } from './useNoteLists';
+import type { useOpenTabs } from './useOpenTabs';
 import type { useHandleNew } from './useHandleNew';
 import type { useTemplates } from '../templates/useTemplates';
 import type { useShellState } from './useShellState';
@@ -32,10 +37,12 @@ export function useNewMenu(args: {
   editorChrome: ReturnType<typeof useEditorChrome>;
   shutViews: ReadonlySet<View>;
   hiddenSections?: ReadonlySet<SpaceSection>;
+  effectiveHiddenViews: readonly View[];
   handleSelectView: (next: View) => Promise<void>;
   handleNew: ReturnType<typeof useHandleNew>['handleNew'];
   openCreatedTab: ReturnType<typeof useHandleNew>['openCreatedTab'];
   t: TFunction<'notes', undefined>;
+  tShell: TFunction;
   openQuickAdd: (at?: { defaultDay?: string; time?: string; timeEnd?: string }) => void;
   calendar: ReturnType<typeof useCalendarPillar>;
   filesUploadRef: RefObject<HTMLInputElement | null>;
@@ -45,6 +52,14 @@ export function useNewMenu(args: {
   handleQuickBookmark: ReturnType<typeof useBookmarkContactActions>['handleQuickBookmark'];
   handleNewBookmark: () => void;
   taskPort: TaskPort;
+  currentViewTabId: string | null;
+  spaceTabs: ReturnType<typeof useNoteLists>['spaceTabs'];
+  spaceScope?: (n: LocalNote) => boolean;
+  isNoteLocked: (n: LocalNote) => boolean;
+  openTabs: ReturnType<typeof useOpenTabs>;
+  openInTab: (ids: string[]) => void;
+  onOpenViewTab?: (view: View) => void;
+  setQuickSwitcherQuery: (query: string) => void;
   clipper: ReturnType<typeof useClipper>;
   templates: ReturnType<typeof useTemplates>;
   isMobile: boolean;
@@ -52,9 +67,9 @@ export function useNewMenu(args: {
   isPro: boolean;
 }) {
   const {
-    shell, editorChrome, shutViews, hiddenSections, handleSelectView, handleNew, t, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
+    shell, editorChrome, shutViews, hiddenSections, effectiveHiddenViews, handleSelectView, handleNew, t, tShell, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
     handleNewContact, handleNewBookmark, clipper, templates, isMobile, sidebarCollapsed, isPro, taskPort, openCreatedTab,
-    handleQuickBookmark, handleFilesDropped,
+    handleQuickBookmark, handleFilesDropped, currentViewTabId, spaceTabs, spaceScope, isNoteLocked, openTabs, openInTab, onOpenViewTab, setQuickSwitcherQuery,
   } = args;
   const { view, setGeneratorMode, selectedId } = shell;
   const { hasPhoneBar, chromeHidden, newSlot, sideNewSlot } = editorChrome;
@@ -186,7 +201,86 @@ export function useNewMenu(args: {
     },
     ...(subpage ? { subpage: { ...subpage, options: wrapLeaveGuard(subpage.options) } } : {}),
   }));
-  const newTabOptions = wrapLeaveGuard(options(openCreatedTab));
+  const newTabOptions: NewMenuOption[] = [];
+  if (onOpenViewTab) {
+    const openViewOptions: NewMenuOption[] = [];
+    if (currentViewTabId && !openTabs.tabIds.has(currentViewTabId)) {
+      openViewOptions.push({
+        key: 'keep',
+        column: 'top',
+        label: t('shell:tabStrip.keepView'),
+        icon: <Browsers />,
+        onSelect: () => openInTab([currentViewTabId]),
+      });
+    }
+    const tabbableViews = viewRows(tShell).filter((r) => {
+      if (!viewTabIdFor(r.key) || shutViews.has(r.key)) return false;
+      if (r.key === 'home') return true;
+      return !effectiveHiddenViews.includes(r.key);
+    });
+    tabbableViews.forEach((r, idx) => {
+      openViewOptions.push({
+        key: `view-${r.key}`,
+        column: 'top',
+        ...(idx === 0 ? { sectionBefore: t('shell:tagsRail.views') } : {}),
+        label: r.label,
+        icon: <r.icon />,
+        onSelect: () => onOpenViewTab(r.key),
+      });
+    });
+    if (!shutViews.has('tasks') && !effectiveHiddenViews.includes('tasks')) {
+      const taskItems: Array<{ key: string; label: string; icon: ReactNode; tabId: ViewTabId }> = [
+        { key: 'task-today', label: t('shell:backfillPopover.today'), icon: <CalendarBlank />, tabId: 'view:tasks:today' },
+        { key: 'task-inbox', label: t('shell:standalone.inbox'), icon: <Tray />, tabId: 'view:tasks:inbox' },
+        { key: 'task-scheduled', label: t('shell:standalone.scheduled'), icon: <CalendarDots />, tabId: 'view:tasks:scheduled' },
+        { key: 'task-boards', label: t('shell:standalone.boards'), icon: <Kanban />, tabId: 'view:tasks:boards' },
+      ];
+      const groups = [...spaceTabs.taskGroupsById.values()]
+        .filter((g) => !g.archived && (!spaceScope || spaceScope(g)) && !isNoteLocked(g))
+        .sort((a, b) => a.title.localeCompare(b.title));
+      for (const g of groups) {
+        const tabId = taskViewTabId(`group/${g.id}`);
+        if (tabId) taskItems.push({ key: `task-group-${g.id}`, label: deriveDisplayTitle(g, false), icon: <ListChecks />, tabId });
+      }
+      taskItems.forEach((item, idx) => {
+        openViewOptions.push({
+          key: item.key,
+          column: 'top',
+          ...(idx === 0 ? { sectionBefore: t('shell:standalone.myLists') } : {}),
+          label: item.label,
+          icon: item.icon,
+          onSelect: () => openInTab([item.tabId]),
+        });
+      });
+      spaceTabs.taskBoards.forEach(({ note, kind }, idx) => {
+        openViewOptions.push({
+          key: `task-board-${note.id}`,
+          column: 'top',
+          ...(idx === 0 ? { sectionBefore: t('shell:standalone.myBoards') } : {}),
+          label: deriveDisplayTitle(note, false),
+          icon: kind === 'matrix' ? <NEW_GLYPHS.matrix /> : <Kanban />,
+          onSelect: () => openInTab([note.id]),
+        });
+      });
+    }
+    newTabOptions.push({ key: 'find', group: 'open', label: t('shell:tabStrip.findExisting'), icon: <NinjaIcon />,
+      onSelect: () => { shell.setQuickSwitcherInTab(true); setQuickSwitcherQuery(''); } });
+    if (openViewOptions.length > 0) {
+      newTabOptions.push({
+        key: 'open-view',
+        group: 'open',
+        label: t('shell:tabStrip.openView'),
+        icon: <Browsers />,
+        onSelect: () => {},
+        subpage: {
+          title: t('shell:tabStrip.openView'),
+          searchable: true,
+          options: openViewOptions,
+        },
+      });
+    }
+  }
+  newTabOptions.push(...wrapLeaveGuard(options(openCreatedTab)));
   const close = () => { setDialog(null); setUrlError(false); };
   if (dialog && shutViews.has(dialog)) close();
   const newTabDialog = (

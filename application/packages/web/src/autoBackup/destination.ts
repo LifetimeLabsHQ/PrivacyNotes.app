@@ -6,8 +6,8 @@
 import { bytesToBase64 } from '@notes/shared';
 import { createKeyStore } from '../keyStore';
 import { detectPlatform } from '../devices';
-import { sha256Hex } from '../sha256Hex';
-import { readBlobBytes } from '../attachment/readBlob';
+import { createSha256HexHasher } from '@notes/shared/chunked-blob';
+import { BLOB_READ_CHUNK_BYTES, readBlobRange } from '../attachment/readBlob';
 import { saveBlob } from '../saveFile';
 import type { FailureCause } from './store';
 
@@ -54,7 +54,23 @@ export function isPhone(): boolean {
 
 // ── native ──────────────────────────────────────────────────────────
 
-const CHUNK_BYTES = 8 * 1024 * 1024;
+type BackupBytes = Uint8Array | { blob: Blob; length: number };
+
+async function transfer(
+  source: Uint8Array | Blob, signal?: AbortSignal, write?: (piece: Uint8Array) => Promise<void>,
+) {
+  const hash = createSha256HexHasher();
+  const size = source instanceof Uint8Array ? source.length : source.size;
+  for (let start = 0; start < size; start += BLOB_READ_CHUNK_BYTES) {
+    signal?.throwIfAborted();
+    const end = Math.min(size, start + BLOB_READ_CHUNK_BYTES);
+    const part = source instanceof Uint8Array ? source.subarray(start, end) : await readBlobRange(source, start, end, signal);
+    if (part.length !== end - start) throw new DestinationError('mismatch');
+    hash.update(part);
+    await write?.(part);
+  }
+  return hash.digestHex();
+}
 
 const NATIVE_CAUSES: Record<string, FailureCause> = {
   gone: 'gone', 'no-destination': 'gone', denied: 'denied', full: 'full', mismatch: 'mismatch',
@@ -82,18 +98,15 @@ function pieceBase64(piece: Uint8Array): string {
   return own ? own.call(piece) : bytesToBase64(piece);
 }
 
-async function placeNative(name: string, bytes: Uint8Array, hash: string, signal?: AbortSignal): Promise<Placed> {
+async function placeNative(name: string, bytes: BackupBytes, signal?: AbortSignal): Promise<Placed> {
   const id = await native<number>('backup_dest_begin', { name });
   try {
     // Android's web view has no raw request body: Tauri would send the
     // piece as a JSON array of numbers, which is too slow for a backup.
     // Base64 text is one JSON string that Rust decodes in one pass.
     const android = detectPlatform() === 'android';
-    for (let at = 0; at < bytes.length; at += CHUNK_BYTES) {
-      signal?.throwIfAborted();
-      const piece = bytes.subarray(at, at + CHUNK_BYTES);
-      await native<void>('backup_dest_chunk', android ? { b64: pieceBase64(piece) } : piece, { 'x-backup-id': String(id) });
-    }
+    const hash = await transfer('blob' in bytes ? bytes.blob : bytes, signal, piece =>
+      native<void>('backup_dest_chunk', android ? { b64: pieceBase64(piece) } : piece, { 'x-backup-id': String(id) }));
     signal?.throwIfAborted();
     const placed = await native<{ ref: string; name: string; bytes: number }>('backup_dest_finish', { id, size: bytes.length, sha256: hash });
     return { ...placed, checked: true };
@@ -135,7 +148,7 @@ function folderCause(err: unknown): FailureCause {
   return 'unknown';
 }
 
-async function placeInFolder(name: string, bytes: Uint8Array, hash: string, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
+async function placeInFolder(name: string, bytes: BackupBytes, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
   signal?.throwIfAborted();
   const handle = folder ?? await storedHandle();
   if (!handle) throw new DestinationError('gone');
@@ -156,6 +169,7 @@ async function placeInFolder(name: string, bytes: Uint8Array, hash: string, sign
     let out: FileSystemWritableFileStream | undefined;
     let reservation: File | undefined;
     let closed = false;
+    let hash: string | undefined;
     const discard = async () => {
       try {
         const current = await handle.getFileHandle(name);
@@ -163,7 +177,7 @@ async function placeInFolder(name: string, bytes: Uint8Array, hash: string, sign
         const data = await current.getFile();
         if (data.size !== (closed ? bytes.length : 0)) return;
         if (!closed && reservation && data.lastModified !== reservation.lastModified) return;
-        if (closed && await sha256Hex(await readBlobBytes(data)) !== hash) return;
+        if (closed && await transfer(data) !== hash) return;
         if (await file.isSameEntry(await handle.getFileHandle(name))) await handle.removeEntry(name);
       } catch {
         // A lost grant or a replacement leaves the entry alone.
@@ -181,13 +195,13 @@ async function placeInFolder(name: string, bytes: Uint8Array, hash: string, sign
         throw new DestinationError('denied', true);
       }
       signal?.throwIfAborted();
-      await out.write(bytes as BufferSource);
+      hash = await transfer('blob' in bytes ? bytes.blob : bytes, signal, part => out!.write(part as BufferSource));
       signal?.throwIfAborted();
       await out.close();
       closed = true;
       signal?.throwIfAborted();
-      const back = await readBlobBytes(await file.getFile(), signal);
-      const matches = back.length === bytes.length && (await sha256Hex(back)) === hash;
+      const back = await file.getFile();
+      const matches = back.size === bytes.length && await transfer(back, signal) === hash;
       signal?.throwIfAborted();
       if (!matches) {
         if (await file.isSameEntry(await handle.getFileHandle(name))) await handle.removeEntry(name).catch(() => {});
@@ -241,43 +255,56 @@ export async function requestFolderPermission(): Promise<boolean> {
   return (await handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied')) === 'granted';
 }
 
-export async function placeBackup(name: string, bytes: Uint8Array, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
+export async function placeBackup(name: string, bytes: BackupBytes, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
   const kind = destinationKind();
-  const hash = await sha256Hex(bytes);
   signal?.throwIfAborted();
-  if (kind === 'native') return placeNative(name, bytes, hash, signal);
-  if (kind === 'folder') return placeInFolder(name, bytes, hash, signal, folder);
-  const saved = await saveBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name);
+  if (kind === 'native') return placeNative(name, bytes, signal);
+  if (kind === 'folder') return placeInFolder(name, bytes, signal, folder);
+  const saved = await saveBlob('blob' in bytes ? bytes.blob : new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name);
   if (!saved.ok) throw new DestinationError('unknown');
   return { ref: name, name, bytes: bytes.length, checked: false };
 }
 
-/** Whether a file this device placed is still there. True when the place cannot say,
- *  so a copy is never dropped from the list on an error. */
-export function backupExists(ref: string): Promise<boolean> {
-  return placedAnswer(ref, () => true);
+// An unreadable or damaged copy still occupies its name.
+export async function backupExists(ref: string, folder?: FileSystemDirectoryHandle, onUnknown?: () => void): Promise<boolean> {
+  const answer = await placedAnswer(ref, folder);
+  if (answer === 'unknown' || answer === 'mismatch') onUnknown?.();
+  return answer !== 'missing';
 }
 
-/** Whether the place says a file this device placed is there, for the check that
- *  skips an unchanged copy. False when the place cannot say (a provider error
- *  rejects, BackupFolderPlugin.kt), so the run writes a new copy rather than
- *  trusting one nobody could see. */
-export function backupConfirmed(ref: string, onUnknown?: () => void): Promise<boolean> {
-  return placedAnswer(ref, () => {
-    onUnknown?.();
-    return false;
-  });
+export async function backupConfirmed(
+  ref: string, expectedBytes: number, onProblem?: (reason: 'mismatch' | 'unknown') => void, folder?: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  const answer = Number.isSafeInteger(expectedBytes) && expectedBytes > 0
+    ? await placedAnswer(ref, folder, expectedBytes) : 'unknown';
+  if (answer === 'mismatch' || answer === 'unknown') onProblem?.(answer);
+  return answer === 'present' || answer === 'unverified';
 }
 
-async function placedAnswer(ref: string, unsure: () => boolean): Promise<boolean> {
+type PlacedAnswer = 'present' | 'unverified' | 'missing' | 'mismatch' | 'unknown';
+
+async function placedAnswer(ref: string, folder?: FileSystemDirectoryHandle, expectedBytes?: number): Promise<PlacedAnswer> {
   const kind = destinationKind();
-  if (kind === 'native') return native<boolean>('backup_dest_exists', { ref }).catch(unsure);
-  if (kind === 'folder') {
-    const handle = await storedHandle();
-    if (!handle) return unsure();
-    return handle.getFileHandle(ref).then(() => true, (err) => (err as { name?: string })?.name === 'NotFoundError' ? false : unsure());
+  if (kind === 'native') {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const present = await invoke<boolean>('backup_dest_exists', { ref, expectedBytes });
+      return present === true ? 'present' : present === false ? 'missing' : 'unknown';
+    } catch (err) {
+      // The phone bridge returns this code only after finding the exact placed reference.
+      if (err === 'unverified' && expectedBytes !== undefined && isPhone()) return 'unverified';
+      return err === 'mismatch' ? 'mismatch' : 'unknown';
+    }
   }
-  return true;
+  try {
+    const handle = kind === 'folder' && (folder ?? await storedHandle());
+    if (!handle) return 'unknown';
+    const file = await handle.getFileHandle(ref);
+    if (expectedBytes !== undefined && (await file.getFile()).size !== expectedBytes) return 'mismatch';
+    return 'present';
+  } catch (err) {
+    return (err as { name?: string })?.name === 'NotFoundError' ? 'missing' : 'unknown';
+  }
 }
 
 /** Delete one file this device placed. Never throws: an old copy that will

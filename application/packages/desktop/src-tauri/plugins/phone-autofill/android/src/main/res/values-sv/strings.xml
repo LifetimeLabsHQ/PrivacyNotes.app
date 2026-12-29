@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Öppna PrivacyNotes &gt; Inställningar &gt; Den här enheten &gt; Autofyll på telefonen för att slå på Autofyll på telefonen.</string>
     <string name="pn_af_unencrypted_page">Okrypterad HTTP-sida. Sök för att fylla i en inloggning eller kod.</string>
     <string name="pn_af_for_this_site">För den här webbplatsen</string>
+    <string name="pn_af_all_matches">Alla träffar</string>
+    <string name="pn_af_shared_space_label">Delat · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Spara i ett delat utrymme?</string>
+    <string name="pn_af_confirm_shared_login">Alla i {{space}} kan använda den här inloggningen.</string>
+    <string name="pn_af_confirm_shared_changes">Alla i {{space}} kan använda den här inloggningen. Spara ändringarna?</string>
     <string name="pn_af_all_logins">Alla inloggningar</string>
     <string name="pn_af_search_placeholder">Sök inloggningar...</string>
     <string name="pn_af_no_matches">Inga matchande inloggningar</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Lösenfraser kräver PrivacyNotes Pro. Öppna PrivacyNotes för att uppgradera.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Fel lösenkod - {{count}} försök kvar</string>
     <string name="pn_af_wrong_pin_remaining_one">Fel PIN - {{count}} försök kvar</string>
+    <string name="pn_af_space_label">Utrymme</string>
+    <string name="pn_af_personal_space">Privat</string>
+    <string name="pn_af_shared_space">Delat</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Avbryt</string>
     <string name="pn_af_done">Klar</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Lösenord</string>
     <string name="pn_af_use_pin_instead">Använd PIN</string>
     <string name="pn_af_use_passcode_instead">Använd lösenkod</string>
-    <string name="pn_af_enter_pin">Ange din PIN</string>
-    <string name="pn_af_enter_passcode">Ange din lösenkod</string>
+    <string name="pn_af_enter_pin">PIN-kod för PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">Lösenkod för PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-kod kopierad</string>
     <string name="pn_af_create_passkey_button">Spara passkey</string>

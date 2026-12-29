@@ -63,7 +63,12 @@ export function resolveItemText(
   createText: string,
 ): string {
   if (!creating || !readCtx || !quickAdd) return q;
-  return parseQuickAdd(createText, { ...readCtx, today: toLocalIso(new Date()), folders: quickAdd.folders }).title.trim();
+  return parseQuickAdd(createText, {
+    ...readCtx,
+    today: toLocalIso(new Date()),
+    folders: quickAdd.folders,
+    ...(quickAdd.allowedParts ? { only: quickAdd.allowedParts } : {}),
+  }).title.trim();
 }
 
 export function buildCreateRows(args: {
@@ -85,7 +90,14 @@ export function buildCreateRows(args: {
   // "+" leaves them behind, and a "+" typed again brings them back.
   const defaultDay = creating ? quickAdd.defaultDay : undefined;
   const now = new Date();
-  const ctx = { ...readCtx, today: toLocalIso(now), now: hhmm(now), defaultDay, folders: quickAdd.folders };
+  const ctx = {
+    ...readCtx,
+    today: toLocalIso(now),
+    now: hhmm(now),
+    defaultDay,
+    folders: quickAdd.folders,
+    ...(quickAdd.allowedParts ? { only: quickAdd.allowedParts } : {}),
+  };
   // Each row reads the words for its own type, so it shows only what that
   // type keeps: a task list takes no repeat, a journal entry no span.
   const read = (as: QuickAddType): QuickAdd => {
@@ -126,7 +138,8 @@ export function buildCreateRows(args: {
     .map((x) => x.type);
   const first: QuickAddType = taskCommand ? 'task' : plain.type ?? (plain.priority && !dated && !defaultDay ? 'task' : dated || defaultDay ? 'event' : habit[0]!);
   const order = learn ? habit : [first, ...(['event', 'note', 'task', 'journal'] as const).filter((x) => x !== first)];
-  return order
+  const allowed = quickAdd.allowedTypes ? order.filter((type) => quickAdd.allowedTypes!.has(type)) : order;
+  return allowed
     .map((type, k): Row => ({ kind: 'create', type,
       parsed: type === 'event' ? plain : type === 'task' && reading ? reading.parsed : read(type),
       ...(type === 'task' && reading ? { reading } : {}), lead: k === 0, ...(learn ? { learn } : {}) }));
@@ -160,8 +173,9 @@ export function buildAppendRows(args: {
 }): Row[] {
   const { append, quickAdd, notes, recentIds, titleOf, bodyOf } = args;
   if (!append || !quickAdd) return [];
-  // Keep quotes on task lines so `formatQuickTask` honors keep-as-text quotes.
-  const lines = appendLines(append.text, true);
+  // Keep quotes on task lines so `formatQuickTask` honors keep-as-text quotes,
+  // unless plainAppend writes straight text without a downstream task parser.
+  const lines = appendLines(append.text, !quickAdd.plainAppend);
   if (!lines.length) return [];
   const recentRank = new Map(recentIds.map((id, i) => [id, i]));
   const byRecency = (a: LocalNote, b: LocalNote) =>
@@ -176,13 +190,17 @@ export function buildAppendRows(args: {
     if (body === null) return 'pin';
     if (n.type === 'taskGroup' && !quickAdd.tasks?.enabled) return 'readOnly';
     if (n.locked === 1) return 'readOnly';
-    if (KANBAN_BODY.test(body)) return 'board';
+    if (KANBAN_BODY.test(body) || quickAdd.isBoard?.(n)) return 'board';
     if (n.archived === 1) return 'archived';
     return null;
   };
   const sources = quickAdd.tasks ? [...notes.filter(n => n.type !== 'taskGroup'), ...quickAdd.tasks.groups] : notes;
-  const kinds = sources.flatMap((n) => (n.type === 'note' || n.type === 'task' || n.type === 'journal' ||
-    (quickAdd.tasks && n.type === 'taskGroup') ? [{ n, why: blockedWhy(n) }] : []));
+  const kinds = sources.flatMap((n) => (
+    (n.type === 'note' || n.type === 'task' || n.type === 'journal' || (quickAdd.tasks && n.type === 'taskGroup'))
+    && (!quickAdd.allowedTypes || (n.type !== 'taskGroup' && quickAdd.allowedTypes.has(n.type)))
+      ? [{ n, why: blockedWhy(n) }]
+      : []
+  ));
   const now = new Date();
   const ctx = quickAdd.tasks ? { ...(args.readCtx ?? quickAddContext()), folders: quickAdd.folders, today: toLocalIso(now), now: hhmm(now),
     defaultAlertTime: defaultAllDayAlertAt(loadLocalSettings().calendar) } : null;
@@ -211,8 +229,13 @@ export function buildAppendRows(args: {
       })
       .sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.exactPhrase) - Number(a.exactPhrase) || b.rank - a.rank || Number(!!a.why) - Number(!!b.why) || byRecency(a.n, b.n));
     // A name no item has: the list it names, made with the lines in it, so
-    // the ">>" never ends in nothing.
+    // the ">>" never ends in nothing (unless task lists are disabled in this Space).
     if (!targets.some((h) => !h.why || h.exact)) {
+      if (quickAdd.allowedTypes && !quickAdd.allowedTypes.has('task')) {
+        return targets.length
+          ? targets.slice(0, APPEND_LIMIT).map((h): Row => ({ kind: 'appendBlocked', n: h.n, why: h.why! }))
+          : [{ kind: 'appendNone' }];
+      }
       return [{ kind: 'appendNew', title: append.target, lines, ...(ctx && { readings: readings(true) }) }, ...targets.slice(0, APPEND_LIMIT - 1).map((h): Row => ({ kind: 'appendBlocked', n: h.n, why: h.why! }))];
     }
   } else {
@@ -237,7 +260,7 @@ export function buildAppendTaskPreviews(
   readCtx: QuickAddReadCtx | null,
   rows?: Row[],
 ): AppendTaskPreviews | null {
-  if (!append || !quickAdd || !readCtx) return null;
+  if (!append || !quickAdd || !readCtx || quickAdd.plainAppend) return null;
   const rawLines = appendLines(append.text, true);
   if (!rawLines.length) return null;
   const plainLines = appendLines(append.text);
@@ -269,9 +292,10 @@ export function buildExampleRows(
   tShell: ShellT,
 ): Row[] {
   if (!creating || !quickAdd || q || !readCtx) return [];
+  const only = quickAdd.allowedParts;
   return Array.from({ length: EXAMPLES }, (_, k): Row => {
     const text = tShell(`quickAdd.examples.${k + 1}`);
-    const parsed = parseQuickAdd(text, { ...readCtx, today: toLocalIso(new Date()), folders: quickAdd.folders });
+    const parsed = parseQuickAdd(text, { ...readCtx, today: toLocalIso(new Date()), folders: quickAdd.folders, ...(only ? { only } : {}) });
     return { kind: 'example', n: k + 1, text, parsed };
   });
 }
@@ -281,10 +305,15 @@ export function buildSyntaxRows(
   quickAdd: QuickSwitcherProps['quickAdd'],
   q: string,
 ): Row[] {
-  return creating && quickAdd && !q
-    ? [
-        ...SYNTAX.filter((s) => s.id !== 'space' || quickAdd.spaces).map((s): Row => ({ kind: 'syntax', id: s.id })),
-        { kind: 'syntaxApps' },
-      ]
-    : [];
+  if (!creating || !quickAdd || q) return [];
+  const allowed = quickAdd.allowedParts ? new Set(quickAdd.allowedParts) : null;
+  return [
+    ...SYNTAX
+      .filter((s) => (
+        (s.id !== 'space' || quickAdd.spaces)
+        && (!allowed || ((s.id !== 'alert' || allowed.has('alert')) && (s.id !== 'priority' || allowed.has('priority'))))
+      ))
+      .map((s): Row => ({ kind: 'syntax', id: s.id })),
+    { kind: 'syntaxApps' },
+  ];
 }

@@ -9,7 +9,7 @@ import { Node, mergeAttributes } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { EncryptedImageView } from './image/ImageNodeView';
 import { escapeEntityStarts } from './markdownEscape';
-import { PICTURE_PLACEHOLDER } from './mediaRefs';
+import { PICTURE_PLACEHOLDER, sharedPictureSource } from './mediaRefs';
 import { PENDING_PREFIX } from './image/htmlPaste';
 import { besideClickPlugin } from './image/besideClick';
 import { coverAttributes, coverRulePlugin } from './image/cover';
@@ -27,7 +27,7 @@ export { insertPictureRef, registerPhotoGpsHandler, setImageUploadContext, store
 // TipTap Extension
 // ------------------------------------------------------------------
 
-export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle?: () => string; onEditLink?: () => void }>({
+export const EncryptedImage = Node.create<{ plaintextOnly: boolean; sharedMedia?: boolean; getNoteTitle?: () => string; onEditLink?: () => void }>({
   name: 'image',
   group: 'block',
   atom: true,
@@ -119,7 +119,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
     // data attribute because copying serializes here, and sanitizePastedHtml drops a placeholder without its ref, so
     // cut-and-paste would do nothing. A source the picture rule refuses is held back too: ProseMirror also renders
     // here with no node view as the content unmounts, and an `<img>` loads `src` at once.
-    if (typeof attrs.src === 'string' && (isBlobRef(attrs.src) || !allowedImageSource(attrs.src))) {
+    if (typeof attrs.src === 'string' && (isBlobRef(attrs.src) || (this.options.sharedMedia ? !sharedPictureSource(attrs.src) : !allowedImageSource(attrs.src)))) {
       attrs[IMAGE_REF_ATTR] = attrs.src;
       attrs.src = PICTURE_PLACEHOLDER;
     }

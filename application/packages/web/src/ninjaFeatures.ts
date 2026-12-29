@@ -3,7 +3,7 @@ import type { TrackerSetupTab } from './TrackerConfig';
 import type { View } from './views';
 import { credentialKey } from './demo';
 import { noteRecentId, readRecentIds } from './recentIds';
-import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, Keyboard, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
+import { Archive, ArrowsClockwise, ChartBar, ClipboardText, Graph, GridFour, Heartbeat, Keyboard, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
 
 /**
  * Ninja's doors to features deep in Settings or a dialog. A settings door names
@@ -11,7 +11,7 @@ import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, Keyboar
  * proves each entry exists, so a moved setting fails a test, not Ninja.
  */
 
-export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem' | 'vimToggle';
+export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'templatesGallery' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem' | 'vimToggle';
 type NinjaPage = '/' | '/changelog' | '/help' | '/themes';
 
 export type NinjaDoor = {
@@ -44,6 +44,7 @@ export const NINJA_DOORS: readonly NinjaDoor[] = [
   { id: 'feature:backup', group: 'features', label: 'notes:settings.backupLabel', detail: 'common:ninja.features.backup.detail', icon: Archive, to: { kind: 'settings', entry: 'section.backup' } },
   { id: 'feature:generator', group: 'features', label: 'common:ninja.features.generator.label', detail: 'common:ninja.features.generator.detail', icon: Password, to: { kind: 'action', id: 'passwordGenerator' } },
   { id: 'feature:lorem', group: 'features', label: 'common:ninja.features.lorem.label', detail: 'common:ninja.features.lorem.detail', icon: Paragraph, to: { kind: 'action', id: 'lorem' } },
+  { id: 'feature:templatesGallery', group: 'features', label: 'common:ninja.features.templatesGallery.label', detail: 'common:ninja.features.templatesGallery.detail', icon: ClipboardText, to: { kind: 'action', id: 'templatesGallery' } },
   { id: 'feature:themes', group: 'features', label: 'common:palette.groups.themes', detail: 'common:ninja.features.themes.detail', icon: Palette, to: { kind: 'settings', entry: 'appearance.theme' } },
   // Toggle comes before the Settings door so typing "vim" in Ninja leads with toggling it.
   { id: 'cmd:vimToggle', group: 'features', label: 'editor:vim.door.toggleOn', icon: Keyboard, pro: true, to: { kind: 'action', id: 'vimToggle' } },

@@ -602,8 +602,18 @@ export function mergeNoteFields(
   choice?: 'local' | 'server' | 'both',
 ): { rest: NoteRest; body: string | null; fieldConflicts?: string[] } {
   if (isStandaloneType(local.fields.type) || isStandaloneType(server.fields.type)) {
-    const { body, ...rest } = server.fields;
-    return fieldsEqual(local.fields, server.fields) ? { body, rest } : { rest, body: null, fieldConflicts: ['body'] };
+    // Membership, completion and history belong to the same revision as
+    // the outer fields. Neither choice may silently remove protection.
+    const l = local.fields, s = server.fields;
+    const { body, ...rest } = choice === 'local' ? l : s;
+    if (choice) {
+      rest.locked = l.locked || s.locked;
+      rest.pinProtected = l.pinProtected || s.pinProtected;
+      return { body, rest };
+    }
+    const fieldConflicts = NOTE_FIELDS.filter(name => name === 'tags' ? !sameList(l.tags, s.tags)
+      : name === 'trackers' ? !trackersEqual(l.trackers, s.trackers) : l[name] !== s[name]);
+    return fieldConflicts.length ? { rest, body: null, fieldConflicts } : { body, rest };
   }
   let fieldConflicts: string[] | undefined;
   const conflict = (label?: string) => {

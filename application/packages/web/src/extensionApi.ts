@@ -90,7 +90,7 @@ export async function removeExtension(supabase: SupabaseClient, pubkey: string, 
 type PairActor = { pubkey: string; phrase: string } | null;
 
 // The pairing request and the inbox code format roll out independently.
-const SIGN_PAIRING_REQUESTS = false;
+const SIGN_PAIRING_REQUESTS = true;
 
 export function pairingActor(pubkey: string, phrase: string): PairActor {
   if (!SIGN_PAIRING_REQUESTS) return null;
@@ -118,7 +118,7 @@ async function invokePair(supabase: SupabaseClient, body: Record<string, unknown
   if (!session || !identity || session.user.app_metadata.pubkey !== actor.pubkey) throw new ExtensionCallError('invalid_session');
   if (body.action === 'create') {
     const { ensureLevel2 } = await import('./mfaStep');
-    await ensureLevel2(supabase, { force: true });
+    await ensureLevel2(supabase, { force: true, allowLocalUse: true });
     const current = (await supabase.auth.getSession()).data.session;
     if (mfaSessionIdentity(current) !== identity || current?.user.app_metadata.pubkey !== actor.pubkey) {
       throw new ExtensionCallError('invalid_session');

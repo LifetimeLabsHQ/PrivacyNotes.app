@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Chýba kľúč zariadenia osoby, ktorá ťa pozvala. Požiadaj ju o vytvorenie nového odkazu na pozvánku.",
     "inviteVerificationFailed": "Overenie zlyhalo. Nepokračuj. Požiadaj osobu, ktorá ťa pozvala, o nový odkaz na pozvánku.",
     "approvalVerificationFailed": "Overenie zariadenia zlyhalo. Zruš žiadosť a znova požiadaj o schválenie.",
-    "approvalDenied": "Žiadosť bola zamietnutá alebo jej vypršala platnosť. Znova požiadaj o schválenie."
+    "approvalDenied": "Žiadosť bola zamietnutá alebo jej vypršala platnosť. Znova požiadaj o schválenie.",
+    "deviceLimit": "Tento priestor dosiahol limit {{max}} zariadení. Pred schválením ďalšieho zariadenia niektoré odober."
   },
   "defaults": {
     "myDevice": "Moje zariadenie",
@@ -128,6 +129,7 @@
     "decryptFailed": "Zdieľaný súbor sa nepodarilo dešifrovať",
     "noFileAttached": "Zatiaľ nie je priložený žiadny súbor",
     "fileSizeBytes": "{{size}} B",
+    "fileSizeLimit": "Vyber súbor s veľkosťou od 1 do {{max}} B.",
     "perFileKeyHint": "Každý súbor má vlastný náhodný kľúč. Pri obmene kľúča priestoru sa dáta súborov nikdy nenahrávajú znova.",
     "replaceFile": "Nahradiť súbor",
     "attachFile": "Zašifrovať a priložiť súbor",
@@ -192,6 +194,12 @@
     "demoAdmittedBody": "Sara má zašifrovaný kľúč priestoru a môže naživo upravovať obsah v priestore {{spaceName}}."
   },
   "people": {
+    "autofill": "Používať tento priestor na automatické vypĺňanie",
+    "autofillPhone": "Zahrnúť zdieľané heslá v tomto telefóne. Otvor tento priestor, aby sa heslá aktualizovali a dokončilo sa čakajúce ukladanie.",
+    "autofillBrowser": "Vybrané prehliadače môžu online vypĺňať heslá z tohto priestoru, aj keď je aplikácia zatvorená. Ak chceš heslá aktualizovať, znova tu otvor tento priestor. Po 14 dňoch čakajúce žiadosti o uloženie vypršia.",
+    "autofillPair": "Ak chceš tento priestor používať na automatické vypĺňanie, v Nastaveniach spáruj prehliadač a povoľ mu prístup k trezoru.",
+    "autofillElsewhere": "Tento prehliadač spravuje iná aplikácia. Ak chceš synchronizovať odtiaľto, vypni a znova zapni automatické vypĺňanie pre tento prehliadač.",
+    "autofillError": "Prístup prehliadačov sa nepodarilo synchronizovať. Znova otvor tieto nastavenia a skontroluj, ktoré prehliadače majú prístup.",
     "title": "{{spaceName}} - členovia",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Členovia ({{n}})",
@@ -220,14 +228,16 @@
     "sectionsMemberHint": "Určuje vlastník priestoru",
     "openOnLabel": "Úvodná sekcia",
     "openOnDesc": "Sekcia, ktorá sa členom zobrazí pri otvorení priestoru",
-    "privacyBoundaryNote": "Zdieľané priestory nikdy nezahŕňajú súkromné sledované hodnoty pohody, súkromné persony, zámky s PIN-om ani Ninja.",
+    "privacyBoundaryNote": "Zdieľané priestory nikdy nezahŕňajú súkromné sledované hodnoty pohody, súkromné persony ani zámky s PIN-om.",
     "exportSpace": "Exportovať zdieľaný priestor",
     "closeSpace": "Zavrieť zdieľaný priestor",
+    "rotationPending": "Pred zmenou zoznamu členov počkaj, kým sa dokončí synchronizácia tohto priestoru.",
+    "rotationTooLarge": "Tento priestor je príliš veľký na obmenu kľúča. Zmenši ho a skús to znova.",
     "closeSpaceConfirm": "Zavrieť navždy?",
-    "closeSpaceBody": "Zavrieť priestor „{{spaceName}}“ a zastaviť synchronizáciu pre všetkých členov? Existujúce kópie zostanú na každom zariadení a nové zmeny sa už nebudú zdieľať.",
+    "closeSpaceBody": "Zavrieť priestor „{{spaceName}}“ pre všetkých? Z tohto zariadenia sa odstráni lokálna kópia, súbory vo vyrovnávacej pamäti aj nesynchronizované zmeny. Na iných zariadeniach môžu zostať kópie. Ak si chceš zachovať svoju prácu, najprv priestor exportuj. Export nezahŕňa Kôš ani obsah súborov. Súbory si stiahni osobitne.",
     "leaveSpace": "Opustiť zdieľaný priestor",
     "leaveSpaceConfirm": "Opustiť priestor?",
-    "leaveSpaceBody": "Opustiť priestor „{{spaceName}}“ na tomto zariadení? Ďalšie zmeny už nebudeš dostávať, kým ťa niekto znova nepozve."
+    "leaveSpaceBody": "Opustiť priestor „{{spaceName}}“ na všetkých svojich zariadeniach? Z tohto zariadenia sa odstráni lokálna kópia, súbory vo vyrovnávacej pamäti aj nesynchronizované zmeny. Na návrat budeš potrebovať novú pozvánku. Ak si chceš zachovať svoju prácu, najprv priestor exportuj. Export nezahŕňa Kôš ani obsah súborov. Súbory si stiahni osobitne."
   },
   "approval": {
     "title": "Schváliť toto zariadenie pre priestor {{spaceName}}",
@@ -255,6 +265,7 @@
     "keyVersion": "Kľúč v{{version}}",
     "statusRevoked": "Prístup sa skončil",
     "revokedBanner": "Tvoj prístup k tomuto zdieľanému priestoru sa skončil. Lokálne kópie zostávajú iba na čítanie.",
+    "revokedDraft": "Tvoj prístup k tomuto zdieľanému priestoru sa skončil. Neodoslané zmeny sú na tomto zariadení iba na čítanie. Ak si ich chceš ponechať, skopíruj ich.",
     "statusLive": "Synchronizované naživo",
     "statusReconnecting": "Obnovuje sa pripojenie",
     "activeCollaboratorsAria": "Aktívni spolupracovníci",
@@ -286,7 +297,10 @@
     "errorUploadTicket": "Povolenie na nahratie zdieľaného súboru nie je dostupné",
     "errorMissingTrustAnchor": "Na tomto zariadení chýbajú údaje na overenie dôveryhodnosti tohto zdieľaného priestoru. Najprv sa znova pripoj cez pozvánku alebo schváľ toto zariadenie.",
     "errorSpaceUnavailable": "Tento zdieľaný priestor už na serveri nie je dostupný.",
-    "errorRequestApproval": "Nepodarilo sa požiadať o schválenie zariadenia"
+    "errorRequestApproval": "Nepodarilo sa požiadať o schválenie zariadenia",
+    "saveFailed": "Na tomto zariadení sa nepodarilo uložiť zmeny. Nechaj priestor otvorený a skontroluj úložisko.",
+    "syncFailed": "Tento priestor sa nepodarilo synchronizovať. Skontroluj pripojenie a skús to znova.",
+    "syncTooLarge": "Tieto zmeny sú príliš veľké na synchronizáciu. Ulož si samostatnú kópiu svojej práce."
   },
   "model": {
     "untitledFolder": "Priečinok bez názvu"

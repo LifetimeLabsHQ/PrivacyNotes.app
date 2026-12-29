@@ -32,27 +32,28 @@ export function useFoundRows(a: {
   titleOf: QuickSwitcherProps['titleOf'];
   bodyOf: RefObject<QuickSwitcherProps['bodyOf']>;
   folders?: TextRowArgs['folders'];
+  isolated?: boolean;
 }): Row[] {
-  const { mode, actionsFor, q, items, search, titleOf, bodyOf, folders } = a;
+  const { mode, actionsFor, q, items, search, titleOf, bodyOf, folders, isolated = false } = a;
   const lazySearchVersion = useLazySearchVersion();
   const readTextRows = useMemo(() => {
     void lazySearchVersion;
-    const build = () => buildTextRows({ mode, actionsFor, q, items, search, titleOf, bodyOf: bodyOf.current, folders });
+    const build = () => buildTextRows({ mode, actionsFor, q, items, search, titleOf, bodyOf: bodyOf.current, folders, isolated });
     const rows = build();
     // A PIN can expire without a new reader. Recheck only displayed hits, and
     // let structured queries keep matching public fields after a relock.
     const gated = (row: Row) => row.kind === 'text' && bodyOf.current(row.n) === null;
     const gates = rows.map(gated);
     return () => rows.some((row, i) => gated(row) !== gates[i]) ? build() : rows;
-  }, [mode, actionsFor, q, items, search, titleOf, bodyOf, folders, lazySearchVersion]);
+  }, [mode, actionsFor, q, items, search, titleOf, bodyOf, folders, isolated, lazySearchVersion]);
   const textRows = readTextRows();
   const on = mode === 'jump' && !actionsFor;
   const taken = useMemo(() => [...items, ...textRows], [items, textRows]);
-  const fileRows = useAttachmentRows({ on, q, search, bodyOf, taken, folders });
+  const fileRows = useAttachmentRows({ on: on && !isolated, q, search, bodyOf, taken, folders });
   const exact = useMemo(() => fileRows.length ? [...textRows, ...fileRows] : textRows, [textRows, fileRows]);
-  const meaning = useMeaningRows({ on, q, search, bodyOf, items, textRows: exact, folders });
+  const meaning = useMeaningRows({ on: on && !isolated, q, search, bodyOf, items, textRows: exact, folders });
   const deferred = useDeferredValue(q);
-  const close = on && !items.length && !exact.length && deferred === q && q.length >= 5
+  const close = !isolated && on && !items.length && !exact.length && deferred === q && q.length >= 5
     && searchIndexReady() && (!hasAdvancedQuerySyntax(q) || !!searchQueryModule());
   useEffect(() => {
     if (close) requestSearchFuzzy();

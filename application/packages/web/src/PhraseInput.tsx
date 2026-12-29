@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BIP39_WORDS } from '@notes/shared';
+import { BIP39_WORDS, isValidPhrase } from '@notes/shared';
 import { Check, Eye, EyeSlash, Warning } from './icons';
 import { useSecretOnScreen } from './privacyScreen';
 import { Badge, Callout } from './ui/feedback';
@@ -49,6 +49,12 @@ export function maskPhrase(value: string): string {
 export function countPhraseWords(value: string): number {
   const trimmed = value.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+/** The word chips allow any whitespace, but the checksum expects single spaces. */
+export function parsePhraseInput(value: string): string | null {
+  const phrase = value.trim().toLowerCase().replace(/\s+/g, ' ');
+  return isValidPhrase(phrase) ? phrase : null;
 }
 
 /** True when the entered text has 12 or 24 words and every word is in the

@@ -128,14 +128,12 @@ object SiteMatcher {
         }
     }
 
-    fun searchLogins(items: List<FillLoginEntry>, query: String, limit: Int = 100): List<FillLoginEntry> {
+    fun searchLogins(items: List<FillLoginEntry>, query: String, limit: Int = 100, spaceId: String? = null): List<FillLoginEntry> {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) return items.take(limit)
-        return items.filter { entry ->
-            entry.name.lowercase().contains(q) ||
-                entry.username.lowercase().contains(q) ||
+        return items.asSequence().filter { spaceId == null || it.spaceId == spaceId }.filter { entry ->
+            q.isEmpty() || entry.name.lowercase().contains(q) || entry.username.lowercase().contains(q) ||
                 entry.urls.any { it.lowercase().contains(q) }
-        }.take(limit)
+        }.take(limit).toList()
     }
 
     fun sortedForDisplay(items: List<FillLoginEntry>): List<FillLoginEntry> =

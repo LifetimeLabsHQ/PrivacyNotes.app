@@ -27,7 +27,7 @@ import i18n from '../i18n';
 import { ImportTooLargeError, ZIP_MEDIA_ENTRY_LIMIT, zipEntryMedia, zipEntryText } from './zipEntry';
 import { isZipHeader, readHeadBytes } from './officeCommon';
 import { inspectZip } from './zipOpen';
-import { backupFile, openBackupZip, restoreStoredFile, sameCachedMedia, verifyStoredFile } from './backupMedia';
+import { backupFile, openBackupZip, reclaimAttempts, restoreStoredFile, sameCachedMedia, verifyStoredFile } from './backupMedia';
 import type { BackupManifest, MissingBlob } from '../export';
 import { parseTrackers, stripFrontMatterPadding, unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
 import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, parseFrontMatterLocation, type NoteLocation } from '../noteLocation';
@@ -728,7 +728,10 @@ export async function restoreBlobs(
       missing.push({ id: uuid, kind: 'file' });
       continue;
     }
-    if (await cachedMediaCount(uuid, false)) continue;
+    if (await cachedMediaCount(uuid, false)) {
+      await reclaimAttempts(uuid, session);
+      continue;
+    }
     const name = cleanFileName(info.name, 'Attachment');
     const mime = cleanMimeType(info.mime) || mimeFromExt(name);
     if ('read' in attFile) {

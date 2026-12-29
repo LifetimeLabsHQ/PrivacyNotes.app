@@ -99,6 +99,8 @@
     "off": "這個瀏覽器已關閉儲存網頁功能。連結時請開啟「網頁擷取工具」。"
   },
   "logins": {
+    "shareExtras": "這筆登入資訊的備註和雙重驗證（2FA）金鑰也會一併分享。",
+    "folderSpace": "登入資訊會存入所選資料夾的空間。",
     "unlockPin": "輸入你的 PIN 碼",
     "unlockPasscode": "輸入你的通行碼",
     "useBiometric": "使用生物辨識解鎖",
@@ -232,6 +234,10 @@
     "clearsIn": "{{seconds}} 秒後清除",
     "copyFailed": "無法複製",
     "loginSaved": "已儲存登入資訊",
+    "sent": "已送出",
+    "spaceSent": "已送出，等待同步",
+    "spaceSync": "請在 14 天內，使用核准這個瀏覽器的應用程式開啟該空間。",
+    "spaceFailed": "無法確認是否送達。請檢查網路連線和共用空間的存取權限。",
     "cardSaved": "已儲存卡片",
     "identitySaved": "已儲存身分",
     "sshSaved": "已儲存 SSH 金鑰",
@@ -269,6 +275,8 @@
     "fillAnyway": "仍然填入"
   },
   "settings": {
+    "autofillSpaces": "在此瀏覽器自動填入",
+    "sharedSpacesHelp": "請在電腦版或網頁版的「空間設定」中核准這個瀏覽器。使用共用登入資訊時需要連上網路。請在 14 天內用同一個應用程式開啟該空間，完成待處理的儲存作業。",
     "codesHelp": "在登入資訊下方顯示即時驗證碼。",
     "bar": "倒數進度條",
     "disconnect": "中斷連結擴充功能",

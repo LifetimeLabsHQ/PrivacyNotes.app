@@ -81,7 +81,7 @@ import { NO_TEXT_ASSIST } from './formFields';
 
 type NinjaTab = 'overview' | 'tasks' | 'events';
 
-export function NinjaPane({ initialTab }: { initialTab?: string }) {
+export function NinjaPane({ initialTab, sharedSpaceOnly = false }: { initialTab?: string; sharedSpaceOnly?: boolean }) {
   const { t } = useTranslation(['settings', 'common', 'stats']);
   const [tab, setTab] = usePaneTab<NinjaTab>('ninja', initialTab === 'tasks' || initialTab === 'events' ? initialTab : 'overview');
   const tabs = [
@@ -103,12 +103,12 @@ export function NinjaPane({ initialTab }: { initialTab?: string }) {
       {/* Keep the existing search IDs so translated keywords still find each guide. */}
       <div key={tab} className="flex-1 overflow-y-auto px-4 sm:px-6 text-body">
         {tab === 'tasks' ? (
-          <NinjaGuideTab setting="tasks.ninja" onOpenAllActions={() => setTab('overview')} />
+          <NinjaGuideTab setting="tasks.ninja" sharedSpaceOnly={sharedSpaceOnly} onOpenAllActions={() => setTab('overview')} />
         ) : tab === 'events' ? (
-          <NinjaEventsTab setting="date.ninja" onOpenQuickTasks={() => setTab('tasks')} onOpenAllActions={() => setTab('overview')} />
+          <NinjaEventsTab setting="date.ninja" sharedSpaceOnly={sharedSpaceOnly} onOpenQuickTasks={() => setTab('tasks')} onOpenAllActions={() => setTab('overview')} />
         ) : (
           <div data-setting="hotkeys.ninja">
-            <NinjaActionsTab onOpenQuickAdd={() => setTab('tasks')} onOpenQuickEvents={() => setTab('events')} />
+            <NinjaActionsTab sharedSpaceOnly={sharedSpaceOnly} onOpenQuickAdd={() => setTab('tasks')} onOpenQuickEvents={() => setTab('events')} />
           </div>
         )}
       </div>
@@ -314,6 +314,7 @@ function NinjaPlaygroundCard<Id extends string>({
   presets,
   draft,
   setDraft,
+  sharedSpaceOnly = false,
   t,
 }: {
   cardRef: RefObject<HTMLElement | null>;
@@ -322,6 +323,7 @@ function NinjaPlaygroundCard<Id extends string>({
   presets: readonly NinjaDemoPreset<Id>[];
   draft: string;
   setDraft: (next: string) => void;
+  sharedSpaceOnly?: boolean;
   t: TFunction;
 }) {
   const isMac = KEY_OS === 'mac';
@@ -332,7 +334,10 @@ function NinjaPlaygroundCard<Id extends string>({
   const { spacesOn, liveSpaces } = useSpaces();
   const { auth } = useAuth();
   const paid = proUnlocked(auth.status === 'authenticated' && auth.isPro);
-  const live = useMemo(() => evaluateNinjaDraft(draft, t, paid, spacesOn ? liveSpaces : undefined), [draft, t, paid, spacesOn, liveSpaces]);
+  const live = useMemo(
+    () => evaluateNinjaDraft(draft, t, paid, !sharedSpaceOnly && spacesOn ? liveSpaces : undefined),
+    [draft, t, paid, sharedSpaceOnly, spacesOn, liveSpaces],
+  );
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
@@ -513,9 +518,11 @@ function NinjaGuideFooter({ note, onTasks, onEvents, onActions, spaced }: {
  */
 function NinjaGuideTab({
   setting,
+  sharedSpaceOnly = false,
   onOpenAllActions,
 }: {
   setting?: string;
+  sharedSpaceOnly?: boolean;
   onOpenAllActions?: () => void;
 }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes', 'quickAdd', 'calendar', 'importExport', 'stats']);
@@ -543,6 +550,7 @@ function NinjaGuideTab({
         presets={NINJA_DEMO_PRESETS}
         draft={draft}
         setDraft={setDraft}
+        sharedSpaceOnly={sharedSpaceOnly}
         t={t}
       />
 
@@ -633,10 +641,12 @@ function NinjaGuideTab({
  */
 function NinjaEventsTab({
   setting,
+  sharedSpaceOnly = false,
   onOpenQuickTasks,
   onOpenAllActions,
 }: {
   setting?: string;
+  sharedSpaceOnly?: boolean;
   onOpenQuickTasks?: () => void;
   onOpenAllActions?: () => void;
 }) {
@@ -660,6 +670,7 @@ function NinjaEventsTab({
         presets={NINJA_EVENTS_DEMO_PRESETS}
         draft={draft}
         setDraft={setDraft}
+        sharedSpaceOnly={sharedSpaceOnly}
         t={t}
       />
 
@@ -697,7 +708,15 @@ function NinjaEventsTab({
  * feature door (`NINJA_DOORS`), and palette command (`PALETTE_COMMANDS`).
  * Driven from the live registries, so a changed Ninja action updates this tab.
  */
-function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd?: () => void; onOpenQuickEvents?: () => void }) {
+function NinjaActionsTab({
+  sharedSpaceOnly = false,
+  onOpenQuickAdd,
+  onOpenQuickEvents,
+}: {
+  sharedSpaceOnly?: boolean;
+  onOpenQuickAdd?: () => void;
+  onOpenQuickEvents?: () => void;
+}) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes']);
   const isMac = KEY_OS === 'mac';
   const touchOnly = isTouchOnly();
@@ -787,7 +806,7 @@ function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd
         <RowTitle icon={Compass}>{t('shell:quickAdd.syntax.group')}</RowTitle>
         <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.actions.modesDesc')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {NINJA_MODES.filter((m) => m.mode !== 'spaces' || spacesOn).map((m) => (
+          {NINJA_MODES.filter((m) => m.mode !== 'spaces' || (!sharedSpaceOnly && spacesOn)).map((m) => (
             <div
               key={m.id}
               className={`rounded-lg border border-divider bg-surface-1 px-3 py-2.5 flex items-start gap-2.5${m.id === 'search' ? ' sm:col-span-2' : ''}`}

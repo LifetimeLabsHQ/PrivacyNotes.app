@@ -26,6 +26,7 @@ import type { DeviceRow } from './devices';
 import { DeviceRowLabel } from './syncOptions/DeviceRows';
 import { formatRelative } from './intlFormat';
 import { hasLiveSignIn, signInStamp, signedOutSince } from './liveSignIn';
+import { MfaCancelledError } from './sessionWriteGuard';
 
 /** What the pane needs from the signed-in app. */
 export interface ExtensionAccess {
@@ -212,6 +213,7 @@ function ConnectSteps({ access, rows, reload, gated, onUpgrade }: {
       const pushKeys = () => pushSettingsNow(access);
       show(await makePairingCode({ ...access, clips, logins, pushKeys }));
     } catch (err) {
+      if (err instanceof MfaCancelledError) return;
       const reason = err instanceof ExtensionCallError ? ERROR_KEY[err.code] : undefined;
       setError(t(reason ?? 'extensionConnect.failed'));
     } finally {
@@ -494,6 +496,8 @@ function currentBrowser(): InstallBrowser | null {
   // Brave hides its name from the user agent but adds navigator.brave.
   if (typeof navigator !== 'undefined' && 'brave' in navigator) return 'Brave';
   if (/Vivaldi\//.test(ua)) return 'Vivaldi';
+  if (/YaBrowser\//.test(ua)) return 'Yandex';
+  if (/Whale\//.test(ua)) return 'Naver Whale';
   if (/OPR\//.test(ua)) return 'Opera';
   if (/Edg\//.test(ua)) return 'Edge';
   if (/Waterfox\//.test(ua)) return 'Waterfox';

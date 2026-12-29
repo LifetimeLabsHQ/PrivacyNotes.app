@@ -10,6 +10,7 @@ import { markdownLinks, nextStop } from './linkScan';
 import { bodySaysPhrase, editedAtOf } from './notesViewUtils/listSearchAndSort';
 import { deriveDisplayTitle } from './notesViewUtils/titlesAndExcerpts';
 import { scheduleOf, shiftDay, weekdayOf } from './schedule';
+import { hasVaultFiles, vaultFiles } from './vaultBody';
 import { gatedSearchCopy, indexedBodyText, indexedPlaceText } from './search';
 import { hasAdvancedQuerySyntax, QUERY_KEYS, type QueryKey } from './search/lazySearch';
 import { extractDatedOpenTasksFromBody } from './taskReminderSyntax';
@@ -319,16 +320,23 @@ function hasLink(body: string): boolean {
   return false;
 }
 
+/** Which `has:` file-family bits one attachment's MIME type and name set. */
+function fileMetaBits(mime: string, name: string): number {
+  let bits = HAS_BITS.file!;
+  if (/^image\//i.test(mime)) bits |= HAS_BITS.image!;
+  if (/^application\/pdf$/i.test(mime) || /\.pdf$/i.test(name)) bits |= HAS_BITS.pdf!;
+  if (/^audio\//i.test(mime)) bits |= HAS_BITS.audio!;
+  return bits;
+}
+
 /** The kinds of file a body attaches: any file at all, and pictures, PDFs and sound by type or name. */
-function fileFamily(body: string): Array<'file' | 'image' | 'pdf' | 'audio'> {
-  if (!body.includes('pn:file/')) return [];
-  const out: Array<'file' | 'image' | 'pdf' | 'audio'> = ['file'];
+function fileFamilyBits(body: string): number {
+  if (!body.includes('pn:file/')) return 0;
+  let bits = HAS_BITS.file!;
   for (const link of attachmentLinks(body, { acrossLines: true, anyId: true })) {
-    if (/^image\//i.test(link.mime)) out.push('image');
-    if (/^application\/pdf$/i.test(link.mime) || /\.pdf$/i.test(link.name)) out.push('pdf');
-    if (/^audio\//i.test(link.mime)) out.push('audio');
+    bits |= fileMetaBits(link.mime, link.name);
   }
-  return out;
+  return bits;
 }
 
 type Bits = { body: string; trackers: unknown; bits: number };
@@ -351,7 +359,9 @@ function structureBits(n: LocalNote): number {
     has(TABLE_RULE, HAS_BITS.table!);
     has(CODE, HAS_BITS.code!);
     has(CALLOUT, HAS_BITS.callout!);
-    for (const family of fileFamily(body)) bits |= HAS_BITS[family]!;
+    bits |= fileFamilyBits(body);
+  } else if (hasVaultFiles(n.type) && n.body.includes('pn:file/')) {
+    for (const file of vaultFiles(n.body)) bits |= fileMetaBits(file.mime, file.name);
   }
   if (readLocation(n.trackers)) bits |= HAS_BITS.location!;
   if ((scheduleOf(n.trackers, n.type)?.alerts?.length ?? 0) > 0) bits |= HAS_BITS.reminder!;

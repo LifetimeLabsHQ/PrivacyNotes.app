@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Ako si automaticky vyplním heslá na iPhone alebo telefóne s Androidom?",
       "a": [
-        "Zapni „Automatické vypĺňanie cez PrivacyNotes“ v Nastavenia > Toto zariadenie > Automatické vypĺňanie v telefóne v aplikácii, aj keď je už PrivacyNotes vybrané v nastaveniach telefónu. Ak ťa aplikácia vyzve, pridaj PIN aplikácie. Automatické vypĺňanie je zadarmo a funguje offline pre heslá, prístupové kľúče a kódy 2FA. Položky chránené PIN-om zostávajú mimo. Android a iOS 26.2 alebo novší [ponúkajú aj uloženie nových prihlasovacích údajov](/sk/help/save-new-logins).",
-        "Na iPhone ťukni na „Otvoriť Nastavenia iOS“ a po výzve povoľ PrivacyNotes, alebo ho zapni v časti Všeobecné > Automatické vypĺňanie a heslá. Pre návrhy klávesnice nechaj v PrivacyNotes zapnutú možnosť „Zobrazovať návrhy nad klávesnicou“. Na Androide ťukni na „Otvoriť Nastavenia Androidu“ a vyber PrivacyNotes ako preferovanú službu. Chrome, Brave a Vivaldi majú každý [ešte jeden prepínač](/sk/help/autofill-chrome-android). Pri vypĺňaní odomkni aplikáciu pomocou PIN, prístupového kódu alebo biometrie."
+        "V aplikácii otvor Nastavenia > Toto zariadenie > Automatické vypĺňanie v telefóne a zapni „Automatické vypĺňanie cez PrivacyNotes“, aj keď je už PrivacyNotes vybrané v nastaveniach telefónu. Ak ťa aplikácia vyzve, pridaj PIN aplikácie. Automatické vypĺňanie hesiel, prístupových kľúčov a kódov 2FA je zadarmo a funguje offline. Položky chránené PIN-om sa nevypĺňajú. Android a iOS 26.2 alebo novší [ponúkajú aj uloženie nových prihlasovacích údajov](/sk/help/save-new-logins).",
+        "Ak máš Pro, na každom zariadení otvor zdieľaný priestor a v časti „Nastavenia priestoru“ zapni „Používať tento priestor na automatické vypĺňanie“. Otvor priestor v telefóne, aby sa aktualizovali zdieľané heslá a dokončilo sa čakajúce ukladanie. V aplikácii pre počítače alebo na webe vyber, ktoré spárované prehliadače môžu priestor používať. S pripojením na internet môže rozšírenie vypĺňať heslá, aj keď sú obe aplikácie zatvorené. Do 14 dní znova otvor priestor v aplikácii, ktorá schválila prehliadač, aby sa heslá aktualizovali a dokončilo sa čakajúce ukladanie.",
+        "Filter „Všetky zhody“ zobrazí heslá z priestorov so zapnutým automatickým vypĺňaním. Filtrovanie nemení miesto, kam sa ukladajú nové prihlasovacie údaje. Predvolene sa ukladajú do priestoru „Osobné“. Ak ich chceš zdieľať, vyber zdieľaný priestor a potvrď výber. Pri úprave môžeš presunúť jednoduché prihlasovacie údaje s heslom. Ak ich presunieš späť do súkromného priestoru, ostatným členom zostanú kópie, ktoré už majú.",
+        "Na iPhone ťukni na „Otvoriť Nastavenia iOS“ a po výzve povoľ PrivacyNotes alebo ho zapni v časti Všeobecné > Automatické vypĺňanie a heslá. Ak chceš vidieť návrhy klávesnice, nechaj v PrivacyNotes zapnutú možnosť „Zobrazovať návrhy nad klávesnicou“. Na Androide ťukni na „Otvoriť Nastavenia Androidu“ a vyber PrivacyNotes ako preferovanú službu. Chrome, Brave a Vivaldi majú každý [ešte jeden prepínač](/sk/help/autofill-chrome-android). Pri vypĺňaní použi na odomknutie PIN aplikácie, prístupový kód alebo biometriu."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Prečo ma rozšírenie prehliadača upozorňuje pred vyplnením prihlasovacích údajov?",
       "a": [
-        "[Rozšírenie prehliadača](/sk/help/browser-extension) ťa upozorní, ak sa web podobá na niektorý z uložených webov alebo ak formulár môže odoslať prihlasovacie údaje na iný web. Porovnaj aktuálnu adresu s uloženou. V prípade pochybností nechaj automatické vypĺňanie zablokované a otvor uložený web priamo.",
-        "Ak chceš podobnej adrese dôverovať, skontroluj ju a potvrď ju druhýkrát. Schválenie platí iba na tejto karte. Pri upozornení na formulár skontroluj pred vyplnením každú cieľovú adresu. Ak formulár môže odoslať prihlasovacie údaje cez HTTP, rozšírenie automatické vypĺňanie zablokuje. Skripty na stránke môžu čítať vyplnené hodnoty."
+        "[Rozšírenie prehliadača](/sk/help/browser-extension) ťa upozorní, ak sa web podobá na niektorý z uložených webov alebo ak formulár môže odoslať tvoje prihlasovacie údaje na iný web. Porovnaj aktuálnu adresu s uloženou. Ak máš pochybnosti, nechaj automatické vypĺňanie zablokované a otvor uložený web priamo.",
+        "Ak chceš podobnej adrese dôverovať, skontroluj ju a potvrď ju druhýkrát. Schválenie platí iba na tejto karte. Pri upozornení na formulár skontroluj pred vyplnením každú cieľovú adresu. Rozšírenie zablokuje automatické vypĺňanie, ak formulár na stránke HTTPS môže odoslať tvoje prihlasovacie údaje cez HTTP alebo ak ich formulár na stránke HTTP odosiela na inú adresu. Na nešifrovanej stránke HTTP, napríklad na stránke miestneho smerovača, funguje automatické vypĺňanie na rovnakej adrese, ak sú prihlasovacie údaje uložené s adresou začínajúcou na http://. Skripty na stránke môžu čítať vyplnené hodnoty."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Ako PrivacyNotes úplne opustím?",
       "a": [
-        "Otvor **Nastavenia > Zálohovanie a úložisko**. V časti **Vytvoriť zálohu** vyber **Všetko, nešifrované (.zip)** pre úplnú kópiu a ulož ju na súkromné miesto. V časti **Exportuj svoje dáta** môžeš [exportovať poznámky](/sk/help/export) ako Markdown alebo HTML a položky Trezora ako JSON pre Bitwarden alebo Credential Exchange.",
-        "Skontroluj, či sa tvoj export otvorí a obsahuje všetko, čo si chceš ponechať. [Zruš každé aktívne rozšírenie úložiska](/sk/help/manage-storage-addon). V **Nastavenia > Účet a synchronizácia > Tarif a fakturácia** vyber **Odstrániť účet a dáta…** a [postupuj podľa krokov trvalého odstránenia](/sk/help/delete-account).",
-        "Súbory, ktoré odstrániš jednotlivo, môžu zostať až 30 dní v koši súborov a 35 dní v zálohe v EÚ. Po odstránení účtu môže uzamknutý kôš súborov zostať až 30 dní. Nahrávanie prebiehajúce v čase odstránenia môže zanechať šifrovanú kópiu až na 37 dní."
+        "Otvor **Nastavenia > Zálohovanie a úložisko**. Ak chceš úplnú kópiu, v časti **Vytvoriť zálohu** vyber **Všetko, nešifrované (.zip)** a kópiu ulož na súkromné miesto. V časti **Exportuj svoje dáta** môžeš [exportovať poznámky](/sk/help/export) vo formáte Markdown alebo HTML a položky Trezora vo formáte Bitwarden JSON, Bitwarden ZIP (s priloženými súbormi) alebo Credential Exchange JSON.",
+        "Skontroluj, či sa dá exportovaný súbor otvoriť a či obsahuje všetko, čo si chceš ponechať. [Zruš každé aktívne rozšírenie úložiska](/sk/help/manage-storage-addon). V časti **Nastavenia > Účet a synchronizácia > Tarif a fakturácia** vyber **Odstrániť účet a dáta…** a [postupuj podľa pokynov na trvalé odstránenie](/sk/help/delete-account).",
+        "Súbory, ktoré odstrániš jednotlivo, môžu zostať až 30 dní v koši súborov a až 35 dní v zálohe v EÚ. Po odstránení účtu môže uzamknutý kôš súborov zostať až 30 dní. Ak sa v čase odstránenia práve nahráva súbor, jeho šifrovaná kópia môže zostať uložená až 37 dní."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Ako zoradím alebo zoskupím zoznam poznámok?",
       "a": [
-        "Klikni na **Možnosti zoradenia a zobrazenia**, tlačidlo vedľa vyhľadávacieho poľa navrchu zoznamu. Pod **Zoradiť podľa** vyber Dátum vytvorenia, Dátum úpravy, Názov alebo Veľkosť a tlačidlo VZOST. alebo ZOST. vedľa nich otočí poradie. **Zoskupiť podľa** rozdelí zoznam pod nadpisy podľa Dátumu, Prvého písmena alebo Priečinka a niektoré zoznamy pridávajú Typ alebo Webovú stránku. Pripnuté položky zostávajú vždy navrchu, nech je zoradenie akékoľvek.",
-        "Kliknutím na nadpis skupiny ju zbalíš, alebo na nadpis klikni pravým tlačidlom pre **Zbaliť všetky skupiny**. **Riadok zobrazuje** v tom istom paneli vyberá, čo každý riadok nesie, napríklad náhľad, dátum alebo obálku. V priečinku alebo značke dá **Ponechať pre priečinok** alebo **Ponechať pre značku** tomu jednému zoznamu vlastné zoradenie, zobrazenie a rozloženie. Tvoje zoradenie a skupiny sa cez účet prenášajú do tvojich ďalších zariadení a všetko je zadarmo."
+        "Navrchu zoznamu vedľa vyhľadávacieho poľa klikni na tlačidlo **Možnosti zoradenia a zobrazenia**. V časti **Zoradiť podľa** vyber Dátum vytvorenia, Dátum úpravy, Názov alebo Veľkosť. Tlačidlom VZOST. alebo ZOST. vedľa týchto možností obrátiš poradie. V časti **Zoskupiť podľa** vyber Dátum, Prvé písmeno alebo Priečinok. Zoznam sa rozdelí na skupiny s nadpismi. V niektorých zoznamoch máš na výber aj Typ alebo Webová stránka. Pripnuté položky zostávajú vždy navrchu bez ohľadu na zoradenie.",
+        "Keď na zoskupenie vyberieš možnosť **Priečinok**, nad poznámkami v každom priečinku sa najprv zobrazia zbalené podpriečinky. Kliknutím na šípku zobrazíš alebo skryješ obsah priečinka priamo v zozname. Kliknutím na názov priečinok otvoríš.",
+        "Klikni pravým tlačidlom myši na nadpis a vyber **Zbaliť všetky skupiny**. V časti **Riadok zobrazuje** na tom istom paneli vyber, čo sa má v každom riadku zobraziť, napríklad náhľad, dátum alebo obálka. Voľbou **Ponechať pre priečinok** alebo **Ponechať pre značku** nastavíš vlastné zoradenie, zobrazenie a rozloženie iba pre zoznam v danom priečinku alebo pod danou značkou. Zoradenie a zoskupenie sa cez účet prenesú aj do tvojich ďalších zariadení. Všetko je zadarmo."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Ako otvorím dve poznámky vedľa seba?",
+      "q": "Ako otvorím dve poznámky vedľa seba alebo pod sebou?",
       "a": [
-        "Otvor jednu poznámku, v zozname klikni pravým tlačidlom myši na druhú a zvoľ **Otvoriť vedľa seba**. Pravým tlačidlom môžeš kliknúť aj na druhú [kartu](/sk/help/tabs). Táto funkcia je zadarmo na širších obrazovkách so zobrazeným pásom kariet. Ak možnosť chýba, rozšír okno.",
-        "Každá strana má vlastnú históriu prechádzania. Na jednej môžeš otvoriť [odkaz na poznámku](/sk/help/note-links) a vrátiť sa späť, kým na druhej máš stále otvorený koncept. Na ľubovoľnej strane poznámky môžeš ukotviť aj Nastavenia alebo [graf](/sk/help/graph-view)."
+        "Otvor poznámku, potom klikni pravým tlačidlom myši na inú poznámku alebo [kartu](/sk/help/tabs) a vyber **Otvoriť v rozdelenom zobrazení**. Na počítačoch a tabletoch s dostatkom miesta na obe poznámky je táto funkcia zadarmo.",
+        "V širokom okne sa poznámky zobrazia vedľa seba, vo vysokom pod sebou. Ak je dosť miesta na obe rozloženia, na konci pásu kariet vyber **Zobraziť pod sebou** alebo **Zobraziť vedľa seba**. Voľba platí, kým jeden z panelov nezavrieš.",
+        "Potiahnutím oddeľovača zväčšíš jeden z panelov. Dvojklikom na oddeľovač veľkosti panelov znova vyrovnáš. Oddeľovač môžeš aj vybrať klávesnicou, šípkami zmeniť veľkosť panelov a klávesom Enter ich znova vyrovnať.",
+        "Ak chceš vidieť zápis Markdown a formátovaný text tej istej poznámky vedľa seba, zavri jeden panel a na paneli nástrojov vyber **Zobraziť živý náhľad**. Veľkosť panelov zmeníš rovnako aj tu.",
+        "Každý panel má vlastnú históriu prechádzania. V jednom môžeš otvoriť [odkaz na poznámku](/sk/help/note-links) a vrátiť sa späť, kým v druhom máš stále otvorený koncept. Vedľa poznámky môžeš ukotviť aj Nastavenia alebo [graf](/sk/help/graph-view)."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Uloží Trezor moje kľúče overovacej aplikácie pre 2FA (kódy TOTP / MFA)?",
       "a": [
-        "Áno. Kódy 2FA môžeš zadarmo importovať v časti Nastavenia > Zálohovanie a úložisko > Import z inej aplikácie. Importuj nešifrovaný export z aplikácie 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth alebo Proton Authenticator. Môžeš aj naskenovať QR kódy na prenos z aplikácie Google Authenticator alebo importovať obyčajné súbory OTPAuth. Pri importe zo správcov hesiel [Bitwarden](/sk/help/import/bitwarden), 1Password a Proton Pass sa prenesú aj uložené kľúče overovacej aplikácie.",
-        "Ak chceš pridať kód k vybraným prihlasovacím údajom, v poli **Kľúč overovacej aplikácie (2FA)** naskenuj QR kód na nastavenie, nahraj snímku obrazovky alebo vlož tajný kľúč. [Trezor](/sk/help/vault) generuje pravidelne sa meniace kódy a dokáže ich vypĺňať v podporovaných prehliadačoch aj na telefónoch. Ak máš heslo a kód uložené spolu, odomknutím Trezora získaš prístup k obom. Ak chceš mať oba faktory oddelené, ponechaj kód v samostatnej overovacej aplikácii."
+        "Áno. V časti Nastavenia > Zálohovanie a úložisko > Import z inej aplikácie môžeš zadarmo importovať kódy 2FA. Importuj nešifrovaný export z aplikácie 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth alebo Proton Authenticator. Môžeš tiež naskenovať QR kódy na prenos z aplikácie Google Authenticator alebo importovať obyčajné súbory OTPAuth. Pri importe zo správcov hesiel [Bitwarden](/sk/help/import/bitwarden), 1Password a Proton Pass sa prenesú aj uložené kľúče overovacej aplikácie.",
+        "Ak chceš pridať kód k vybraným prihlasovacím údajom, v poli **Kľúč overovacej aplikácie (2FA)** naskenuj QR kód na nastavenie, nahraj snímku obrazovky alebo vlož tajný kľúč. [Trezor](/sk/help/vault) generuje kódy, ktoré sa pravidelne menia. Jedným ťuknutím ich môžeš skopírovať pri jednotlivých prihlasovacích údajoch aj v zozname pod filtrom **Kódy 2FA**. Trezor ich dokáže vypĺňať v podporovaných prehliadačoch aj na telefónoch. Ak máš heslo a kód uložené spolu, odomknutím Trezora získaš prístup k obom. Ak chceš mať oba faktory oddelené, ponechaj kód v samostatnej overovacej aplikácii."
       ]
     },
     "vault-health": {
@@ -1703,12 +1709,14 @@
     "table-formulas": {
       "q": "Vedia tabuľky sčítať čísla, napríklad súčet alebo priemer?",
       "a": [
-        "Áno. Napíš `=` do bunky tabuľky, vyber funkciu alebo vzorec napíš ručne. Bunka namiesto textu ukáže výsledok a každý výsledok sa prepočíta hneď, ako zmeníš bunku, z ktorej vychádza. Bunky sa označujú písmenom stĺpca a číslom riadka, pričom hlavička je riadok 1, takže tvoj prvý riadok s údajmi je riadok 2. Výsledky fungujú v každom účte; výber z ponuky je v Pro.",
+        "Áno. Do bunky tabuľky napíš `=SUM(B2:B4)` a spočítaš sumy v bunkách B2 až B4. Hlavička je riadok 1. Pri otvorenom rozsahu vzorec `=SUM(B2:B)` spočíta všetko v stĺpci B od riadka 2 po posledný riadok a preskočí vlastnú bunku. Vzorce sú zadarmo. S Pro môžeš po napísaní `=` vybrať funkciu z ponuky.",
+        "Pri vkladaní alebo odstraňovaní riadkov či stĺpcov sa odkazy na bunky prispôsobia. Pridaj riadok hneď pod riadok 4 a vzorec `=SUM(B2:B4)` sa rozšíri na `=SUM(B2:B5)`. Ak vzorce v riadku 4 používajú iba bunky z tohto riadka, do nového riadka sa skopírujú a prispôsobia. Napríklad z `=B4*C4` sa stane `=B5*C5`.",
+        "Pri sumách so symbolom `$`, `€`, `£` alebo `¥` sa rovnaký symbol zobrazí aj pri súčtoch a priemeroch. Napríklad dve položky po `$15` dajú spolu `$30`. Ak skombinuješ rôzne symboly, výsledkom bude iba číslo.",
         "Ak chceš vyskúšať všetko naraz, stiahni si ukážkovú poznámku, potom otvor Nastavenia > Zálohovanie a úložisko > Import z inej aplikácie, zvoľ **Súbory Markdown** a vyber súbor.",
         "[Ukážková poznámka (.md)](/help/table-formulas-examples.md)",
-        "Toto sú funkcie a dajú sa kombinovať s `+`, `-`, `*`, `/`, `^` pre mocninu a zátvorkami:",
+        "Nasledujúce funkcie môžeš kombinovať so znamienkami `+`, `-`, `*`, `/`, so znakom `^` na umocňovanie a so zátvorkami:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` a `COUNT` pracujú s rozsahom, napríklad `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` a `LOG` pracujú s jednou hodnotou, napríklad `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` a `PHI` sú konštanty a `RAND` vráti náhodné číslo\n- `=B7-B2` odpočíta jednu bunku od druhej a `=SUM(B2:B10)*0.2` vypočíta percento zo súčtu",
-        "Klikni na bunku, ktorá ukazuje výsledok, a vzorec sa vráti, pripravený na úpravu. Poznámka ukladá samotný vzorec, nikdy výsledok, takže export aj akákoľvek iná aplikácia na Markdown ukážu `=SUM(B2:B10)` presne v tvare, v akom ho zadáš."
+        "Klikni na výsledok a uprav vzorec. V poznámke aj v exportoch do formátu Markdown sa zachová samotný vzorec. V exportoch do HTML a PDF sa zobrazí výsledok."
       ]
     },
     "multi-column": {

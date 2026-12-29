@@ -842,6 +842,58 @@
         "Öffne [Canvas](/de/help/canvas) in der Seitenleiste. Jede Zeichnung bekommt den Dateinamen als Titel und behält ihren Unterordner aus der .zip-Datei."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Deine Lunatask-Daten exportieren",
+      "metaTitle": "So exportierst du deine Lunatask-Daten - PrivacyNotes",
+      "lead": "Öffne in der Desktop-App von Lunatask Settings > Export, um deine Daten nach PrivacyNotes zu übertragen. Du kannst auswählen, welche Teile deines Kontos du mitnehmen möchtest.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "„Settings“ in Lunatask mit allen sechs ausgewählten Datentypen und der Schaltfläche „Export data“.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Daten für den Export auswählen",
+          "steps": [
+            "Wenn du deine Quick Note behalten möchtest, wandle sie zuerst in eine normale Notiz um.",
+            "Klicke in Lunatask auf deinem Computer auf das Zahnrad und wähle Export.",
+            "Lass für einen vollständigen Export alle sechs Schalter eingeschaltet. Für Tagebucheinträge, Gewohnheiten und Stimmungen gibt es jeweils einen eigenen Schalter.",
+            "Klicke auf Export data. Gib dein Lunatask-Masterpasswort in Lunatask ein und klicke auf Export.",
+            "Speichere die .zip-Datei und lass sie unverändert. Die CSV-Dateien enthalten Namen und Datumsangaben, die zugehörigen Markdown-Dateien den Text."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes zeigt die Anzahl der Notizen, Aufgaben, Kontakte und Tagebucheinträge in einer Lunatask-ZIP-Datei an.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Vorschau prüfen",
+          "p": [
+            "Wähle in PrivacyNotes unter „Notizen“ erst Lunatask und dann die ZIP-Datei aus. Prüfe vor dem Import die angezeigten Zahlen. Personen erscheinen als Kontakte. Werte für Gewohnheiten und Stimmungen werden in Tagebucheinträge übernommen und deshalb nicht separat gezählt.",
+            "Wähle einen Zielordner, wenn du alles zusammenhalten möchtest. Jedes Notizbuch wird zu einem Ordner. Notizen behalten ihre Tags und ihr Erstellungsdatum. Ein Datum, das du einer Notiz zugewiesen hast, steht über dem Text. Links zwischen Notizen werden zu Notiz-Links, wenn der Titel der Zielnotiz eindeutig ist."
+          ]
+        },
+        {
+          "h": "Wo du Aufgaben und Kontakte findest",
+          "p": [
+            "Unter „Aufgaben“ findest du erledigte und offene Aufgaben mit ihren Schritten und geplanten Terminen. Bereiche und Ziele werden zu Tags. Details wie Status, Priorität und Fortschritt bleiben in den Aufgabennotizen erhalten. Vergleiche Wiederholungen und Zeitschätzungen mit den Angaben in Lunatask.",
+            "Unter „Kontakte“ findest du Geburtstage, E-Mail-Adressen und weitere Angaben. Im Abschnitt „Lunatask“ auf der Kontaktkarte stehen Details zur Beziehung und Daten der letzten und nächsten Kontaktaufnahme. Richte benötigte Erinnerungen selbst ein. In unserem Test fehlten im Export Notizen zu Personen und gemeinsame Erinnerungen."
+          ]
+        },
+        {
+          "h": "Tagebuch prüfen und Daten schützen",
+          "p": [
+            "Einträge vom selben Tag bleiben getrennt. Der erste Eintrag enthält den Check-in für diesen Tag. Für Tage mit reinen Tracker-Werten wird ein eigener Eintrag angelegt. Wie oft du eine Gewohnheit ausgeführt hast, steht im Text. Bei einem Wert über null wird die Gewohnheit abgehakt. Wenn du deinen Check-in schon angepasst hast, kannst du unter Einstellungen > Tracker auswählen, welche Gewohnheiten du sehen möchtest.",
+            "Vergleiche die Einträge einiger früherer Tage, bevor du etwas löschst. Unser Export aus einem kostenlosen Konto enthielt weniger Stimmungen, als wir erfasst hatten. PrivacyNotes kann nur die Werte aus der ZIP-Datei übernehmen.",
+            "Sperre die entsprechenden Einträge wieder und pinne sie bei Bedarf erneut an. Prüfe auch verlinkte Bilder. Die ZIP-Datei enthält lesbare persönliche Daten. Bewahre sie sicher auf und lösche sie, sobald du den Import geprüft hast."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Markdown-Dateien importieren",

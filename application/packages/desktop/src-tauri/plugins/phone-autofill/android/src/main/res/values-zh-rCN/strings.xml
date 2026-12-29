@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">打开“PrivacyNotes &gt; 设置 &gt; 此设备 &gt; 手机自动填充”，开启手机自动填充。</string>
     <string name="pn_af_unencrypted_page">未加密的 HTTP 页面。搜索以填充登录信息或验证码。</string>
     <string name="pn_af_for_this_site">适用于此网站</string>
+    <string name="pn_af_all_matches">所有匹配项</string>
+    <string name="pn_af_shared_space_label">共享 · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">保存到共享空间？</string>
+    <string name="pn_af_confirm_shared_login">“{{space}}”中的所有成员都能使用这条登录信息。</string>
+    <string name="pn_af_confirm_shared_changes">“{{space}}”中的所有成员都能使用这条登录信息。保存更改？</string>
     <string name="pn_af_all_logins">所有登录信息</string>
     <string name="pn_af_search_placeholder">搜索登录信息……</string>
     <string name="pn_af_no_matches">没有匹配的登录信息</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">密码短语需要 PrivacyNotes Pro。打开 PrivacyNotes 即可升级。</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN 码错误，还可尝试 {{count}} 次</string>
     <string name="pn_af_wrong_passcode_remaining_one">解锁密码错误，还可尝试 {{count}} 次</string>
+    <string name="pn_af_space_label">空间</string>
+    <string name="pn_af_personal_space">个人</string>
+    <string name="pn_af_shared_space">共享</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">取消</string>
     <string name="pn_af_done">完成</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">密码</string>
     <string name="pn_af_use_pin_instead">改用 PIN 码</string>
     <string name="pn_af_use_passcode_instead">改用解锁密码</string>
-    <string name="pn_af_enter_pin">输入你的 PIN 码</string>
-    <string name="pn_af_enter_passcode">输入你的解锁密码</string>
+    <string name="pn_af_enter_pin">PrivacyNotes PIN 码</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes 解锁密码</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA 验证码已复制</string>
     <string name="pn_af_create_passkey_button">保存通行密钥</string>

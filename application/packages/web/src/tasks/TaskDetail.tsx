@@ -6,18 +6,17 @@ import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import { Archive, ArrowCounterClockwise, ClockCounterClockwise, iconOpenInTab, Kanban, ListChecks, Lock, LockOpen, NotePencil, PencilSimpleSlash,
   PILLAR_GLYPHS, Shield, Trash, Tray, WarningCircle } from '../icons';
-import { Button, ButtonRow, CloseButton, Modal, ModalFooter, SETTINGS_EYEBROW, TaskCheckbox, TextField } from '../ui';
+import { Button, ButtonRow, CloseButton, Modal, ModalFooter, Select, SETTINGS_EYEBROW, TaskCheckbox, TextField } from '../ui';
 import { TITLE_MAX_LENGTH } from '../itemLimits';
 import { startPinKeepAlive } from '../pinKeepAlive';
 import { useIsPhoneLayout } from '../useIsMobile';
 import { ReminderPermissionControl, useReminderPermission } from '../notesView/useReminders';
 import { IconUpgrade } from '../proMark';
 import { taskAlertPassed } from '../taskReminderSyntax';
-import { taskDoneNow } from '../taskDoneSyntax';
 import { taskDoneFullLabel } from '../taskReminderText';
 import type { TaskPort } from '../notesView/useStandalone';
 import type { TaskAction, TaskFields as Changes } from './taskChanges';
-import type { TaskRow } from './taskViews';
+import { listSections, type TaskRow } from './taskViews';
 import { useTaskForm } from './useTaskForm';
 import { TaskFields, type FieldChange } from './TaskFields';
 import { TaskNotes, TaskSteps, TaskTags } from './TaskEditor';
@@ -37,6 +36,7 @@ type Props = {
   newTabButton?: ReactNode;
   onClose: () => void;
   onSaved: (operation?: string) => void;
+  onCompleted?: () => void;
   onOpenSource?: (source: TaskRow) => void;
   onOpenTab?: (row: TaskRow) => void;
   onChange?: (field: FieldChange) => void;
@@ -104,7 +104,7 @@ function AlertStatus({ port, past }: { port: TaskPort; past: boolean }) {
   );
 }
 
-function Contents({ port, owner, row, today, groups, steps: finish, embedded, newTabButton, onClose, onSaved, onOpenSource, onOpenTab, onChange }: Props) {
+function Contents({ port, owner, row, today, groups, steps: finish, embedded, newTabButton, onClose, onSaved, onCompleted, onOpenSource, onOpenTab, onChange }: Props) {
   const { t } = useTranslation(['shell', 'notes', 'editor', 'common']);
   const sourceName = useSourceName();
   const [opened, setOpened] = useState(owner);
@@ -119,7 +119,11 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
   const decoded = source ? null : standaloneOf(start);
   const value = decoded?.kind === 'task' ? decoded.value : null;
   const past = row?.task.standalone?.history ? value?.history?.find(h => h.occurrence === row.task.lineIdx) : undefined;
-  const revisionChanged = !sameTaskRevision(owner, start);
+  // The notes query can still be showing the pre-write revision when change resolves.
+  const [savingFrom, setSavingFrom] = useState<LocalNote>();
+  const revisionChanged = !sameTaskRevision(owner, start) && !(savingFrom && sameTaskRevision(owner, savingFrom));
+  const sections = listSections(value?.groupId ? groups.get(value.groupId) : undefined);
+  const sectionId = patch.sectionId === undefined ? value?.sectionId : patch.sectionId;
   const available = !busy && !revisionChanged && !owner.locked;
   const edit = available && port.writable && !past && !owner.trashed && !owner.archived && !!value;
   const dirty = !!Object.keys(patch).length || !!newStep;
@@ -139,13 +143,29 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
     if (dirty) setPrompt('discard');
     else onClose();
   };
-  async function apply(action: TaskAction) {
+  async function apply(action: TaskAction, options?: { keepOpen?: boolean; pending?: Changes }) {
     if (submitting.current || busy || revisionChanged) return;
     submitting.current = true;
     setBusy(true);
+    setError('');
     try {
-      const result = await port.change([start], action);
-      onSaved(result.operation);
+      let current = start;
+      if (options?.pending) {
+        const edited = await port.change([start], { kind: 'edit', ...options.pending });
+        current = edited.rows[0]!;
+        // If completion fails, retry against the saved edit without appending the draft step again.
+        form.reset();
+        setSavingFrom(owner);
+        setOpened(current);
+      }
+      const result = await port.change([current], action);
+      if (options?.keepOpen) {
+        setSavingFrom(owner);
+        setOpened(result.rows[0]!);
+      } else {
+        if (action.kind === 'complete') onCompleted?.();
+        onSaved(result.operation);
+      }
     } catch (err) {
       setError(taskFailure(err, t, 'draft'));
     } finally {
@@ -154,16 +174,27 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
       submitting.current = false;
     }
   }
-  function save() {
-    if (!edit || !dirty || !title.trim()) return;
+  function pendingEdit() {
+    if (!title.trim()) { setError(t('standalone.titleBlank')); return; }
     if (steps.some(s => !s.title.trim())) { setError(t('standalone.stepBlank')); return; }
-    const pending = newStep.trim() ? [{ id: crypto.randomUUID(), title: newStep.trim(), checked: false }] : [];
-    void apply({ kind: 'edit', ...patch, ...(pending.length ? { steps: [...steps, ...pending] } : {}) });
+    const draft = newStep.trim();
+    return draft ? { ...patch, steps: [...steps, { id: crypto.randomUUID(), title: draft, checked: false }] } : patch;
   }
-  function toggle() {
-    if (!edit || dirty) return;
-    if (!checked && steps.some(s => !s.checked)) setPrompt('steps');
-    else void apply({ kind: checked ? 'reopen' : 'complete' });
+  function save() {
+    if (!edit || !dirty) return;
+    const pending = pendingEdit();
+    if (pending) void apply({ kind: 'edit', ...pending });
+  }
+  function toggle(finishSteps = false) {
+    if (!edit) return;
+    const pending = dirty ? pendingEdit() : undefined;
+    if (dirty && !pending) return;
+    if (!checked && !finishSteps && (pending?.steps ?? steps).some(s => !s.checked)) setPrompt('steps');
+    else void apply(checked ? { kind: 'reopen' } : { kind: 'complete', finishSteps }, { pending });
+  }
+  function toggleStep(stepId: string, checked: boolean) {
+    const next = steps.map(step => step.id === stepId ? { ...step, checked } : step);
+    void apply({ kind: 'edit', steps: next }, { keepOpen: true });
   }
   const sourceLabel = row ? sourceName(row) : value?.groupId && groups.get(value.groupId)?.title || t('standalone.inbox');
   const SourceIcon = row?.category === 'inbox' || (!row && !value?.groupId) ? Tray :
@@ -186,8 +217,8 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
         )}
         <div className="space-y-3">
           <div className="flex items-start gap-2.5">
-            {value && <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-2 [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET} checked={checked} disabled={!edit || dirty}
-              aria-label={[t(checked ? 'tasksList.markIncomplete' : 'tasksList.markComplete'), title].join(', ')} onChange={toggle} />}
+            {value && <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-2 [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET} checked={checked} disabled={!edit}
+              aria-label={[t(checked ? 'tasksList.markIncomplete' : 'tasksList.markComplete'), title].join(', ')} onChange={() => toggle()} />}
             {edit ? (
               <TextField value={title} data-tasks-edit-title="" className="flex-1 font-semibold" maxLength={TITLE_MAX_LENGTH}
                 aria-label={t('standalone.taskTitle')} onChange={e => update({ title: e.target.value })} />
@@ -198,13 +229,21 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
               <span className="inline-flex min-w-0 items-center gap-1.5 text-small text-pn-muted">
                 <SourceIcon className="shrink-0" aria-hidden="true" /><span className="truncate" dir="auto">{sourceLabel}</span>
               </span>
+              {edit && sections.length > 0 && (
+                <Select size="sm" className="max-w-full" aria-label={t('contacts.sectionName')} data-tasks-section-select=""
+                  value={sections.some(s => s.id === sectionId) ? sectionId! : ''}
+                  onChange={e => update({ sectionId: e.target.value || null })}>
+                  <option value="">{t('standalone.noSection')}</option>
+                  {sections.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+                </Select>
+              )}
               <TaskFields always={!!(edit || source)} port={port} today={today} checked={checked} priority={priority}
                 reminder={reminder} onChange={source && available ? onChange : editable} />
             </div>
           )}
           {checked && fields?.done && <p className="text-small text-pn-muted">{t('taskDone.label', { when: taskDoneFullLabel(fields.done) })}</p>}
           {value && !checked && !owner.trashed && !owner.archived && reminder?.time && (
-            <AlertStatus port={port} past={(patch.reminder === undefined && !!value.suppression) || taskAlertPassed(reminder, taskDoneNow())} />
+            <AlertStatus port={port} past={(patch.reminder === undefined && !!value.suppression) || taskAlertPassed(reminder)} />
           )}
           {!!owner.locked && <p className="text-small text-pn-muted">{t('dashboard.taskReadOnly')}</p>}
           {source ? (
@@ -220,7 +259,8 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
         </div>
         {value && (
           <>
-            <TaskSteps steps={steps} change={editable} draft={newStep} setDraft={step => form.change({ step })} />
+            <TaskSteps steps={steps} change={editable} onToggleStep={edit && !dirty ? toggleStep : undefined}
+              draft={newStep} setDraft={step => form.change({ step })} />
             {past && notes && (
               <details>
                 <summary className="cursor-pointer text-body text-accent-strong">{t('standalone.currentNotes')}</summary>
@@ -302,7 +342,7 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
             {prompt === 'discard' ? (
               <Button action="delete" onClick={() => { setPrompt(null); form.discard(onClose); }}>{t('standalone.discardConfirm')}</Button>
             ) : prompt === 'steps' ? (
-              <Button action="done" disabled={!edit} onClick={() => void apply({ kind: 'complete', finishSteps: true })}>{t('standalone.finishAll')}</Button>
+              <Button action="done" disabled={!edit} onClick={() => toggle(true)}>{t('standalone.finishAll')}</Button>
             ) : prompt === 'history' ? (
               <Button action="delete" disabled={busy || !edit} onClick={() => void apply({ kind: 'clearHistory' })}>{t('standalone.seriesHistory')}</Button>
             ) : <Button action="delete" disabled={busy} onClick={() => void apply({ kind: 'trash' })}>{t('notes:bulkTrash.confirm')}</Button>}

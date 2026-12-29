@@ -210,7 +210,7 @@ function renderHtmlTable(block: string): string {
       span.className = 'pn-formula-value';
       span.dir = 'ltr';
       span.style.unicodeBidi = 'isolate';
-      span.textContent = formatFormulaValue(result.value, noteLocale);
+      span.textContent = formatFormulaValue(result.value, noteLocale, result.currency);
       target.replaceChildren(span);
     }));
   }
@@ -691,7 +691,7 @@ function renderBlocks(text: string, literalNotes = (raw: string) => raw): string
       const renderCell = (cell: string, row: number, col: number, tag: 'th' | 'td') => {
         const result = computed?.[row]?.[col];
         const body = result && 'value' in result
-          ? `<span class="pn-formula-value" dir="ltr" style="unicode-bidi:isolate">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
+          ? `<span class="pn-formula-value" dir="ltr" style="unicode-bidi:isolate">${escapeHtml(formatFormulaValue(result.value, noteLocale, result.currency))}</span>`
           : renderInline(cell);
         const letter = firstLetterOfHtml(body);
         const alignment = aligns[col] ?? (letter ? (letterDirection(letter) === 'rtl' ? 'right' : tag === 'th' ? 'left' : null) : tag === 'th' ? 'start' : null);

@@ -1,4 +1,4 @@
-//! Desktop self-updater policy, Scoop and bundle writability checks, update-restart argv marker, and AppImage relaunch.
+//! Desktop self-updater policy, install checks, update-restart argv marker, and platform relaunches.
 
 use tauri::Manager;
 use tauri_plugin_updater::UpdaterExt;
@@ -266,20 +266,82 @@ fn path_is_writable(path: &std::path::Path) -> bool {
 }
 
 #[cfg(all(desktop, target_os = "macos"))]
+fn macos_bundle(exe: &std::path::Path) -> Option<&std::path::Path> {
+    let dir = exe.parent()?;
+    let bundle = dir.parent()?.parent()?;
+    (exe.is_absolute() && dir.ends_with("Contents/MacOS") && bundle.extension()? == "app")
+        .then_some(bundle)
+}
+
+#[cfg(all(desktop, target_os = "macos"))]
 fn macos_bundle_writable() -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return true;
     };
-    let Some(bundle) = exe
-        .ancestors()
-        .find(|p| p.extension().is_some_and(|ext| ext == "app"))
-    else {
+    let Some(bundle) = macos_bundle(&exe) else {
         return true;
     };
     let Some(parent) = bundle.parent() else {
         return false;
     };
     path_is_writable(bundle) && path_is_writable(parent)
+}
+
+// The parent holds stdin open until it exits. After EOF the Dock still takes
+// about half a second to retire the old tile before a normal reopen (#1436).
+#[cfg(all(desktop, target_os = "macos"))]
+fn after_macos_exit() -> std::process::Command {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", r#"read -r _; /bin/sleep 0.6; exec "$@""#, "update-relaunch"])
+        .current_dir("/")
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd
+}
+
+#[cfg(all(desktop, target_os = "macos"))]
+fn prepare_macos_relaunch<R: tauri::Runtime>(app: &tauri::AppHandle<R>, active: bool) {
+    const NAME: &str = "update-relaunch";
+    if !active {
+        app.remove_plugin(NAME);
+        return;
+    }
+    // Use Tauri's cached launch path even if the updater already swapped the bundle.
+    let Ok(exe) = tauri::process::current_binary(&app.env()) else { return };
+    let Some(bundle) = macos_bundle(&exe).map(std::path::Path::to_owned) else { return };
+    let mut restarting = false;
+    // Run after the single-instance and window-state plugins. A canceled install
+    // or ordinary quit must never start another process.
+    let plugin = tauri::plugin::Builder::<R>::new(NAME)
+        .on_event(move |app, event| match event {
+            tauri::RunEvent::ExitRequested { code, .. } => {
+                restarting = *code == Some(tauri::RESTART_EXIT_CODE);
+            }
+            tauri::RunEvent::Exit if restarting => {
+                let spawned = after_macos_exit()
+                    .args(["/usr/bin/open", "-g"])
+                    .arg(&bundle)
+                    .arg("--args")
+                    .args(app.env().args_os.iter().skip(1))
+                    .spawn();
+                if let Ok(_helper) = spawned {
+                    // Tauri's default restart forces a second instance with open -n
+                    // while this process is still registered with LaunchServices.
+                    crate::bridge::stop_now();
+                    crate::pasteboard::clear_pending_secret_at_quit();
+                    app.cleanup_before_exit();
+                    std::process::exit(0);
+                }
+            }
+            _ => {}
+        })
+        .build();
+    let _ = app.plugin(plugin);
 }
 
 #[cfg(desktop)]
@@ -383,6 +445,8 @@ pub fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, activ
         use tauri_plugin_window_state::{AppHandleExt, StateFlags};
         let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE);
     }
+    #[cfg(target_os = "macos")]
+    prepare_macos_relaunch(&app, active);
     let Some(path) = update_restart_marker_path(&app) else {
         return;
     };
@@ -407,6 +471,35 @@ pub fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, activ
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_relaunch_targets_only_the_running_app_bundle() {
+        use std::path::Path;
+        let app = Path::new("/Volumes/Work Files/Notes Beta.app");
+        assert_eq!(macos_bundle(&app.join("Contents/MacOS/notes")), Some(app));
+        assert_eq!(macos_bundle(&app.join("Contents/Resources/notes")), None);
+        assert_eq!(macos_bundle(Path::new("/tmp/target/debug/notes")), None);
+        assert_eq!(macos_bundle(Path::new("/tmp/staging/Contents/MacOS/notes")), None);
+        assert_eq!(macos_bundle(Path::new("Notes.app/Contents/MacOS/notes")), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_handoff_waits_for_parent_pipe_and_preserves_literal_arguments() {
+        let path = "/tmp/Notes 'Beta' $(echo test).app";
+        let mut helper = after_macos_exit()
+            .args(["/usr/bin/printf", "%s\\n", path, "--args", "file name.md"])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(750));
+        assert!(helper.try_wait().unwrap().is_none());
+        drop(helper.stdin.take().unwrap());
+        let output = helper.wait_with_output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, format!("{path}\n--args\nfile name.md\n").as_bytes());
+    }
 
     #[test]
     fn updater_handler_accepts_an_optional_progress_channel() {

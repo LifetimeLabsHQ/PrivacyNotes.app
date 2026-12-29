@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Choisis le .zip d’origine exporté depuis Lunatask avec au moins un élément. Garde les fichiers CSV et les dossiers Markdown ensemble.",
+    "table": "Le fichier {{file}} a été ignoré, car ses colonnes ne correspondaient pas à celles de l’export Lunatask.",
+    "untitledTask": "Tâche Lunatask sans titre",
+    "longTitle": "Les titres trop longs ont été raccourcis. Tu trouveras le titre complet dans les notes de chaque tâche.",
+    "skipped_other": "{{count}} lignes non valides ou en double ont été ignorées.",
+    "links_other": "{{count}} liens Lunatask ont été conservés, car les notes de destination étaient absentes ou plusieurs notes portaient le même titre.",
+    "text": "Certaines valeurs des suivis figurent uniquement dans le texte de l’entrée de journal.",
+    "people": "Les dates du dernier et du prochain contact restent sur les fiches des contacts. Elles ne créent pas de rappels.",
+    "omissions": "Lunatask n’exporte ni l’épinglage ni le verrouillage des éléments. Protège à nouveau les éléments sensibles après l’import.",
+    "bodies": "Un tableau n’a pas de fichiers Markdown associés. Si tu t’attendais à trouver du texte dans ces entrées, vérifie le ZIP d’origine avant l’import.",
+    "orphan": "Les fichiers Markdown sans ligne correspondante ont été ignorés. Vérifie que le ZIP contient les fichiers CSV d’origine.",
+    "links_one": "{{count}} lien Lunatask a été conservé, car la note de destination était absente ou plusieurs notes portaient ce titre.",
+    "skipped_one": "{{count}} ligne non valide ou en double a été ignorée."
+  },
   "authenticator": {
     "invalid": "Choisis un export valide provenant de l'application d'authentification sélectionnée.",
     "protected": "Ce fichier est chiffré. Exporte une copie temporaire sans mot de passe et garde-la privée.",

@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Öffne PrivacyNotes &gt; Einstellungen &gt; Dieses Gerät &gt; Handy-Autofill, um Handy-Autofill einzuschalten.</string>
     <string name="pn_af_unencrypted_page">Unverschlüsselte HTTP-Seite. Suche, um einen Login oder Code auszufüllen.</string>
     <string name="pn_af_for_this_site">Für diese Website</string>
+    <string name="pn_af_all_matches">Alle Treffer</string>
+    <string name="pn_af_shared_space_label">Geteilt · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">In einem geteilten Bereich speichern?</string>
+    <string name="pn_af_confirm_shared_login">Alle in „{{space}}“ können diesen Login verwenden.</string>
+    <string name="pn_af_confirm_shared_changes">Alle in „{{space}}“ können diesen Login verwenden. Änderungen speichern?</string>
     <string name="pn_af_all_logins">Alle Logins</string>
     <string name="pn_af_search_placeholder">Logins durchsuchen...</string>
     <string name="pn_af_no_matches">Keine passenden Logins</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Für Passphrasen brauchst du PrivacyNotes Pro. Öffne PrivacyNotes für das Upgrade.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Falscher Passcode - noch {{count}} Versuch</string>
     <string name="pn_af_wrong_pin_remaining_one">Falsche PIN - noch {{count}} Versuch</string>
+    <string name="pn_af_space_label">Bereich</string>
+    <string name="pn_af_personal_space">Privat</string>
+    <string name="pn_af_shared_space">Geteilt</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Abbrechen</string>
     <string name="pn_af_done">Fertig</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Passwort</string>
     <string name="pn_af_use_pin_instead">Stattdessen PIN</string>
     <string name="pn_af_use_passcode_instead">Stattdessen Passcode</string>
-    <string name="pn_af_enter_pin">Gib deine PIN ein</string>
-    <string name="pn_af_enter_passcode">Gib deinen Passcode ein</string>
+    <string name="pn_af_enter_pin">PrivacyNotes-PIN</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes-Passcode</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-Code kopiert</string>
     <string name="pn_af_create_passkey_button">Passkey speichern</string>

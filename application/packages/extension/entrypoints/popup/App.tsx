@@ -56,7 +56,7 @@ export function App() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
-  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: CLEAR_CLIPBOARD_DEFAULT });
+  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: CLEAR_CLIPBOARD_DEFAULT, excludedSpaceIds: [] });
   const changeView = (patch: Partial<ViewPrefs>) => {
     setViewPrefs((v) => ({ ...v, ...patch }));
     void writePrefs(patch);
@@ -132,7 +132,7 @@ export function App() {
    *  clicking Lock never re-prompts in a loop (matches Bitwarden). */
   const allowBioAutoPromptRef = useRef(true);
   const menu = useRoomyMenu();
-  const vault = useVault(!!connection?.logins);
+  const vault = useVault(!!connection?.logins, !!PASSKEY_REQUEST);
   // Suppress auto-prompt synchronously before Unlock renders if the vault just
   // transitioned from unlocked -> locked while this popup stayed open.
   if (vault.unlocked === false && wasUnlockedRef.current) {
@@ -313,7 +313,7 @@ export function App() {
       setBiometricAutoPrompt(prefs.biometricAutoPrompt);
       setOrganizeOpen(prefs.organizeOpen);
       setProKnown(pro);
-      setViewPrefs({ showTotp: prefs.showTotp, totpBar: prefs.totpBar, favicons: prefs.favicons, clearClipboard: prefs.clearClipboard });
+      setViewPrefs({ showTotp: prefs.showTotp, totpBar: prefs.totpBar, favicons: prefs.favicons, clearClipboard: prefs.clearClipboard, excludedSpaceIds: prefs.excludedSpaceIds });
       setLockAfter(prefs.lockAfter);
       setInlineMenu(prefs.inlineMenu);
       setAutofillOnPageLoad(prefs.autofillOnPageLoad);
@@ -418,7 +418,8 @@ export function App() {
     // new connection is the Connect view's own, which shows its confirmation.
     const onChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
       if (area === 'local' && 'prefs' in changes) {
-        void readPrefs().then(({ excludedDomains, neverSaveDomains }) => {
+        void readPrefs().then(({ excludedDomains, neverSaveDomains, excludedSpaceIds }) => {
+          setViewPrefs(v => ({ ...v, excludedSpaceIds }));
           setExcludedDomains(excludedDomains);
           setNeverSaveDomains(neverSaveDomains);
         });
@@ -615,7 +616,6 @@ export function App() {
       requestAnimationFrame(() => searchRef.current?.focus());
     }
   };
-  // The site's logins, the same count as the toolbar badge; none while locked.
   const siteLogins = unlocked && url ? matchLogins(loginsOf(vault.entries), url).length : 0;
   const backFrom = (notice: Notice | null, returnTo?: string) => {
     if (notice) notices.notify(notice);

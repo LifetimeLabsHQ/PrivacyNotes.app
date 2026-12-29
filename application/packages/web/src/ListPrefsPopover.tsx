@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useEscapeToClose } from './useEscapeToClose';
+import { swallowNextTouchClick } from './usePopoverPosition';
 import { useIsSmallScreen } from './useIsMobile';
 import { HoverLabel } from './HoverLabel';
 import { HelpTip, ToggleChip } from './settingsUI';
@@ -171,6 +172,8 @@ export function ListPrefsPopover({
       if (!target) return;
       if (popoverRef.current && popoverRef.current.contains(target)) return;
       if (anchorRef?.current && anchorRef.current.contains(target)) return;
+      if (target instanceof Element && target.closest('[data-pn-sheet-backdrop]')) return;
+      if (e.pointerType === 'touch') swallowNextTouchClick(e.pointerId);
       onClose();
     }
     window.addEventListener('pointerdown', handler, true);

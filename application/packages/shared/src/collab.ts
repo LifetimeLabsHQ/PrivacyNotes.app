@@ -68,7 +68,14 @@ export interface WrappedSpaceKey {
 
 export type CollabMessageKind = 'snapshot' | 'update' | 'ephemeral';
 
+export type CollabWriteReceipt =
+  | { type: 'ack'; msgId: string; kind: 'update' | 'snapshot'; seq: number }
+  | { type: 'reject'; msgId: string; reason: string };
+
 export interface CollabWireEnvelope {
+  // Relay compaction metadata. The signed v1 message and existing ciphertext stay interoperable.
+  throughSeq?: number;
+  baseSnapshotId?: string | null;
   v: 1;
   kind: CollabMessageKind;
   spaceId: string;

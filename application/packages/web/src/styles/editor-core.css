@@ -154,6 +154,7 @@
     }
     .pn-top-line-pad &::before {
       height: max(0px, calc(var(--pn-outline-fh, 0px) - var(--pn-pills-clear, 0px)));
+      transition: none;
     }
     /* With a notice line (Read-only, Archived #712) the line is the gap
        between the toolbar and the note, and the pills sit beside it. The
@@ -295,6 +296,7 @@
       --pn-notice-bar-h: 0px;
       --pn-phone-bar-h: 0px;
       --pn-app-h: 0px;
+      --pn-pane-start: 0px;
     }
     /* A note that opens with a picture drops the spacer, and the panel
        overlays the picture as it overlays anything it scrolls over. The
@@ -334,18 +336,19 @@
          itself gets none. */
       margin: 0;
     }
-    /* On phones, 16px editable text plus the sort-arrow gutter leaves fixed
-       equal columns breaking words once a table has more than a few columns.
-       Auto layout lets each column obey td/th min-width (80px) and fit its
-       header text while still honoring <col> percentages as targets, and
-       .tableWrapper scrolls wider tables sideways. Cap non-single-column cell
-       blocks so an unbroken URL cannot push a column wider than the screen. */
-    @media (max-width: 640px) {
+    & .tableWrapper {
+      position: relative;
+      container-type: inline-size;
+    }
+    /* A narrow pane can share a wide window. Give dates and headers room
+       to fit while keeping <col> percentages as targets and long URLs
+       narrower than the table's scroll area. */
+    @container (max-width: 640px) {
       & table.pn-table {
         table-layout: auto;
       }
       & table.pn-table :is(td, th):not(:only-child) > * {
-        max-width: 70vw;
+        max-width: 70cqi;
       }
     }
     /* The border a drag would move (tableColumnResize.ts): put the resize
@@ -355,9 +358,6 @@
     & :is(td, th).pn-col-resize-cell,
     & :is(td, th).pn-col-resize-cell * {
       cursor: col-resize;
-    }
-    & .tableWrapper {
-      position: relative;
     }
     & table.pn-table :is(td, th) {
       border: 1px solid rgb(var(--pn-divider));

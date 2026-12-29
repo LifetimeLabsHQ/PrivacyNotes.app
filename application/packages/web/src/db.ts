@@ -128,7 +128,8 @@ interface ImageDedup {
 }
 
 /** Offline restore parts share the sealed cache but never a whole file's key. */
-export const restoredPartPrefix = (uuid: string) => 'restored:' + uuid + ':';
+export const restoredPartPrefix = (uuid: string, attempt?: string) =>
+  'restored:' + uuid + ':' + (attempt ? attempt + ':' : '');
 export const attachmentCacheKeys = (uuid: string) => [uuid, restoredPartPrefix(uuid) + 0];
 
 export function cachedMediaCount(id: string, image: boolean) {
@@ -153,7 +154,7 @@ export async function deleteCachedAttachments(uuids: string[]): Promise<void> {
  */
 interface CachedAttachment {
   id: string;
-  meta: AttachmentMeta;
+  meta: AttachmentMeta & { restoreAttempt?: string };
   data: Uint8Array;
   cachedAt: string;
 }

@@ -516,6 +516,10 @@
         "label": "Lorem ipsum",
         "detail": "Placeholder text, ready to copy or insert"
       },
+      "templatesGallery": {
+        "label": "Templates Gallery",
+        "detail": "Ready-to-use offline templates with live formulas and previews"
+      },
       "themes": {
         "detail": "Color themes for light and dark"
       }

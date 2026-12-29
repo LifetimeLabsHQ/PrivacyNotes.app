@@ -842,6 +842,58 @@
         "Apri [Canvas](/it/help/canvas) nella barra laterale. Ogni disegno prende il titolo dal nome del file e mantiene la sottocartella che aveva nell'archivio .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Esporta i tuoi dati da Lunatask",
+      "metaTitle": "Come esportare i tuoi dati da Lunatask - PrivacyNotes",
+      "lead": "Apri Settings > Export nell’app desktop di Lunatask per trasferire i tuoi dati in PrivacyNotes. Puoi scegliere quali parti del tuo account includere.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Schermata Settings di Lunatask con i sei tipi di dati selezionati e il pulsante Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Scegli cosa esportare",
+          "steps": [
+            "Se vuoi conservare la tua Quick Note, trasformala prima in una nota normale.",
+            "In Lunatask sul computer, fai clic sull’ingranaggio e seleziona Export.",
+            "Per esportare tutto, lascia attivi tutti e sei gli interruttori. Le pagine di diario, i dati sulle abitudini e quelli sull’umore hanno interruttori separati.",
+            "Fai clic su Export data. Inserisci la password principale di Lunatask direttamente in Lunatask e fai clic su Export.",
+            "Salva il file .zip e lascialo intatto. I file CSV contengono i nomi e le date. I file Markdown corrispondenti contengono il testo."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes mostra il numero di note, attività, contatti e pagine di diario presenti in uno ZIP di Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Controlla l’anteprima",
+          "p": [
+            "In PrivacyNotes, scegli Lunatask nella sezione Note e seleziona lo ZIP. Controlla i totali prima di importare. Le persone compaiono come contatti. I dati sulle abitudini e sull’umore confluiscono nelle pagine di diario e quindi non vengono conteggiati a parte.",
+            "Scegli una cartella di destinazione se vuoi tenere tutto insieme. Ogni taccuino diventa una cartella. Le note mantengono i tag e le date di creazione. Se hai assegnato una data a una nota, la vedrai sopra il testo. I link ad altre note diventano collegamenti fra note se la nota di destinazione ha un titolo univoco."
+          ]
+        },
+        {
+          "h": "Dove trovare le attività e i contatti",
+          "p": [
+            "Apri Attività per trovare le attività completate e quelle ancora aperte, i relativi passaggi e le date pianificate. Le aree e gli obiettivi diventano tag. Le note delle attività conservano dettagli come lo stato, la priorità e i progressi. Confronta le ripetizioni e le stime dei tempi con quelle di Lunatask.",
+            "Apri Contatti per trovare compleanni, indirizzi email e altri dati. La sezione Lunatask della scheda di ogni contatto mostra i dettagli della relazione e le date in cui risentirvi. Imposta i promemoria che ti servono. Nell’esportazione che abbiamo provato mancavano le note sulle persone e i ricordi condivisi."
+          ]
+        },
+        {
+          "h": "Controlla il diario e proteggi i tuoi dati",
+          "p": [
+            "Le pagine dello stesso giorno restano separate. La prima contiene il check-in del giorno. Se per un giorno ci sono solo dati dei tracker, viene creata una pagina apposita. Il testo conserva il conteggio di ogni abitudine. Se il valore è maggiore di zero, l’abitudine viene contrassegnata come completata. Se hai già personalizzato il check-in, puoi scegliere quali abitudini mostrare in Impostazioni > Tracker.",
+            "Confronta i dati di qualche giorno passato prima di eliminare qualsiasi cosa. L’esportazione dal nostro account gratuito conteneva meno stati d’animo di quanti ne avessimo registrati. PrivacyNotes può importare solo i valori presenti nello ZIP.",
+            "Blocca e fissa di nuovo gli elementi interessati e controlla le immagini collegate. Lo ZIP contiene dati personali leggibili da chiunque abbia accesso al file. Tienilo al sicuro ed eliminalo quando hai finito di controllare l’importazione."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Importare file Markdown",

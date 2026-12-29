@@ -228,7 +228,7 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
   footer?: boolean;
 }) {
   const { t } = useTranslation('shell');
-  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const { activeSpace, activeNav: sharedNav } = useSharedSpacesContext();
   const menu = t('mobileHeader.openMenu');
   const [inColor, setInColor] = useState(false);
   const ninjaInteraction = {
@@ -247,8 +247,8 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
         <IconButton label={menu} position="above-start" onClick={onOpenDrawer} className={TOUCH_TARGET}>
           <List size={20} />
         </IconButton>
-        {!sharedNav && (
-          <IconButton label={jump} keys={jumpKeys} {...ninjaInteraction} onClick={onJump} className={TOUCH_TARGET}>
+        {(!activeSpace || sharedNav) && (
+          <IconButton label={jump} keys={jumpKeys} {...ninjaInteraction} onClick={() => (sharedNav ? sharedNav.onOpenNinja('') : onJump())} className={TOUCH_TARGET}>
             <NinjaIcon size={24} className={ninjaClass} />
           </IconButton>
         )}
@@ -260,8 +260,8 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
       <BarButton label={menu} position="above" onClick={onOpenDrawer}>
         <List size={22} />
       </BarButton>
-      {!sharedNav && (
-        <BarButton label={jump} keys={jumpKeys} {...ninjaInteraction} position="above" onClick={onJump}>
+      {(!activeSpace || sharedNav) && (
+        <BarButton label={jump} keys={jumpKeys} {...ninjaInteraction} position="above" onClick={() => (sharedNav ? sharedNav.onOpenNinja('') : onJump())}>
           <NinjaIcon size={28} className={`-translate-y-px ${ninjaClass}`} />
         </BarButton>
       )}
@@ -647,12 +647,17 @@ export function MiniFooter({
       : footerStats;
   const showMobileTabs = !!mobileTabs && mobileTabs.count > 0;
   const mobileTabText = mobileTabs && mobileTabs.count > 99 ? '99+' : String(mobileTabs?.count ?? 0);
-  const tightLongNote = showMobileTabs && !!selected && !!noteJump;
-  // A 44px Statistics target fits beside Graph unless tabs or a jump need the space.
-  const statsWidth = tightLongNote ? 'min-[456px]:max-md:contents'
-    : showMobileTabs || (selected && noteJump) ? 'min-[414px]:max-md:contents' : 'min-[380px]:max-md:contents';
+  const showJump = !!selected && !!noteJump;
+  const tightLongNote = showMobileTabs && showJump;
+  // The shell has already taken out both safe insets. Budget 44px per
+  // target here, leaving Settings, Sync and Lock in the drawer when tight.
+  const statsWidth = tightLongNote ? '@min-[456px]/bar:max-md:contents'
+    : showMobileTabs || showJump ? '@min-[414px]/bar:max-md:contents' : '@min-[380px]/bar:max-md:contents';
+  const graphWidth = tightLongNote ? '@min-[420px]/bar:contents' : showMobileTabs ? '@min-[380px]/bar:contents'
+    : showJump ? '@min-[316px]/bar:contents' : '@min-[272px]/bar:contents';
   return (
-      <footer className={`[@media(min-width:768px)_and_(min-height:501px)]:hidden shrink-0 select-none flex items-center justify-between md:gap-2 px-2 max-[379px]:px-1 py-0.5 ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom))]'} md:pb-0.5 border-t border-divider text-compact text-pn-muted [@media(max-height:320px)]:hidden`}>
+    <div className="@container/bar shrink-0 [@media(min-width:768px)_and_(min-height:501px)]:hidden [@media(max-height:320px)]:hidden">
+      <footer className={`select-none flex items-center justify-between md:gap-2 px-2 @max-[380px]/bar:px-1 pt-0.5 ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom,0px))]'} border-t border-divider text-compact text-pn-muted`}>
         {/* On phones the wrappers disappear so the bar distributes the free
             space equally between all visible 44px targets, including Sync.
             Short tablet windows retain the readout between groups. */}
@@ -674,15 +679,13 @@ export function MiniFooter({
           </span>
         </div>
         <span className="contents md:inline-flex shrink-0 items-center gap-1">
-          {/* Graph gives way to tabs and the jump arrow on narrow screens.
-              Lock stays in the drawer below 360px. */}
-          <span className="contents lg:hidden">
+          <span className="contents @max-[272px]/bar:hidden lg:hidden">
             <BarButton label={t('footer.settings')} keys={keyText('openSettings')} position="above" onClick={() => setShowSettings(true)}>
               <Gear size={22} />
             </BarButton>
           </span>
           {(!sharedNav || lockReady) && (
-            <span className="contents max-[359px]:hidden">
+            <span className="contents @max-[360px]/bar:hidden">
               <BarButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={handleLockClick}>
                 <LockKey size={22} />
               </BarButton>
@@ -695,12 +698,16 @@ export function MiniFooter({
               <QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={22} tipHostClassName="flex h-11 items-center" />
             </span>
           )}
-          {!sharedNav && <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} ownStorage={ownStorage} size={22} tipPosition="above" tipHostClassName="flex h-11 min-w-11 items-center justify-center" />}
+          {!sharedNav && (
+            <span className={tightLongNote ? 'contents @max-[316px]/bar:hidden' : 'contents @max-[228px]/bar:hidden'}>
+              <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} ownStorage={ownStorage} size={22} tipPosition="above" tipHostClassName="flex h-11 min-w-11 items-center justify-center" />
+            </span>
+          )}
           <span className="hidden lg:contents">
             <HelpMenuButton {...help} align="start" tipPosition="above" iconSize={22} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg" />
           </span>
           {!sharedNav && (
-            <span className={`contents ${tightLongNote ? 'max-[419px]:hidden' : showMobileTabs ? 'max-[379px]:hidden' : ''}`}>
+            <span className={`hidden ${graphWidth}`}>
               <BarButton label={t('footer.graphHover')} keys={keyText('graph')} position="above" onClick={onOpenGraph}>
                 <Graph size={22} />
               </BarButton>
@@ -738,7 +745,7 @@ export function MiniFooter({
         {/* Stats readout - md+ only. Below md the phone row is too tight;
             at md-lg the same three phone controls span a tablet-width row,
             so fill the middle like the desktop footer does. */}
-        <span className="hidden md:flex items-center gap-1.5 [--icon-size:var(--ic-row)]">
+        <span className="@container/stats hidden md:flex flex-1 min-w-0 items-center justify-center gap-1.5 [--icon-size:var(--ic-row)]">
         {sharedNav ? (
           <span className="inline-flex items-center gap-2 text-pn-muted whitespace-nowrap">
             <StatsReadout stats={effectiveStats} labels="always" />
@@ -748,10 +755,10 @@ export function MiniFooter({
             <button
               onClick={onOpenStats}
               aria-label={t('footer.openStats')}
-              className="inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap"
+              className="inline-flex min-w-0 items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap [&>span]:truncate"
             >
               <ChartBar />
-              <StatsReadout stats={footerStats} labels="always" />
+              <StatsReadout stats={footerStats} labels="wide" />
             </button>
             <IconButton label={t('stats:rewind.title')} position="above" onClick={onOpenRewind} className={TOUCH_TARGET}>
               <FilmStrip />
@@ -762,15 +769,17 @@ export function MiniFooter({
         </span>
         <div className="contents md:flex shrink-0 items-center justify-end gap-1">
           {selected && !sharedNav && noteJump && (
-            noteJump.toTop ? (
-              <BarButton label={t('footer.goToTop')} position="above" onClick={() => noteJump.go('top')}>
-                <ArrowCircleUp size={22} />
-              </BarButton>
-            ) : (
-              <BarButton label={t('footer.goToEnd')} position="above" onClick={() => noteJump.go('end')}>
-                <ArrowCircleDown size={22} />
-              </BarButton>
-            )
+            <span className="contents @max-[228px]/bar:hidden">
+              {noteJump.toTop ? (
+                <BarButton label={t('footer.goToTop')} position="above" onClick={() => noteJump.go('top')}>
+                  <ArrowCircleUp size={22} />
+                </BarButton>
+              ) : (
+                <BarButton label={t('footer.goToEnd')} position="above" onClick={() => noteJump.go('end')}>
+                  <ArrowCircleDown size={22} />
+                </BarButton>
+              )}
+            </span>
           )}
           {sharedNav ? (
             sharedNav.mobileEditorOpen ? null : <div ref={newSlotRef} className="flex md:hidden" />
@@ -792,5 +801,6 @@ export function MiniFooter({
           )}
         </div>
       </footer>
+    </div>
   );
 }

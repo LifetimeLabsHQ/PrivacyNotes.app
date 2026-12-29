@@ -250,6 +250,7 @@ export function hasSpaceThemeOverride(space: SpaceView): boolean {
  *  single key when never written. A custom choice stands only while the device
  *  holds its snapshot. */
 export function getStoredColorTheme(mode: Theme, space: SpaceView = effectiveThemeSpace()): ThemeChoice {
+  if (typeof localStorage === 'undefined') return 'default';
   if (space !== 'all') {
     const override = getSpaceOverride(space, mode);
     if (override !== null) return override;

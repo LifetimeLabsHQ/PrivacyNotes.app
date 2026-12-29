@@ -15,6 +15,7 @@ import { VERSION } from './src/version.ts';
 import { invalidateSiteCopy, siteCopy, siteRoutes, sitePath } from './alpine/shell.ts';
 import { checkFeaturePages } from './alpine/coverage.ts';
 import { featuresMd, featuresPage, widgetGallery } from './alpine/features.ts';
+import { templatesMd, templatesPage } from './alpine/templates.ts';
 import { homePage, downloadsPage, cliPage, currentPrice } from './alpine/product.ts';
 
 const OG_IMAGE = `${ORIGIN}/og-image.png`;
@@ -160,6 +161,8 @@ The app is open source: the web, desktop and mobile clients, the encryption laye
 - [Homepage](${ORIGIN}/): what it does, what it costs, and how to get started.
 - [Features](${ORIGIN}/features): browse by topic or plan, with interactive examples and Help articles.
 - [Feature directory in plain text](${ORIGIN}/features.md): every shipped feature with Free or Pro tier and its Help link, in one compact file.
+- [Templates](${ORIGIN}/templates): offline Markdown templates bundled inside the app, with live rendered previews and .md downloads.
+- [Template directory in plain text](${ORIGIN}/templates.md): every bundled template in one compact file.
 - [Downloads](${ORIGIN}/downloads): desktop and mobile apps, package managers and browser extensions.
 - [Command line](${ORIGIN}/cli): setup, permissions, scripts and MCP examples.
 - [Try it without signing up](https://try.privacynotes.app): the full app with sample content, running in the browser. Nothing you type is sent: a page you clip or a calendar you subscribe to is downloaded through our server, and a map is read from our map host.
@@ -192,6 +195,96 @@ let widgetBundleCache: Promise<Map<string, string>> | null = null;
 function widgetBundle(): Promise<Map<string, string>> {
   return (widgetBundleCache ??= buildModuleScripts(widgetEntry, '/marketing/alpine/', 'widgets.js', 'w'));
 }
+const templatesPreviewEntry = fileURLToPath(new URL('./templates-preview-script.ts', import.meta.url));
+let templatesPreviewCache: Promise<string> | null = null;
+// Keep the static `/templates` preview script self-contained and off React,
+// Tauri, and the 390+ locale chunks: the page is English-only and its bundled
+// templates do not use KaTeX, ABC notation, doodles, or custom icon packs.
+function templatesPreviewSlimPlugin(): Plugin {
+  const VIRTUAL_I18N = '\0pn-tpl-i18n';
+  const VIRTUAL_THEME = '\0pn-tpl-theme';
+  const VIRTUAL_INTL = '\0pn-tpl-intl';
+  const VIRTUAL_EMPTY = '\0pn-tpl-empty';
+  const SKIP_RE = /(?:^|\/)(?:katex|markdownHighlight|lookIconsLoader|doodleExport|abcRender)(?:\.ts)?$/;
+  const I18N_RE = /(?:^|\/)i18n(?:\.ts)?$/;
+  const THEME_RE = /(?:^|\/)theme(?:\.ts)?$/;
+  const INTL_RE = /(?:^|\/)intlFormat(?:\.ts)?$/;
+  return {
+    name: 'pn-templates-preview-slim',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (I18N_RE.test(source)) return VIRTUAL_I18N;
+      if (THEME_RE.test(source) && importer?.includes('markdownRender')) return VIRTUAL_THEME;
+      if (INTL_RE.test(source) && importer?.includes('markdownRender')) return VIRTUAL_INTL;
+      if (SKIP_RE.test(source)) return VIRTUAL_EMPTY;
+      return null;
+    },
+    load(id) {
+      if (id === VIRTUAL_I18N) {
+        return `const LABELS = {
+  'shell:alerts.label': 'Alert',
+  'shell:repeat.label': 'Repeat',
+  'shell:repeat.dailySingle': 'Daily',
+  'shell:repeat.daily': 'Every {{count}} days',
+  'shell:taskReminder.everyWeek': 'Weekly',
+  'shell:taskReminder.everyWeeks': 'Every {{count}} weeks',
+  'shell:taskReminder.everyMonth': 'Monthly',
+  'shell:taskReminder.everyMonths': 'Every {{count}} months',
+  'shell:taskReminder.everyYear': 'Yearly',
+  'shell:taskReminder.everyYears': 'Every {{count}} years',
+  'shell:taskReminder.weekdaysShort': 'Weekdays',
+  'shell:taskReminder.afterDone': '{{count}} {{unit}} after done',
+  'shell:repeat.units.day': 'day',
+  'shell:repeat.units.week': 'week',
+  'shell:repeat.units.month': 'month',
+  'shell:repeat.units.year': 'year',
+};
+export const activeLocale = () => 'en';
+export const preferredLocale = () => 'en';
+export const ensureLocaleLoaded = async () => {};
+export default {
+  language: 'en',
+  exists: (k) => k in LABELS,
+  t: (k, opts) => {
+    let s = LABELS[k] ?? k;
+    if (opts && typeof opts === 'object') {
+      if (k.startsWith('shell:repeat.units.') && Number(opts.count) !== 1) s += 's';
+      for (const [key, val] of Object.entries(opts)) s = s.replaceAll('{{' + key + '}}', String(val));
+    }
+    return s;
+  },
+};`;
+      }
+      if (id === VIRTUAL_THEME) {
+        return `export const getFavicons = () => false;
+export const checkedTaskInlineStyle = () => 'text-decoration:line-through;opacity:0.6';`;
+      }
+      if (id === VIRTUAL_INTL) {
+        return `export const formatDay = (day) => {
+  const [y, m, d] = String(day).split('-').map(Number);
+  return y && m && d ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(y, m - 1, d)) : String(day);
+};`;
+      }
+      if (id === VIRTUAL_EMPTY) {
+        return `export default { renderToString: () => '' };
+export const highlightCode = () => null;
+export const codeLanguageLabel = () => null;
+export const loadLookPaths = async () => ({});
+export const doodleHtml = () => null;
+export const renderAbcToHtml = () => null;`;
+      }
+      return null;
+    },
+  };
+}
+function templatesPreviewScript(): Promise<string> {
+  return (templatesPreviewCache ??= buildClassicScript(
+    templatesPreviewEntry,
+    'pn_templates_preview',
+    'templates-preview.js',
+    [templatesPreviewSlimPlugin()],
+  ));
+}
 
 export function marketingShellPlugin(): Plugin {
   let building = false;
@@ -213,6 +306,7 @@ export function marketingShellPlugin(): Plugin {
       const invalidate = (file: string) => {
         invalidateSiteCopy(file);
         widgetBundleCache = null;
+        templatesPreviewCache = null;
       };
       server.watcher.on('change', invalidate).on('add', invalidate);
       server.middlewares.use((req, res, next) => {
@@ -227,6 +321,23 @@ export function marketingShellPlugin(): Plugin {
           res.setHeader('Content-Type', 'text/plain; charset=utf-8');
           res.setHeader('Cache-Control', 'no-store');
           return res.end(featuresMd());
+        }
+        if (pathname === '/templates.md') {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.end(templatesMd());
+        }
+        if (pathname === '/templates' || pathname === '/templates/') {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.end(templatesPage());
+        }
+        if (pathname === '/marketing/alpine/templates-preview.js') {
+          templatesPreviewScript().then(code => {
+            res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+            res.end(code);
+          }, next);
+          return;
         }
         if (pathname === '/marketing/alpine/widgets.js' || pathname.startsWith('/marketing/alpine/w/')) {
           widgetBundle().then(files => {
@@ -270,12 +381,15 @@ export function marketingShellPlugin(): Plugin {
         this.emitFile({ type: 'asset', fileName: route.slice(1) + '/index.html', source });
       }
       this.emitFile({ type: 'asset', fileName: 'features.md', source: featuresMd() });
+      this.emitFile({ type: 'asset', fileName: 'templates/index.html', source: templatesPage() });
+      this.emitFile({ type: 'asset', fileName: 'templates.md', source: templatesMd() });
       for (const [route, script] of scripts) {
         this.emitFile({ type: 'asset', fileName: route.slice(1), source: await script() });
       }
       for (const [route, code] of await buildModuleScripts(widgetEntry, '/marketing/alpine/', 'widgets.js', 'w')) {
         this.emitFile({ type: 'asset', fileName: route.slice(1), source: code });
       }
+      this.emitFile({ type: 'asset', fileName: 'marketing/alpine/templates-preview.js', source: await templatesPreviewScript() });
     },
     transformIndexHtml: {
       order: 'post',

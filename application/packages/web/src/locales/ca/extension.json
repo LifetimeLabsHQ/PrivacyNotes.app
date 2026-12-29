@@ -101,6 +101,8 @@
     "picturesFailed_one": "Desat. No s'ha pogut desar {{count}} imatge"
   },
   "logins": {
+    "shareExtras": "També s'hi inclouen les notes i els secrets d'autenticació de dos factors (2FA), si n'hi ha.",
+    "folderSpace": "La carpeta determina l'Espai.",
     "unlockPin": "Introdueix el teu PIN",
     "unlockPasscode": "Introdueix el teu codi d'accés",
     "useBiometric": "Fes servir el desbloqueig biomètric",
@@ -236,6 +238,10 @@
     "clearsIn": "S'esborra d'aquí a {{seconds}} s",
     "copyFailed": "No s'ha pogut copiar",
     "loginSaved": "Inici de sessió desat",
+    "sent": "Enviat",
+    "spaceSent": "Enviat. Pendent de sincronització",
+    "spaceSync": "Abans que passin 14 dies, obre l'Espai a l'app amb què vas aprovar aquest navegador.",
+    "spaceFailed": "No s'ha pogut confirmar el lliurament. Comprova la connexió i l'accés a l'Espai compartit.",
     "cardSaved": "Targeta desada",
     "identitySaved": "Identitat desada",
     "sshSaved": "Clau SSH desada",
@@ -273,6 +279,8 @@
     "fillAnyway": "Emplena igualment"
   },
   "settings": {
+    "autofillSpaces": "Emplenament automàtic en aquest navegador",
+    "sharedSpacesHelp": "Aprova aquest navegador a «Configuració de l'espai» a l'escriptori o al web. Els inicis de sessió compartits requereixen connexió a internet. Obre l'Espai a la mateixa app abans que passin 14 dies per acabar de desar els canvis pendents.",
     "codesHelp": "Codis actuals sota cada inici de sessió.",
     "bar": "Barra de compte enrere",
     "disconnect": "Desconnecta l'extensió",

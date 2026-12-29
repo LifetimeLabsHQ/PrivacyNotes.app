@@ -107,6 +107,7 @@
     "logins": "Accessi",
     "passkeys": "Passkey",
     "totp": "Codici 2FA",
+    "withFiles": "Con file",
     "cards": "Carte",
     "personas": "Personaggi",
     "identities": "Identità",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Impossibile caricare le tue note. La connessione al database locale è stata interrotta. Può capitare dopo che l'app è rimasta in background per un po'.",
+    "localQuota": "Impossibile caricare le tue note. PrivacyNotes ha raggiunto il limite di spazio locale su questo dispositivo. Prova a selezionare Ricarica. Se le note ancora non si aprono, chiudi del tutto l'app e riaprila. Potresti così riottenere l'accesso senza aumentare il limite.",
     "storageOff": "Impossibile caricare le tue note. Questo dispositivo ha disattivato lo spazio di archiviazione in cui PrivacyNotes le conserva, come fa la modalità di isolamento. Per risolvere, apri Impostazioni, poi Privacy e sicurezza, poi Modalità di isolamento, poi Personalizza i siti web, e disattiva PrivacyNotes. In Safari, disattiva la modalità di isolamento per questo sito in Impostazioni sito web.",
     "reload": "Ricarica"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Clicca per comprimere · Trascina per ridimensionare",
-    "hintExpand": "Clicca per espandere · Trascina per ridimensionare"
+    "hintExpand": "Clicca per espandere · Trascina per ridimensionare",
+    "hintPair": "Trascina per ridimensionare · Doppio clic per ripristinare"
   },
   "emptyEditor": {
     "selectFile": "Seleziona un file per l'anteprima",
@@ -314,7 +317,7 @@
     "removeVisit": "Rimuovi questa visita",
     "pageNumber": "Pagina {{value}}",
     "backToGrid": "Torna alla griglia",
-    "closeSide": "Chiudi questo lato",
+    "closeSide": "Chiudi pannello",
     "titlePlaceholder": "Senza titolo (clicca per modificare o lascia che si generi da solo)",
     "titlePlaceholderLogin": "es. GitHub",
     "titlePlaceholderCard": "es. Visa che termina con 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Mostra di nuovo nei tuoi elenchi",
     "showFormatted": "Mostra formattato",
     "splitView": "Vista divisa",
-    "showSplitView": "Mostra vista divisa",
-    "hideSplitView": "Nascondi vista divisa",
-    "splitViewNeedsWidth": "Allarga la finestra per attivare la vista divisa",
+    "showSplitView": "Mostra anteprima in tempo reale",
+    "hideSplitView": "Nascondi anteprima in tempo reale",
+    "splitViewNeedsWidth": "Allarga la finestra per attivare l'anteprima in tempo reale",
     "swapSides": "Scambia i lati",
     "formattedOnly": "{{name}} funziona nella vista formattata",
     "formattedOnlyHint": "Vista formattata",
@@ -785,9 +788,15 @@
     "untitled": "Modello senza titolo",
     "fromTemplate": "Da modello",
     "newTemplate": "Nuovo modello",
+    "importMd": "Importa .md",
     "saveAsTemplate": "Salva come modello",
     "savedToast": "Salvato come modello",
     "useTemplate": "Usa il modello",
+    "useNow": "Usa ora",
+    "myTemplatesTab": "I miei modelli",
+    "galleryBestOf": "I migliori",
+    "galleryHint": "Gratis e offline. Con “Usa ora” non occupi nessuno dei 3 posti riservati ai modelli salvati.",
+    "galleryPrefillLabel": "Quando fai clic su “Usa ora”:",
     "insertTemplate": "Inserisci modello",
     "insertModeTitle": "Inserisci un modello",
     "browseAll": "Tutti i modelli",

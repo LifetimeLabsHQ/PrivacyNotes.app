@@ -101,6 +101,8 @@
     "off": "Salvar páginas está desativado neste navegador. Ative Recorte web ao conectá-lo."
   },
   "logins": {
+    "shareExtras": "Isso inclui todas as notas e os segredos de autenticação de dois fatores (2FA).",
+    "folderSpace": "A pasta define o espaço.",
     "unlockPin": "Digite seu PIN",
     "unlockPasscode": "Digite seu código de acesso",
     "useBiometric": "Usar desbloqueio biométrico",
@@ -236,6 +238,10 @@
     "clearsIn": "Limpa em {{seconds}} s",
     "copyFailed": "Não foi possível copiar",
     "loginSaved": "Login salvo",
+    "sent": "Enviado",
+    "spaceSent": "Enviado. Aguardando sincronização",
+    "spaceSync": "Em até 14 dias, abra o espaço no app que aprovou este navegador.",
+    "spaceFailed": "Não foi possível confirmar a entrega. Verifique a conexão e seu acesso ao Espaço compartilhado.",
     "cardSaved": "Cartão salvo",
     "identitySaved": "Identidade salva",
     "sshSaved": "Chave SSH salva",
@@ -273,6 +279,8 @@
     "fillAnyway": "Preencher mesmo assim"
   },
   "settings": {
+    "autofillSpaces": "Preenchimento automático neste navegador",
+    "sharedSpacesHelp": "Aprove este navegador nas configurações do espaço pelo computador ou pela web. Os logins compartilhados exigem conexão com a internet. Abra o espaço no mesmo app em até 14 dias para concluir os salvamentos pendentes.",
     "codesHelp": "Códigos atuais abaixo dos logins.",
     "bar": "Barra de contagem regressiva",
     "disconnect": "Desconectar a extensão",

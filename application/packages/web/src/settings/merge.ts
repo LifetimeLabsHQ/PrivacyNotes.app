@@ -15,6 +15,7 @@ import { mergeCustomThemes } from '../customThemes';
 import { mergeCustomIcons } from '../customIcons';
 import { mergeGraphViews } from '../graphViews';
 import { mergeSmartViews } from '../smartViews';
+import { mergeDateCounters } from '../dateCounters/model';
 import { mergeCalendarFeeds } from '../calendarFeeds';
 import { mergeFormatBarSettings } from '../formatBar';
 import { mergeDashboardSettings } from '../dashboard/dashboardLayout';
@@ -491,7 +492,7 @@ export function mergeWritingDays(a: UserSettings['writingDays'], b: UserSettings
 }
 
 /** The fields `mergeAtEverySyncPoint` owns. */
-type EntryMerged = 'folders' | 'foldersDeleted' | 'itemStyles' | 'spaceSlots' | 'deviceLabels' | 'extensionKeys' | 'customThemes' | 'customIcons' | 'themeIcons' | 'graphViews' | 'smartViews' | 'calendarFeeds' | 'formatBar' | 'dashboard' | 'pinnedTabs' | 'defaultTemplates' | 'factors' | 'customHabits' | 'writingDays';
+type EntryMerged = 'folders' | 'foldersDeleted' | 'itemStyles' | 'spaceSlots' | 'deviceLabels' | 'extensionKeys' | 'customThemes' | 'customIcons' | 'themeIcons' | 'graphViews' | 'smartViews' | 'dateCounters' | 'calendarFeeds' | 'formatBar' | 'dashboard' | 'pinnedTabs' | 'defaultTemplates' | 'factors' | 'customHabits' | 'writingDays';
 
 /**
  * The folder tree, the folder and tag looks, the device labels, the custom
@@ -521,6 +522,7 @@ export function mergeAtEverySyncPoint(
     themeIcons: mergeCustomIcons(local.themeIcons, remote.themeIcons),
     graphViews: mergeGraphViews(local.graphViews, remote.graphViews),
     smartViews: mergeSmartViews(local.smartViews, remote.smartViews),
+    dateCounters: mergeDateCounters(local.dateCounters, remote.dateCounters),
     calendarFeeds: mergeCalendarFeeds(local.calendarFeeds, remote.calendarFeeds),
     formatBar: mergeFormatBarSettings(local.formatBar, remote.formatBar),
     dashboard: mergeDashboardSettings(local.dashboard, remote.dashboard),

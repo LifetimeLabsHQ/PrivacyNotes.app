@@ -101,6 +101,8 @@
     "picturesFailed_one": "Gespeichert. {{count}} Bild konnte nicht gespeichert werden"
   },
   "logins": {
+    "shareExtras": "Dazu gehören auch alle Notizen und geheimen Schlüssel für die Zwei-Faktor-Authentifizierung (2FA).",
+    "folderSpace": "Der Ordner bestimmt den Bereich.",
     "unlockPin": "Gib deine PIN ein",
     "unlockPasscode": "Gib deinen Passcode ein",
     "useBiometric": "Biometrische Entsperrung verwenden",
@@ -236,6 +238,10 @@
     "clearsIn": "Wird in {{seconds}} s geleert",
     "copyFailed": "Kopieren fehlgeschlagen",
     "loginSaved": "Login gespeichert",
+    "sent": "Gesendet",
+    "spaceSent": "Gesendet · Sync ausstehend",
+    "spaceSync": "Öffne den Bereich innerhalb von 14 Tagen in der App, in der du diesen Browser freigegeben hast.",
+    "spaceFailed": "Zustellung nicht bestätigt. Prüfe deine Verbindung und deinen Zugriff auf den geteilten Bereich.",
     "cardSaved": "Karte gespeichert",
     "identitySaved": "Identität gespeichert",
     "sshSaved": "SSH-Schlüssel gespeichert",
@@ -273,6 +279,8 @@
     "fillAnyway": "Trotzdem ausfüllen"
   },
   "settings": {
+    "autofillSpaces": "Autofill in diesem Browser",
+    "sharedSpacesHelp": "Gib diesen Browser in den Bereichseinstellungen der Desktop- oder Web-App frei. Für geteilte Logins brauchst du eine Internetverbindung. Öffne den Bereich innerhalb von 14 Tagen in derselben App, um ausstehende Speichervorgänge abzuschließen.",
     "codesHelp": "Aktuelle Codes unter jedem Login.",
     "bar": "Countdown-Balken",
     "disconnect": "Erweiterung trennen",

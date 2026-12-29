@@ -17,6 +17,11 @@
 "notSetUpBody" = "افتح PrivacyNotes > الإعدادات > هذا الجهاز > التعبئة التلقائية على الهاتف لتشغيل التعبئة التلقائية على الهاتف.";
 "unencryptedPage" = "صفحة HTTP غير مشفّرة. ابحث لتعبئة بيانات تسجيل دخول أو رمز.";
 "forThisSite" = "لهذا الموقع";
+"allMatches" = "كل النتائج المطابقة";
+"sharedSpaceLabel" = "مشتركة · {{space}}";
+"confirmSharedSave" = "الحفظ في مساحة مشتركة؟";
+"confirmSharedLogin" = "يمكن لكل من في «{{space}}» استخدام بيانات تسجيل الدخول هذه.";
+"confirmSharedChanges" = "يمكن لكل من في «{{space}}» استخدام بيانات تسجيل الدخول هذه. هل تريد حفظ التغييرات؟";
 "allLogins" = "كل بيانات تسجيل الدخول";
 "searchPlaceholder" = "ابحث في بيانات تسجيل الدخول...";
 "noMatches" = "لا توجد بيانات تسجيل دخول مطابقة";
@@ -67,6 +72,9 @@
 "savedChangesQueued" = "حُفظت التغييرات محليًا وستتم مزامنتها عند فتح PrivacyNotes في المرة القادمة.";
 "saveFailed" = "تعذّر الحفظ. تحقّق من الموقع وحاول مرة أخرى.";
 "passphraseProOfflineHint" = "تتطلب عبارات المرور PrivacyNotes Pro. افتح PrivacyNotes للترقية.";
+"spaceLabel" = "المساحة";
+"personalSpace" = "شخصي";
+"sharedSpace" = "مشتركة";
 "title" = "PrivacyNotes";
 "cancel" = "إلغاء";
 "done" = "تم";
@@ -77,8 +85,8 @@
 "passwordLabel" = "كلمة المرور";
 "usePinInstead" = "استخدام رمز PIN";
 "usePasscodeInstead" = "استخدام رمز الدخول";
-"enterPin" = "أدخل رمز PIN";
-"enterPasscode" = "أدخل رمز الدخول";
+"enterPin" = "رمز PIN لتطبيق PrivacyNotes";
+"enterPasscode" = "رمز الدخول لتطبيق PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "تم نسخ رمز 2FA";
 "createPasskeyButton" = "حفظ مفتاح المرور";

@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { toLocalIso } from './intlFormat';
+import { alertExpired, localMoment } from './localDate';
+export { localMoment } from './localDate';
 import { isLocalIsoDay } from './notesViewUtils/journalDates';
 import { isDemoMode } from './demo';
 import { readJson, writeJson } from './localStore';
@@ -15,8 +17,6 @@ import { dayNumber, lastOccurrence, nextOccurrence, occurrencesOf, shiftDay, typ
 export const MAX_PLANNED = 64;
 /** A snooze, in minutes. */
 const SNOOZE_MINUTES = 10;
-/** An alert this late still fires: a timer or a wake-up can run a little behind. */
-const GRACE_MS = 60_000;
 /** How far ahead the plan looks for occurrences. */
 const HORIZON_DAYS = 400;
 
@@ -54,24 +54,6 @@ export type PlannedAlert = {
   /** When the occurrence starts (its time, or the start of the day). */
   startsAt: number;
 };
-
-/** A local moment on a day at `HH:MM`. A time inside a daylight-saving gap
- *  fires at the next valid minute, the hour the clock jumps to. */
-export function localMoment(day: string, time: string): Date {
-  const y = Number(day.slice(0, 4));
-  const m = Number(day.slice(5, 7)) - 1;
-  const d = Number(day.slice(8, 10));
-  const h = Number(time.slice(0, 2));
-  const mi = Number(time.slice(3, 5));
-  const at = new Date(y, m, d, h, mi);
-  if (at.getHours() === h && at.getMinutes() === mi) return at;
-  // In a gap the engine moves forward by the gap; the first minute after the
-  // gap is the earliest minute that still has the new offset.
-  const off = at.getTimezoneOffset();
-  let x = at.getTime();
-  while (new Date(x - 60_000).getTimezoneOffset() === off) x -= 60_000;
-  return new Date(x);
-}
 
 /** When one alert of one occurrence fires. An all-day item counts days before
  *  at a time; a timed item minutes before its start; a specific-date alert
@@ -188,7 +170,7 @@ export function planAlerts(items: readonly ReminderItem[], now: number, snoozes:
           ? source.at === original && source.occurrence === occurrence
           : legacyMatches(original, delayed, snoozes['|' + key + '|'], alert));
         const at = matches ? delayed : original;
-        if (at < now - GRACE_MS || (fixed && s.repeat?.skip?.includes(occurrence))) continue;
+        if (alertExpired(at, now) || (fixed && s.repeat?.skip?.includes(occurrence))) continue;
         const startsAt = localMoment(occurrence, s.time ?? '00:00').getTime();
         out.push({ key, nid: notificationId(key), itemId: item.id, occurrence, at, startsAt });
         if (!matches && ++kept >= limit) break;

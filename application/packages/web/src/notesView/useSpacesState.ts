@@ -1,7 +1,7 @@
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { closesOnSpaceSwitch } from './closedPane';
 import type { LocalNote } from '../db';
-import { type SpaceView, readActiveSpace, saveActiveSpace, resolveSpaces, type SpaceId, type SpaceSection, liveSpaceIds, spaceDisplayName, resolveViewSpace, folderSpaces, storedFolderSpaces, storedRootCounts, hiddenSpareSpaces, emptyOffSpare, foldersIn, createSpareSpace, writeSpaceName, writeSpaceIcon, writeSpaceTrackers, isSpaceTrackersOn, areTrackersVisibleInView, areTrackersRestricted, spaceHiddenSections, isSpaceSectionOn, effectiveHiddenViewsForSpace, writeSpaceSection, writeSpaceHiddenSections, type SpareSpaceId, validateSpaceName, writeSpaceOn, canRemoveHiddenSpare, clearHiddenSpare, spacesInUse, taskSpaceIds } from '../spaces';
+import { type SpaceView, readActiveSpace, saveActiveSpace, resolveSpaces, type SpaceId, type SpaceSection, liveSpaceIds, spaceDisplayName, resolveViewSpace, folderSpaces, storedFolderSpaces, storedRootCounts, storedFeedCounts, hiddenSpareSpaces, emptyOffSpare, foldersIn, createSpareSpace, writeSpaceName, writeSpaceIcon, writeSpaceTrackers, isSpaceTrackersOn, areTrackersVisibleInView, areTrackersRestricted, spaceHiddenSections, isSpaceSectionOn, effectiveHiddenViewsForSpace, writeSpaceSection, writeSpaceHiddenSections, type SpareSpaceId, validateSpaceName, writeSpaceOn, isSpareEmpty, canRemoveHiddenSpare, clearHiddenSpare, spacesInUse, taskSpaceIds } from '../spaces';
 import { useState, useCallback, useMemo, useLayoutEffect } from 'react';
 import { fromLockedRead } from '../settingsSeal';
 import { setThemeSpace, clearSpaceTheme } from '../theme';
@@ -114,6 +114,10 @@ export function useSpacesState(args: {
     () => new Set(liveCalendarFeeds(userSettings.calendarFeeds).map((f) => f.id)),
     [userSettings.calendarFeeds],
   );
+  const storedFeeds = useMemo(
+    () => storedFeedCounts(userSettings.itemStyles, liveFeedIds),
+    [userSettings.itemStyles, liveFeedIds],
+  );
   const liveCounts = useMemo(() => {
     const counts = new Map<SpaceId, number>();
     const ids = new Set(userSettings.folders.map((f) => f.id));
@@ -154,7 +158,7 @@ export function useSpacesState(args: {
     spacesOn, setActiveSpace, liveSpaces, liveIds, spaceById, spaceName, isOn, isTrackersOn, trackersVisible, trackersRestricted,
     effectiveHiddenViews, getHiddenSections, isSectionOn,
     viewSpace, filterSpace, activeSpace, spaceOfFolder,
-    storedSpaces, storedCounts, liveCounts, inUse, occupied, hiddenSpaces, emptyOffSlot, spaceFolderList, importTarget,
+    storedSpaces, storedCounts, liveCounts, storedFeeds, inUse, occupied, hiddenSpaces, emptyOffSlot, spaceFolderList, importTarget,
   };
 }
 
@@ -176,9 +180,9 @@ export function useSpaceActions(args: {
   const {
     setActiveSpace, viewSpace, storedCounts, spacesOn, liveSpaces, liveIds, spaceById, spaceName, isOn, isTrackersOn,
     trackersVisible, trackersRestricted, effectiveHiddenViews, getHiddenSections, isSectionOn, hiddenSpaces,
-    liveCounts, occupied, emptyOffSlot,
+    liveCounts, storedFeeds, occupied, emptyOffSlot,
   } = spacesBag;
-  const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
+  const [createSpaceOpen, setCreateSpaceOpen] = useState<false | 'default' | 'private' | 'shared'>(false);
   const createSpace = useCallback((
     name: string,
     icon: string | null,
@@ -268,6 +272,20 @@ export function useSpaceActions(args: {
       }
     }
   }, [viewSpace, setActiveSpace, userSettings.spaceSlots, mutateSettings, storedCounts, t, occupied]);
+  const removeSpace = useCallback((id: SpareSpaceId) => {
+    let cleared = false;
+    const saved = mutateSettings((prev) => {
+      const prevFeedIds = new Set(liveCalendarFeeds(prev.calendarFeeds).map((f) => f.id));
+      if (!isSpareEmpty(id, prev.folders, prev.itemStyles, prevFeedIds, occupied)) return prev;
+      const spaceSlots = clearHiddenSpare(writeSpaceOn(prev.spaceSlots, id, false), id);
+      if (spaceSlots === prev.spaceSlots) return prev;
+      cleared = true;
+      return { ...prev, spaceSlots };
+    });
+    if (saved === false || !cleared) return;
+    if (viewSpace === id) setActiveSpace('personal');
+    clearSpaceTheme(id);
+  }, [viewSpace, setActiveSpace, mutateSettings, occupied]);
   const clearHiddenSpace = useCallback((id: SpareSpaceId) => {
     let cleared = false;
     const saved = mutateSettings((prev) => {
@@ -280,12 +298,12 @@ export function useSpaceActions(args: {
     });
     if (saved !== false && cleared) clearSpaceTheme(id);
   }, [mutateSettings, occupied]);
-  const openCreateSpace = useCallback(() => {
+  const openCreateSpace = useCallback((mode?: 'private' | 'shared') => {
     if (!proUnlocked(auth.isPro)) {
       setShowUpgrade({ trigger: 'spaces' });
       return;
     }
-    setCreateSpaceOpen(true);
+    setCreateSpaceOpen(mode ?? 'default');
   }, [auth.isPro]);
   const openManageSpaces = useCallback(() => {
     openSettingsDoor('lists', { id: 'appearance.spaces', tab: 'spaces', flash: false });
@@ -311,14 +329,16 @@ export function useSpaceActions(args: {
     occupied,
     storedRootCounts: storedCounts,
     liveRootCounts: liveCounts,
+    storedFeedCounts: storedFeeds,
     emptyOffSlot,
     createSpace,
     renameSpace,
     setSpaceIcon,
     setSpaceOn,
+    removeSpace,
     clearHiddenSpace,
     openCreateSpace,
     openManageSpaces,
-  }), [spacesOn, userSettings.spaceSlots, liveSpaces, liveIds, spaceById, spaceName, isOn, trackersVisible, trackersRestricted, isTrackersOn, setSpaceTrackers, effectiveHiddenViews, getHiddenSections, isSectionOn, setSpaceSection, setSpaceHiddenSections, hiddenSpaces, storedCounts, liveCounts, occupied, emptyOffSlot, createSpace, renameSpace, setSpaceIcon, setSpaceOn, clearHiddenSpace, openCreateSpace, openManageSpaces]);
+  }), [spacesOn, userSettings.spaceSlots, liveSpaces, liveIds, spaceById, spaceName, isOn, trackersVisible, trackersRestricted, isTrackersOn, setSpaceTrackers, effectiveHiddenViews, getHiddenSections, isSectionOn, setSpaceSection, setSpaceHiddenSections, hiddenSpaces, storedCounts, liveCounts, storedFeeds, occupied, emptyOffSlot, createSpace, renameSpace, setSpaceIcon, setSpaceOn, removeSpace, clearHiddenSpace, openCreateSpace, openManageSpaces]);
   return { createSpaceOpen, setCreateSpaceOpen, spacesContextValue };
 }

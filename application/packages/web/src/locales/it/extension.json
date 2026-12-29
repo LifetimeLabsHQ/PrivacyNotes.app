@@ -101,6 +101,8 @@
     "picturesFailed_one": "Salvata. Non è stato possibile salvare {{count}} immagine"
   },
   "logins": {
+    "shareExtras": "Sono incluse eventuali note e chiavi segrete per l'autenticazione a due fattori (2FA).",
+    "folderSpace": "La cartella determina lo Spazio.",
     "unlockPin": "Inserisci il tuo PIN",
     "unlockPasscode": "Inserisci il tuo codice di sblocco",
     "useBiometric": "Usa lo sblocco biometrico",
@@ -236,6 +238,10 @@
     "clearsIn": "Si cancella tra {{seconds}} s",
     "copyFailed": "Impossibile copiare",
     "loginSaved": "Accesso salvato",
+    "sent": "Inviato",
+    "spaceSent": "Inviato. In attesa di sincronizzazione",
+    "spaceSync": "Entro 14 giorni, apri lo Spazio nell'app con cui hai approvato questo browser.",
+    "spaceFailed": "Impossibile confermare la consegna. Controlla la connessione e l'accesso allo Spazio condiviso.",
     "cardSaved": "Carta salvata",
     "identitySaved": "Identità salvata",
     "sshSaved": "Chiave SSH salvata",
@@ -273,6 +279,8 @@
     "fillAnyway": "Compila comunque"
   },
   "settings": {
+    "autofillSpaces": "Compilazione automatica in questo browser",
+    "sharedSpacesHelp": "Approva questo browser nelle impostazioni dello Spazio dall'app desktop o dal web. Per usare gli accessi condivisi serve una connessione a Internet. Apri lo Spazio nella stessa app entro 14 giorni per completare i salvataggi in sospeso.",
     "codesHelp": "Codici attuali sotto gli accessi.",
     "bar": "Barra del conto alla rovescia",
     "disconnect": "Scollega l'estensione",

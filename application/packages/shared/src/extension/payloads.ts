@@ -142,7 +142,18 @@ export function isIsoExpiryDay(v: unknown): v is string {
 }
 
 /** A login made in the extension; the app adopts it into the vault. */
+export interface AutofillSpace {
+  id: string;
+  name: string;
+  shared: boolean;
+}
+
+export function privateSpaceId(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:personal|work|s[1-4])$/.test(value);
+}
+
 export interface InboxLogin {
+  spaceId?: string;
   signIn?: SignInProvider;
   v: 1;
   id: string;
@@ -190,6 +201,7 @@ export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: INBOX_TABS_LIMITS.url, 
  * makes a new login from `base`, `set` and `addPasskeys`.
  */
 export interface InboxLoginEdit {
+  spaceId?: string;
   /** Omission preserves the provider. Only an explicit null clears it. */
   setSignIn?: SignInProvider | null;
   v: 1;
@@ -282,6 +294,7 @@ function editUrl(v: unknown): string | null {
 export function parseInboxLogin(value: unknown, rowId: string): InboxLogin | null {
   const r = value as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (r.spaceId !== undefined && !privateSpaceId(r.spaceId)) return null;
   if (!editText(r.name) || !editText(r.username) || !editText(r.password)) return null;
   const totp = r.totp === undefined ? '' : r.totp;
   const notes = r.notes === undefined ? '' : r.notes;
@@ -322,6 +335,7 @@ export function parseInboxLogin(value: unknown, rowId: string): InboxLogin | nul
     v: 1,
     id: rowId,
     name: r.name,
+    ...(r.spaceId ? { spaceId: r.spaceId } : {}),
     url,
     ...(extraUrls.length ? { extraUrls } : {}),
     ...(extraUsernames.length ? { extraUsernames } : {}),
@@ -345,10 +359,14 @@ export function parseInboxLogin(value: unknown, rowId: string): InboxLogin | nul
  *  bad passkey, a repeated credential id or a no-op edit refuses the whole row.
  *  An app deletes a row it refuses, so a payload an older app cannot parse needs
  *  a new inbox kind (an older app leaves it waiting); a new top-level field is ignored. */
-export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEdit | null {
+export function parseInboxLoginEdit(value: unknown, rowId: string, moving = false): InboxLoginEdit | null {
   const r = value as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
   const edit: InboxLoginEdit = { v: 1, id: rowId, set: {}, addPasskeys: [] };
+  if (r.spaceId !== undefined) {
+    if (!privateSpaceId(r.spaceId) || !r.item) return null;
+    edit.spaceId = r.spaceId;
+  }
   if (r.item !== undefined) {
     if (typeof r.item !== 'string' || !ITEM_ID.test(r.item)) return null;
     edit.item = r.item;
@@ -457,6 +475,7 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
   }
   if (edit.item && !edit.base) return null;
   if (
+    !moving && !edit.spaceId &&
     !Object.keys(edit.set).length &&
     !edit.addPasskeys.length &&
     !edit.addExtraUrls?.length &&

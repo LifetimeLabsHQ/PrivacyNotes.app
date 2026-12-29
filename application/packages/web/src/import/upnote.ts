@@ -534,10 +534,9 @@ export async function parseUpNote(
   }
 
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const buf = await file.arrayBuffer();
   let zip: JSZip;
   try {
-    zip = await openZip(buf, budget);
+    zip = await openZip(file, budget);
   } catch (err) {
     if (err instanceof ImportTooLargeError) throw err;
     throw new Error(msg('zipUnreadable'));

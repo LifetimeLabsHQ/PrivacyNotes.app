@@ -14,12 +14,14 @@ const ENTRY = path.join(WEB_ROOT, 'src/textMatch.ts');
 export const SEARCH_CORE_SCRIPT_TAG = '<script src="/search-core.js" defer></script>';
 
 /** One module and its imports as a classic script, for a static page under `script-src 'self'`. */
-export async function buildClassicScript(entry: string, name: string, fileName: string): Promise<string> {
+export async function buildClassicScript(entry: string, name: string, fileName: string, plugins: Plugin[] = []): Promise<string> {
   const result = await build({
     configFile: false,
     envDir: WEB_ROOT,
     logLevel: 'silent',
     publicDir: false,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins,
     build: {
       write: false,
       minify: true,

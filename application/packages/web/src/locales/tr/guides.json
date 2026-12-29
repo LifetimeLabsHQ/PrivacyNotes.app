@@ -842,6 +842,58 @@
         "Kenar çubuğunda [Tuval](/tr/help/canvas) bölümünü açın. Her çizim başlığını dosya adından alır ve .zip arşivindeki alt klasöründe kalır."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Lunatask verilerinizi dışa aktarma",
+      "metaTitle": "Lunatask verilerinizi nasıl dışa aktarırsınız? - PrivacyNotes",
+      "lead": "Verilerinizi PrivacyNotes'a taşımak için Lunatask masaüstü uygulamasında Settings > Export bölümünü açın. Hesabınızdaki hangi verileri dışa aktaracağınızı seçebilirsiniz.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Lunatask’ta altı veri türünün de seçili olduğu Settings ekranı ve Export data düğmesi.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Dışa aktarılacak verileri seçin",
+          "steps": [
+            "Quick Note'u saklamak istiyorsanız önce normal bir nota dönüştürün.",
+            "Bilgisayarınızda Lunatask'ı açın, dişli simgesine tıklayın ve Export'u seçin.",
+            "Tüm verileri dışa aktarmak için altı anahtarı da açık bırakın. Günlük kayıtları, alışkanlık takibi verileri ve ruh hali takibi verileri için ayrı anahtarlar vardır.",
+            "Export data'ya tıklayın. Lunatask ana parolanızı Lunatask'ta girin ve Export'a tıklayın.",
+            ".zip dosyasını kaydedin ve olduğu gibi bırakın. Adlar ve tarihler CSV dosyalarında, metinler ise bunlara karşılık gelen Markdown dosyalarında yer alır."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "Lunatask ZIP dosyasındaki not, görev, kişi ve günlük kaydı sayılarını gösteren PrivacyNotes ekranı.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Önizlemeyi kontrol edin",
+          "p": [
+            "PrivacyNotes'ta Notlar altında Lunatask'ı, ardından ZIP dosyasını seçin. İçe aktarmadan önce sayıları kontrol edin. Kişiler, kişi kartları olarak görünür. Alışkanlık ve ruh hali verileri günlük kayıtlarına eklendiği için ayrı sayılmaz.",
+            "Her şeyi bir arada tutmak istiyorsanız bir hedef klasör seçin. Her defter bir klasöre dönüşür. Notların etiketleri ve oluşturulma tarihleri korunur. Bir nota tarih atadıysanız bu tarih metnin üzerinde görünür. Hedef notun başlığı benzersizse diğer notlardan o nota verilen bağlantılar PrivacyNotes'ta not bağlantılarına dönüşür."
+          ]
+        },
+        {
+          "h": "Görevlerinizi ve kişilerinizi nerede bulabilirsiniz?",
+          "p": [
+            "Tamamlanan ve açık görevleri, adımlarını ve planlanan tarihlerini görmek için Görevler'i açın. Alanlar ve hedefler etikete dönüşür. Durum, öncelik ve ilerleme gibi ayrıntılar görev notlarında korunur. Tekrarları ve süre tahminlerini Lunatask'taki verilerle karşılaştırın.",
+            "Doğum günlerini, e-posta adreslerini ve diğer bilgileri görmek için Kişiler'i açın. Kişi kartındaki Lunatask bölümünde ilişkinizle ilgili ayrıntılar ve yeniden iletişim tarihleri yer alır. Gereken hatırlatıcıları kendiniz ayarlayın. Denememizde kişiler hakkındaki notlar ve ortak anılar dışa aktarılan dosyada yer almadı."
+          ]
+        },
+        {
+          "h": "Günlüğünüzü kontrol edin ve verilerinizi koruyun",
+          "p": [
+            "Aynı güne ait kayıtlar ayrı kalır. O günün durum kaydı ilk günlük kaydında yer alır. Yalnızca takip verileri olan günler için ayrı birer kayıt oluşturulur. Her alışkanlığın kaç kez yerine getirildiği metinde kalır. Sayı sıfırdan büyükse alışkanlık tamamlandı olarak işaretlenir. Durum kaydınızı daha önce özelleştirdiyseniz Ayarlar > Takipler bölümünde hangi alışkanlıkların gösterileceğini seçebilirsiniz.",
+            "Herhangi bir şeyi silmeden önce geçmiş birkaç günün verilerini karşılaştırın. Ücretsiz bir hesaptan dışa aktardığımız dosyada, kaydettiğimizden daha az ruh hali kaydı vardı. PrivacyNotes yalnızca ZIP dosyasındaki verileri taşıyabilir.",
+            "Kilitleri ve sabitlemeleri yeniden ayarlayın ve bağlantı verilen görselleri kontrol edin. ZIP dosyasındaki kişisel veriler okunabilir. Dosyayı gizli tutun ve içe aktarmayı kontrol ettikten sonra silin."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Markdown dosyalarını içe aktarma",

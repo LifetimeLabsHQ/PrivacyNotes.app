@@ -40,6 +40,7 @@ export function buildQuickTypeIdentities(
 ): QuickTypeIdentity[] {
   const out: QuickTypeIdentity[] = [];
   for (const entry of items) {
+    if (entry.spaceId?.startsWith('shared:')) continue;
     const seenHosts = new Set<string>();
     for (const rawUrl of entry.urls) {
       const host = extractMatchableHost(rawUrl);

@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Scorciatoie predefinite di Firefox",
     "extensionChromiumShortcuts": "In Chrome, Edge e altri browser Chromium, Compila l'accesso di questo sito ha una scorciatoia predefinita. Per aprire PrivacyNotes o salvare la pagina come segnalibro con un tasto, assegna quei comandi nelle impostazioni delle scorciatoie delle estensioni del tuo browser.",
     "extensionAria": "Aggiungi l'estensione a {{name}}",
-    "extensionNote": "Funziona in qualsiasi browser basato su Chromium o Firefox. Solo sui computer."
+    "extensionNote": "Non trovi il tuo browser? La maggior parte dei browser supporta il Chrome Web Store. Puoi anche provare Firefox Add-ons. Solo su computer."
   },
   "ctaRepeat": {
     "getStarted": "Inizia"

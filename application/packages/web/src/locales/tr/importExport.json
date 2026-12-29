@@ -142,6 +142,7 @@
     "notesnook": "Notesnook dışa aktarımı .zip olarak. Biçimlendirmeyi, not defterlerini, etiketleri ve ekleri korumak için dışa aktarırken HTML seçin.",
     "notion": "Notion'da Settings > General > Export > Workspace content seçeneğini (veya bir sayfa menüsü > More > Export) seçin, alt sayfalar ve klasörler açıkken \"HTML\" (sütunları, metin renklerini ve vurguları korur) veya \"Markdown & CSV\" biçimini seçip .zip dosyasını buraya bırakın. Başlıklardan ve klasörlerden Notion kimliklerini kaldırır, alt sayfaları klasör olarak korur, sütunları ve bilgi kutularını dönüştürür, iç bağlantıları not bağlantılarına çevirir ve görselleri, dosyaları ve veritabanı satır sayfalarını da birlikte getirir.",
     "bear": "Bear'da File > Backup Notes... seçeneğini seçin ve .bear2bk dosyasını buraya bırakın. Etiketler ve iç içe etiketler, sabitlemeler, arşiv, çöp kutusu, renkleriyle vurgular, not bağlantıları ve ekler de gelir.",
+    "lunatask": "Lunatask masaüstü uygulamasında Settings > Export bölümünü açıp Export data'yı seçin. Notları, görevleri, günlük kayıtlarını, alışkanlıkları, ruh hali verilerini ve kişileri içe aktarmak için .zip dosyasını seçin.",
     "joplin": "File > Export all > \"JEX - Joplin Export File\" ile alınan .jex dosyası. Not defterleri klasöre dönüşür; etiketler, yapılacaklar, not bağlantıları ve ekler de gelir.",
     "anytype": "Space settings > Export ile alınan, dosyaları ve arşivlenmiş nesneleri içeren Any-Block v1 JSON .zip dosyası. Koleksiyonlar klasöre dönüşür; etiketler, görevler, bilgi kutuları, katlanır bölümler, tablolar, not bağlantıları ve dosyalar da gelir.",
     "capacities": "Capacities'ten Settings > Full Export > Manual Full Export ile, medya dahil alınan .zip dosyası. Nesne türleri klasöre dönüşür; etiketler, özellikler, tarihler, nesneler arası bağlantılar, tablolar, görseller ve dosyalar da gelir.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "Şifre çözme başarısız oldu. İfade yanlış veya dosya bozuk.",
     "unreadable": "Bu dosya okunamadı. {{importer}} uygulamasının dışa aktardığı dosya olduğunu kontrol edin, ardından yeniden deneyin.",
     "outOfMemory": "Bu dosya ({{size}}) bu cihazda açılamayacak kadar büyük.",
+    "smallerExport": "Daha küçük dosyalar halinde dışa aktarın ve dosyaları tek tek içe aktarın.",
     "importNothingChanged": "Hiçbir şey içe aktarılmadı; notlarınız, klasörleriniz ve dosyalarınız olduğu gibi duruyor. {{detail}}",
     "unprocessedImages_other": "İçe aktarma, işleyemediği için {{count}} orijinal görseli olduğu gibi sakladı. Dosyalar hâlâ üst veri içerebilir.",
     "unprocessedImages_one": "İçe aktarma, işleyemediği için {{count}} orijinal görseli olduğu gibi sakladı. Dosya hâlâ üst veri içerebilir.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Her not için bir Word belgesi (.docx); giriş bilgileri, kartlar ve anahtarlar düz metin olarak dahildir. Word, Google Docs veya Pages'te düzenlemek için iyi, geri yüklemek için değil. Güvenli bir yerde saklayın.",
     "textBackupTitle": "Tüm metin (.json)",
     "textBackupDesc": "Tüm metin içeriği ve üst veriler, okumak veya betikler için düz JSON olarak. Görselleri, sesleri ve dosyaları içermez. Şifreli değildir, bu yüzden güvenli bir yerde saklayın.",
-    "vaultExportTitle": "Kasa öğeleri (.json)",
-    "vaultExportDesc": "Giriş bilgileri, kartlar, kimlikler, SSH anahtarları, Wi-Fi ağları, özel öğeler ve personalar, geçiş anahtarlarıyla birlikte aktarılır. Çoğu parola yöneticisi Bitwarden biçimini içe aktarabilir. Credential Exchange, FIDO Alliance'ın standardıdır. Ekli dosyalar ve son kullanma hatırlatıcıları dahil edilmez. Dosya şifreli değildir. Güvenli bir yerde saklayın.",
+    "vaultExportTitle": "Kasa öğeleri (.json, .zip)",
+    "vaultExportDesc": "Giriş bilgileri, kartlar, kimlikler, SSH anahtarları, Wi-Fi ağları, özel öğeler ve personalar, geçiş anahtarlarıyla birlikte aktarılır. Bitwarden (.zip) ekli dosyaları da içerir. Çoğu parola yöneticisi Bitwarden biçimini içe aktarabilir. Credential Exchange, FIDO Alliance'ın standardıdır. Son kullanma tarihi hatırlatıcıları dahil edilmez. Dosya şifreli değildir. Güvenli bir yerde saklayın.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Başka bir uygulamaya aktar",
     "vaultAndroidTransferHint": "Giriş bilgilerinizi ve geçiş anahtarlarınızı bu telefondaki başka bir uygulamaya taşımak için burada Telefonda otomatik doldurma'yı açın, ardından içe aktarmayı o uygulamada başlatıp PrivacyNotes'u seçin. Herhangi bir şey gönderilmeden önce biyometrik kilit veya uygulama PIN'iniz ya da geçiş kodunuzla kilidi açarsınız.",
@@ -528,7 +531,8 @@
   "destination": {
     "none": "Klasör yok",
     "newFolder": "Yeni klasör \"{{name}}\"",
-    "help": "Kaynaktaki klasörler seçtiğiniz klasörün içine gider; klasörü olmayan öğeler de doğrudan ona eklenir."
+    "help": "Kaynaktaki klasörler seçtiğiniz klasörün içine gider; klasörü olmayan öğeler de doğrudan ona eklenir.",
+    "unavailable": "İçe aktarma hedefi kullanılamıyor. Başka bir klasör seçin veya içe aktarma ekranını yeniden açın."
   },
   "auto": {
     "title": "Otomatik yedekler",

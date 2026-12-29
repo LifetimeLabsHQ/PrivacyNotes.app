@@ -2,6 +2,7 @@ import AuthenticationServices
 import SwiftUI
 
 @Observable final class FillVaultSession {
+  var spaces: [FillSpace] = []
   var cards: [FillCardEntry] = []
   var identities: [FillIdentityEntry] = []
   var aliasConfig: FillAliasConfig?
@@ -10,21 +11,24 @@ import SwiftUI
   var suggested: (value: String, mode: GeneratorMode, bits: Double?)?
   var saveEdit: ((FillLoginDraft, FillLoginEntry) throws -> FillLoginEntry)?
 
-  // The store returns only merged logins. Read the additional sections on the unlock worker,
-  // enforcing the same descriptor, size and rollback checks as loadUnlockedLogins.
-  func load(store: FillStore, key: Data, account: String) throws -> [FillLoginEntry] {
+  func load(store: FillStore, key: Data, account: String, includeExtras: Bool) throws -> [FillLoginEntry] {
     guard let bytes = try store.readRegular(store.copyURL, maxBytes: FillCrypto.maxPlaintextBytes + 5 + 12 + 16)
     else { throw FillCryptoError.invalidEnvelope }
     let copy = try FillCrypto.openFillCopy(bytes, fillKey: key, account: account)
     guard copy.updatedAt >= (try store.keychain.readLastCopyAt(account: account) ?? 0),
           copy.items.count + (copy.cards?.count ?? 0) + (copy.identities?.count ?? 0) <= FillCrypto.maxItems
     else { throw FillCryptoError.invalidEnvelope }
-    cards = (copy.cards ?? []).filter { $0.v == VaultGeneratorContract.copyVersion && $0.kind == "card" }
-    identities = (copy.identities ?? []).filter { $0.v == VaultGeneratorContract.copyVersion && $0.kind == "identity" }
-    aliasConfig = copy.aliasConfig
-    // Avoid a second decode on the common path. Pending rows require the store's timestamp-aware merge.
-    if !FileManager.default.fileExists(atPath: store.pendingURL.path) { return copy.items }
-    return try store.loadUnlockedLogins(fillKey: key, account: account)
+    spaces = copy.spaces ?? []
+    if !spaces.isEmpty && !spaces.contains(where: { $0.id == "personal" }) {
+      let personal = AutofillStrings.text("personalSpace", fallback: "Personal")
+      spaces.insert(FillSpace(id: "personal", name: personal, shared: false), at: 0)
+    }
+    if includeExtras {
+      cards = (copy.cards ?? []).filter { $0.v == VaultGeneratorContract.copyVersion && $0.kind == "card" }
+      identities = (copy.identities ?? []).filter { $0.v == VaultGeneratorContract.copyVersion && $0.kind == "identity" }
+      aliasConfig = copy.aliasConfig
+    }
+    return store.mergingPending(into: copy, fillKey: key)
   }
 }
 
@@ -71,7 +75,7 @@ extension CredentialProviderViewController {
     let entry: FillLoginEntry
     var payload: [String: Any]
     if let target {
-      guard UUID(uuidString: target.item) != nil,
+      guard target.canEditLogin,
             draft.url == target.website || !SiteMatcher.isAppBoundLogin(urls: target.urls)
       else { throw FillCryptoError.invalidEnvelope }
       kind = "loginedit"
@@ -86,9 +90,10 @@ extension CredentialProviderViewController {
         "v": 1, "id": rowId, "name": name, "url": draft.url, "username": draft.username,
         "password": draft.password, "notes": draft.notes, "fields": draft.fieldObjects,
       ]
+      try FillCrypto.routeNewLogin(&payload, to: draft.destination, fillKey: key.bytes, account: account, rowId: rowId)
       entry = FillLoginEntry(item: "pending:\(rowId)", name: name, pinned: false, username: draft.username,
                              password: draft.password, totp: "", urls: draft.url.isEmpty ? [] : [draft.url],
-                             extrasV: 1, notes: draft.notes, fields: draft.fields)
+                             extrasV: 1, notes: draft.notes, fields: draft.fields, spaceId: draft.destination?.id)
     }
     try sealOutboxItem(
       store: store, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: kind, payload: payload

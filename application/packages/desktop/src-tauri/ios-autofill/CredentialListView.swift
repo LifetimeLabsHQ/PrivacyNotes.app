@@ -65,6 +65,7 @@ struct CredentialListView: View {
   }
 
   @State private var query: String = ""
+  @State private var space: FillSpace?
   @State private var filter = VaultFilter.all
   @State private var inspect: String?
   @State private var generator = false
@@ -76,7 +77,11 @@ struct CredentialListView: View {
   private var filteredPasskeys: [PasskeyChoice] {
     guard mode == .passkey || mode == .passkeyAndPassword else { return [] }
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    let choices = passkeyChoices.map { PasskeyChoice(entry: vault?.edits[$0.entry.item] ?? $0.entry, passkey: $0.passkey) }
+    let choices = passkeyChoices.compactMap { choice -> PasskeyChoice? in
+      let entry = vault?.edits[choice.entry.item] ?? choice.entry
+      guard !entry.involvesSharedSpace, space == nil || entry.effectiveSpaceId == space?.id else { return nil }
+      return PasskeyChoice(entry: entry, passkey: choice.passkey)
+    }
     let base = trimmed.isEmpty
       ? choices
       : choices.filter { choice in
@@ -112,7 +117,8 @@ struct CredentialListView: View {
     NavigationStack {
       List {
         if filter == .all || filter == .logins { loginSections }
-        if let vault, !unencrypted || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let vault, space == nil || filter == .cards || filter == .identities,
+           !unencrypted || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           VaultSections(vault: vault, filter: filter, query: query)
         }
       }
@@ -125,6 +131,9 @@ struct CredentialListView: View {
           }
           if let vault, !vault.cards.isEmpty || !vault.identities.isEmpty {
             PnChips(options: VaultFilter.allCases, selection: $filter) { $0.title }
+          }
+          if mode != .passkey, filter == .all || filter == .logins {
+            LoginSpacePicker(selection: $space, filtering: true)
           }
         }.padding(.horizontal).padding(.vertical, 6).background(Color(scheme.vault.surface0))
       }
@@ -194,19 +203,18 @@ struct CredentialListView: View {
         }
       }
       if passkeys.isEmpty && preferred.isEmpty && others.isEmpty &&
-          (filter == .logins || (vault?.cards.isEmpty != false && vault?.identities.isEmpty != false)) {
+          (space != nil || filter == .logins || (vault?.cards.isEmpty != false && vault?.identities.isEmpty != false)) {
         ContentUnavailableView(AutofillStrings.text("noMatches", fallback: "No matching logins"), systemImage: "magnifyingglass")
       }
     }.listRowBackground(Color(scheme.vault.surface2))
   }
 
   private func refreshed() -> Self {
-    guard let edits = vault?.edits, !edits.isEmpty else { return self }
+    let edits = vault?.edits ?? [:]
+    guard space != nil || !edits.isEmpty else { return self }
     var copy = self
     let entries = (matches + otherLogins).map { edits[$0.item] ?? $0 }
-    let sections = SiteMatcher.pickerPartition(entries, matching: unencrypted ? nil : matchingHost) {
-      !$0.password.isEmpty || $0.signIn != nil
-    }
+    let sections = SiteMatcher.pickerPartition(entries, matching: unencrypted ? nil : matchingHost, spaceId: space?.id)
     copy.matches = sections.matches
     copy.otherLogins = sections.other
     return copy
@@ -269,6 +277,7 @@ private struct PasskeyChoiceRow: View {
               .lineLimit(1)
               .truncationMode(.middle)
           }
+          LoginSpaceLabel(entry: choice.entry)
         }
 
         Spacer(minLength: 8)

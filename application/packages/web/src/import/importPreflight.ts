@@ -16,9 +16,10 @@ import { contactPhotoOptions, processImage } from '../imageProcessing';
 import { isRecord } from '../isRecord';
 import { isUnsyncedLocalVault } from '../localOnly';
 import { estimateBlobBytes, estimateNoteStoredBytes } from '../notesViewUtils';
+import { isBlobReferenced } from './blobImport';
 import { previewImportDuplicates } from './dedupe';
 import { splitForImport } from './importSplit';
-import type { ImportedNote, ImporterEntry, ParsedImport } from './types';
+import type { ImportBlob, ImportedNote, ImporterId, ParsedImport } from './types';
 
 export interface QuotaCheck {
   estimatedBytes: number;
@@ -109,13 +110,35 @@ function estimateImportBytes(notes: readonly ImportedNote[]): number {
   return total;
 }
 
+function referencedBlobs(blobs: Map<string, ImportBlob>, notes: ImportedNote[]): ImportBlob[] {
+  // Index generated tokens once across the surviving notes. A contact photo
+  // or drawing can name a picture in JSON, outside of a Markdown link.
+  const used = new Set<string>();
+  for (const { body } of notes) {
+    for (const [key] of body.matchAll(/\b[a-z][a-z0-9]*:[\w.-]+/gi)) {
+      const blob = blobs.get(key);
+      if (blob && !used.has(key) && ((!blob.file && blob.mime.startsWith('image/')) || isBlobReferenced(key, body))) {
+        used.add(key);
+      }
+    }
+  }
+  const result: ImportBlob[] = [];
+  for (const [key, blob] of blobs) {
+    // Path keys can also be relative or percent-encoded.
+    if (/^[a-z][a-z0-9]*:[\w.-]+$/i.test(key) ? used.has(key) : notes.some(({ body }) => isBlobReferenced(key, body))) {
+      result.push(blob);
+    }
+  }
+  return result;
+}
+
 /** How many photos the estimate compresses to find the median. */
 const PHOTO_SAMPLE = 20;
 
 async function sampleContactPhotos(
-  parsed: ParsedImport,
+  blobs: ImportBlob[],
 ): Promise<{ count: number; bytes: number } | null> {
-  const photos = [...(parsed.blobs?.values() ?? [])].filter((b) => b.ceiling === 'contact');
+  const photos = blobs.filter((b) => b.ceiling === 'contact');
   if (photos.length === 0) return null;
   const step = Math.max(1, Math.floor(photos.length / PHOTO_SAMPLE));
   const sizes: number[] = [];
@@ -140,21 +163,33 @@ export async function prepareImportPreview({
   importer,
   file,
   quota,
-  check,
+  check: checkSession,
+  signal,
   isPro,
   onProgress,
 }: {
-  importer: Pick<ImporterEntry, 'parse'>;
+  importer: {
+    id?: ImporterId;
+    parse(file: File, onProgress?: (status: string) => void, signal?: AbortSignal): Promise<ParsedImport>;
+  };
   file: File;
   quota: QuotaPort;
   check?: () => void;
+  signal?: AbortSignal;
   isPro: boolean;
   onProgress?: (status: string) => void;
 }): Promise<PreparedImportPreview> {
+  const check = () => {
+    signal?.throwIfAborted();
+    checkSession?.();
+  };
   await ensureImportLogLoaded();
-  check?.();
-  const parsed = await importer.parse(file, onProgress);
-  check?.();
+  check();
+  // Other registered parsers use argument three for link resolution, budgets or sheet limits.
+  const parsed = importer.id === 'evernote'
+    ? await importer.parse(file, onProgress, signal)
+    : await importer.parse(file, onProgress);
+  check();
 
   let duplicatePreview: { alreadyImported: number; newNotes: ImportedNote[] } | undefined;
   if (parsed.source !== 'privacynotes') {
@@ -163,11 +198,15 @@ export async function prepareImportPreview({
     } catch (err) {
       if (isRecord(err) && err.name === 'AbortError') throw err;
     }
-    check?.();
+    check();
   }
 
+  const notesForQuota = duplicatePreview?.newNotes ?? parsed.notes;
+  const blobs = duplicatePreview?.alreadyImported && parsed.blobs?.size
+    ? referencedBlobs(parsed.blobs, notesForQuota)
+    : [...(parsed.blobs?.values() ?? [])];
   // Sample contact photos before reading quota so count and size still show when quota is unavailable.
-  const photos = await sampleContactPhotos(parsed);
+  const photos = await sampleContactPhotos(blobs);
   let photoEstimate: PhotoEstimate | null = photos ? { ...photos, available: null, fits: true } : null;
   let importPhotos = true;
   let quotaCheck: QuotaCheck | null = null;
@@ -176,9 +215,9 @@ export async function prepareImportPreview({
   let capLabel = '';
 
   try {
-    check?.();
+    check();
     const usage = await quota.readUsage();
-    check?.();
+    check();
     if (usage !== null) {
       const available = Math.max(
         0,
@@ -196,7 +235,7 @@ export async function prepareImportPreview({
       let blobBytes = photos && photosFit ? photos.bytes : 0;
       if (parsed.blobs && parsed.blobs.size > 0) {
         const countedFiles = new Set<Uint8Array>();
-        for (const blob of parsed.blobs.values()) {
+        for (const blob of blobs) {
           if (blob.ceiling === 'contact') continue;
           if (blob.file) {
             if (countedFiles.has(blob.data)) continue;
@@ -212,11 +251,11 @@ export async function prepareImportPreview({
         ? quota.restoreAdds ?? (async (p: ParsedImport) => (await import('./privacynotes')).restoreAdds(p))
         : undefined;
       const estimate = async (notes: ImportedNote[]): Promise<QuotaCheck> => {
-        check?.();
+        check();
         const { notes: countedNotes, blobBytes: countedBytes } = readAdds
           ? await readAdds(notes === parsed.notes ? parsed : { ...parsed, notes })
           : { notes, blobBytes };
-        check?.();
+        check();
         const estimatedBytes = estimateImportBytes(countedNotes) + (own ? 0 : countedBytes);
         const exceedsBytes = estimatedBytes > available;
         const hasNoteLimit = typeof usage.noteCount === 'number' && typeof usage.maxNotes === 'number';
@@ -238,7 +277,6 @@ export async function prepareImportPreview({
           exceeds: exceedsBytes || exceedsNotes,
         };
       };
-      const notesForQuota = duplicatePreview ? duplicatePreview.newNotes : parsed.notes;
       quotaCheck = await estimate(notesForQuota);
       const parts = splitForImport(notesForQuota);
       if (parts !== notesForQuota) splitQuota = await estimate(parts);
@@ -247,7 +285,7 @@ export async function prepareImportPreview({
         proUnlocked(isPro),
         usage.maxTotalBytes > PRO_BASE_STORAGE_BYTES,
       );
-      for (const blob of parsed.blobs?.values() ?? []) {
+      for (const blob of blobs) {
         if (blob.ceiling === 'contact') continue;
         if (blob.data.length > cap) oversize++;
       }

@@ -5,6 +5,17 @@ import { formatInstant } from './intlFormat';
 import { deriveTitleFromContent } from './notesViewUtils';
 import { Badge, Button, Disclosure, Modal, ModalFooter } from './ui';
 import type { NoteConflict } from './sync';
+import { isStandaloneType } from './tasks/standaloneType';
+
+const taskLabels: Record<string, string> = {
+  tags: 'shell:tagsRail.tags', trashed: 'shell:pillars.trash', starred: 'shell:tagsRail.pinned',
+  locked: 'notes:noteRow.readOnly', pinProtected: 'shell:tagsRail.sectionProtected',
+  type: 'shell:quickAdd.syntax.type.label', folderId: 'shell:folders.chipUnfiled', archived: 'notes:noteRow.archived',
+  spaceId: 'shell:spaces.label', groupId: 'settings:appearance.viewList', priority: 'shell:quickAdd.syntax.priority.label',
+  checked: 'editor:completedTasks.title', done: 'editor:completedTasks.title', notes: 'shell:tagsRail.notes',
+  steps: 'editor:callout.types.steps', history: 'shell:noteOptionsMenu.noteHistory', occurrence: 'shell:noteOptionsMenu.noteHistory',
+  reminder: 'shell:noteOptionsMenu.schedule', suppression: 'shell:noteOptionsMenu.schedule',
+};
 
 type Props = {
   conflict: NoteConflict;
@@ -15,8 +26,12 @@ type Props = {
  *  dismiss used to count as "Use the other version", so one stray key threw
  *  this device's text away with no copy and no History entry. */
 export function ConflictModal({ conflict, onResolve }: Props) {
-  const { t } = useTranslation('settings');
+  const { t } = useTranslation(['settings', 'shell', 'notes', 'editor']);
   const [showLocal, setShowLocal] = useState(false);
+  const task = isStandaloneType(conflict.localNote.type) || isStandaloneType(conflict.serverType);
+  const name = conflict.localNote.type === 'taskGroup' ? 'shell:standalone.listName' : 'shell:standalone.taskTitle';
+  const changed = task && new Set(conflict.fieldConflicts?.map(key =>
+    key === 'title' ? name : taskLabels[key] ?? 'shell:noteOptionsMenu.details'));
 
   // The body falls back through the same rule the notes list names a row by.
   // A raw slice printed the markdown and HTML of the first line at the user,
@@ -36,7 +51,14 @@ export function ConflictModal({ conflict, onResolve }: Props) {
 
         {/* Explanation */}
         <p className="text-body text-pn-muted leading-relaxed">
-          {conflict.fieldConflicts ? (
+          {changed ? (
+            <>
+              {t('conflict.taskChoice', { defaultValue: 'Choose one version or keep both.' })}
+              {changed.size > 0 && <span className="mt-2 flex flex-wrap gap-1">
+                {[...changed].map(key => <Badge key={key}>{t(key)}</Badge>)}
+              </span>}
+            </>
+          ) : conflict.fieldConflicts ? (
             conflict.fieldConflicts.length
               ? t('conflict.fields', { labels: conflict.fieldConflicts.join(', ') })
               : t('conflict.fieldList')

@@ -608,7 +608,7 @@
     "extensionFirefoxDefaults": "Výchozí zkratky ve Firefoxu",
     "extensionChromiumShortcuts": "V Chrome, Edge a dalších prohlížečích založených na Chromiu má výchozí zkratku příkaz Vyplnit přihlašovací údaje tohoto webu. Pokud chceš klávesovou zkratkou otevírat PrivacyNotes nebo ukládat stránku do záložek, přiřaď si tyto příkazy v nastavení zkratek rozšíření prohlížeče.",
     "extensionAria": "Přidat rozšíření do prohlížeče {{name}}",
-    "extensionNote": "Funguje v jakémkoli prohlížeči založeném na Chromiu nebo Firefoxu. Jen na počítačích."
+    "extensionNote": "Nevidíš svůj prohlížeč? Většina podporuje Internetový obchod Chrome. Můžeš taky zkusit Firefox Add-ons. Jen na počítačích."
   },
   "ctaRepeat": {
     "getStarted": "Začni"

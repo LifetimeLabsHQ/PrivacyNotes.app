@@ -5,7 +5,8 @@ import { relockView, hasPin, clearViewRelock } from '../pin';
 import { wipeVim } from '../vim/vimWipe';
 import { viewRows } from '../viewRows';
 import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
-import { Shield, LockSimple, LockSimpleOpen, Trash } from '../icons';
+import { iconOpenInTab, Shield, LockSimple, LockSimpleOpen, Trash } from '../icons';
+import { viewTabIdFor } from './tabTargets';
 import { SectionGate } from '../SectionGate';
 import { withCredentialChanges, type UserSettings } from '../userSettings';
 import type { TFunction } from 'i18next';
@@ -28,12 +29,14 @@ export function useSectionLock(args: {
   handleSelectView: (next: View) => Promise<void>;
   handleToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   ctxMenu: ReturnType<typeof useContextMenu>;
+  tabsShown: boolean;
+  onOpenViewTab?: (view: View) => void;
   markdownEntry: boolean;
   auth: Authed;
 }) {
   const {
     shell, settingsBag, flushEditingBodyRef, openSetPinForProtect, mutateSettings, t, tShell, newForView, handleSelectView,
-    handleToggleHiddenView, ctxMenu, markdownEntry, auth,
+    handleToggleHiddenView, ctxMenu, markdownEntry, auth, tabsShown, onOpenViewTab,
   } = args;
   const { selectedId, allNotes, setSelectedId, setPinUnlockVersion, markUnlocked, view, setDrawerOpen } = shell;
   const { protectedViews, shutViews, userSettings } = settingsBag;
@@ -82,11 +85,28 @@ export function useSectionLock(args: {
   const sectionLabel = (v: View) =>
     v === 'trash' ? t('shell:pillars.trash') : viewRows(tShell).find((r) => r.key === v)?.label ?? '';
   const openSectionMenu = (e: Parameters<SectionLockControls['openMenu']>[0], v: View) => {
-    // A row with no section of its own (All, Home, Pinned, Archive,
-    // Markdown) lets the event through to the app menu.
-    if (!isProtectableView(v)) return;
-    const items: ContextMenuItem[] = [];
     const state = sectionState(v);
+    const canOpenTab = !!onOpenViewTab && tabsShown && state !== 'shut' && !!viewTabIdFor(v);
+    if (!isProtectableView(v)) {
+      if (!canOpenTab) return;
+      const items: ContextMenuItem[] = [
+        { label: t('shell:contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: () => onOpenViewTab(v) },
+      ];
+      if (v === 'dashboard') {
+        items.push({ type: 'separator' });
+        items.push({
+          label: t('shell:tagsRail.showInSidebar'),
+          checked: true,
+          onSelect: () => handleToggleHiddenView('hiddenViews', v),
+        });
+      }
+      ctxMenu.open(e, items, false, e.clear);
+      return;
+    }
+    const items: ContextMenuItem[] = [];
+    if (canOpenTab) {
+      items.push({ label: t('shell:contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: () => onOpenViewTab(v) });
+    }
     // A new item in a shut section would vanish the moment it is made.
     if (state !== 'shut') items.push(...newForView(v));
     if (items.length) items.push({ type: 'separator' });

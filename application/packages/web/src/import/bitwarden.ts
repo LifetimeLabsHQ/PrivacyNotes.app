@@ -7,7 +7,7 @@ import { serializeIdentityBody } from '../identityBody';
 import { serializeSshKeyBody } from '../sshKeyBody';
 import { normalizeWifiSecurity, serializeWifiBody } from '../wifiBody';
 import { isValidExpiryDay, withVaultExpiry } from '../vaultExpiry';
-import { BW_EXPORTED_BY, BW_OWN_FIELDS } from '../export';
+import { BW_EXPORTED_BY, BW_OWN_FIELDS, bwAttachmentFolderName } from '../export';
 import { buildFolderTree } from './folderImport';
 import type { Importer, ImportBlob, ImportedNote, ParsedImport } from './types';
 import { mimeFromExt } from './blobImport';
@@ -611,9 +611,6 @@ async function readExport(file: File): Promise<{ text: string; folders: Map<stri
   return { text: await zipEntryText(data), folders };
 }
 
-/** An item's name as Bitwarden writes it for its attachments folder. */
-const folderNameOf = (name: string): string => name.replace(/[/\\><:"|?*]/g, '_').replace(/__+/g, '_');
-
 /**
  * Each attachments folder to the one item it names, by id or by name; a
  * name that more than one item gives cannot be placed and stays unmatched.
@@ -642,7 +639,7 @@ function matchAttachmentFolders(
   }
   for (const item of items) {
     if (item.id) record(ids, item.id, item);
-    if (typeof item.name === 'string') record(names, folderNameOf(item.name), item);
+    if (typeof item.name === 'string') record(names, bwAttachmentFolderName(item.name), item);
   }
   for (const [folder, entries] of folders) {
     const exact = ids.get(folder);

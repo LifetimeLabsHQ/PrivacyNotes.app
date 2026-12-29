@@ -27,7 +27,7 @@ import type { PinInputHandle } from '@web/PinInput';
 import { useProgressiveReveal } from '@web/useProgressiveReveal';
 import { SectionEyebrow, SETTINGS_HELP } from '@web/settingsUI';
 import { forgetLocal, type Connection } from '../../src/connection';
-import { isUnlocked, unlock } from '../../src/logins';
+import { isUnlocked, stillShared, unlock } from '../../src/logins';
 import { biometricReady, consumeBiometricAutoSkip, unlockWithBiometric } from '../../src/biometric';
 import { copyAndClear, copyPlain } from '../../src/copy';
 import { clippable } from '../../src/clipping';
@@ -39,6 +39,8 @@ import { isInsecureHttp, permitsLoginTransport, secure } from '../../src/fill/ch
 import { passkeysReleased } from '../../src/passkeyRelease';
 import { readLastFill, type LastFill } from '../../src/lastFill';
 import { displayHost } from '../../src/favicon';
+import { loginSpaces, spaceLabel } from '../../src/loginSpaces';
+import { SpaceSelect } from './SpaceSelect';
 import { isMacOptionOnlyShortcut, openShortcutSettings } from '../../src/shortcuts';
 import { HEALTH_FILTERS, isHealthFilter, isLoginFilter, LOGIN_FILTERS, type TypeFilter } from '../../src/prefs';
 import { BookmarkRow, CardRow, CustomRow, IdentityRow, LoginRow, SshKeyRow, type Copy } from '../../src/popup/vaultRows';
@@ -207,7 +209,7 @@ export function Unlock({
   );
 }
 
-function EntryRow({ entry, copy, fillLogin, fillIdentity, fillKeys, savedFor, pendingState, view, edit, editCard, editIdentity, editSsh, editCustom }: {
+function EntryRow({ entry, copy, fillLogin, fillIdentity, fillKeys, savedFor, space, pendingState, view, edit, editCard, editIdentity, editSsh, editCustom }: {
   entry: CopyEntry;
   copy: Copy;
   fillLogin?: (login: LoginCopyEntry) => Promise<void>;
@@ -215,6 +217,7 @@ function EntryRow({ entry, copy, fillLogin, fillIdentity, fillKeys, savedFor, pe
   fillKeys?: string;
   /** A login's saved site, when it matches the page only through an equivalent domain. */
   savedFor?: string;
+  space?: string;
   pendingState?: PendingSyncState;
   view?: (entry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | CustomCopyEntry) => void;
   edit?: (login: LoginCopyEntry) => void;
@@ -225,7 +228,7 @@ function EntryRow({ entry, copy, fillLogin, fillIdentity, fillKeys, savedFor, pe
 }) {
   switch (entry.kind) {
     case 'login':
-      return <LoginRow login={entry} copy={copy} onFill={fillLogin && hasLoginFillValues(entry) ? () => fillLogin(entry) : undefined} fillKeys={fillKeys} savedFor={savedFor} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={edit ? () => edit(entry) : undefined} />;
+      return <LoginRow login={entry} space={space} copy={copy} onFill={fillLogin && hasLoginFillValues(entry) ? () => fillLogin(entry) : undefined} fillKeys={fillKeys} savedFor={savedFor} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={edit ? () => edit(entry) : undefined} />;
     case 'card':
       return <CardRow card={entry} copy={copy} onFill={fillIdentity && hasCardFillValues(entry) ? () => fillIdentity(entry.item, 'card') : undefined} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editCard ? () => editCard(entry) : undefined} />;
     case 'identity':
@@ -336,6 +339,11 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   // fills. Read once: a fill closes the window, so the order never changes
   // under the pointer.
   const [lastFill, setLastFill] = useState<LastFill>({});
+  const [selectedSpace, setSelectedSpace] = useState('');
+  const { clearClipboard, excludedSpaceIds = [] } = useViewPrefs();
+  const spaces = loginSpaces(vault.organizer?.spaces, t('shell:spaces.personal')).filter(s => !excludedSpaceIds.includes(s.id));
+  const canFilterSpaces = typeFilter === 'all' || typeFilter === 'login' || isLoginFilter(typeFilter) || isHealthFilter(typeFilter);
+  const spaceFilter = canFilterSpaces && spaces.some(s => s.id === selectedSpace) ? selectedSpace : '';
   useEffect(() => void readLastFill().then(setLastFill), []);
   // All items draws 100 rows, and 100 more as the window nears the end:
   // the app's list reveal. Every item is already open in memory; the steps
@@ -345,7 +353,7 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   const total = useRef(0);
   const { onScroll, reset } = reveal;
   // Another type is another list: it starts at the top again.
-  useEffect(() => reset(), [typeFilter, reset]);
+  useEffect(() => reset(), [typeFilter, spaceFilter, reset]);
   useEffect(() => {
     const el = document.body;
     const grow = () => onScroll(el, total.current);
@@ -353,7 +361,6 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
     return () => el.removeEventListener('scroll', grow);
   }, [onScroll]);
 
-  const { clearClipboard } = useViewPrefs();
   const copy: Copy = async (value, done, secret = true) => {
     if (!(await isUnlocked())) {
       await vault.lock();
@@ -369,7 +376,7 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
 
   const [pendingMismatch, setPendingMismatch] = useState<{ login: LoginCopyEntry; section: string } | null>(null);
   const [confirmFilling, setConfirmFilling] = useState(false);
-  useEffect(() => setPendingMismatch(null), [query, typeFilter, url, tabId]);
+  useEffect(() => setPendingMismatch(null), [query, typeFilter, spaceFilter, url, tabId]);
 
   // Login fill works immediately for matching/equivalent domains, and asks for
   // an explicit one-step confirmation for cross-domain logins on secure pages.
@@ -383,7 +390,10 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   const failed = typeFilter === 'weak' && ratings?.failed;
   const weak = typeFilter === 'weak' ? ratings?.weak : undefined;
   const today = toLocalIso(new Date());
-  const entries = useMemo(() => filterByType(vault.entries, typeFilter, weak, today), [vault.entries, typeFilter, weak, today]);
+  const entries = useMemo(() => {
+    const list = filterByType(vault.entries, typeFilter, weak, today);
+    return spaceFilter ? list.filter(e => e.kind === 'login' && (e.spaceId ?? 'personal') === spaceFilter) : list;
+  }, [vault.entries, typeFilter, weak, today, spaceFilter]);
   const rows = (list: CopyEntry[], section: string, showShortcut = false) => (
     <ul className="space-y-2">
       {list.map((e) => {
@@ -408,14 +418,16 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
           : undefined;
         const showConfirm = e.kind === 'login' && pendingMismatch?.section === section && pendingMismatch.login.item === e.item;
         const savedSite = e.kind === 'login' && e.urls[0] ? displayHost(e.urls[0]) : '';
+        const space = e.kind === 'login' && spaces.find(s => s.id === (e.spaceId ?? 'personal'));
         return (
           <Fragment key={e.item}>
             <EntryRow
               entry={e}
-              copy={copy}
+              space={space && vault.organizer?.spaces?.length ? spaceLabel(space, t) : undefined}
+              copy={e.item.startsWith('shared:') ? async (...args) => await stillShared(e) && copy(...args) : copy}
               fillLogin={fillLogin}
               fillIdentity={sendFill ? (item, kind) => sendFill(item, kind, false) : undefined}
-              fillKeys={showShortcut && shortcutItems.has(e.item) ? loginKeys : undefined}
+              fillKeys={showShortcut && !spaceFilter && shortcutItems.has(e.item) ? loginKeys : undefined}
               savedFor={savedFor}
               pendingState={vault.pendingStates?.[e.item]}
               view={onView}
@@ -461,6 +473,7 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   );
   const notices = (
     <>
+      {canFilterSpaces && spaces.length > 1 && <SpaceSelect filter spaces={spaces} value={spaceFilter} onChange={setSelectedSpace} />}
       {warning}
       {notSaved}
       {waitingNotice}
@@ -488,12 +501,12 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   // last; the sort by kind is stable, so it keeps that order within a kind.
   const here = url && !health ? forSite(entries, url, lastFill).sort(byKind) : [];
   const siteLogins = here.filter((e): e is LoginCopyEntry => e.kind === 'login' && loginMatchTier(e, url) >= SAME_SITE_TIER);
-  const shortcutItems = new Set(siteLogins.filter((login) => permitsLoginTransport(login, url)).map((login) => login.item));
+  const shortcutItems = new Set(siteLogins.filter((login) => !login.item.startsWith('shared:') && permitsLoginTransport(login, url)).map((login) => login.item));
   const keyLogins = shortcutItems.size;
   if (keyLogins && keyLogins < siteLogins.length) {
     here.sort((a, b) => Number(shortcutItems.has(b.item)) - Number(shortcutItems.has(a.item)));
   }
-  const warnHttp = isInsecureHttp(url) && siteLogins.length > 0 && !keyLogins;
+  const warnHttp = isInsecureHttp(url) && siteLogins.length > 0 && !siteLogins.some(l => permitsLoginTransport(l, url));
   const cards = typeFilter === 'all' && here.length === 0 ? entries.filter((e) => e.kind === 'card').sort(byName).slice(0, 10) : [];
   const pinned = health ? [] : entries.filter((e) => e.pinned).sort(byKindThenName);
   const all = entries.slice().sort(byKindThenName);
@@ -521,7 +534,7 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
               Two or more: it fills the top row, and a second press the next
               (fillRun.ts). A login saved for an equivalent domain is not the
               key's: it fills from its row, which names its site. */}
-          {loginKeys && keyLogins > 0 && (
+          {loginKeys && !spaceFilter && keyLogins > 0 && (
             <>
               <p className={SETTINGS_HELP}>
                 <Trans t={t} i18nKey={keyLogins === 1 ? 'shortcuts.loginHint' : 'shortcuts.loginHintMany'} components={{ key: <Kbd>{loginKeys}</Kbd>, br: <br /> }} />

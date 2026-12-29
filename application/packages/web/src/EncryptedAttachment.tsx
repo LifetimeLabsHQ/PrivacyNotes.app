@@ -59,7 +59,7 @@ export const EncryptedAttachment = Node.create<AttachmentOptions>({
       // markdown-it produces <a href="pn:file/uuid">name|size|mime</a>
       // from [name|size|mime](pn:file/uuid). Detect via href prefix.
       {
-        tag: 'a[href^="pn:file/"]',
+        tag: 'a[href^="pn:file/"], a[href^="pn:sfile/"]',
         getAttrs(dom) {
           const el = dom as HTMLAnchorElement;
           const href = el.getAttribute('href') || '';

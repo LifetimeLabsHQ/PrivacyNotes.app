@@ -228,7 +228,7 @@ export function useExports({
   const runBulkExport = async (
     format: ExportSource | null,
     steps: (ex: typeof import('../export')) => readonly ExportStepName[],
-    run: (signal: SaveSignal, onProgress: (at: ExportStep) => void) => Promise<BulkExportResult>,
+    run: (signal: SaveSignal, onProgress: (at: ExportStep) => void) => Promise<BulkExportResult & { notice?: string }>,
     fullBackup = false,
   ) => {
     bulkAbortRef.current?.abort();
@@ -251,7 +251,7 @@ export function useExports({
       const ex = await loadExport();
       signal.throwIfAborted();
       setExportProgress({ status: '', done: false, steps: steps(ex) });
-      const { missing, savedPath, cancelled } = await run(signal, setExportStep);
+      const { missing, savedPath, cancelled, notice } = await run(signal, setExportStep);
       signal.throwIfAborted();
       // A dismissed Save As dialog wrote nothing: the window closes as a
       // cancel does, and no export is counted.
@@ -259,7 +259,8 @@ export function useExports({
         setExportProgress(null);
         throw new DOMException('Save cancelled', 'AbortError');
       }
-      setExportProgress({ status: ex.describeMissing(missing), done: true, savedPath, fullBackup });
+      const status = [ex.describeMissing(missing), notice ?? ''].filter(Boolean).join('\n\n');
+      setExportProgress({ status, done: true, savedPath, fullBackup });
     });
     if (bulkAbortRef.current === controller) {
       bulkAbortRef.current = null;
@@ -288,12 +289,8 @@ export function useExports({
    *  quota preflight and blob restore all reuse. Errors arrive already
    *  translated, the decryptBackup precedent. */
   const decryptFullBackup = async (file: File, foreignPhrase?: string): Promise<File> => {
-    const bytes = await readBlobBytes(file);
-    const ex = await loadExport();
-    const zip = foreignPhrase !== undefined
-      ? ex.decryptFullBackupZipWithForeignPhrase(bytes, foreignPhrase)
-      : ex.decryptFullBackupZip(bytes, auth.encryptionKey);
-    return new File([zip as BlobPart], 'backup.zip', { type: 'application/zip' });
+    const { decryptFullBackupFile } = await import('../export/encryptedBackup');
+    return decryptFullBackupFile(file, auth.encryptionKey, foreignPhrase);
   };
   const exportAllHtmlZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('html-zip', (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
@@ -315,6 +312,12 @@ export function useExports({
       const { omittedFiles, omittedReminders } = await (await loadExport()).exportVaultBitwarden(ns, userSettings.folders);
       const notesOut = vaultOmissionLines(omittedFiles, omittedReminders);
       if (notesOut.length > 0) setExportProgress({ status: notesOut.join('\n\n'), done: true });
+    });
+  const exportVaultZip = (ns: LocalNote[]) =>
+    runBulkExport('vault', (ex) => ex.VAULT_ZIP_STEPS, async (signal, onProgress) => {
+      const res = await (await loadExport()).exportVaultBitwardenZip(ns, userSettings.folders, attachmentStoreRef.current, onProgress, signal);
+      const notesOut = vaultOmissionLines(0, res.omittedReminders);
+      return { ...res, ...(notesOut.length > 0 ? { notice: notesOut.join('\n\n') } : {}) };
     });
   const exportVaultCxf = (ns: LocalNote[]) =>
     runExport('vault', async () => {
@@ -523,6 +526,7 @@ export function useExports({
     exportAllJson,
     exportEncryptedBackup,
     exportVault,
+    exportVaultZip,
     exportVaultCxf,
     exportVaultCxp,
     exportBookmarks,

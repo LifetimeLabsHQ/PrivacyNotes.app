@@ -195,6 +195,16 @@ fn same_bytes(bytes: u64, sha256: &str, want_bytes: u64, want_sha256: &str) -> b
     bytes == want_bytes && sha256.eq_ignore_ascii_case(want_sha256)
 }
 
+// Only a positive lookup may reach this check. Phone providers verify bytes
+// on placement but their later existence queries have no size field.
+fn present(measured: Option<u64>, expected: Option<u64>) -> Result<bool, String> {
+    let Some(expected) = expected else { return Ok(true) };
+    if expected == 0 || measured.ok_or("unverified")? != expected {
+        return Err("mismatch".to_owned());
+    }
+    Ok(true)
+}
+
 /// The desktop destination: a folder, written with `std::fs`. Every function
 /// takes the folder, so the tests run them on a temporary one.
 #[cfg(any(desktop, test))]
@@ -293,29 +303,29 @@ mod folder {
         }
     }
 
-    /// Whether `name` is a regular file directly inside the folder. A link
-    /// is never followed, so it is not one.
-    fn regular_file(dest: &Path, name: &str) -> Result<Option<bool>, String> {
+    /// Use the same lookup for file type and size, without following links.
+    fn entry(dest: &Path, name: &str) -> Result<Option<fs::Metadata>, String> {
         device_of(name).ok_or("bad-name")?;
         require(dest)?;
         match fs::symlink_metadata(dest.join(name)) {
-            Ok(meta) => Ok(Some(meta.file_type().is_file())),
+            Ok(meta) => Ok(Some(meta)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(dest_code(&error)),
         }
     }
 
-    pub fn exists(dest: &Path, name: &str) -> Result<bool, String> {
-        Ok(regular_file(dest, name)? == Some(true))
+    pub fn exists(dest: &Path, name: &str, expected_bytes: Option<u64>) -> Result<bool, String> {
+        let Some(meta) = entry(dest, name)?.filter(|meta| meta.is_file()) else { return Ok(false) };
+        super::present(Some(meta.len()), expected_bytes)
     }
 
     /// False when the file is not there. Anything at the name that is not a
     /// regular file (a link, a folder) is refused.
     pub fn delete(dest: &Path, name: &str) -> Result<bool, String> {
-        match regular_file(dest, name)? {
+        match entry(dest, name)? {
             None => Ok(false),
-            Some(false) => Err("denied".to_owned()),
-            Some(true) => match fs::remove_file(dest.join(name)) {
+            Some(meta) if !meta.is_file() => Err("denied".to_owned()),
+            Some(_) => match fs::remove_file(dest.join(name)) {
                 Ok(()) => Ok(true),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
                 Err(error) => Err(dest_code(&error)),
@@ -383,8 +393,8 @@ mod platform {
         folder::place(&dest(app)?, staging, name)
     }
 
-    pub fn exists(app: &tauri::AppHandle, reference: &str) -> Result<bool, String> {
-        folder::exists(&dest(app)?, reference)
+    pub fn exists(app: &tauri::AppHandle, reference: &str, expected_bytes: Option<u64>) -> Result<bool, String> {
+        folder::exists(&dest(app)?, reference, expected_bytes)
     }
 
     pub fn delete(app: &tauri::AppHandle, reference: &str) -> Result<bool, String> {
@@ -438,8 +448,9 @@ mod platform {
         Ok(Stored { reference: stored.reference, name: stored.name, bytes: stored.bytes, sha256: stored.sha256 })
     }
 
-    pub fn exists(app: &tauri::AppHandle, reference: &str) -> Result<bool, String> {
-        app.backup_folder().exists(reference)
+    pub fn exists(app: &tauri::AppHandle, reference: &str, expected_bytes: Option<u64>) -> Result<bool, String> {
+        if !app.backup_folder().exists(reference)? { return Ok(false) }
+        super::present(None, expected_bytes)
     }
 
     pub fn delete(app: &tauri::AppHandle, reference: &str) -> Result<bool, String> {
@@ -594,9 +605,11 @@ pub async fn backup_dest_abort(window: tauri::WebviewWindow, id: u32) -> Result<
 
 /// Whether a placed backup is still in the destination.
 #[tauri::command]
-pub async fn backup_dest_exists(app: tauri::AppHandle, window: tauri::WebviewWindow, r#ref: String) -> Result<bool, String> {
+pub async fn backup_dest_exists(
+    app: tauri::AppHandle, window: tauri::WebviewWindow, r#ref: String, expected_bytes: Option<u64>,
+) -> Result<bool, String> {
     main_only(&window)?;
-    blocking(move || platform::exists(&app, &r#ref)).await
+    blocking(move || platform::exists(&app, &r#ref, expected_bytes)).await
 }
 
 /// Deletes one placed backup. False when it is not there.
@@ -735,6 +748,29 @@ mod tests {
     }
 
     #[test]
+    fn backup_dest_phone_presence_has_no_size() {
+        assert_eq!(super::present(None, None), Ok(true));
+        assert_eq!(super::present(None, Some(12)), Err("unverified".to_owned()));
+        assert_eq!(super::present(None, Some(0)), Err("mismatch".to_owned()));
+    }
+
+    #[test]
+    fn backup_dest_distinguishes_an_occupied_name_from_a_complete_copy() {
+        let temp = Temp::new("truncation");
+        for bytes in [0, 3, 12, 15] {
+            fs::write(temp.0.join(NAME), vec![7; bytes]).expect("copy");
+            assert_eq!(folder::exists(&temp.0, NAME, None), Ok(true));
+            let verified = folder::exists(&temp.0, NAME, Some(12));
+            if bytes == 12 {
+                assert_eq!(verified, Ok(true));
+            } else {
+                assert_eq!(verified, Err("mismatch".to_owned()));
+            }
+        }
+        assert_eq!(folder::exists(&temp.0, NAME, Some(0)), Err("mismatch".to_owned()));
+    }
+
+    #[test]
     fn backup_dest_places_and_reads_back() {
         let temp = Temp::new("place");
         let dest = temp.0.join("dest");
@@ -753,9 +789,9 @@ mod tests {
         assert_eq!(fs::read(dest.join(NAME)).expect("reads"), b"sealed bytes");
         assert!(!dest.join("privacynotes-backup-work-laptop.partial").exists());
 
-        assert_eq!(folder::exists(&dest, NAME), Ok(true));
+        assert_eq!(folder::exists(&dest, NAME, None), Ok(true));
         assert_eq!(folder::delete(&dest, NAME), Ok(true));
-        assert_eq!(folder::exists(&dest, NAME), Ok(false));
+        assert_eq!(folder::exists(&dest, NAME, None), Ok(false));
         assert_eq!(folder::delete(&dest, NAME), Ok(false));
     }
 
@@ -836,7 +872,7 @@ mod tests {
         let (staging, ..) = stage(&temp, &[b"x"]);
         for name in ["../notes.md", "notes.md", "privacynotes-backup-work-laptop.partial"] {
             assert_eq!(folder::place(&dest, &staging, name).err().as_deref(), Some("bad-name"));
-            assert_eq!(folder::exists(&dest, name), Err("bad-name".to_owned()));
+            assert_eq!(folder::exists(&dest, name, None), Err("bad-name".to_owned()));
             assert_eq!(folder::delete(&dest, name), Err("bad-name".to_owned()));
         }
         assert_eq!(fs::read(temp.0.join("notes.md")).expect("still there"), b"mine");
@@ -853,7 +889,7 @@ mod tests {
 
         // A link at a backup's name is not a backup, and is not deleted.
         std::os::unix::fs::symlink(&outside, dest.join(NAME)).expect("link");
-        assert_eq!(folder::exists(&dest, NAME), Ok(false));
+        assert_eq!(folder::exists(&dest, NAME, None), Ok(false));
         assert_eq!(folder::delete(&dest, NAME), Err("denied".to_owned()));
         assert!(fs::symlink_metadata(dest.join(NAME)).is_ok());
         assert_eq!(fs::read(&outside).expect("untouched"), b"mine");
@@ -869,7 +905,7 @@ mod tests {
         // A folder at a backup's name is refused too.
         let other = "privacynotes-backup-2026-11-12-0930-work-laptop.pnbackup";
         fs::create_dir(dest.join(other)).expect("folder");
-        assert_eq!(folder::exists(&dest, other), Ok(false));
+        assert_eq!(folder::exists(&dest, other, None), Ok(false));
         assert_eq!(folder::delete(&dest, other), Err("denied".to_owned()));
     }
 
@@ -885,7 +921,7 @@ mod tests {
         assert!(!folder::reachable(&dest));
         assert_eq!(folder::place(&dest, &staging, NAME).err().as_deref(), Some("gone"));
         // Not "false": a drive that is unplugged still holds its backups.
-        assert_eq!(folder::exists(&dest, NAME), Err("gone".to_owned()));
+        assert_eq!(folder::exists(&dest, NAME, None), Err("gone".to_owned()));
         assert_eq!(folder::delete(&dest, NAME), Err("gone".to_owned()));
 
         // A file where the folder was is no folder either.

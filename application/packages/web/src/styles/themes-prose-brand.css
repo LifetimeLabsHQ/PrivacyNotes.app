@@ -424,6 +424,10 @@
     fill: currentColor;
     opacity: 0.55;
   }
+  .pn-ninja .nj-band-deep {
+    fill: currentColor;
+    opacity: 0.36;
+  }
   .pn-ninja .nj-slit {
     fill: rgb(var(--pn-surface-2));
   }
@@ -436,6 +440,29 @@
   .pn-ninja * {
     transition: fill 0.2s, opacity 0.2s;
   }
+  /* Attentive gaze inside the Ninja box: eyes track gently toward the query
+     and glance slightly down when arrowing through rows. Pure data-* classes
+     keep the DOM morphing cleanly into the floating desktop box (ninjaMorph.ts). */
+  .pn-ninja .nj-eyes {
+    transform-origin: 12.5px 13.92px;
+    transform: translate(calc(var(--nj-gx, 0px) * var(--nj-dir, 1)), var(--nj-gy, 0px));
+    transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Separate rule from :dir(rtl) so older WebKit/Chromium do not drop the list. */
+  .pn-ninja:dir(rtl) .nj-eyes {
+    --nj-dir: -1;
+  }
+  [dir='rtl'] .pn-ninja .nj-eyes {
+    --nj-dir: -1;
+  }
+  .pn-ninja[data-gaze-x='1'] { --nj-gx: 0.55px; }
+  .pn-ninja[data-gaze-x='2'] { --nj-gx: 0.85px; }
+  .pn-ninja[data-gaze-x='3'] { --nj-gx: 1.15px; }
+  .pn-ninja[data-gaze-x='4'] { --nj-gx: 1.4px; }
+  .pn-ninja[data-gaze-x='5'] { --nj-gx: 1.65px; }
+  .pn-ninja[data-gaze-y='up'] { --nj-gy: -0.08px; }
+  .pn-ninja[data-gaze-y='mid'] { --nj-gy: 0.12px; }
+  .pn-ninja[data-gaze-y='down'] { --nj-gy: 0.65px; }
   .pn-ninja-real .nj-face,
   :root:not(.dark).logo-light-original .pn-ninja .nj-face,
   :root.dark.logo-dark-original .pn-ninja .nj-face {
@@ -450,6 +477,12 @@
   :root:not(.dark).logo-light-original .pn-ninja .nj-band,
   :root.dark.logo-dark-original .pn-ninja .nj-band {
     fill: #f59e0b; /* theme-ok: the site's amber, the bandana's real color */
+    opacity: 1;
+  }
+  .pn-ninja-real .nj-band-deep,
+  :root:not(.dark).logo-light-original .pn-ninja .nj-band-deep,
+  :root.dark.logo-dark-original .pn-ninja .nj-band-deep {
+    fill: #d97706; /* theme-ok: deeper amber for the lower bandana tail */
     opacity: 1;
   }
   .pn-ninja-real .nj-slit,
@@ -470,6 +503,10 @@
     }
     .pn-jump:hover .pn-ninja .nj-band {
       fill: #f59e0b; /* theme-ok: the bandana's real amber */
+      opacity: 1;
+    }
+    .pn-jump:hover .pn-ninja .nj-band-deep {
+      fill: #d97706; /* theme-ok: deeper amber for the lower bandana tail */
       opacity: 1;
     }
     .pn-jump:hover .pn-ninja .nj-slit {
@@ -504,6 +541,9 @@
     .pn-ninja-open .pn-jump-charge,
     .pn-ninja-open .pn-ninja {
       animation: none;
+    }
+    .pn-ninja .nj-eyes {
+      transform: none;
     }
     .pn-ninja * {
       transition: none;

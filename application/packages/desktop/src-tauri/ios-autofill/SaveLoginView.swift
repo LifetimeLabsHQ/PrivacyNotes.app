@@ -108,8 +108,8 @@ struct SaveLoginView: View {
   let isAppService: Bool
   let serviceIdentifier: String
   let matchingLogins: [FillLoginEntry]
-  let onSaveNew: (_ name: String, _ url: String, _ username: String, _ password: String) -> Void
-  let onUpdateExisting: (_ target: FillLoginEntry, _ name: String, _ url: String, _ username: String, _ password: String) -> Void
+  let onSaveNew: (String, String, String, String, FillSpace?) -> Void
+  let onUpdateExisting: (FillLoginEntry, String, String, String, String, FillSpace?) -> Void
   let onCancel: () -> Void
 
   @State private var name: String
@@ -118,6 +118,7 @@ struct SaveLoginView: View {
   @State private var password: String
   @State private var revealPassword: Bool = false
   @State private var selectedItemId: String?
+  @State private var destination: FillSpace?
 
   init(
     initialName: String,
@@ -127,8 +128,8 @@ struct SaveLoginView: View {
     isAppService: Bool = false,
     serviceIdentifier: String = "",
     matchingLogins: [FillLoginEntry] = [],
-    onSaveNew: @escaping (_ name: String, _ url: String, _ username: String, _ password: String) -> Void,
-    onUpdateExisting: @escaping (_ target: FillLoginEntry, _ name: String, _ url: String, _ username: String, _ password: String) -> Void,
+    onSaveNew: @escaping (String, String, String, String, FillSpace?) -> Void,
+    onUpdateExisting: @escaping (FillLoginEntry, String, String, String, String, FillSpace?) -> Void,
     onCancel: @escaping () -> Void
   ) {
     self.initialName = initialName
@@ -145,10 +146,7 @@ struct SaveLoginView: View {
     _url = State(initialValue: initialUrl)
     _username = State(initialValue: initialUsername)
     _password = State(initialValue: initialPassword)
-    let exactUser = matchingLogins.first {
-      !initialUsername.isEmpty && $0.username.caseInsensitiveCompare(initialUsername) == .orderedSame
-    }
-    _selectedItemId = State(initialValue: exactUser?.item ?? matchingLogins.first?.item)
+    _selectedItemId = State(initialValue: FillLoginEntry.defaultUpdateTarget(matchingLogins, username: initialUsername))
   }
 
   private var passwordTooLong: Bool {
@@ -245,19 +243,23 @@ struct SaveLoginView: View {
               matchingLogins: matchingLogins,
               fallbackTitle: initialName,
               target: isAppService ? nil : (initialUrl.isEmpty ? serviceIdentifier : initialUrl),
-              selectedItemId: $selectedItemId
+              selectedItemId: Binding(get: { selectedItemId }, set: { id in
+                if selectedItemId != id { destination = nil }
+                selectedItemId = id
+              })
             )
           }
         }
 
         Section {
-          Button {
+          LoginSpacePicker(selection: $destination, target: selectedTarget)
+          LoginSaveButton(target: selectedTarget, destination: destination) {
             let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanUrl = isAppService ? "" : url.trimmingCharacters(in: .whitespacesAndNewlines)
             if let target = selectedTarget {
-              onUpdateExisting(target, cleanName, cleanUrl, username, password)
+              onUpdateExisting(target, cleanName, cleanUrl, username, password, destination)
             } else {
-              onSaveNew(cleanName, cleanUrl, username, password)
+              onSaveNew(cleanName, cleanUrl, username, password, destination)
             }
           } label: {
             Text(
@@ -321,6 +323,7 @@ private struct MatchingLoginRows: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             }
+            LoginSpaceLabel(entry: entry)
           }
           Spacer()
           if selectedItemId == entry.item {

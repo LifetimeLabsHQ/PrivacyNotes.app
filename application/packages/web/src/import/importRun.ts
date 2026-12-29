@@ -129,6 +129,12 @@ export async function runImport(
       savedToFinal = savedToFinalIds(parsed.originalFolderIds, idMap);
     }
     notes = fileUnfiled(notes, target);
+    // Standalone tasks select their space from the body, independently of folders.
+    if (parsed.source === 'lunatask' && choices.space && choices.space !== 'personal') {
+      notes = notes.map(n => n.type === 'taskItem'
+        ? { ...n, body: JSON.stringify({ ...JSON.parse(n.body), spaceId: choices.space }) }
+        : n);
+    }
     notes = withBrowserTags(notes, choices.browserTags);
     // A note color from the source (Google Keep) becomes a tag named after
     // the color, in the reader's language, and that tag takes the color:

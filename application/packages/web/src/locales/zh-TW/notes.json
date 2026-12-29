@@ -104,6 +104,7 @@
     "logins": "登入資訊",
     "passkeys": "密碼金鑰",
     "totp": "2FA 驗證碼",
+    "withFiles": "含檔案",
     "cards": "卡片",
     "personas": "人設",
     "identities": "身分",
@@ -228,6 +229,7 @@
   },
   "loadError": {
     "message": "無法載入你的筆記。本機資料庫連線中斷；應用程式在背景待了一段時間後可能發生這種情況。",
+    "localQuota": "無法載入你的筆記。PrivacyNotes 已達這台裝置的本機儲存空間上限。請先試試「重新載入」。如果仍無法開啟筆記，請完全結束應用程式再重新開啟。這樣或許就能重新存取筆記，無須提高上限。",
     "storageOff": "無法載入你的筆記。這台裝置關閉了 PrivacyNotes 存放筆記的儲存空間，「封閉模式」就會這樣做。若要修正，請打開「設定」，然後依序點一下「隱私權與安全性」、「封閉模式」、「自訂網站」，並關閉 PrivacyNotes。在 Safari 中，請在「網站設定」關閉這個網站的「封閉模式」。",
     "reload": "重新載入"
   },
@@ -265,7 +267,8 @@
   },
   "paneResize": {
     "hintCollapse": "點一下收合 · 拖曳調整大小",
-    "hintExpand": "點一下展開 · 拖曳調整大小"
+    "hintExpand": "點一下展開 · 拖曳調整大小",
+    "hintPair": "拖曳調整大小 · 點兩下重設"
   },
   "emptyEditor": {
     "selectFile": "選擇要預覽的檔案",
@@ -294,7 +297,7 @@
     "removeVisit": "移除此筆記錄",
     "pageNumber": "第 {{value}} 頁",
     "backToGrid": "回到格狀檢視",
-    "closeSide": "關閉這一側",
+    "closeSide": "關閉面板",
     "titlePlaceholder": "未命名（點一下編輯，或留白自動產生）",
     "titlePlaceholderLogin": "例如 GitHub",
     "titlePlaceholderCard": "例如 4242 結尾的 Visa 卡",
@@ -311,9 +314,9 @@
     "unarchiveHint": "重新顯示在你的清單中",
     "showFormatted": "顯示排版結果",
     "splitView": "分割檢視",
-    "showSplitView": "顯示分割檢視",
-    "hideSplitView": "隱藏分割檢視",
-    "splitViewNeedsWidth": "加寬視窗即可啟用分割檢視",
+    "showSplitView": "顯示即時預覽",
+    "hideSplitView": "隱藏即時預覽",
+    "splitViewNeedsWidth": "加寬視窗即可啟用即時預覽",
     "swapSides": "左右互換",
     "formattedOnly": "{{name}} 可在排版檢視中使用",
     "formattedOnlyHint": "排版檢視",
@@ -745,9 +748,15 @@
     "untitled": "未命名範本",
     "fromTemplate": "從範本建立",
     "newTemplate": "新增範本",
+    "importMd": "匯入 .md",
     "saveAsTemplate": "儲存為範本",
     "savedToast": "已儲存為範本",
     "useTemplate": "使用範本",
+    "useNow": "立即使用",
+    "myTemplatesTab": "我的範本",
+    "galleryBestOf": "精選",
+    "galleryHint": "免費且可離線使用。「立即使用」不會占用 3 個範本儲存名額。",
+    "galleryPrefillLabel": "點按「立即使用」時：",
     "insertTemplate": "插入範本",
     "insertModeTitle": "插入範本",
     "browseAll": "所有範本",

@@ -56,5 +56,5 @@ export function useListLayout(args: {
   // Home is always a grid of widgets.
   const gridMode = (effectiveViewMode === 'grid' || view === 'dashboard') && view !== 'calendar';
   // General Settings edits the device even while the menu edits a remembered folder or tag.
-  return { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode };
+  return { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode, wideScreen };
 }

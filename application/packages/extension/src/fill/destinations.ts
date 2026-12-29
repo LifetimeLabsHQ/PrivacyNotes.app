@@ -90,14 +90,19 @@ export function inspectForms(fields: readonly FormControl[]): Selection | null {
 
 export type DestinationGuard = (el: FormControl) => boolean;
 
-const guardedForms = new WeakMap<DestinationGuard, Set<HTMLFormElement | null>>();
+const guardedForms = new WeakMap<DestinationGuard, { forms: Set<HTMLFormElement | null>; allowSameOriginHttp: boolean }>();
 
 /** The background checks site equivalence before releasing a key. Without
- *  one, only the frame's own HTTPS origin can receive a form submission. */
-export function guardForms(fields: readonly FormControl[], key?: string): DestinationGuard | null {
+ *  one, only the frame's own origin can receive a form submission (and plain
+ *  HTTP only when the caller explicitly verified an HTTP login or loopback). */
+export function guardForms(fields: readonly FormControl[], key?: string, allowSameOriginHttp = false): DestinationGuard | null {
   const selection = inspectForms(fields);
-  if (!selection || (key !== undefined && key !== selection.key) ||
-      selection.origins.some(origin => !origin.startsWith('https://') || (!key && origin !== fields[0]!.ownerDocument.location.origin))) return null;
+  if (!selection || (key !== undefined && key !== selection.key)) return null;
+  const docOrigin = fields[0]!.ownerDocument.location.origin;
+  const allowed = (origin: string) =>
+    (origin.startsWith('https://') && (Boolean(key) || origin === docOrigin)) ||
+    (allowSameOriginHttp && docOrigin.startsWith('http://') && origin === docOrigin);
+  if (selection.origins.some(origin => !allowed(origin))) return null;
   const guard: DestinationGuard = el => {
     const index = selection.fields.indexOf(el);
     const form = formOf(el);
@@ -105,13 +110,14 @@ export function guardForms(fields: readonly FormControl[], key?: string): Destin
     if (!form) return selection.owners.includes(null);
     return sameDestinations(selection.forms.get(form) ?? null, formDestinations(form));
   };
-  guardedForms.set(guard, new Set(selection.owners));
+  guardedForms.set(guard, { forms: new Set(selection.owners), allowSameOriginHttp });
   return guard;
 }
 
 /** Keep step 1's guard when the password lands in the same form; when a
- *  two-step SPA mounts a fresh form, require strict same-origin HTTPS on it. */
+ *  two-step SPA mounts a fresh form, require strict same-origin transport on it. */
 export function guardWatchField(initial: DestinationGuard, el: HTMLInputElement): DestinationGuard | null {
-  if (guardedForms.get(initial)?.has(formOf(el))) return initial;
-  return guardForms([el]);
+  const state = guardedForms.get(initial);
+  if (state?.forms.has(formOf(el))) return initial;
+  return guardForms([el], undefined, state?.allowSameOriginHttp === true);
 }

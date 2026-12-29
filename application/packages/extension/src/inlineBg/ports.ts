@@ -206,7 +206,7 @@ async function handleInnerCommand(state: TabState, cmd: InnerCommand): Promise<v
           state.fieldKind !== (direct ? 'custom' : 'login') || !Number.isSafeInteger(cmd.index)) return;
       const readField = async () => {
         const [found, prefs, tab] = await Promise.all([
-          allEntries(), readPrefs(), browser.tabs.get(state.tabId).catch(() => null),
+          allEntries('autofill'), readPrefs(), browser.tabs.get(state.tabId).catch(() => null),
         ]);
         const login = found?.entries.find((l) => l.item === cmd.itemId);
         if (!tab?.active || !tab.url || originOf(tab.url) !== originOf(state.tabUrl) || prefs.inlineMenu === 'off' ||

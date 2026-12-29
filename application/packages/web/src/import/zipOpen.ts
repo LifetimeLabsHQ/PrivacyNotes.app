@@ -8,6 +8,7 @@ import JSZip from 'jszip';
 import { budgetZip, IMPORT_ENTRY_LIMIT, ImportBudget, ImportFileError, ImportTooLargeError, ZIP_MEDIA_ENTRY_LIMIT, zipEntryText } from './zipEntry';
 import { FILE_SIZE_LIMIT_PRO_APP } from '../attachmentLimits';
 import { readBlobRange } from '../attachment/readBlob';
+import { isRecord } from '../isRecord';
 
 /** jszip reads an offset as a signed 32-bit number, so this is the first offset it gets wrong. */
 const SIGNED_LIMIT = 2 ** 31;
@@ -36,13 +37,20 @@ export interface StoredZipMedia {
 }
 type Backup = { files: Map<string, StoredZipMedia>; refuse: (name: string, limit?: number) => never };
 
-/** `budget` is the import's, made fresh by default; a test passes a small one. */
+/** Nested archives share the import's budget. A caller using a fresh budget can pass just its signal. */
 export async function openZip(
-  input: Source, budget = new ImportBudget(), backup?: Backup,
+  input: Source,
+  budget: ImportBudget | AbortSignal = new ImportBudget(),
+  backup?: Backup,
+  signal?: AbortSignal,
 ): Promise<JSZip> {
+  if ('throwIfAborted' in budget) {
+    signal = budget;
+    budget = new ImportBudget();
+  }
   try {
     const size = input instanceof Blob ? input.size : input.byteLength;
-    const read = reader(input);
+    const read = reader(input, signal);
     // Validate the footer and count central-directory records before jszip allocates an entry per header.
     const end = await readEndRecord(read, size);
     let endCount = end.count;
@@ -57,14 +65,14 @@ export async function openZip(
     const needsParts = size >= SIGNED_LIMIT
       || (backup !== undefined && size > ZIP_MEDIA_ENTRY_LIMIT)
       || (input instanceof Blob && size > BLOB_SINGLE_LOAD_LIMIT);
-    return budgetZip(
-      needsParts
-        ? await openZipInParts(input, PART_BYTES, backup, end)
-        : await JSZip.loadAsync(input),
-      budget,
-      endCount,
-    );
+    const zip = needsParts
+      ? await openZipInParts(input, PART_BYTES, backup, end, read)
+      : await JSZip.loadAsync(signal && input instanceof Blob ? await read(0, size) : input);
+    signal?.throwIfAborted();
+    return budgetZip(zip, budget, endCount);
   } catch (err) {
+    signal?.throwIfAborted();
+    if (isRecord(err) && err.name === 'AbortError') throw err;
     if (err instanceof ImportTooLargeError || err instanceof ImportFileError) throw err;
     throw new ImportFileError(err);
   }
@@ -114,9 +122,10 @@ export async function inspectZip(input: Source, limit = 8 * 1024 * 1024) {
 }
 
 /** Exported for the tests, which split a small zip with a small `partBytes`. */
-export async function openZipInParts(input: Source, partBytes: number, backup?: Backup, footer?: EndRecord): Promise<JSZip> {
+export async function openZipInParts(
+  input: Source, partBytes: number, backup?: Backup, footer?: EndRecord, read = reader(input),
+): Promise<JSZip> {
   const size = input instanceof Blob ? input.size : input.byteLength;
-  const read = reader(input);
 
   const { records, centralStart } = await readCentralDirectory(read, size, CENTRAL_DIRECTORY_LIMIT, footer);
   records.sort((a, b) => a.offset - b.offset);
@@ -181,10 +190,14 @@ async function storedMedia(read: Read, record: CentralRecord, end: number, refus
   } };
 }
 
-function reader(input: Source): Read {
+function reader(input: Source, signal?: AbortSignal): Read {
   const bytes = input instanceof Blob ? null : input instanceof Uint8Array ? input : new Uint8Array(input);
-  return async (start, end) =>
-    bytes ? bytes.subarray(start, end) : readBlobRange(input as Blob, start, end);
+  return async (start, end) => {
+    signal?.throwIfAborted();
+    const range = bytes ? bytes.subarray(start, end) : await readBlobRange(input as Blob, start, end, signal);
+    if (range.byteLength !== end - start) throw broken('short read of ZIP range');
+    return range;
+  };
 }
 
 function nextOffset(records: CentralRecord[], index: number, centralStart: number): number {

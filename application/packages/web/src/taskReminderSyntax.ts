@@ -1,6 +1,7 @@
 import { alignedList, alignedText } from './tasks/aligned';
+import { alertExpired, localMoment } from './localDate';
 import { matchTask, outsideFences, taskText } from './tasks/taskLines';
-import { dayNumber, daysInMonth, isTime, shiftDay, weekdayOf } from './schedule';
+import { dayNumber, daysInMonth, isTime, isoOf, shiftDay, weekdayOf } from './schedule';
 import { mapOutsideInlineCode, splitInlineCode } from './markdownEscape';
 
 /**
@@ -42,9 +43,8 @@ export type TaskReminder = {
   repeat?: TaskRepeat;
 };
 
-export function taskAlertPassed(r: TaskReminder, now: { day: string; time: string }) {
-  const day = r.alertDay ?? r.day;
-  return !!r.time && (day < now.day || (day === now.day && r.time <= now.time));
+export function taskAlertPassed(r: TaskReminder, now = new Date()) {
+  return !!r.time && alertExpired(localMoment(r.alertDay ?? r.day, r.time).getTime(), now.getTime());
 }
 
 /** Global regex matching `:remind[...]` tokens in a line or body (bounded to 96 inner chars). */
@@ -78,10 +78,6 @@ const EVERY_TO_UNIT: Record<TaskScheduleEvery, TaskRepeatUnit> = {
   month: 'm',
   year: 'y',
 };
-
-function isoOf(year: number, month: number, day: number): string {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
 
 export function isValidIsoDay(v: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;

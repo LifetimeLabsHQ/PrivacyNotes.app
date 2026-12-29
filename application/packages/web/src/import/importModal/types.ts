@@ -75,6 +75,9 @@ export type ImportModalProps = {
   onExportAllJson: (ns: LocalNote[]) => void;
   onExportEncrypted: (ns: LocalNote[]) => void;
   onExportVault: (ns: LocalNote[]) => void;
+  /** The Vault as a Bitwarden ZIP archive with attached files; its button
+   *  shows only when this is wired (behind the export-all PIN gate). */
+  onExportVaultZip?: (ns: LocalNote[]) => void;
   /** The Vault as a Credential Exchange file; its button shows only when
    *  this is wired (behind the export-all PIN gate). */
   onExportVaultCxf?: (ns: LocalNote[]) => void;

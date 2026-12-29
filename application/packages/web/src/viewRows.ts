@@ -92,6 +92,13 @@ export function sidebarViewRows(t: TFunction): ViewRow[] {
   return viewRows(t).filter((r) => r.key !== 'home');
 }
 
+/** Map a note's type to its sidebar pillar row (reused by private and Shared Space Ninja). */
+export function itemSectionLookup(tShell: TFunction): (n: { type: string }) => ViewRow | undefined {
+  const views = sidebarViewRows(tShell);
+  const byType = new Map<string, ViewRow>(views.flatMap((row) => (VIEW_NOTE_TYPES[row.key] ?? []).map((type) => [type, row] as const)));
+  return (n) => byType.get(n.type);
+}
+
 /**
  * The rows the "Show in All" menu offers.
  *

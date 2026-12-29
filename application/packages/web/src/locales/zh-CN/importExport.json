@@ -138,6 +138,7 @@
     "notesnook": "Notesnook 导出的 .zip。导出时选择 HTML，可保留格式、笔记本、标签和附件。",
     "notion": "在 Notion 中，选择 Settings > General > Export > Workspace content（或页面菜单 > More > Export），选择“HTML”（保留分栏、文字颜色和高亮）或“Markdown & CSV”，并开启子页面和文件夹选项，然后把 .zip 拖到这里。会去掉标题和文件夹中的 Notion ID，把子页面保留为文件夹，转换分栏和标注，把内部链接转换为笔记链接，并一并导入图片、文件和数据库行页面。",
     "bear": "在 Bear 中，选择 File > Backup Notes...，然后把 .bear2bk 文件拖到这里。标签和嵌套标签、置顶、归档、回收站、带颜色的高亮、笔记链接和附件都会一并导入。",
+    "lunatask": "在 Lunatask 桌面版中打开 Settings > Export，选择 Export data。选择 .zip 文件即可导入笔记、任务、日记条目、习惯、心情和联系人。",
     "joplin": "通过 File > Export all > “JEX - Joplin Export File”导出的 .jex 文件。笔记本会变成文件夹，标签、待办事项、笔记链接和附件会一并导入。",
     "anytype": "从空间设置 > Export 导出的 Any-Block v1 JSON .zip，需包含文件和已归档的对象。集合会变成文件夹，标签、任务、标注、折叠块、表格、笔记链接和文件会一并导入。",
     "capacities": "从 Capacities 的 Settings > Full Export > Manual Full Export 导出的 .zip，需包含媒体。对象类型会变成文件夹，标签、属性、日期、对象之间的链接、表格、图片和文件会一并导入。",
@@ -247,6 +248,7 @@
     "decryptionFailed": "解密失败。助记词错误或文件已损坏。",
     "unreadable": "无法读取此文件。确认它是 {{importer}} 导出的文件，然后再试。",
     "outOfMemory": "此文件（{{size}}）太大，无法在此设备上打开。",
+    "smallerExport": "导出为多个较小的文件，再逐个导入。",
     "importNothingChanged": "未导入任何内容，你的笔记、文件夹和文件保持不变。{{detail}}",
     "unprocessedImages_other": "导入保留了 {{count}} 张原始图片，因为无法处理它们。这些文件可能仍包含元数据。",
     "blobImportFailed": "笔记已导入，但其中的图片和文件未能导入：{{detail}} 你选择的文件没有任何改动，因此你可以删除已导入的笔记，然后重新导入。",
@@ -360,9 +362,10 @@
     "docxArchiveDesc": "每条笔记一个 Word 文档（.docx），登录信息、卡片和密钥以纯文本形式包含在内。适合在 Word、Google Docs 或 Pages 中编辑，不适合用于恢复。请存放在安全的地方。",
     "textBackupTitle": "全部文本（.json）",
     "textBackupDesc": "所有文本内容和元数据，以纯 JSON 格式保存，可用于阅读或脚本。不含图片、音频和文件。它未加密，请存放在安全的地方。",
-    "vaultExportTitle": "保险库条目（.json）",
-    "vaultExportDesc": "包含登录信息、卡片、身份信息、SSH 密钥、Wi-Fi 网络、自定义项目和虚拟身份，以及相应的通行密钥。大多数密码管理器都能导入 Bitwarden 格式。Credential Exchange 是 FIDO 联盟的标准。不含附件和到期提醒。导出文件未加密，请存放在安全的地方。",
+    "vaultExportTitle": "保险库条目（.json、.zip）",
+    "vaultExportDesc": "包含登录信息、卡片、身份信息、SSH 密钥、Wi-Fi 网络、自定义项目和虚拟身份，以及相应的通行密钥。Bitwarden（.zip）还包含附件。大多数密码管理器都能导入 Bitwarden 格式。Credential Exchange 是 FIDO 联盟的标准。导出文件不含到期提醒，也未加密，请存放在安全的地方。",
     "vaultExportBitwarden": "Bitwarden（.json）",
+    "vaultExportBitwardenZip": "Bitwarden（.zip）",
     "vaultExportCxf": "Credential Exchange（.json）",
     "vaultTransferApp": "迁移到其他 App",
     "vaultAndroidTransferHint": "要把登录信息和通行密钥迁移到此手机上的其他 App，先在这里开启手机自动填充，然后在那个 App 中开始导入并选择 PrivacyNotes。发送任何内容之前，你需要用生物识别、App 的 PIN 码或解锁密码解锁。",
@@ -482,7 +485,8 @@
   "destination": {
     "none": "无文件夹",
     "newFolder": "新建文件夹“{{name}}”",
-    "help": "来源中的文件夹会放入你选择的文件夹，没有文件夹的项目也会放入其中。"
+    "help": "来源中的文件夹会放入你选择的文件夹，没有文件夹的项目也会放入其中。",
+    "unavailable": "导入目标不可用。选择其他文件夹，或重新打开导入窗口。"
   },
   "auto": {
     "title": "自动备份",

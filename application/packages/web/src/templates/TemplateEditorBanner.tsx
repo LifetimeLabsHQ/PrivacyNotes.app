@@ -21,7 +21,7 @@ export interface TemplateEditorBannerProps {
   split?: boolean;
   onChangeMeta: (next: TemplateMeta) => void;
   onToggleDefault: (on: boolean) => void;
-  onPickIcon: () => void;
+  onPickIcon?: () => void;
   onOpenTemplates: () => void;
   onUseTemplate: () => void;
   onInsertBodyToken: (token: string) => void;
@@ -106,7 +106,7 @@ export function TemplateEditorBanner({
             </Button>
           </HoverLabel>
 
-          <HoverLabel label={t('shell:looks.menu')} position="below">
+          {onPickIcon ? <HoverLabel label={t('shell:looks.menu')} position="below">
             <button
               type="button"
               onClick={onPickIcon}
@@ -119,7 +119,11 @@ export function TemplateEditorBanner({
                 <FallbackGlyph aria-hidden="true" />
               )}
             </button>
-          </HoverLabel>
+          </HoverLabel> : (
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-track text-pn-soft">
+              <FallbackGlyph aria-hidden="true" />
+            </span>
+          )}
 
           <label className="inline-flex items-center gap-1.5 text-small text-pn-muted">
             <span>{t('templates.createsLabel')}</span>

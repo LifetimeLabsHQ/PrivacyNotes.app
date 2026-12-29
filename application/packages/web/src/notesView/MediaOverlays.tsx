@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  isSharedMediaRef,
   listenForMediaViewer,
   listenForPicturePicker,
   type MediaRef,
@@ -13,6 +14,7 @@ import {
 } from '../pdf/pdfEditorBridge';
 import { proUnlocked } from '../demo';
 import { listenForMediaWipe } from '../mediaWipe';
+import { getActiveSharedMedia, onSharedMediaReset } from '../image/sharedMediaBridge';
 import { CoverMenuHost } from '../image/coverMenu';
 import { setPlanPro } from '../plugins/pluginState';
 import type { UpgradeTrigger } from '../UpgradeModal';
@@ -60,11 +62,16 @@ export function MediaOverlays({
   }, [isPro]);
 
   // A normal close may reopen the originating viewer. A relock must drop its request too.
-  useEffect(() => listenForMediaWipe(() => {
-    setViewer(prev => prev?.req.items[prev.req.index]?.localFile ? prev : null);
-    setPicker(null);
-    setPdfEdit(null);
-  }), []);
+  useEffect(() => {
+    const close = () => {
+      setViewer(prev => prev?.req.items[prev.req.index]?.localFile ? prev : null);
+      setPicker(null);
+      setPdfEdit(null);
+    };
+    const offWipe = listenForMediaWipe(close);
+    const offSpace = onSharedMediaReset(close);
+    return () => { offWipe(); offSpace(); };
+  }, []);
 
   // Each request gets its own viewer/editor instance, so a second request starts
   // clean instead of inheriting the previous session's state.
@@ -72,7 +79,7 @@ export function MediaOverlays({
     if (req === 'closeLocalFile') return prev?.req.items[prev.req.index]?.localFile ? null : prev;
     return { req, id: (prev?.id ?? 0) + 1 };
   })), []);
-  useEffect(() => listenForPicturePicker((req) => setPicker({ req, items: getItemsRef.current() })), []);
+  useEffect(() => listenForPicturePicker((req) => setPicker({ req, items: getActiveSharedMedia()?.listPictureFiles() ?? getItemsRef.current() })), []);
   useEffect(() => listenForPdfEditor((req) => {
     if (!proUnlocked(proRef.current)) {
       upgradeRef.current('pdfEdit');
@@ -99,7 +106,7 @@ export function MediaOverlays({
           key={viewer.id}
           items={viewer.req.items}
           index={viewer.req.index}
-          onSaveNewFile={onSaveNewFile}
+          onSaveNewFile={viewer.req.items.some(item => isSharedMediaRef(item.src)) ? undefined : onSaveNewFile}
           onClose={(index) => {
             setViewer(null);
             viewer.req.onClose?.(index);

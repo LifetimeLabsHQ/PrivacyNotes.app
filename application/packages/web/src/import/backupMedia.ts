@@ -2,12 +2,11 @@ import type JSZip from 'jszip';
 import { CHUNKED_PLAIN_SIZE } from '@notes/shared/chunked-blob';
 import type { AttachmentMeta } from '../attachmentStore';
 import { sameBytes } from '../blobUploadRecovery';
-import { cachedMediaCount, db, deleteCachedAttachments, restoredPartPrefix } from '../db';
+import { cachedMediaCount, db, restoredPartPrefix } from '../db';
 import { crc32 } from '../imageMetadata';
 import { uploadAgainWhatThePurgeTook } from '../imageGC';
-import { localDataLocks } from '../localDataLock';
 import { sealedWritesOn } from '../localSeal';
-import { withMultipartLock } from '../multipartCreate';
+import { beginRestoreAttempt, restoreAttemptEnded } from '../multipartCreate';
 import type { importSession } from './importSession';
 import { ImportFileError, ImportTooLargeError } from './zipEntry';
 import { openZip, type StoredZipMedia } from './zipOpen';
@@ -78,57 +77,78 @@ export async function sameCachedMedia(id: string, image: boolean, data: Uint8Arr
   return at === size;
 }
 
-// The first sealed piece and the pending upload become visible together.
-// Other pieces never constitute a readable file, even after a process exit.
-export function restoreStoredFile(
+// Only attempt-scoped, numbered tails have ownership proof. Numeric WebDAV
+// parts and unknown key shapes must survive a retry.
+export async function reclaimAttempts(uuid: string, session: ReturnType<typeof importSession>) {
+  const cache = db.attachmentCache;
+  const prefix = restoredPartPrefix(uuid);
+  const ids = await cache.where('id').startsWith(prefix).primaryKeys();
+  const tails = new Map<string, string[]>();
+  for (const id of ids) {
+    const attempt = /^([^:]+):[1-9]\d*$/.exec(id.slice(prefix.length))?.[1];
+    if (!attempt) continue;
+    if (!tails.has(attempt)) tails.set(attempt, []);
+    tails.get(attempt)!.push(id);
+  }
+  for (const attempt of tails.keys()) {
+    session.check();
+    if (!await restoreAttemptEnded(attempt)) tails.delete(attempt);
+  }
+  if (!tails.size) return;
+  await db.transaction('rw', cache, tx => session.write(tx, async () => {
+    // The winning writer also closes its marker and may have published since enumeration.
+    const winner = (await cache.get(prefix + 0))?.meta.restoreAttempt;
+    if (winner) tails.delete(winner);
+    if (tails.size) await cache.bulkDelete([...tails.values()].flat());
+  }));
+}
+
+export async function restoreStoredFile(
   uuid: string, file: StoredZipMedia, meta: AttachmentMeta, session: ReturnType<typeof importSession>,
   progress: (percent: number) => void,
 ) {
-  return withMultipartLock('pn-restore-file:' + uuid, async () => {
-    const cache = db.attachmentCache;
-    const prefix = restoredPartPrefix(uuid);
-    const cachedAt = new Date().toISOString();
-    const check = () => {
-      session.check();
-      if (!sealedWritesOn()) throw new DOMException('Restore canceled', 'AbortError');
-    };
-    const row = (i: number, data: Uint8Array) => ({ id: prefix + i, data, meta, cachedAt });
-    const staged: string[] = [];
-    let first: Uint8Array | undefined;
-    // A process exit can leave some tail pieces. Only replace those under a
-    // cross-tab lock, and never remove a complete file that won the race.
-    const exists = await db.transaction('rw', cache, async tx => {
-      check();
-      if (await cachedMediaCount(uuid, false)) return true;
-      if (localDataLocks()) await session.write(tx, () => deleteCachedAttachments([uuid]));
-      return false;
-    });
-    if (exists) return false;
-    try {
-      for await (const data of checkedChunks(file, progress, check)) {
-        if (!first) { first = data; continue; }
-        const part = row(staged.length + 1, data);
-        await db.transaction('rw', cache, tx => session.write(tx, async () => {
-          check();
-          await cache.add(part);
-        }));
-        staged.push(part.id);
-      }
-      if (!first) throw new ImportFileError('zip:empty-media');
-      const head = row(0, first);
-      await db.transaction('rw', [db.imageCache, db.imageDedup, cache, db.attachmentDedup], tx => session.write(tx, async () => {
+  const cache = db.attachmentCache;
+  session.check();
+  await reclaimAttempts(uuid, session);
+  if (await cachedMediaCount(uuid, false)) return false;
+  const owner = await beginRestoreAttempt();
+  const cachedAt = new Date().toISOString();
+  const check = () => {
+    session.check();
+    owner.check();
+    if (!sealedWritesOn()) throw new DOMException('Restore canceled', 'AbortError');
+  };
+  const staged: string[] = [];
+  let first: Uint8Array | undefined;
+  let published = false;
+  try {
+    for await (const data of checkedChunks(file, progress, check)) {
+      if (!first) { first = data; continue; }
+      const id = restoredPartPrefix(uuid, owner.attempt) + (staged.length + 1);
+      await db.transaction('rw', cache, tx => session.write(tx, async () => {
         check();
-        if (await cachedMediaCount(uuid, false) || await db.imageCache.where('id').equals(uuid).count() ||
-            (await cache.where('id').anyOf(staged).primaryKeys()).length !== staged.length) throw new ImportFileError('zip:cache-changed');
-        await cache.add(head);
-        await uploadAgainWhatThePurgeTook([uuid]);
+        await cache.add({ id, data, meta, cachedAt });
       }));
-      return true;
-    } catch (err) {
-      if (staged.length && session.mayUndo()) await db.transaction('rw', cache, async () => {
-        if (session.mayUndo() && !await cachedMediaCount(uuid, false)) await cache.bulkDelete(staged);
-      });
-      throw err;
+      staged.push(id);
     }
-  });
+    if (!first) throw new ImportFileError('zip:empty-media');
+    const head = { id: restoredPartPrefix(uuid) + 0, data: first, meta: { ...meta, restoreAttempt: owner.attempt }, cachedAt };
+    let won = false;
+    await db.transaction('rw', [db.imageCache, db.imageDedup, cache, db.attachmentDedup], tx => session.write(tx, async () => {
+      check();
+      if (await cachedMediaCount(uuid, false)) return;
+      if (await db.imageCache.where('id').equals(uuid).count() ||
+          (await cache.where('id').anyOf(staged).primaryKeys()).length !== staged.length) throw new ImportFileError('zip:cache-changed');
+      await cache.add(head);
+      await uploadAgainWhatThePurgeTook([uuid]);
+      won = true;
+    }));
+    published = won;
+    return published;
+  } finally {
+    owner.close();
+    if (!published && staged.length && session.mayUndo()) await db.transaction('rw', cache, async () => {
+      if (session.mayUndo()) await cache.bulkDelete(staged);
+    });
+  }
 }

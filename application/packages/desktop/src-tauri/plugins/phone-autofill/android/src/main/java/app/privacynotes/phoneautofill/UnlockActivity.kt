@@ -59,6 +59,8 @@ class UnlockActivity : AutofillActivity() {
     private var initialUsername: String = ""
 
     private var requestToken: String? = null
+    private var saveToken: String? = null
+    private var spaceFilter: String? = null
     private var meta: FillMeta? = null
     private var unlocked: FillCopyPayload? = null
     private var checkoutFields: List<ParsedField> = emptyList()
@@ -117,6 +119,7 @@ class UnlockActivity : AutofillActivity() {
         search = ""
         if (::cardContainer.isInitialized) cardContainer.removeAllViews()
         clearActiveFillKey()
+        if (isFinishing) AutofillRequestVault.removeSave(saveToken)
         worker.shutdownNow()
         outboxSession.close()
     }
@@ -128,6 +131,14 @@ class UnlockActivity : AutofillActivity() {
 
     private fun readRequestFromVault(): Boolean {
         val token = intent.getStringExtra(AutofillRequestVault.EXTRA_REQUEST_TOKEN)
+        AutofillRequestVault.peekSave(token)?.let {
+            saveToken = token
+            callingPackage = it.callingPackage
+            callingCertSha256 = it.callingCertSha256
+            isVerifiedBrowser = it.isVerifiedBrowser
+            webHost = it.webHost
+            return true
+        }
         val pending = AutofillRequestVault.peekFill(token) ?: return false
         requestToken = token
         callingPackage = pending.callingPackage
@@ -540,7 +551,13 @@ class UnlockActivity : AutofillActivity() {
     }
 
     private fun handleUnlocked(payload: FillCopyPayload) {
-        unlocked = payload
+        unlocked = payload.copy(spaces = Ui.pickerSpaces(this, payload.spaces))
+        if (saveToken != null) {
+            val draft = AutofillRequestVault.takeSave(saveToken) ?: return finishCancelled()
+            cardContainer.visibility = View.VISIBLE
+            editLogin(null, draft)
+            return
+        }
         if (checkoutFields.any { it.kind.isCard }) filter = Filter.CARDS
         else if (checkoutFields.any { it.kind != ParsedFieldKind.EMAIL }) filter = Filter.IDENTITIES
         showPicker(initial = true)
@@ -579,7 +596,7 @@ class UnlockActivity : AutofillActivity() {
         }
 
         if (canAutoFillSingle) {
-            if (initial && allowAutomaticLogin(checkoutFields, passwordIds.isNotEmpty())) {
+            if (initial && !siteMatches.first().touchesShared && allowAutomaticLogin(checkoutFields, passwordIds.isNotEmpty())) {
                 completeWithLogin(siteMatches.first())
                 return
             }
@@ -663,7 +680,10 @@ class UnlockActivity : AutofillActivity() {
         val browser = AutofillFieldBrowserSheet(this, checkoutFields) { showPicker() }
         val marked = (matches + manual).map { it.item }.toSet()
         val remaining = SiteMatcher.sortedForDisplay(payload.items.filterNot { it.item in marked })
+        val spaces = payload.spaces
+        val spaceBar = Ui.column(this)
         fun populate() {
+            spaceBar.visibility = if (filter == Filter.ALL || filter == Filter.LOGINS) View.VISIBLE else View.GONE
             searchBox.hint = when (filter) {
                 Filter.ALL -> getString(android.R.string.search_go)
                 Filter.LOGINS -> getString(R.string.pn_af_search_placeholder)
@@ -673,7 +693,7 @@ class UnlockActivity : AutofillActivity() {
             scroll.scrollTo(0, 0)
             val q = search.trim()
             fun section(title: Int, items: List<FillLoginEntry>, matched: Boolean = false) {
-                val rows = SiteMatcher.searchLogins(items, q, 80)
+                val rows = SiteMatcher.searchLogins(items, q, 80, spaceFilter)
                 if (rows.isEmpty()) return
                 list.addView(Ui.buildSectionHeader(this, getString(title), list.childCount == 0))
                 rows.forEach { list.addView(loginRow(it, matched)) }
@@ -683,14 +703,22 @@ class UnlockActivity : AutofillActivity() {
                 section(R.string.pn_af_pin_app_confirm_title, manual)
                 section(R.string.pn_af_all_logins, remaining)
             }
-            if (filter == Filter.ALL || filter == Filter.CARDS) browser.cards(list, payload.cards, q, filter == Filter.CARDS)
-            if (filter == Filter.ALL || filter == Filter.IDENTITIES) browser.identities(list, payload.identities, q, filter == Filter.IDENTITIES)
+            val all = filter == Filter.ALL && spaceFilter == null
+            if (all || filter == Filter.CARDS) browser.cards(list, payload.cards, q, filter == Filter.CARDS)
+            if (all || filter == Filter.IDENTITIES) browser.identities(list, payload.identities, q, filter == Filter.IDENTITIES)
             if (list.childCount == 0) list.addView(Ui.buildFieldLabel(this, getString(R.string.pn_af_no_matches)))
         }
         cardContainer.addView(Ui.filterBar(this, filter) {
             filter = it
             populate()
         })
+        if (spaces.size > 1) {
+            spaceBar.addView(Ui.spaceChips(this, spaces, spaceFilter, filter = true) {
+                spaceFilter = it?.id
+                populate()
+            })
+            cardContainer.addView(spaceBar)
+        }
         cardContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(360), 1f))
         populate()
         searchBox.doAfterTextChanged {
@@ -702,16 +730,19 @@ class UnlockActivity : AutofillActivity() {
     internal fun canFillNewLogin(username: String) =
         passwordIds.isNotEmpty() || (usernameIds.isNotEmpty() && username.isNotEmpty())
 
-    private fun editLogin(old: FillLoginEntry?) {
-        val back = { if (old == null) showPicker() else inspect(old) }
-        val appUri = if (!isVerifiedBrowser && !callingCertSha256.isNullOrBlank()) {
+    private fun editLogin(old: FillLoginEntry?, save: SavePendingRequest? = null) {
+        val back = { if (save != null) finishCancelled() else if (old == null) showPicker() else inspect(old) }
+        val appUri = if (old == null && !isVerifiedBrowser && !callingCertSha256.isNullOrBlank()) {
             "androidapp://$callingPackage#sha256:$callingCertSha256"
         } else null
-        AutofillAddLoginSheet(this, old, back) { draft ->
+        AutofillAddLoginSheet(this, old, unlocked?.spaces.orEmpty(), back) { draft ->
             val key = activeFillKey ?: return@AutofillAddLoginSheet false
             val next = runCatching { store.queueLogin(requireNotNull(meta), key, draft, old, appUri) }
                 .getOrNull() ?: return@AutofillAddLoginSheet false
-            if (old == null && canFillNewLogin(next.username)) {
+            if (save != null) {
+                setResult(Activity.RESULT_OK)
+                finish()
+            } else if (old == null && canFillNewLogin(next.username)) {
                 completeWithLogin(next)
             } else {
                 unlocked = unlocked?.let { payload ->
@@ -723,8 +754,9 @@ class UnlockActivity : AutofillActivity() {
                 inspect(next)
             }
             true
-        }.show(old?.name ?: target, old?.website ?: webOrigin.orEmpty(), old?.username ?: initialUsername,
-            if (old == null && !isVerifiedBrowser) callingPackage else null)
+        }.show(old?.name ?: save?.name ?: target, old?.website ?: save?.webOrigin ?: webOrigin.orEmpty(),
+            old?.username ?: save?.username ?: initialUsername, if (old == null && !isVerifiedBrowser) callingPackage else null,
+            save?.password.orEmpty())
     }
 
     private fun fillAction(entry: FillLoginEntry): (() -> Unit)? {
@@ -736,14 +768,16 @@ class UnlockActivity : AutofillActivity() {
         return { if (needsConfirmation) confirmAndFillUnpinned(entry) else completeWithLogin(entry) }
     }
 
+    internal fun provenance(entry: FillLoginEntry) = Ui.provenance(this, unlocked?.spaces.orEmpty(), entry)
+
     private fun inspect(entry: FillLoginEntry) {
-        val edit = if (canSave && FillCrypto.isValidUuid(entry.item)) ({ editLogin(entry) }) else null
+        val edit = if (canSave && entry.canEdit) ({ editLogin(entry) }) else null
         AutofillItemDetailSheet(this) { showPicker() }.show(entry, fillAction(entry), edit)
     }
 
     private fun confirmAndFillUnpinned(entry: FillLoginEntry) {
         val msg = getString(R.string.pn_af_pin_app_confirm_body)
-            .replace("{{name}}", entry.name)
+            .replace("{{name}}", listOfNotNull(entry.name, provenance(entry)).joinToString(" · "))
             .replace("{{package}}", callingPackage)
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.pn_af_pin_app_confirm_title))
@@ -757,53 +791,13 @@ class UnlockActivity : AutofillActivity() {
     }
 
     private fun sealAppPinToOutbox(entry: FillLoginEntry) {
-        val account = meta?.account ?: return
-        val inboxPubB64 = meta?.inboxPublicB64 ?: return
         val fillKey = activeFillKey ?: return
         val cert = callingCertSha256 ?: return
-        if (callingPackage.isBlank() || !FillCrypto.isValidAccount(account) || !FillCrypto.isValidUuid(entry.item)) return
+        if (callingPackage.isBlank() || !entry.canEdit) return
         runCatching {
-            val pinnedUri = "androidapp://$callingPackage#sha256:$cert"
-            val rowId = java.util.UUID.randomUUID().toString().lowercase()
-            val rawBaseUrl = entry.urls.firstOrNull {
-                it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
-            } ?: ""
-            val baseUrl = if (rawBaseUrl.length <= 4096) rawBaseUrl else ""
-            val editJson = org.json.JSONObject().apply {
-                put("v", 1)
-                put("id", rowId)
-                put("item", entry.item)
-                put("set", org.json.JSONObject())
-                put("addPasskeys", org.json.JSONArray())
-                put("addExtraUrls", org.json.JSONArray().put(pinnedUri))
-                put(
-                    "base",
-                    org.json.JSONObject().apply {
-                        put("name", PasskeyAuthenticator.clipUtf16(entry.name, 1000))
-                        put("username", PasskeyAuthenticator.clipUtf16(entry.username, 1000))
-                        put("url", baseUrl)
-                    }
-                )
-                put(
-                    "phoneProof",
-                    FillCrypto.phoneLoginEditProof(fillKey, account, rowId, entry.item, this),
-                )
-            }
-            val padded = FillCrypto.padJsonBytes(
-                editJson.toString().toByteArray(java.nio.charset.StandardCharsets.UTF_8),
-                maxBytes = 1_572_864,
-            )
-            val wire = FillCrypto.sealInbox(
-                plaintext = padded,
-                inboxPublic = PnBase64.decode(inboxPubB64),
-                account = account,
-                rowId = rowId,
-                kind = "loginedit",
-            )
-            store.writeOutboxItem(rowId, "loginedit", wire)
-            if (!entry.urls.contains(pinnedUri)) {
-                store.upsertPendingLogin(entry.copy(urls = entry.urls + pinnedUri), fillKey, account)
-            }
+            val draft = LoginDraft(entry.name, entry.website, entry.username, entry.password,
+                entry.notes.orEmpty(), entry.fields.orEmpty())
+            store.queueLogin(requireNotNull(meta), fillKey, draft, entry, "androidapp://$callingPackage#sha256:$cert")
         }
     }
 
@@ -897,18 +891,6 @@ internal fun AutofillActivity.runSecretUnlock(
     } finally {
         FillCrypto.zeroize(fillKey)
     }
-}
-
-// The store owns pending generations and the passkey indexes. Keep its merge
-// and the bounded main-copy read in a single snapshot.
-internal fun FillStore.loadUnlockedPayload(key: ByteArray, account: String): FillCopyPayload = synchronized(FillStore.STORE_LOCK) {
-    val items = loadUnlockedLogins(key, account)
-    val bytes = copyFile.inputStream().use { stream ->
-        val size = stream.channel.size()
-        require(size in 0L..(FillCrypto.MAX_PLAINTEXT_BYTES + 33L))
-        ByteArray(size.toInt()).also { java.io.DataInputStream(stream).readFully(it) }
-    }
-    FillCrypto.openFillCopy(bytes, key, account).copy(items = items)
 }
 
 internal fun allowAutomaticLogin(checkout: List<ParsedField>, hasPassword: Boolean) =

@@ -142,6 +142,7 @@
     "notesnook": "Exportación de Notesnook como .zip. Elige HTML al exportar para conservar el formato, los cuadernos, las etiquetas y los adjuntos.",
     "notion": "En Notion, elige Settings > General > Export > Workspace content (o el menú de una página > More > Export), selecciona \"HTML\" (conserva columnas, colores de texto y resaltados) o \"Markdown & CSV\" con las subpáginas y carpetas activadas y suelta aquí el .zip. Quita los ID de Notion de los títulos y las carpetas, conserva las subpáginas como carpetas, convierte las columnas y los avisos, pasa los enlaces internos a enlaces entre notas y trae consigo las imágenes, los archivos y las páginas de filas de bases de datos.",
     "bear": "En Bear, elige File > Backup Notes... y suelta aquí el archivo .bear2bk. Vienen con él las etiquetas y las etiquetas anidadas, las notas fijadas, el archivo, la papelera, los resaltados con sus colores, los enlaces entre notas y los adjuntos.",
+    "lunatask": "En la app de escritorio de Lunatask, abre Settings > Export y elige Export data. Selecciona el .zip para importar notas, tareas, entradas del diario, hábitos, estados de ánimo y personas.",
     "joplin": "El archivo .jex de File > Export all > \"JEX - Joplin Export File\". Los cuadernos se convierten en carpetas, y las etiquetas, las tareas pendientes, los enlaces entre notas y los adjuntos vienen con ellos.",
     "anytype": "El .zip Any-Block v1 en JSON que sale de Export en los ajustes del espacio, con los archivos y los objetos archivados incluidos. Las colecciones se convierten en carpetas, y las etiquetas, las tareas, los avisos, los desplegables, las tablas, los enlaces entre notas y los archivos vienen con ellas.",
     "capacities": "El .zip de Capacities: Settings > Full Export > Manual Full Export, con los archivos multimedia incluidos. Los tipos de objeto se convierten en carpetas, y las etiquetas, las propiedades, las fechas, los enlaces entre objetos, las tablas, las imágenes y los archivos vienen con ellos.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "El descifrado falló. Frase incorrecta o archivo dañado.",
     "unreadable": "No se pudo leer este archivo. Comprueba que sea el archivo que exportó {{importer}} y vuelve a intentarlo.",
     "outOfMemory": "Este archivo ({{size}}) es demasiado grande para abrirlo en este dispositivo.",
+    "smallerExport": "Exporta archivos más pequeños e impórtalos de uno en uno.",
     "importNothingChanged": "No se importó nada, y tus notas, carpetas y archivos siguen como estaban. {{detail}}",
     "unprocessedImages_one": "La importación conservó {{count}} imagen original porque no pudo procesarla. El archivo puede seguir conteniendo metadatos.",
     "unprocessedImages_other": "La importación conservó {{count}} imágenes originales porque no pudo procesarlas. Los archivos pueden seguir conteniendo metadatos.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Un documento de Word (.docx) por nota, con inicios de sesión, tarjetas y claves incluidos en texto sin cifrar. Útil para editar en Word, Google Docs o Pages, no para restaurar. Guárdalo en un lugar seguro.",
     "textBackupTitle": "Todo el texto (.json)",
     "textBackupDesc": "Todo el contenido de texto y los metadatos como JSON plano, para leer o para scripts. Deja fuera imágenes, audio y archivos. No está cifrado, así que guárdalo en un lugar seguro.",
-    "vaultExportTitle": "Elementos de la bóveda (.json)",
-    "vaultExportDesc": "Inicios de sesión, tarjetas, identidades, claves SSH, redes Wi-Fi, elementos personalizados y personajes, con sus passkeys. La mayoría de los gestores de contraseñas pueden importar el formato de Bitwarden. Credential Exchange es el estándar de la FIDO Alliance. Se omiten los archivos adjuntos y los recordatorios de vencimiento. El archivo no está cifrado. Guárdalo en un lugar seguro.",
+    "vaultExportTitle": "Elementos de la Bóveda (.json, .zip)",
+    "vaultExportDesc": "Inicios de sesión, tarjetas, identidades, claves SSH, redes Wi-Fi, elementos personalizados y personajes, con sus passkeys. Bitwarden (.zip) incluye los archivos adjuntos. La mayoría de los gestores de contraseñas admiten el formato de Bitwarden al importar datos. Credential Exchange es el estándar de la FIDO Alliance. Se omiten los recordatorios de vencimiento. El archivo no está cifrado. Guárdalo en un lugar seguro.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Transferir a otra app",
     "vaultAndroidTransferHint": "Para mover tus inicios de sesión y passkeys a otra app de este teléfono, activa aquí el Autorrelleno del teléfono, luego inicia la importación en esa app y elige PrivacyNotes. Desbloqueas con biometría o con el PIN o el código de acceso de la app antes de que se envíe nada.",
@@ -530,7 +533,8 @@
   "destination": {
     "none": "Sin carpeta",
     "newFolder": "Nueva carpeta \"{{name}}\"",
-    "help": "Las carpetas del origen se colocan dentro de la carpeta que elijas, y los elementos sin carpeta van a ella."
+    "help": "Las carpetas del origen se colocan dentro de la carpeta que elijas, y los elementos sin carpeta van a ella.",
+    "unavailable": "El destino de la importación no está disponible. Elige otra carpeta o vuelve a abrir la importación."
   },
   "auto": {
     "title": "Copias de seguridad automáticas",

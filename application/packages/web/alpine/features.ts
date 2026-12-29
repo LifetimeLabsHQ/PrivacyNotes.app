@@ -276,6 +276,7 @@ function entry({ id, plan, help, threats, standout }: Feature, group: string, co
         ${id === 'cli' ? `<a class="more" href="${sitePath(locale, '/cli')}">${esc(copy.t('alpineFeatures.cli'))}</a>` : ''}
         ${id === 'end-to-end-encryption' ? `<a class="more" href="${LOCALE_TO_SLUG[locale]}#security">${esc(copy.t('alpineFeatures.encryption'))}</a>` : ''}
         ${id === 'theme-gallery' ? `<a class="more" href="${sitePath(locale, '/themes')}">${esc(copy.t('alpineFeatures.themes'))}</a>` : ''}
+        ${id === 'templates' ? `<a class="more" href="/templates">${esc(copy.t('notes:templates.title'))}</a>` : ''}
         ${id === 'interactive-demo' ? `<a class="more" href="${DEMO_HREF}">${esc(copy.t('alpineFeatures.demo'))}</a>` : ''}
       </div>
     </article>

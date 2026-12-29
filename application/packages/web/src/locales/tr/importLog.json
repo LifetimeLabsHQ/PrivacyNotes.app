@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Lunatask'tan dışa aktardığınız, en az bir öğe içeren orijinal .zip dosyasını seçin. CSV dosyalarını ve Markdown klasörlerini bir arada tutun.",
+    "table": "{{file}} dosyasındaki sütunlar Lunatask dışa aktarma biçimiyle eşleşmediği için dosya atlandı.",
+    "untitledTask": "Başlıksız Lunatask görevi",
+    "longTitle": "Uzun görev başlıkları kısaltıldı. Her görevin tam başlığı görev notlarında yer alır.",
+    "skipped_other": "Geçersiz veya yinelenen {{count}} satır atlandı.",
+    "links_other": "Hedef notlar bulunamadığı veya birden fazla not aynı başlığı taşıdığı için {{count}} Lunatask bağlantısı korundu.",
+    "text": "Bazı takip değerleri günlük kaydında yalnızca metin olarak görünür.",
+    "people": "Yeniden iletişim tarihleri kişi kartlarında kalır. Bu tarihler için hatırlatıcı oluşturulmaz.",
+    "omissions": "Lunatask sabitlemeleri ve kilitleri dışa aktarmaz. İçe aktardıktan sonra hassas öğeleri yeniden korumaya alın.",
+    "bodies": "Bir tablonun Markdown dosyaları eksik. Bu kayıtlarda metin olmasını bekliyorsanız içe aktarmadan önce orijinal ZIP dosyasını kontrol edin.",
+    "orphan": "Eşleşen satırı olmayan Markdown dosyaları atlandı. ZIP dosyasında orijinal CSV dosyalarının bulunduğundan emin olun.",
+    "links_one": "Hedef not bulunamadığı veya birden fazla not aynı başlığı taşıdığı için {{count}} Lunatask bağlantısı korundu.",
+    "skipped_one": "Geçersiz veya yinelenen {{count}} satır atlandı."
+  },
   "authenticator": {
     "invalid": "Seçilen kimlik doğrulayıcı uygulamasından geçerli bir dışa aktarım seçin.",
     "protected": "Bu dosya şifreli. Parolasız geçici bir kopya dışa aktarın ve gizli tutun.",

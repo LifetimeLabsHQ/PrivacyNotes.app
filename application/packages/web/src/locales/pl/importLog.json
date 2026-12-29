@@ -1,4 +1,21 @@
 {
+  "lunatask": {
+    "invalid": "Wybierz oryginalny plik .zip z eksportu z Lunatask zawierający co najmniej jeden element. Zachowaj pliki CSV razem z folderami z plikami Markdown.",
+    "table": "Pominięto plik {{file}}, ponieważ jego kolumny nie pasowały do formatu eksportu z Lunatask.",
+    "untitledTask": "Zadanie bez tytułu z Lunatask",
+    "longTitle": "Długie tytuły zadań zostały skrócone. Pełny tytuł znajdziesz w notatkach do zadania.",
+    "skipped_many": "Pominięto {{count}} nieprawidłowych lub powtarzających się wierszy.",
+    "skipped_one": "Pominięto {{count}} nieprawidłowy lub powtarzający się wiersz.",
+    "links_many": "Zachowano {{count}} oryginalnych linków z Lunatask, ponieważ brakowało docelowych notatek lub kilka notatek miało ten sam tytuł.",
+    "links_one": "Zachowano {{count}} oryginalny link z Lunatask, ponieważ brakowało docelowej notatki lub kilka notatek miało ten sam tytuł.",
+    "text": "Niektóre wartości z trackerów widnieją tylko w tekście wpisu w dzienniku.",
+    "people": "Daty ponownego kontaktu pozostają na kartach kontaktów. Nie tworzą przypomnień.",
+    "omissions": "Lunatask pomija przypięcia i blokady. Po imporcie ponownie zabezpiecz poufne elementy.",
+    "bodies": "Do jednej z tabel brakuje plików Markdown. Jeśli te wpisy powinny zawierać tekst, przed importem sprawdź oryginalny plik ZIP.",
+    "orphan": "Pominięto pliki Markdown bez pasującego wiersza. Sprawdź, czy archiwum ZIP zawiera oryginalne pliki CSV.",
+    "links_few": "Zachowano {{count}} oryginalne linki z Lunatask, ponieważ brakowało docelowych notatek lub kilka notatek miało ten sam tytuł.",
+    "skipped_few": "Pominięto {{count}} nieprawidłowe lub powtarzające się wiersze."
+  },
   "authenticator": {
     "invalid": "Wybierz prawidłowy eksport z wybranej aplikacji uwierzytelniającej.",
     "protected": "Ten plik jest zaszyfrowany. Wyeksportuj tymczasową kopię bez hasła i zachowaj ją w bezpiecznym miejscu.",

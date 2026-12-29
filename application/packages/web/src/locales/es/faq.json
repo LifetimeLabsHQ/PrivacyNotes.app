@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "¿Cómo autorrelleno mis contraseñas en mi iPhone o teléfono Android?",
       "a": [
-        "Activa \"Autorrelleno con PrivacyNotes\" en Ajustes > Este dispositivo > Autorrelleno del teléfono en la app, incluso si ya elegiste PrivacyNotes en los ajustes de tu teléfono. Añade un PIN de la app si se te pide. El autorrelleno es gratis y funciona sin conexión para contraseñas, passkeys y códigos 2FA. Los elementos protegidos con PIN quedan fuera. Android y iOS 26.2 o posterior también [ofrecen guardar inicios de sesión nuevos](/es/help/save-new-logins).",
-        "En iPhone, toca \"Abrir Ajustes de iOS\" y permite PrivacyNotes cuando se te pida, o actívalo en General > Autorrelleno y contraseñas. Para las sugerencias del teclado, deja activada \"Mostrar sugerencias encima del teclado\" en PrivacyNotes. En Android, toca \"Abrir Ajustes de Android\" y elige PrivacyNotes como tu servicio preferido. Chrome, Brave y Vivaldi tienen cada uno [un interruptor más](/es/help/autofill-chrome-android). Desbloquea con tu PIN de la app, código de acceso o biometría al rellenar."
+        "En la app, ve a Ajustes > Este dispositivo > Autorrelleno del teléfono y activa «Autorrelleno con PrivacyNotes», aunque ya hayas elegido PrivacyNotes en los ajustes del teléfono. Si se te pide, añade un PIN para la app. El autorrelleno es gratis y funciona sin conexión con contraseñas, passkeys y códigos 2FA. Los elementos protegidos con PIN quedan excluidos. En Android y en iOS 26.2 o posterior también se [ofrece guardar nuevos inicios de sesión](/es/help/save-new-logins).",
+        "Con Pro, abre un Espacio compartido y activa «Usar este Espacio para el autorrelleno» en Ajustes del espacio en cada dispositivo. Abre el Espacio en el teléfono para actualizar las contraseñas compartidas y terminar de guardar los cambios pendientes. En la app de escritorio o en la web, elige qué navegadores vinculados pueden usar el Espacio. Con conexión a internet, la extensión puede rellenar contraseñas aunque ambas apps estén cerradas. Vuelve a abrir el Espacio en la app donde aprobaste el navegador. Tienes 14 días para actualizar las contraseñas y terminar de guardar los cambios pendientes.",
+        "En «Todos los resultados» aparecen las contraseñas de los Espacios que hayas activado para el autorrelleno. El filtro no cambia dónde se guardan los nuevos inicios de sesión. El destino predeterminado es Personal. Para compartir un inicio de sesión, elige un Espacio compartido y confirma. Si se trata de una ficha básica de contraseña, puedes moverla al editarla. Si vuelves a moverla a un Espacio privado, los demás conservarán las copias que ya tengan.",
+        "En el iPhone, toca «Abrir Ajustes de iOS» y autoriza a PrivacyNotes cuando se te pida o actívalo en General > Autorrelleno y contraseñas. Para ver las sugerencias del teclado, deja activada la opción «Mostrar sugerencias encima del teclado» en PrivacyNotes. En Android, toca «Abrir Ajustes de Android» y elige PrivacyNotes como servicio preferido. Chrome, Brave y Vivaldi tienen cada uno [un interruptor más](/es/help/autofill-chrome-android). Al rellenar, usa el PIN de la app, el código de acceso o la biometría para desbloquear."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "¿Por qué me advierte la extensión antes de rellenar un inicio de sesión?",
       "a": [
-        "La [extensión del navegador](/es/help/browser-extension) te advierte si un sitio se parece a uno guardado o si un formulario puede enviar tus datos de inicio de sesión a otro sitio. Compara la dirección actual con la guardada. Si tienes dudas, mantén bloqueado el autorrelleno y abre tú mismo el sitio guardado.",
-        "Para confiar en una dirección parecida, revísala y confírmala por segunda vez. La aprobación solo vale en esta pestaña. Si la advertencia se refiere a un formulario, comprueba cada destino antes de rellenarlo. La extensión bloquea el autorrelleno si el formulario puede enviar tus datos de inicio de sesión por HTTP. Los scripts de la página pueden leer los valores rellenados."
+        "La [extensión del navegador](/es/help/browser-extension) te avisa si un sitio se parece a uno que has guardado o si un formulario puede enviar tus datos de inicio de sesión a otro sitio. Compara la dirección actual con la guardada. Si tienes dudas, mantén bloqueado el autorrelleno y abre tú mismo el sitio guardado.",
+        "Para confiar en una dirección parecida a la guardada, revísala y confírmala por segunda vez. La autorización solo vale en esa pestaña. Si recibes una advertencia sobre un formulario, comprueba cada destino antes de rellenarlo. La extensión bloquea el autorrelleno si un formulario de una página HTTPS puede enviar tus datos de inicio de sesión por HTTP o si un formulario HTTP los envía a otra dirección. En una página HTTP sin cifrar, como la de un router local, el autorrelleno funciona en la misma dirección si guardaste el inicio de sesión con http://. Los scripts de la página pueden leer los datos rellenados."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "¿Cómo abandono PrivacyNotes por completo?",
       "a": [
-        "Abre **Ajustes > Copia de seguridad y almacenamiento**. En **Crear una copia de seguridad**, elige **Todo, sin cifrar (.zip)** para una copia completa y guárdala en un lugar privado. En **Exportar tus datos**, puedes [exportar notas](/es/help/export) como Markdown o HTML y elementos de la Bóveda como JSON de Bitwarden o Credential Exchange.",
-        "Comprueba que tu exportación se abre e incluye lo que quieres conservar. [Cancela cualquier complemento de almacenamiento activo](/es/help/manage-storage-addon). En **Ajustes > Cuenta y sincronización > Plan y facturación**, elige **Eliminar cuenta y datos...** y [sigue los pasos de eliminación permanente](/es/help/delete-account).",
-        "Los archivos que eliminas individualmente pueden permanecer hasta 30 días en la papelera de archivos y 35 días en la copia de seguridad de la UE. Tras eliminar la cuenta, la papelera de archivos bloqueada puede permanecer hasta 30 días. Una subida en curso al eliminar puede dejar una copia cifrada hasta 37 días."
+        "Abre **Ajustes > Copia de seguridad y almacenamiento**. En **Crear una copia de seguridad**, elige **Todo, sin cifrar (.zip)** para obtener una copia completa y guárdala en un lugar privado. En **Exportar tus datos**, puedes [exportar notas](/es/help/export) en Markdown o HTML y elementos de la Bóveda en JSON de Bitwarden, ZIP de Bitwarden (con archivos adjuntos) o JSON de Credential Exchange.",
+        "Comprueba que puedes abrir el archivo exportado y que contiene todo lo que quieres conservar. [Cancela cualquier complemento de almacenamiento activo](/es/help/manage-storage-addon). En **Ajustes > Cuenta y sincronización > Plan y facturación**, elige **Eliminar cuenta y datos...** y [sigue los pasos para eliminar la cuenta de forma permanente](/es/help/delete-account).",
+        "Los archivos que eliminas por separado pueden permanecer hasta 30 días en la papelera de archivos y hasta 35 días en la copia de seguridad de la UE. Tras eliminar la cuenta, la papelera de archivos bloqueada puede conservarse hasta 30 días. Si se estaba subiendo un archivo al eliminar la cuenta, puede quedar una copia cifrada hasta 37 días."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "¿Cómo ordeno o agrupo mi lista de notas?",
       "a": [
-        "Haz clic en **Opciones de orden y vista**, el botón junto al campo de búsqueda de arriba de la lista. En **Ordenar por**, elige Fecha de creación, Fecha de modificación, Título o Tamaño, y el botón ASC o DESC junto a ellos invierte el orden. **Agrupar por** divide la lista bajo encabezados por Fecha, Primera letra o Carpeta, y algunas listas añaden Tipo o Sitio web. Los elementos fijados siempre se quedan arriba, sea cual sea el orden.",
-        "Haz clic en el encabezado de un grupo para plegarlo, o clic derecho en un encabezado para **Contraer todos los grupos**. **Una fila muestra**, en el mismo panel, elige qué lleva cada fila, como la vista previa, la fecha o la portada. Dentro de una carpeta o una etiqueta, **Recordar por carpeta** o **Recordar por etiqueta** da a esa lista su propio orden, vista y disposición. Tu orden y tus grupos te siguen a tus otros dispositivos con tu cuenta, y todo es gratis."
+        "Haz clic en **Opciones de orden y vista**, junto al campo de búsqueda de la parte superior de la lista. En **Ordenar por**, elige Fecha de creación, Fecha de modificación, Título o Tamaño. Pulsa el botón ASC o DESC de al lado para invertir el orden. **Agrupar por** organiza la lista bajo encabezados por Fecha, Primera letra o Carpeta. Algunas listas también ofrecen Tipo o Sitio web. Los elementos fijados siempre se quedan arriba, sea cual sea el orden.",
+        "Al agrupar por **Carpeta**, las subcarpetas aparecen cerradas encima de las notas de cada carpeta. Haz clic en la flecha para mostrar u ocultar el contenido sin salir de la lista. Haz clic en el nombre de una carpeta para abrirla.",
+        "Haz clic con el botón derecho en un encabezado y elige **Contraer todos los grupos**. En el mismo panel, **Una fila muestra** te permite elegir qué aparece en cada fila, como la vista previa, la fecha o la portada. Dentro de una carpeta o etiqueta, usa **Recordar para esta carpeta** o **Recordar para esta etiqueta** para que esa lista tenga su propio orden, vista y disposición. El orden y los grupos se sincronizan con los demás dispositivos de tu cuenta. Todo esto es gratis."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "¿Cómo abro dos notas una al lado de la otra?",
+      "q": "¿Cómo abro dos notas en paralelo o una encima de la otra?",
       "a": [
-        "Abre una nota, haz clic con el botón derecho en otra de la lista y elige **Abrir al lado**. También puedes hacer clic con el botón derecho en una segunda [pestaña](/es/help/tabs). Es gratis en pantallas anchas con la barra de pestañas visible. Si no ves la opción, ensancha la ventana.",
-        "Cada lado tiene su propio historial de navegación. Puedes seguir un [enlace entre notas](/es/help/note-links) y volver atrás en un lado mientras mantienes el borrador abierto en el otro. También puedes acoplar Ajustes o el [grafo](/es/help/graph-view) a cualquiera de los lados de una nota."
+        "Abre una nota, haz clic con el botón derecho en otra nota o [pestaña](/es/help/tabs) y elige **Abrir en vista dividida**. Es gratis en ordenadores y tabletas con espacio suficiente para ambas notas.",
+        "En ventanas anchas, las notas aparecen en paralelo. En ventanas altas, una encima de la otra. Si hay espacio para ambas disposiciones, elige **Apilar paneles** o **Mostrar en paralelo** al final de la barra de pestañas. La app recuerda tu elección hasta que cierres un panel.",
+        "Arrastra el divisor para dar más espacio a uno de los paneles. Haz doble clic en él para que ambos vuelvan a tener el mismo tamaño. También puedes seleccionar el divisor, ajustar el tamaño con las teclas de flecha y restablecerlo con Intro.",
+        "Para ver el Markdown de una nota junto al texto con formato, cierra un panel y elige **Mostrar vista previa en vivo** en la barra de herramientas. Puedes ajustar el tamaño con los mismos controles.",
+        "Cada panel tiene su propio historial de navegación. Puedes seguir un [enlace entre notas](/es/help/note-links) y volver atrás en un panel mientras mantienes el borrador abierto en el otro. También puedes acoplar Ajustes o el [grafo](/es/help/graph-view) junto a una nota."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "¿La Bóveda puede guardar mis claves 2FA (códigos TOTP / MFA)?",
       "a": [
-        "Sí. Puedes importar códigos 2FA gratis en Ajustes > Copia de seguridad y almacenamiento > Importar desde otra app. Elige un archivo exportado sin cifrar desde 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth o Proton Authenticator. También puedes escanear códigos QR de transferencia de Google Authenticator o importar archivos OTPAuth de texto sin formato. Al importar datos de gestores de contraseñas como [Bitwarden](/es/help/import/bitwarden), 1Password y Proton Pass, también se importan las claves de autenticación guardadas.",
-        "Para configurar un solo inicio de sesión, usa **Clave de autenticación (2FA)** para escanear un código QR de configuración, subir una captura de pantalla o pegar el secreto. La [Bóveda](/es/help/vault) genera códigos que cambian periódicamente y puede rellenarlos en navegadores compatibles y en móviles. Si guardas la contraseña y el código juntos, al desbloquear la Bóveda se accede a ambos. Si prefieres separar los dos factores, guarda el código en otra app de autenticación."
+        "Sí. Puedes importar códigos 2FA gratis en Ajustes > Copia de seguridad y almacenamiento > Importar desde otra app. Importa un archivo exportado sin cifrar desde 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth o Proton Authenticator. También puedes escanear códigos QR de transferencia de Google Authenticator o importar archivos OTPAuth sin cifrar. Al importar contraseñas de [Bitwarden](/es/help/import/bitwarden), 1Password o Proton Pass, también se importan las claves de autenticación guardadas.",
+        "Para un solo inicio de sesión, usa **Clave de autenticación (2FA)** para escanear el código QR de configuración, subir una captura de pantalla o pegar la clave secreta. La [Bóveda](/es/help/vault) genera códigos que cambian periódicamente. Puedes copiarlos con un toque en cada inicio de sesión o en la lista del filtro **Códigos 2FA**. La Bóveda también puede rellenarlos en navegadores compatibles y en teléfonos. Si guardas la contraseña y el código juntos, al desbloquear la Bóveda se accede a ambos. Si prefieres separar los dos factores, guarda el código en otra app de autenticación."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "¿Pueden las tablas sumar números, como un total o un promedio?",
       "a": [
-        "Sí. Escribe `=` en una celda de la tabla para elegir una función, o escribe tú mismo la fórmula. La celda muestra el resultado en lugar del texto, y cada resultado se actualiza en cuanto cambias una celda que lee. Las celdas se nombran con la letra de la columna y el número de la fila, y el encabezado cuenta como fila 1, así que tu primera fila de datos es la fila 2. Los resultados funcionan en todas las cuentas; elegir desde el menú es Pro.",
+        "Sí. Escribe `=SUM(B2:B4)` en una celda de la tabla para sumar los importes de B2 a B4. El encabezado cuenta como fila 1. Si usas un rango abierto, `=SUM(B2:B)` suma toda la columna B desde la fila 2 hasta la última y omite la propia celda de la fórmula. Las fórmulas son gratis. Con Pro, escribe `=` para elegir una función del menú.",
+        "Las referencias se ajustan al insertar o eliminar filas o columnas. Si añades una fila justo debajo de la fila 4, `=SUM(B2:B4)` se amplía a `=SUM(B2:B5)`. Si las fórmulas de la fila 4 solo usan datos de esa fila, se copian en la nueva y se adaptan a ella. Por ejemplo, `=B4*C4` pasa a ser `=B5*C5`.",
+        "Los totales y promedios conservan el símbolo de los importes en `$`, `€`, `£` o `¥`. Por ejemplo, dos artículos de `$15` cada uno suman `$30`. Si mezclas símbolos, el resultado se muestra como un número sin símbolo.",
         "Para probarlo todo de una vez, descarga la nota de ejemplo, abre Ajustes > Copia de seguridad y almacenamiento > Importar desde otra app, elige **Archivos Markdown** y selecciona el archivo.",
         "[Nota de ejemplo (.md)](/help/table-formulas-examples.md)",
-        "Estas son las funciones, y se combinan con `+`, `-`, `*`, `/`, `^` para una potencia, y paréntesis:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` y `COUNT` trabajan sobre un rango, como en `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` y `LOG` trabajan sobre un solo valor, como en `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` y `PHI` son constantes, y `RAND` da un número aleatorio\n- `=B7-B2` resta una celda de otra, y `=SUM(B2:B10)*0.2` calcula un porcentaje de un total",
-        "Haz clic en una celda que muestre un resultado y la fórmula vuelve, lista para cambiarla. Tu nota guarda la fórmula en sí, nunca el resultado, así que una exportación y cualquier otra app de Markdown muestran `=SUM(B2:B10)` tal como la escribiste."
+        "Puedes combinar estas funciones con `+`, `-`, `*`, `/`, `^` (para potencias) y paréntesis:",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` y `COUNT` operan sobre un rango, como en `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` y `LOG` operan sobre un solo valor, como en `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` y `PHI` son constantes, y `RAND` devuelve un número aleatorio\n- `=B7-B2` resta una celda de otra y `=SUM(B2:B10)*0.2` calcula un porcentaje del total",
+        "Haz clic en un resultado para editar la fórmula. La nota y las exportaciones en Markdown conservan la fórmula. Las exportaciones en HTML y PDF muestran el resultado."
       ]
     },
     "multi-column": {

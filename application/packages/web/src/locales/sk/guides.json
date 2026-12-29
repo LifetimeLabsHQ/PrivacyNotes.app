@@ -842,6 +842,58 @@
         "V bočnom paneli otvor [Plátno](/sk/help/canvas). Každá kresba prevezme názov súboru a zachová si pôvodný podpriečinok z archívu .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Export dát z Lunatasku",
+      "metaTitle": "Ako exportovať dáta z Lunatasku - PrivacyNotes",
+      "lead": "Ak chceš preniesť dáta do PrivacyNotes, v aplikácii Lunatask na počítači otvor Settings > Export. Môžeš si vybrať, ktoré časti účtu zahrnieš do exportu.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Obrazovka Settings v Lunatasku so všetkými šiestimi vybratými typmi dát a tlačidlom Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Výber dát na export",
+          "steps": [
+            "Ak si chceš ponechať Quick Note, najprv ju premeň na bežnú poznámku.",
+            "V Lunatasku na počítači klikni na ozubené koliesko a vyber Export.",
+            "Ak chceš exportovať všetko, nechaj zapnutých všetkých šesť prepínačov. Záznamy v denníku, údaje o návykoch a údaje o nálade majú samostatné prepínače.",
+            "Klikni na Export data. Priamo v Lunatasku zadaj hlavné heslo k Lunatasku a klikni na Export.",
+            "Ulož súbor .zip a nechaj ho bez zmien. Súbory CSV obsahujú názvy a dátumy. Text je v príslušných súboroch Markdown."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes zobrazuje počty poznámok, úloh, kontaktov a záznamov v denníku v archíve ZIP z Lunatasku.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Kontrola náhľadu",
+          "p": [
+            "V PrivacyNotes v časti Poznámky zvoľ Lunatask a vyber archív ZIP. Pred importom skontroluj počty položiek. Osoby sa zobrazia ako kontakty. Údaje o návykoch a nálade sa uložia do záznamov v denníku, takže sa nepočítajú osobitne.",
+            "Ak chceš mať všetko spolu, vyber cieľový priečinok. Z každého zápisníka sa stane priečinok. Poznámky si zachovajú značky aj dátum vytvorenia. Dátum priradený k poznámke sa zobrazí nad jej textom. Ak má cieľová poznámka jedinečný názov, odkaz na ňu sa zmení na odkaz na poznámku v PrivacyNotes."
+          ]
+        },
+        {
+          "h": "Úlohy a osoby po importe",
+          "p": [
+            "V časti Úlohy nájdeš dokončené aj otvorené úlohy, ich kroky a naplánované termíny. Z oblastí a cieľov sa stanú značky. V poznámkach k úlohám zostanú podrobnosti ako stav, priorita a priebeh. Opakovania a časové odhady porovnaj s údajmi v Lunatasku.",
+            "V časti Kontakty nájdeš narodeniny, e-mailové adresy a ďalšie údaje. V časti Lunatask na karte kontaktu uvidíš podrobnosti o vzťahu a termíny posledného a ďalšieho kontaktu. Potrebné pripomienky si nastav ručne. V exporte, ktorý sme testovali, chýbali poznámky o ľuďoch a spoločné spomienky."
+          ]
+        },
+        {
+          "h": "Kontrola denníka a ochrana dát",
+          "p": [
+            "Záznamy z toho istého dňa zostanú oddelené. Prvý z nich obsahuje záznam nálady na daný deň. Ak máš na niektorý deň iba sledované hodnoty, vytvorí sa preň samostatný záznam. Počty opakovaní návykov zostanú v texte. Pri počte vyššom ako nula sa návyk označí ako splnený. Ak už máš záznam nálady prispôsobený, v časti Nastavenia > Sledované hodnoty si môžeš vybrať, ktoré návyky sa zobrazia.",
+            "Skôr než čokoľvek odstrániš, porovnaj údaje z niekoľkých starších dní. Náš export z bezplatného účtu obsahoval menej záznamov nálady, než sme si uložili. PrivacyNotes môže preniesť iba hodnoty z archívu ZIP.",
+            "Znova nastav zámky a pripnutia a skontroluj obrázky, na ktoré vedú odkazy. Archív ZIP obsahuje osobné údaje v čitateľnej podobe. Uchovávaj ho v súkromí a po kontrole importu ho odstráň."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Import súborov Markdown",

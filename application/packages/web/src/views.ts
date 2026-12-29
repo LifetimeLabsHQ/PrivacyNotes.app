@@ -55,10 +55,11 @@ export type View =
  * loginBody.ts), `totp` those with a usable authenticator key, `oauth` those with a saved provider,
  * `weak` the logins whose password rates Weak and `reused`
  * those sharing a password with another login (`passwordStrength.ts`),
- * `leaked` those a leak check found (`passwordLeaks.ts`). Expiration checks
+ * `leaked` those a leak check found (`passwordLeaks.ts`), and `files` items that
+ * hold attached files (`vaultFiles` in vaultBody.ts). Expiration checks
  * include all supported kinds. HTTP and saved codes apply only to logins.
  */
-export type VaultFilter = 'all' | 'login' | 'passkey' | 'totp' | 'oauth' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona' | 'custom' | 'software-license' | 'weak' | 'leaked' | 'reused' | 'expired' | 'expiring' | 'http' | 'noCode';
+export type VaultFilter = 'all' | 'login' | 'passkey' | 'totp' | 'oauth' | 'files' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona' | 'custom' | 'software-license' | 'weak' | 'leaked' | 'reused' | 'expired' | 'expiring' | 'http' | 'noCode';
 
 /**
  * Canvas kind filter, the header-right dropdown in the Canvas view.

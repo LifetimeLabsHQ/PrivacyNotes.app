@@ -85,24 +85,31 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, spac
         const inAll = allViewRows(tShell).some((a) => a.key === r.key);
         const target = drag?.target?.overId === r.key ? drag.target : null;
         const alwaysShown = r.key === 'home';
+        const isDragging = drag?.id === r.key;
+        const rowBorder = index < rows.length - 1 ? 'border-b border-divider' : '';
+        // Below 420px the inline arrows hide so each row stays one line; keep the grip visible there.
+        const gripReveal = isDragging
+          ? ''
+          : '@[420px]:[@media(hover:hover)]:opacity-0 @[420px]:[@media(hover:hover)]:group-hover/drag:opacity-100 @[420px]:[@media(hover:hover)]:group-focus-within/drag:opacity-100 focus-visible:opacity-100';
         return (
-          <tr key={r.key} data-reorder-id={r.key} {...pressProps(r.key)} className={`group/drag relative border-t border-divider select-none hover:bg-pn/5 has-[:focus-visible]:bg-pn/5 ${drag?.id === r.key ? DRAG_SOURCE : ''}`}>
-            <td className="py-0.5">
+          <tr key={r.key} data-reorder-id={r.key} {...pressProps(r.key)} className={`group/drag relative select-none hover:bg-pn/5 has-[:focus-visible]:bg-pn/5 ${isDragging ? DRAG_SOURCE : ''}`}>
+            <td className={`py-0.5 ${rowBorder}`}>
               {target && <DropLine edge={target.place === 'before' ? 'top' : 'bottom'} />}
-              <div className="flex flex-wrap items-center max-[480px]:pt-1">
+              <div className="flex items-center">
                 <DragGrip
                   variant="row"
-                  active={drag?.id === r.key}
+                  reveal="always"
+                  active={isDragging}
                   aria-label={t('editor:formatBar.optionsFor', { item: r.label })}
                   {...pressProps(r.key, { grip: true })}
                   onClick={(e) => openMoveMenu(e, moves)}
-                  className={`-ms-1 ${TOUCH_TARGET}`}
+                  className={`-ms-1 [@media(hover:none)]:-ms-2.5 ${TOUCH_TARGET} ${gripReveal}`}
                 />
-                <span className="flex min-w-0 items-center gap-2 px-2 [overflow-wrap:anywhere] max-[480px]:order-first max-[480px]:w-full max-[480px]:ps-0">
+                <span className="flex min-w-0 flex-1 items-center gap-2 py-1 ps-1.5 pe-2 [@media(hover:none)]:ps-0 [overflow-wrap:anywhere]">
                   <r.icon size={16} className="text-accent shrink-0" aria-hidden="true" />
                   {r.label}
                 </span>
-                <span data-no-drag className="ms-auto flex shrink-0">
+                <span data-no-drag className="ms-auto hidden @[420px]:flex shrink-0">
                   {moves.map(({ label, icon, disabled, onSelect }) => (
                     <IconButton
                       key={label}
@@ -120,7 +127,7 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, spac
                 </span>
               </div>
             </td>
-            <td className="text-center py-1.5 [@media(hover:none)]:py-0.5">
+            <td className={`text-center py-1.5 [@media(hover:none)]:py-0.5 ${rowBorder}`}>
               {alwaysShown ? (
                 <span className="inline-flex items-center justify-center p-1 opacity-80" aria-label={`${t('settings:appearance.custom.seed.sidebar')}: ${r.label}`}>
                   <ViewCheckBox checked />
@@ -141,7 +148,7 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, spac
                 </button>
               )}
             </td>
-            <td className="text-center py-1.5 [@media(hover:none)]:py-0.5">
+            <td className={`text-center py-1.5 [@media(hover:none)]:py-0.5 ${rowBorder}`}>
               {inAll ? (
                 <button
                   type="button"

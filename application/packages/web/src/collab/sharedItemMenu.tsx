@@ -53,30 +53,33 @@ export interface SharedItemMenuDeps {
   onDeleteForeverItems: (ids: string[]) => void;
 }
 
-export function buildSharedItemMenu(deps: SharedItemMenuDeps, note: LocalNote): ContextMenuItem[] {
+export function buildSharedItemMenu(deps: SharedItemMenuDeps, note: LocalNote, opts?: { alone?: boolean }): ContextMenuItem[] {
   const {
     t, view, readOnly, folders, liveSelectedIds, selectedNotes, selectionAllStarred, selectionAllLocked,
     exportsApi, clearSelection, toggleSelected, onOpenBookmark, onCopyBookmarkUrl, onSelectNote,
     onToggleStar, onToggleLocked, onDuplicateItems, onOpenTagPicker, onOpenFolderPicker, onMoveToFolder,
     onTrashItems, onRestoreItems, onDeleteForeverItems,
   } = deps;
-  const isMulti = liveSelectedIds.size > 1 && liveSelectedIds.has(note.id);
+  const alone = Boolean(opts?.alone);
+  const isMulti = !alone && liveSelectedIds.size > 1 && liveSelectedIds.has(note.id);
   const targetIds = isMulti ? [...liveSelectedIds] : [note.id];
   const targetNotes = isMulti ? selectedNotes : [note];
-  const isSelected = liveSelectedIds.has(note.id);
+  const isSelected = !alone && liveSelectedIds.has(note.id);
   const isCanvasType = note.type === 'drawing' || note.type === 'canvas' || note.type === 'doodle';
 
   if (view === 'trash') {
     if (readOnly) return [];
     return [
-      {
-        label: isMulti
-          ? t('notes:selection.deselectAll')
-          : isSelected ? t('shell:contextMenu.deselect') : t('shell:contextMenu.select'),
-        icon: iconCheckbox(),
-        onSelect: () => (isMulti ? clearSelection() : toggleSelected(note.id)),
-      },
-      { type: 'separator' },
+      ...(alone ? [] : [
+        {
+          label: isMulti
+            ? t('notes:selection.deselectAll')
+            : isSelected ? t('shell:contextMenu.deselect') : t('shell:contextMenu.select'),
+          icon: iconCheckbox(),
+          onSelect: () => (isMulti ? clearSelection() : toggleSelected(note.id)),
+        },
+        { type: 'separator' as const },
+      ]),
       {
         label: t('shell:contextMenu.restore'),
         icon: iconRestore(),
@@ -112,16 +115,18 @@ export function buildSharedItemMenu(deps: SharedItemMenuDeps, note: LocalNote): 
   }
 
   if (!readOnly) {
-    items.push(
-      {
-        label: isMulti
-          ? t('notes:selection.deselectAll')
-          : isSelected ? t('shell:contextMenu.deselect') : t('shell:contextMenu.select'),
-        icon: iconCheckbox(),
-        onSelect: () => (isMulti ? clearSelection() : toggleSelected(note.id)),
-      },
-      { type: 'separator' },
-    );
+    if (!alone) {
+      items.push(
+        {
+          label: isMulti
+            ? t('notes:selection.deselectAll')
+            : isSelected ? t('shell:contextMenu.deselect') : t('shell:contextMenu.select'),
+          icon: iconCheckbox(),
+          onSelect: () => (isMulti ? clearSelection() : toggleSelected(note.id)),
+        },
+        { type: 'separator' },
+      );
+    }
 
     const allPinned = isMulti ? selectionAllStarred : note.starred === 1;
     const allLocked = isMulti ? selectionAllLocked : note.locked === 1;

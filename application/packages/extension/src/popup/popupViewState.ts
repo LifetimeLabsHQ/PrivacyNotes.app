@@ -61,6 +61,7 @@ export type PopupView =
 export function toSavedPopupView(view: PopupView): SavedPopupView {
   switch (view.kind) {
     case 'editLogin':
+      if (view.login.item.startsWith('shared:')) return { kind: 'main' };
       return { kind: 'editLogin', itemId: view.login.item, ...(view.returnTo ? { returnTo: view.returnTo } : {}) };
     case 'editCard':
       return { kind: 'editCard', itemId: view.card.item, ...(view.returnTo ? { returnTo: view.returnTo } : {}) };
@@ -79,6 +80,7 @@ export function toSavedPopupView(view: PopupView): SavedPopupView {
     case 'saveTabs':
       return { kind: 'saveTabs', ...(view.onlyHighlighted ? { onlyHighlighted: true } : {}) };
     case 'viewItem':
+      if (view.itemId.startsWith('shared:')) return { kind: 'main' };
       return { kind: 'viewItem', itemId: view.itemId };
     case 'addLogin':
     case 'addCard':

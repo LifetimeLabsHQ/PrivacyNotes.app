@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Atajos predeterminados de Firefox",
     "extensionChromiumShortcuts": "En Chrome, Edge y otros navegadores Chromium, Rellenar el inicio de sesión de este sitio tiene una tecla predeterminada. Para abrir PrivacyNotes o guardar la página como marcador con una tecla, asigna esos comandos en los ajustes de atajos de extensiones de tu navegador.",
     "extensionAria": "Añadir la extensión a {{name}}",
-    "extensionNote": "Funciona en cualquier navegador basado en Chromium o Firefox. Solo en ordenadores."
+    "extensionNote": "¿No ves tu navegador? La mayoría son compatibles con Chrome Web Store. También puedes probar Firefox Add-ons. Solo en ordenadores."
   },
   "ctaRepeat": {
     "getStarted": "Empieza"

@@ -15,6 +15,7 @@ import type { FileItem } from '../FilesList';
 import { relocateTask, type TaskItem } from '../tasks';
 import type { TaskToggle } from '../tasks/noteWrites';
 import type { TrackerSetupTab } from '../TrackerConfig';
+import type { DateCounterDraft, DateCounters } from '../dateCounters/model';
 import type { FactorDef, JournalTrackerData, MedicationTemplate, TrackerSettings } from '../trackerTypes';
 import type { VaultFilter, View } from '../views';
 
@@ -113,6 +114,10 @@ export interface DashboardEnv {
   folders: FolderDef[];
   includeSubfolders: boolean;
   trackerSettings: TrackerSettings;
+  dateCounters: DateCounters;
+  saveDateCounter: (draft: DateCounterDraft, id?: string) => string | null;
+  deleteDateCounter: (id: string) => void;
+  resetDateCounter: (id: string, today: string) => void;
   medications: MedicationTemplate[];
   factors: FactorDef[];
   /** Whether trackers are visible in the current private space view. */

@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Atalhos predefinidos do Firefox",
     "extensionChromiumShortcuts": "No Chrome, no Edge e noutros navegadores baseados em Chromium, «Preencher o login deste site» tem um atalho predefinido. Para abrires o PrivacyNotes ou guardares a página como marcador com uma tecla, atribui esses comandos nas definições de atalhos de extensões do teu navegador.",
     "extensionAria": "Adicionar a extensão ao {{name}}",
-    "extensionNote": "Funciona em qualquer navegador baseado em Chromium ou Firefox. Só em computadores."
+    "extensionNote": "Não encontras o teu navegador? A maioria é compatível com a Chrome Web Store. Também podes experimentar o Firefox Add-ons. Só em computadores."
   },
   "ctaRepeat": {
     "getStarted": "Começa"

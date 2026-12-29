@@ -15,6 +15,11 @@
 "notSetUpBody" = "Telefonda otomatik doldurmayı açmak için PrivacyNotes > Ayarlar > Bu cihaz > Telefonda otomatik doldurma yolunu açın.";
 "unencryptedPage" = "Şifrelenmemiş HTTP sayfası. Bir giriş bilgisi veya kod doldurmak için arayın.";
 "forThisSite" = "Bu site için";
+"allMatches" = "Tüm eşleşmeler";
+"sharedSpaceLabel" = "Paylaşılan · {{space}}";
+"confirmSharedSave" = "Paylaşılan bir alana kaydedilsin mi?";
+"confirmSharedLogin" = "{{space}} alanındaki herkes bu giriş bilgisini kullanabilir.";
+"confirmSharedChanges" = "{{space}} alanındaki herkes bu giriş bilgisini kullanabilir. Değişiklikler kaydedilsin mi?";
 "allLogins" = "Tüm giriş bilgileri";
 "searchPlaceholder" = "Giriş bilgilerinde arayın...";
 "noMatches" = "Eşleşen giriş bilgisi yok";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Parola cümleleri için PrivacyNotes Pro gerekir. Yükseltmek için PrivacyNotes'u açın.";
 "wrongPasscodeRemaining_one" = "Yanlış geçiş kodu - {{count}} deneme kaldı";
 "wrongPinRemaining_one" = "Yanlış PIN - {{count}} deneme kaldı";
+"spaceLabel" = "Alan";
+"personalSpace" = "Kişisel";
+"sharedSpace" = "Paylaşılan";
 "title" = "PrivacyNotes";
 "cancel" = "İptal";
 "done" = "Tamam";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Parola";
 "usePinInstead" = "PIN kullan";
 "usePasscodeInstead" = "Geçiş kodu kullan";
-"enterPin" = "PIN'inizi girin";
-"enterPasscode" = "Geçiş kodunuzu girin";
+"enterPin" = "PrivacyNotes PIN'i";
+"enterPasscode" = "PrivacyNotes geçiş kodu";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA kodu kopyalandı";
 "createPasskeyButton" = "Geçiş anahtarını kaydet";

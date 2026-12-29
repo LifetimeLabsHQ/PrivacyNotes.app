@@ -1990,7 +1990,7 @@ function renderMarketingSitemap(): string {
     if (locale !== 'en') urls.push(ORIGIN + slug);
     for (const page of LOCALIZED_PAGES) urls.push(ORIGIN + (locale === 'en' ? '' : slug) + page);
   }
-  urls.push(`${ORIGIN}/changelog`, `${ORIGIN}/roadmap`);
+  urls.push(`${ORIGIN}/changelog`, `${ORIGIN}/roadmap`, `${ORIGIN}/templates`);
   return urlset(urls);
 }
 

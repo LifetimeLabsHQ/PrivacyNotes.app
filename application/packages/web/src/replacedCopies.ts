@@ -198,7 +198,7 @@ export async function restoreCopyAsNote(copy: ReplacedCopy): Promise<LocalNote> 
     const body = decoded.kind === 'group'
       ? encodeStandalone(row, { v: 1, spaceId: decoded.value.spaceId })
       : decoded.kind === 'task'
-        ? encodeStandalone(row, silencePast({ ...decoded.value, groupId: null, suppression: undefined }, new Date()))
+        ? encodeStandalone(row, silencePast({ ...decoded.value, groupId: null, sectionId: undefined, order: undefined, suppression: undefined }, new Date()))
         : copy.body;
     const restored = projectRecord({ ...row, body, locked: copy.locked ? 1 : 0 });
     await db.notes.put(restored);

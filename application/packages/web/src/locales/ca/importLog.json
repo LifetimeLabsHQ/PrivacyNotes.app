@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Tria el fitxer .zip original de l'exportació de Lunatask amb almenys un element. Mantén junts els fitxers CSV i les carpetes de Markdown.",
+    "table": "S'ha omès {{file}} perquè les columnes no coincidien amb les de l'exportació de Lunatask.",
+    "untitledTask": "Tasca de Lunatask sense títol",
+    "longTitle": "S'han escurçat els títols llargs de les tasques. Trobaràs el títol complet a les notes de cada tasca.",
+    "skipped_other": "S'han omès {{count}} files no vàlides o repetides.",
+    "links_other": "S'han conservat {{count}} enllaços de Lunatask perquè faltava la destinació o hi havia més d'una nota amb el mateix títol.",
+    "text": "Alguns valors dels seguiments només apareixen com a text a l'entrada de diari.",
+    "people": "Les dates per reprendre el contacte es conserven a les fitxes de contacte. No generen recordatoris.",
+    "omissions": "Lunatask no exporta quins elements estan fixats o bloquejats. Torna a protegir els elements sensibles després de la importació.",
+    "bodies": "Una taula no té fitxers de Markdown. Si esperaves trobar text en aquestes entrades, comprova el ZIP original abans d'importar.",
+    "orphan": "S'han omès els fitxers de Markdown sense cap fila corresponent. Comprova que el ZIP contingui els fitxers CSV originals.",
+    "links_one": "S'ha conservat {{count}} enllaç de Lunatask perquè faltava la destinació o hi havia més d'una nota amb aquest títol.",
+    "skipped_one": "S'ha omès {{count}} fila no vàlida o repetida."
+  },
   "authenticator": {
     "invalid": "Tria una exportació vàlida de l'app d'autenticació seleccionada.",
     "protected": "Aquest fitxer està xifrat. Exporta una còpia temporal sense contrasenya i mantén-la privada.",

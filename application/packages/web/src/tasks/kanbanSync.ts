@@ -6,6 +6,29 @@ import { KANBAN_COLUMN_OPEN, parseMdBlocks, quoteInner, renderMdBlocks, stripQuo
 
 const KANBAN_BOARD_OPEN = /^>\s?\[!(kanban|matrix)(?:\|([\w-]+))?\][+-]?/i;
 
+/** Returns the board kind when `body` contains a Kanban or Matrix block outside
+ *  code fences (preferring `'kanban'` when a note holds both). */
+export function boardKind(body: string): BoardType | null {
+  if (!body || !KANBAN_BODY.test(body)) return null;
+  let found: BoardType | null = null;
+  function visit(blocks: MdBlock[]) {
+    for (const b of blocks) {
+      if (b.kind !== 'quote') continue;
+      const m = b.lines[0]?.match(KANBAN_BOARD_OPEN);
+      if (m) {
+        const kind = m[1]!.toLowerCase() as BoardType;
+        if (kind === 'kanban') { found = 'kanban'; return; }
+        found = kind;
+        continue;
+      }
+      visit(parseMdBlocks(stripQuote(b.lines), b.start));
+      if (found === 'kanban') return;
+    }
+  }
+  visit(parseMdBlocks(body.split(/\r?\n/), 0));
+  return found;
+}
+
 // Embedded cards belong to Tasks even when checkboxes in prose are hidden.
 export function boardLines(lines: string[]) {
   const cards = new Set<number>();

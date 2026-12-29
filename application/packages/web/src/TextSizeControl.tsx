@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton, TextField } from './ui';
 import { Minus, Plus, ArrowCounterClockwise } from './icons';
@@ -17,18 +17,19 @@ export function TextSizeControl({ label, px, min, max, apply, reset }: {
   const value = Number(decimal);
   const valid = decimal && /^\d+(?:\.\d+)?$/.test(decimal) && value >= min && value <= max;
   const current = valid ? value : px;
-  // Let the button use the draft before blur can replace it with the last saved size.
-  const keepDraft = (event: PointerEvent) => event.preventDefault();
+  // Keep the draft focused until click. Canceling pointerdown also suppresses
+  // the click after a tap in WebKit.
+  const keepDraft = (event: MouseEvent) => event.preventDefault();
   const step = (delta: number) => {
     const next = current + delta;
     setDraft(null);
     apply(Math.max(min, Math.min(max, Number(next.toFixed(6)))));
   };
   return (
-    <div className="flex items-center justify-center gap-1 flex-1" dir="ltr">
+    <div className="flex flex-wrap items-center justify-center gap-1 flex-1" dir="ltr">
       <IconButton label={t('fullScreen.smallerText')} disabled={current <= min}
-        onPointerDown={keepDraft} onClick={() => step(-0.5)}><Minus /></IconButton>
-      <TextField size="sm" className="w-20 text-center tabular-nums" aria-label={label}
+        onMouseDown={keepDraft} onClick={() => step(-0.5)}><Minus /></IconButton>
+      <TextField size="sm" className="w-[max(5rem,calc(4ch+1.75rem))] max-w-full text-center tabular-nums" aria-label={label}
         inputMode="decimal" value={draft ?? String(px)}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
@@ -47,8 +48,8 @@ export function TextSizeControl({ label, px, min, max, apply, reset }: {
         }}
       />
       <IconButton label={t('fullScreen.largerText')} disabled={current >= max}
-        onPointerDown={keepDraft} onClick={() => step(0.5)}><Plus /></IconButton>
-      <IconButton label={t('fullScreen.resetTextSize')} onPointerDown={keepDraft}
+        onMouseDown={keepDraft} onClick={() => step(0.5)}><Plus /></IconButton>
+      <IconButton label={t('fullScreen.resetTextSize')} onMouseDown={keepDraft}
         onClick={() => { setDraft(null); reset(); }}><ArrowCounterClockwise /></IconButton>
     </div>
   );

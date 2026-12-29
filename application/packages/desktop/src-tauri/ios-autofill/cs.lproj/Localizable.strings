@@ -15,6 +15,11 @@
 "notSetUpBody" = "Otevři PrivacyNotes > Nastavení > Toto zařízení > Automatické vyplňování v telefonu a zapni Automatické vyplňování v telefonu.";
 "unencryptedPage" = "Nešifrovaná HTTP stránka. Vyhledej přihlašovací údaje nebo kód pro vyplnění.";
 "forThisSite" = "Pro tento web";
+"allMatches" = "Všechny shody";
+"sharedSpaceLabel" = "Sdílený · {{space}}";
+"confirmSharedSave" = "Uložit do Sdíleného prostoru?";
+"confirmSharedLogin" = "Tyto přihlašovací údaje můžou používat všichni v prostoru „{{space}}“.";
+"confirmSharedChanges" = "Tyto přihlašovací údaje můžou používat všichni v prostoru „{{space}}“. Uložit změny?";
 "allLogins" = "Všechny přihlašovací údaje";
 "searchPlaceholder" = "Hledat přihlašovací údaje...";
 "noMatches" = "Žádné odpovídající přihlašovací údaje";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Přístupové fráze vyžadují PrivacyNotes Pro. Otevři PrivacyNotes a přejdi na Pro.";
 "wrongPasscodeRemaining_one" = "Nesprávný přístupový kód - zbývá {{count}} pokus";
 "wrongPinRemaining_one" = "Nesprávný PIN - zbývá {{count}} pokus";
+"spaceLabel" = "Prostor";
+"personalSpace" = "Osobní";
+"sharedSpace" = "Sdílený";
 "title" = "PrivacyNotes";
 "cancel" = "Zrušit";
 "done" = "Hotovo";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Heslo";
 "usePinInstead" = "Použít PIN";
 "usePasscodeInstead" = "Použít přístupový kód";
-"enterPin" = "Zadej svůj PIN";
-"enterPasscode" = "Zadej svůj přístupový kód";
+"enterPin" = "PIN aplikace PrivacyNotes";
+"enterPasscode" = "Přístupový kód aplikace PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Kód 2FA zkopírován";
 "createPasskeyButton" = "Uložit přístupový klíč";

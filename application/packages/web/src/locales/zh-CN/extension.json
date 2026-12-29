@@ -99,6 +99,8 @@
     "off": "此浏览器已关闭页面保存。连接时打开“网页剪藏工具”即可。"
   },
   "logins": {
+    "shareExtras": "备注和双重验证（2FA）密钥也会一并共享。",
+    "folderSpace": "所选文件夹决定所属空间。",
     "unlockPin": "输入你的 PIN 码",
     "unlockPasscode": "输入你的解锁密码",
     "useBiometric": "使用生物识别解锁",
@@ -232,6 +234,10 @@
     "clearsIn": "{{seconds}} 秒后清除",
     "copyFailed": "无法复制",
     "loginSaved": "登录信息已保存",
+    "sent": "已发送",
+    "spaceSent": "已发送，等待同步",
+    "spaceSync": "请在 14 天内用批准此浏览器的 App 打开该空间。",
+    "spaceFailed": "无法确认是否送达。检查网络连接，并确认你有权访问该共享空间。",
     "cardSaved": "卡片已保存",
     "identitySaved": "身份信息已保存",
     "sshSaved": "SSH 密钥已保存",
@@ -269,6 +275,8 @@
     "fillAnyway": "仍然填充"
   },
   "settings": {
+    "autofillSpaces": "在此浏览器中自动填充",
+    "sharedSpacesHelp": "在桌面版或网页版的空间设置中批准此浏览器。使用共享登录信息需要联网。请在 14 天内用同一个 App 打开该空间，完成待处理的保存操作。",
     "codesHelp": "在登录信息下方显示实时验证码。",
     "bar": "倒计时条",
     "disconnect": "断开扩展连接",

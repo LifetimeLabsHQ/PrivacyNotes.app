@@ -23,7 +23,7 @@ import { copyAndClear, copyPlain } from '../../src/copy';
 import { displayHost } from '../../src/favicon';
 import { secure } from '../../src/fill/choose';
 import { APP_URL } from '../../src/config';
-import { isUnlocked, shortcutUrl } from '../../src/logins';
+import { isUnlocked, shortcutUrl, stillShared } from '../../src/logins';
 import type { BackgroundMessage } from '../../src/messages';
 import { promptAllowed } from '../../src/notifyDecision';
 import { readPrefs } from '../../src/prefs';
@@ -72,7 +72,7 @@ export function VaultItemView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
   const [confirmMismatch, setConfirmMismatch] = useState(false);
-  const changeSite = entry.kind === 'login' && entry.password && !isPendingItem(entry.item)
+  const changeSite = entry.kind === 'login' && entry.password && !entry.item.startsWith('shared:') && !isPendingItem(entry.item)
     ? entry.urls.find((url) => /^https:\/\//i.test(url)) : undefined;
   const [allowedSite, setAllowedSite] = useState<string>();
 
@@ -86,7 +86,10 @@ export function VaultItemView({
 
   useEffect(() => setConfirmMismatch(false), [entry.item, domainMismatch]);
 
-  const toggleReveal = (key: string) => setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleReveal = async (key: string) => {
+    if (!revealed[key] && entry.item.startsWith('shared:') && (!await stillShared(entry) || shortcutRef.current.entry !== entry)) return;
+    setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
   const isShownKey = (key: string) => !!revealed[key] || peeking;
 
   useEffect(() => {
@@ -102,7 +105,8 @@ export function VaultItemView({
       await onLock();
       return;
     }
-    const ok = secret ? await copyAndClear(value) : await copyPlain(value);
+    const ok = (!entry.item.startsWith('shared:') || await stillShared(entry)) &&
+      (secret ? await copyAndClear(value) : await copyPlain(value));
     if (ok) {
       setCopiedKey(key);
       notify({ title: done, clearsAt: secret && clearClipboard > 0 ? Date.now() + clearClipboard * 1000 : undefined });
@@ -118,10 +122,12 @@ export function VaultItemView({
 
   // Popup-local single-key shortcuts and hold Option/Ctrl to peek.
   // Uses regular keydown inside the popup window, consuming zero Chrome command slots.
-  const shortcutRef = useRef({ entry, totpCode, onEdit, copyValue, t });
-  shortcutRef.current = { entry, totpCode, onEdit, copyValue, t };
+  const shortcutRef = useRef({ entry, totpCode, onEdit, copyValue, toggleReveal, t });
+  shortcutRef.current = { entry, totpCode, onEdit, copyValue, toggleReveal, t };
   useEffect(() => {
     const peekKey = KEY_OS === 'mac' ? 'Alt' : 'Control';
+    let held = false;
+    const clear = () => { held = false; setPeeking(false); };
     const isInput = (target: EventTarget | null) => {
       const el = target as HTMLElement | null;
       if (!el) return false;
@@ -129,15 +135,22 @@ export function VaultItemView({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (isImeComposing(e) || isInput(e.target)) {
-        setPeeking(false);
+        clear();
         return;
       }
       if (e.key === peekKey) {
         const otherMod = e.metaKey || e.shiftKey || (KEY_OS === 'mac' ? e.ctrlKey : e.altKey);
-        if (!otherMod) setPeeking(true);
+        if (!otherMod && !e.repeat) {
+          const item = shortcutRef.current.entry;
+          held = true;
+          if (!item.item.startsWith('shared:')) setPeeking(true);
+          else void stillShared(item).then(ok => {
+            if (ok && held && shortcutRef.current.entry === item) setPeeking(true);
+          });
+        }
         return;
       }
-      setPeeking(false);
+      clear();
       if (e.defaultPrevented) return;
       const cur = shortcutRef.current;
       const item = cur.entry;
@@ -148,18 +161,20 @@ export function VaultItemView({
       }
       if (matchesKey(e, APP_KEYS.vaultReveal)) {
         e.preventDefault();
+        if (item.kind === 'login') {
+          if (item.password && !e.repeat) void cur.toggleReveal('password');
+          return;
+        }
         setRevealed((prev) => {
-          const keys = item.kind === 'login'
-            ? (item.password ? ['password'] : [])
-            : item.kind === 'card'
-              ? [item.number ? 'cardNumber' : '', item.cvv ? 'cvv' : ''].filter(Boolean)
-              : item.kind === 'identity'
-                ? [item.ssn ? 'ssn' : '', item.passportNumber ? 'passport' : ''].filter(Boolean)
-                : item.kind === 'custom'
-                  ? (item.fields ?? [])
-                    .map((f, idx) => ((f.type === 'hidden' || f.type === 'question') && f.value ? `field-${idx}` : ''))
-                    .filter(Boolean)
-                  : [];
+          const keys = item.kind === 'card'
+            ? [item.number ? 'cardNumber' : '', item.cvv ? 'cvv' : ''].filter(Boolean)
+            : item.kind === 'identity'
+              ? [item.ssn ? 'ssn' : '', item.passportNumber ? 'passport' : ''].filter(Boolean)
+              : item.kind === 'custom'
+                ? (item.fields ?? [])
+                  .map((f, idx) => ((f.type === 'hidden' || f.type === 'question') && f.value ? `field-${idx}` : ''))
+                  .filter(Boolean)
+                : [];
           if (keys.length === 0) return prev;
           const allShown = keys.every((k) => prev[k]);
           const next = { ...prev };
@@ -235,9 +250,8 @@ export function VaultItemView({
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === peekKey) setPeeking(false);
+      if (e.key === peekKey) clear();
     };
-    const clear = () => setPeeking(false);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clear);
@@ -281,7 +295,7 @@ export function VaultItemView({
         onBack={onBack}
         end={
           <>
-            {!pending && (
+            {!pending && !entry.item.startsWith('shared:') && (
               <IconButton label={t('vault.openInApp')} position="below-end" onClick={() => openUrl(shortcutUrl(entry.item))}>
                 <ArrowSquareOut aria-hidden="true" />
               </IconButton>

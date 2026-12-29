@@ -5,6 +5,7 @@
  */
 import { LOGIN_EDIT_FIELDS, parseInboxLoginEdit, type InboxKind } from '@notes/shared/extension';
 import { phoneLoginEditProofOk, verifyPendingPhoneEdit } from '@notes/shared/phone-fill';
+import { loginDestination } from './security/autofillSpaces';
 import { db } from './db';
 import { isDemoMode } from './demo';
 import {
@@ -92,7 +93,7 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
     return { result: { adopted: 0, removed: 0, kept: summaries.length }, aborted: false };
   }
 
-  const needsFillKey = summaries.some((s) => s.kind === 'loginedit');
+  const needsFillKey = summaries.some(s => s.kind === 'loginedit' || s.kind === 'login');
 
   const now = deps.now?.() ?? Date.now();
   let adopted = 0;
@@ -119,6 +120,13 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
     // Disable saves the verifier before removing app.wrap. Read after
     // unwrapping in case the provider was cleared or set up again mid-drain.
     const verifiers = await pendingPhoneVerifiers(account).toArray();
+    const validProof = async (proof: string, id: string, item: string, payload: Record<string, unknown>) => {
+      if (fillKey && phoneLoginEditProofOk(proof, fillKey, account, id, item, payload)) return true;
+      for (const { value } of verifiers) {
+        if (typeof value !== 'string' && await verifyPendingPhoneEdit(value, proof, account, id, item, payload)) return true;
+      }
+      return false;
+    };
     for (let idx = 0; idx < summaries.length; idx++) {
       if (!deps.isCurrent()) return interrupted(idx);
       const summary = summaries[idx]!;
@@ -159,6 +167,32 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
         continue;
       }
 
+      if (rawRecord && (rawRecord.sourceSpaceId !== undefined || [rawRecord.item, rawRecord.spaceId].some(v =>
+        typeof v === 'string' && v.startsWith('shared:')))) {
+        const prior = await db.appliedInbox.get(entry.id);
+        if (!deps.isCurrent()) return interrupted(idx);
+        if (prior?.account !== account) {
+          const proof = rawRecord.phoneProof;
+          const item = entry.kind === 'login' ? entry.id : rawRecord.item;
+          if (typeof proof !== 'string' || typeof item !== 'string' ||
+              !await validProof(proof, entry.id, item, rawRecord)) {
+            kept++;
+            continue;
+          }
+          const { writeSharedLogin } = await import('./collab/autofill');
+          if (!await writeSharedLogin(entry.kind, rawRecord, entry.id, opened.itemId, deps.isCurrent)) {
+            kept++;
+            continue;
+          }
+          if (!deps.isCurrent()) return interrupted(idx);
+          await db.appliedInbox.put({ id: entry.id, account, item: opened.itemId, at: new Date(now).toISOString() });
+          adopted++;
+        }
+        if (!deps.isCurrent()) return interrupted(idx);
+        await removePhoneFillOutbox(entry.id, false);
+        removed++;
+        continue;
+      }
       if (entry.kind === 'login') {
         let login = parseLogin(raw, entry.id);
         if (!login && rawRecord && rawRecord.v === 1 && rawRecord.id === entry.id) {
@@ -193,13 +227,15 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
           // Extra URLs (including cert-bound app URIs), custom fields, signIn,
           // and expiry go in the same write as the body via the shared inbox helper.
           const trackers = buildInboxLoginTrackers(login);
+          const folder = login.spaceId ? loginDestination(login.spaceId, true) : null;
+          if (folder === false) { kept++; continue; }
           await createNote(
             login.name || login.url || login.username,
             body,
             tags,
             false,
             'login',
-            null,
+            folder,
             { id: opened.itemId, counted: false, ...(trackers ? { trackers } : {}) },
           );
           adopted += 1;
@@ -248,25 +284,12 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
       }
 
       const rawObj = raw as Record<string, unknown>;
-      let proofValid = !!(
-        edit.item &&
-        edit.phoneProof &&
-        fillKey &&
-        phoneLoginEditProofOk(edit.phoneProof, fillKey, account, entry.id, edit.item, rawObj)
-      );
-
-      if (!proofValid && edit.item && edit.phoneProof) {
-        for (const { value } of verifiers) {
-          if (typeof value === 'string') continue;
-          if (await verifyPendingPhoneEdit(value, edit.phoneProof, account, entry.id, edit.item, rawObj)) {
-            proofValid = true;
-            break;
-          }
-        }
-      }
+      const proofValid = edit.item && edit.phoneProof && await validProof(edit.phoneProof, entry.id, edit.item, rawObj);
+      if (!deps.isCurrent()) return interrupted(idx);
 
       const target = proofValid && edit.item ? await db.notes.get(edit.item) : undefined;
       const canMutate = proofValid && editableLogin(target);
+      if (edit.spaceId && !canMutate) { kept++; continue; }
 
       if (!deps.isCurrent()) return interrupted(idx);
 
@@ -280,17 +303,20 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
         for (const field of LOGIN_EDIT_FIELDS) {
           if ((fields.get(field) ?? -1) >= sequence) delete edit.set[field];
         }
+        if ((fields.get('spaceId') ?? -1) >= sequence) delete edit.spaceId;
         let applied = carriesLoginEdit(target, edit);
         if (!applied) {
           await keepCurrentText(target, now, { isCurrent: deps.isCurrent });
           if (!deps.isCurrent()) return interrupted(idx);
+          const folderId = edit.spaceId ? loginDestination(edit.spaceId, true) : undefined;
+          if (folderId === false) { kept++; continue; }
           const written = await updateNoteFrom(target.id, (current) => {
             if (!deps.isCurrent() || !editableLogin(current)) return null;
             const body = editedLoginBody(current.body, edit, current.trackers);
             const title = edit.set.name ?? current.title;
             const trackers = editedLoginTrackers(current.trackers, edit, parseLoginBody(current.body).url);
-            if (body === current.body && title === current.title && trackers === current.trackers) return null;
-            return { body, title, ...(trackers !== current.trackers ? { trackers } : {}) };
+            if (folderId === undefined && body === current.body && title === current.title && trackers === current.trackers) return null;
+            return { body, title, ...(folderId !== undefined ? { folderId } : {}), ...(trackers !== current.trackers ? { trackers } : {}) };
           });
           if (written) adopted++;
           if (!deps.isCurrent()) return interrupted(idx);
@@ -299,6 +325,7 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
         if (applied) {
           appliedTo = target.id;
           const changed = Object.keys(edit.set);
+          if (edit.spaceId) changed.push('spaceId');
           if (sequence && changed.length) {
             for (const field of changed) fields.set(field, sequence);
             latest.set(target.id, fields);
@@ -306,6 +333,7 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
           }
         }
       }
+      if (!appliedTo && edit.spaceId) { kept++; continue; }
       if (!appliedTo) {
         if (!(await createSafeFallbackLogin(edit, opened.itemId, deps))) return interrupted(idx);
         adopted++;

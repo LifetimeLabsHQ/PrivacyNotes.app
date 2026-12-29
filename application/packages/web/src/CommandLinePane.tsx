@@ -33,6 +33,7 @@ import { readBridgeSettings } from './bridge/bridgeStore';
 import type { BridgeRuntimeStatus } from './bridge/bridgeHost';
 import type { LocalNote } from './db';
 import { LocalAccessCard } from './LocalAccessCard';
+import { MfaCancelledError } from './sessionWriteGuard';
 import type { UserSettings } from './userSettingsShape';
 
 const ERROR_KEY: Record<string, string> = {
@@ -246,6 +247,7 @@ export function CommandLinePane({
       // (inbox-signed-hybrid.md 5.1); a version 1 code never asks.
       show(await makePairingCode({ ...access, clips: true, logins: false, client: 'cli', pushKeys: () => pushSettingsNow(access) }));
     } catch (err) {
+      if (err instanceof MfaCancelledError) return;
       const reason = err instanceof ExtensionCallError ? ERROR_KEY[err.code] : undefined;
       setError(t(reason ?? 'extensionConnect.failed'));
     } finally {

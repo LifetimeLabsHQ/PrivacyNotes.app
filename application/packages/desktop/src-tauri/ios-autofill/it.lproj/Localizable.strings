@@ -15,6 +15,11 @@
 "notSetUpBody" = "Apri PrivacyNotes > Impostazioni > Questo dispositivo > Compilazione automatica sul telefono per attivare Compilazione automatica sul telefono.";
 "unencryptedPage" = "Pagina HTTP non cifrata. Cerca per compilare un accesso o un codice.";
 "forThisSite" = "Per questo sito";
+"allMatches" = "Tutti i risultati";
+"sharedSpaceLabel" = "Condiviso · {{space}}";
+"confirmSharedSave" = "Salvare in uno Spazio condiviso?";
+"confirmSharedLogin" = "Tutti i membri di {{space}} possono usare queste credenziali.";
+"confirmSharedChanges" = "Tutti i membri di {{space}} possono usare queste credenziali. Salvare le modifiche?";
 "allLogins" = "Tutti gli accessi";
 "searchPlaceholder" = "Cerca accessi...";
 "noMatches" = "Nessun accesso corrispondente";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "Le passphrase richiedono PrivacyNotes Pro. Apri PrivacyNotes per passare a Pro.";
 "wrongPasscodeRemaining_one" = "Codice di sblocco errato - {{count}} tentativo rimasto";
 "wrongPinRemaining_one" = "PIN errato - {{count}} tentativo rimasto";
+"spaceLabel" = "Spazio";
+"personalSpace" = "Personale";
+"sharedSpace" = "Condiviso";
 "title" = "PrivacyNotes";
 "cancel" = "Annulla";
 "done" = "Fatto";
@@ -77,8 +85,8 @@
 "passwordLabel" = "Password";
 "usePinInstead" = "Usa invece il PIN";
 "usePasscodeInstead" = "Usa invece il codice di sblocco";
-"enterPin" = "Inserisci il tuo PIN";
-"enterPasscode" = "Inserisci il tuo codice di sblocco";
+"enterPin" = "PIN di PrivacyNotes";
+"enterPasscode" = "Codice di sblocco di PrivacyNotes";
 "badgeTotp" = "2FA";
 "totpCopied" = "Codice 2FA copiato";
 "createPasskeyButton" = "Salva passkey";

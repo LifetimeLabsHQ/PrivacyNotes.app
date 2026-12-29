@@ -101,6 +101,8 @@
     "off": "Saving pages is off for this browser. Turn on Web clipper when you connect it."
   },
   "logins": {
+    "shareExtras": "This includes any notes and two-factor authentication (2FA) secrets.",
+    "folderSpace": "The folder sets the Space.",
     "unlockPin": "Enter your PIN",
     "unlockPasscode": "Enter your passcode",
     "useBiometric": "Use biometric unlock",
@@ -236,6 +238,10 @@
     "clearsIn": "Clears in {{seconds}} s",
     "copyFailed": "Could not copy",
     "loginSaved": "Login saved",
+    "sent": "Sent",
+    "spaceSent": "Sent. Awaiting sync",
+    "spaceSync": "Open the Space within 14 days in the app that approved this browser.",
+    "spaceFailed": "Could not confirm delivery. Check your connection and access to the Shared Space.",
     "cardSaved": "Card saved",
     "identitySaved": "Identity saved",
     "sshSaved": "SSH key saved",
@@ -273,6 +279,8 @@
     "fillAnyway": "Fill anyway"
   },
   "settings": {
+    "autofillSpaces": "Autofill in this browser",
+    "sharedSpacesHelp": "Approve this browser in Space settings on desktop or web. Shared logins need an internet connection. Open the Space in that same app within 14 days to finish pending saves.",
     "codesHelp": "Show live codes under logins.",
     "bar": "Countdown bar",
     "disconnect": "Disconnect extension",

@@ -1,4 +1,21 @@
 {
+  "lunatask": {
+    "invalid": "Vyber původní soubor .zip z exportu Lunatasku s alespoň jednou položkou. Soubory CSV a složky se soubory Markdown nech pohromadě.",
+    "table": "Soubor {{file}} se přeskočil, protože jeho sloupce neodpovídaly exportu z Lunatasku.",
+    "untitledTask": "Úkol bez názvu z Lunatasku",
+    "longTitle": "Dlouhé názvy úkolů se zkrátily. Celý název najdeš v poznámkách k úkolu.",
+    "skipped_other": "Přeskočilo se {{count}} neplatných nebo duplicitních řádků.",
+    "links_other": "Zůstalo {{count}} původních odkazů z Lunatasku, protože cílové poznámky chyběly nebo mělo stejný název víc poznámek.",
+    "text": "Některé sledované hodnoty se v záznamu v deníku zobrazí jen jako text.",
+    "people": "Termíny posledního a dalšího kontaktu zůstanou na kartách kontaktů. Připomínky se pro ně nenastaví.",
+    "omissions": "Lunatask neexportuje připnutí ani zámky. Po importu citlivé položky znovu zabezpeč.",
+    "bodies": "K jedné z tabulek chybí soubory Markdown. Pokud mají tyto záznamy obsahovat text, před importem zkontroluj původní archiv ZIP.",
+    "orphan": "Soubory Markdown bez odpovídajícího řádku se přeskočily. Zkontroluj, jestli archiv ZIP obsahuje původní soubory CSV.",
+    "links_one": "Zůstal {{count}} původní odkaz z Lunatasku, protože cílová poznámka chyběla nebo mělo stejný název víc poznámek.",
+    "links_few": "Zůstaly {{count}} původní odkazy z Lunatasku, protože cílové poznámky chyběly nebo mělo stejný název víc poznámek.",
+    "skipped_one": "Přeskočil se {{count}} neplatný nebo duplicitní řádek.",
+    "skipped_few": "Přeskočily se {{count}} neplatné nebo duplicitní řádky."
+  },
   "authenticator": {
     "invalid": "Vyber platný export z vybrané aplikace autentizátoru.",
     "protected": "Tento soubor je zašifrovaný. Exportuj dočasnou kopii bez hesla a chraň ji v soukromí.",

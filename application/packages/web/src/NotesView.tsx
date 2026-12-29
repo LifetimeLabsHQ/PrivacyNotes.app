@@ -59,7 +59,9 @@ import { useNoteFullWidth, useShellAppearance } from './theme';
 import { useSyncedDisplay } from './notesView/useSyncedDisplay';
 import { pluginsShown } from './onDeviceAi';
 import { useGraphNotes } from './notesView/useGraphNotes';
-import { addWidget, writeDashboardSetting } from './dashboard/dashboardLayout';
+import { addWidget, dashboardWidgets, fitsDashboard, writeDashboardSetting } from './dashboard/dashboardLayout';
+import { canSaveDateCounter, liveDateCounters, saveDateCounter } from './dateCounters/model';
+import { newRegisterId } from './registers';
 import { MARKDOWN_NOTE_TYPES } from './noteTypes';
 import { fromLockedRead } from './settingsSeal';
 import { BackRow } from './ui/BackRow';
@@ -109,6 +111,7 @@ import {
 import { useShellLayout } from './notesView/useShellLayout';
 import { useMarkdownPillar } from './notesView/useMarkdownPillar';
 import { askForRemindersOnce } from './notesView/useReminders';
+import { isListViewTab, parseViewTab, viewTabIdFor, type ViewTabId } from './notesView/tabTargets';
 import { useTabActions } from './notesView/useTabActions';
 import { otherSide } from './notesView/sideBySide';
 import { useTabPreferences, usePaneHistory } from './notesView/usePaneHistory';
@@ -228,7 +231,7 @@ import { useUpdateAvailable } from './updateAvailable';
 import { renderExpandedSidebar, renderCollapsedSidebar, renderMobileDrawer } from './notesView/shellSidebar';
 import { EditorTabs, renderEditorAccent } from './notesView/shellTabs';
 import {
-  renderSidebarResizeStrip, renderSidebarExpandStrip, ListPaneDivider, renderGridResizeStrip, renderGridExpandStrip,
+  renderSidebarResizeStrip, renderSidebarExpandStrip, ListPaneDivider, renderGridResizeStrip, renderGridExpandStrip, EditorPanes,
 } from './notesView/paneDividers';
 import { renderShellBanners } from './notesView/shellBanners';
 import { renderFullFooter, renderMiniFooter } from './notesView/shellFooters';
@@ -570,7 +573,7 @@ function AuthenticatedView({
   });
 
   // First read and first sync (notesView/useVaultLoad.ts)
-  const { freshVaultSessionRef, firstSyncDone, localReadDone, handleDbReload } = useVaultLoad({
+  const { freshVaultSessionRef, firstSyncDone, localReadDone, loadFailure, handleDbReload } = useVaultLoad({
     freshVaultNotice, refresh, setLoadError, runSync,
   });
 
@@ -624,6 +627,7 @@ function AuthenticatedView({
     restoreSettingsBackup,
     resetAllSettings,
     exportVault,
+    exportVaultZip,
     exportVaultCxf,
     exportVaultCxp,
     exportBookmarks,
@@ -810,10 +814,15 @@ function AuthenticatedView({
     handleSelectView: (...a) => handleSelectView(...a), trackersVisible,
   });
   const { listFocus } = focusList;
+  // List layout (notesView/useListLayout.ts)
+  const { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode, wideScreen } = useListLayout({
+    settingsBag, mutateSettings, view,
+  });
+
   // Display notes and scoped pillar feeds (notesView/useDisplayNotes.ts)
   const signInProviders = useMemo(() => rankVaultSignIns(listedNotes, gatedIdsKey), [listedNotes, gatedIdsKey]);
   const displayState = useDisplayNotes({
-    shell, settingsBag, spacesBag, noteLists, scopeBag, focusList, gatedIdsKey, searchIndexVersion, t, allTasks, markdownDir,
+    gridMode, shell, settingsBag, spacesBag, noteLists, scopeBag, focusList, gatedIdsKey, searchIndexVersion, t, allTasks, markdownDir,
     setMarkdownFilterSeed, setMarkdownDirFilter, setMarkdownTagFilter,
     handleSelectView: (...a) => handleSelectView(...a), fileItems, isNoteLocked,
   });
@@ -828,14 +837,13 @@ function AuthenticatedView({
   // Own storage size for the Files view (notesView/useOwnStorage.ts)
   useOwnStorageSize({ ownFilesHere, view, setOwnFilesBytes, auth, ownSeen, scopedFileItems });
 
-  // List layout (notesView/useListLayout.ts)
-  const { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode } = useListLayout({
-    settingsBag, mutateSettings, view,
-  });
+  const [activeViewTab, setActiveViewTab] = useState<ViewTabId | null>(null);
+  const activeListViewTab = activeViewTab && spaceTabs.tabIds.has(activeViewTab) && parseViewTab(activeViewTab)?.view === view
+    ? activeViewTab : null;
 
   // List scope, auto-select, keep-my-place, and browser-style tab follow (notesView/useSelection.ts)
   const { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef } = useSelectionEffects({
-    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, refresh, runSync,
+    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, activeListViewTab, refresh, runSync,
     discardIfEmpty: (...a) => discardIfEmpty(...a),
   });
   // Draft discard, editor close, new-item inheritance, and selection handlers (notesView/useSelection.ts)
@@ -845,24 +853,58 @@ function AuthenticatedView({
   } = useSelectionActions({
     otherPane: () => sideNoteId,
     shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
-    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, handleCreateFolder: (...a) => handleCreateFolder(...a),
+    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, setActiveViewTab, handleCreateFolder: (...a) => handleCreateFolder(...a),
   });
   // Saved searches for the sidebar, the search strip, Home and their editor (notesView/useSmartViewsState.tsx).
   const { smartViewsApi, smartViewEditor } = useSmartViewsState({
     shell, settingsBag, noteLists, scopeBag, gatedIdsKey, searchIndexVersion, indexedNotes, indexedGatedIdsKey, mutateSettings, handleSelectView, spaceFolderList, foldersUnlocked,
   });
+  // The task actions also serve the phone share inbox and Ninja.
+  const openHistory = (n: LocalNote) => void behindGate(n, () => setHistoryForNoteId(n.id));
+  const { taskPort } = useStandalone({
+    shell, settingsBag, spacesBag, viewQuota, auth, isNoteLocked, inheritedTags, refresh, revealNote: (...a) => revealNote(...a),
+    gatedIdsKey, isItemProtected, attachmentStoreRef, openHistory, requestPinGate: (...a) => requestPinGate(...a),
+    scheduleSync: (...a) => scheduleSync(...a), recordEdit: (...a) => recordEdit(...a),
+  });
+
+  const currentViewTabId = activeListViewTab ?? (tabsShown && !shutViews.has(view) && (view === 'home' || !effectiveHiddenViews.includes(view)) &&
+    (!selectedId || (view === 'tasks' && spaceTabs.taskGroupsById.has(selectedId)))
+    ? viewTabIdFor(view, taskPort.activeView) : null);
+  const currentTabId = currentViewTabId ?? selectedId;
+  const orderedIds = tabsShown ? spaceTabs.orderedIds : undefined;
+  const onActivateItemTab = () => setActiveViewTab(null);
+  function onActivateViewTab(id: ViewTabId) {
+    const target = parseViewTab(id);
+    if (!target || shutViews.has(target.view) || (target.view !== 'home' && effectiveHiddenViews.includes(target.view))) return;
+    const group = target.view === 'tasks' && target.groupId ? spaceTabs.taskGroupsById.get(target.groupId) : undefined;
+    const activate = () => {
+      tabFollowRef.current = null;
+      closedScopeRef.current = null;
+      const isListTab = isListViewTab(id);
+      const leavingOther = target.view !== view || !activeListViewTab;
+      void handleSelectView(target.view, () => {
+        setActiveViewTab(isListTab ? id : null);
+        if (target.view === 'tasks') taskPort.openView(target.taskView);
+        else if (isListTab && leavingOther) setSelectedId(null);
+      });
+    };
+    if (group && isNoteLocked(group)) taskPort.unlock(group, async () => activate());
+    else activate();
+  }
   // Showing, stepping and closing tabs (notesView/useTabActions.ts).
   const { showTab, openInTab, stepTab, closeTab, closeAllTabs, closeTabs, closeOtherTabs } = useTabActions({
     otherPane: () => sideNoteId,
     view, fromTasks: view === 'tasks' ? notes : undefined,
     setView,
     selectedId,
+    currentTabId, orderedIds, onActivateViewTab, onActivateItemTab,
     openTabs: spaceTabs,
     selectBookmarkForEdit: selectBookmarkForEditNow,
     discardIfEmpty,
     refresh,
     runSync,
     onCloseLast: () => {
+      setActiveViewTab(null);
       tabFollowRef.current = null;
       closedScopeRef.current = listScope;
       if (placeScope !== null) rememberSelection(placeScope, null);
@@ -883,6 +925,12 @@ function AuthenticatedView({
     },
   });
 
+  const onOpenViewTab = tabsShown ? (next: View) => {
+    const id = viewTabIdFor(next, taskPort.activeView);
+    if (id) openInTab([id]);
+    else if (next === 'tasks' && taskPort.activeView.startsWith('document/')) openInTab([taskPort.activeView.slice(9)]);
+  } : undefined;
+
   useTabPreferences({ shell, tabsShown, openTabs, closeTabs, notes, tabFollowRef });
 
   useEffect(() => {
@@ -899,13 +947,13 @@ function AuthenticatedView({
 
   // Side by side (notesView/useSideBySide.ts)
   const sidePane = useSideBySide({
-    shell, noteLists, tabsShown, isMobile, selected, notes, editorRevision,
+    shell, noteLists, taskPort, tabsShown, activeListViewTab, selected, notes, editorRevision,
     editingBodyRef: { get current() { return editingBodyRef.current; } }, sideEditorRef, sideDrawingFlushRef,
     selectBookmarkForEditNow,
   });
   const {
-    setEditorAreaEl, lastFocusRef, sideRoom, sideNote, sideNoteId, paired, focusAt, leftRevision, rightRevision,
-    idlePaneRefs, offersSideBySide, openSideBySide, focusSide, closeSide, bumpLeft, bumpRight,
+    setEditorAreaEl, lastFocusRef, sideRoom, sideNote, sideNoteId, paired, stacked, paneLayout, focusAt, leftRevision, rightRevision,
+    idlePaneRefs, taskSplit, openTaskSplit, offersSideBySide, openSideBySide, focusSide, closeSide, bumpLeft, bumpRight,
   } = sidePane;
   const fullWidth = useNoteFullWidth(selected?.id);
   const sideFullWidth = useNoteFullWidth(sideNote?.id);
@@ -1092,7 +1140,7 @@ function AuthenticatedView({
 
   function beginTask() { taskPort.begin('inbox'); }
   const { handleNew, openCreatedTab, newTaskDocument } = useHandleNew({
-    beginTask,
+    currentViewTabId, activeListViewTab, setActiveViewTab, beginTask,
     shell, settingsBag, spacesBag, paneState, auth, t, isNoteLocked, openTabs, tabFollowRef, discardIfEmpty, inheritedFolderId,
     inheritedTags, handleSelectView, calendar, templates, refresh,
     checkInNotesRef: { get current() { return checkInNotesRef.current; } },
@@ -1143,18 +1191,16 @@ function AuthenticatedView({
     refreshStorage,
     setSelectedId,
     setView,
+    view,
+    viewSpace,
+    sharedSpaceId: sharedSpaces.activeSpaceId,
     setImportToast,
     // `mergeImportedFolders` and `createImportFolder` are declared below
     // (useFolderActions). The arrows only RUN on a drop, long after this
     // render assigns them.
-    onImportFolders: (folders, rootParent) => mergeImportedFolders(folders, undefined, rootParent),
+    onImportFolders: (folders, rootParent, space) => mergeImportedFolders(folders, undefined, rootParent, space),
     onUndoImportFolders: (ids) => undoImportedFolders(ids),
-    // The Import window's default "Add to": outside Personal, a folder named
-    // after the source, so the notes stay in that space.
-    importDestination: () =>
-      importTarget?.openSpace && importTarget.openSpace !== 'personal'
-        ? () => createImportFolder(t('importExport:sourceLabel.markdownFolder'), importTarget.openSpace!)?.id ?? null
-        : null,
+    importDestination: (name, space) => createImportFolder(name, space),
     onBlobsRestored: handleBlobsRestored,
     inheritFilters: () => ({ tags: inheritedTags(), folderId: inheritedFolderId() }),
     isNoteProtected: (noteId) => {
@@ -1169,16 +1215,13 @@ function AuthenticatedView({
     },
   });
 
-  // The task actions also serve the phone share inbox and Ninja.
-  const openHistory = (n: LocalNote) => void behindGate(n, () => setHistoryForNoteId(n.id));
-  const { taskPort } = useStandalone({
-    shell, settingsBag, spacesBag, viewQuota, auth, isNoteLocked, inheritedTags, refresh, revealNote,
-    gatedIdsKey, isItemProtected, attachmentStoreRef, openHistory, requestPinGate: (...a) => requestPinGate(...a),
-    scheduleSync: (...a) => scheduleSync(...a), recordEdit: (...a) => recordEdit(...a),
-  });
-
   // Phone autofill (notesView/usePhoneAutofill.ts)
-  usePhoneAutofill({ allNotes, auth, refresh, runSync, firstSyncDone, userSettings });
+  const sharedSpaceList = sharedSpaces.spaces;
+  const onNewRoot = () => {
+    settingsGenRef.current += 1;
+    setUserSettings(loadLocalSettings());
+  };
+  usePhoneAutofill({ allNotes, auth, refresh, runSync, firstSyncDone, userSettings, sharedSpaceList, onNewRoot });
 
   // Check-in (notesView/useCheckIn.ts)
   const checkInBag = useCheckIn({
@@ -1491,7 +1534,8 @@ function AuthenticatedView({
   });
 
   // Quick switcher state, Ninja host/help registration, and chunk prefetch (notesView/useQuickSwitcher.ts)
-  const quickSwitcherBag = useQuickSwitcher({ shell, refresh, t });
+  const sharedNinja = { inSharedSpace, open: sharedSpaces.activeNav?.onOpenNinja ?? null, toggle: sharedSpaces.activeNav?.onToggleNinja ?? null, close: sharedSpaces.activeNav?.onCloseNinja ?? null };
+  const quickSwitcherBag = useQuickSwitcher({ shell, refresh, t, sharedNinja });
   const { setQuickSwitcherQuery, setQuickAddAt, setQuickSwitcherMount } = quickSwitcherBag;
 
   // ── Keyboard shortcuts (extracted to useKeyboardShortcuts.ts) ──
@@ -1508,7 +1552,7 @@ function AuthenticatedView({
     // An open switcher starts over in command mode, as the quick add's doors do.
     openCommands: () => { setQuickSwitcherInTab(false); setQuickSwitcherQuery(COMMAND_PREFIX); setQuickSwitcherMount((n) => n + 1); },
     openQuickSwitcher: () => { setQuickSwitcherInTab(false); setQuickSwitcherQuery(''); },
-    tabCount: spaceTabs.tabs.length,
+    tabCount: orderedIds?.length ?? spaceTabs.tabs.length,
     zenMode,
     setZenMode,
     zenUnlocked,
@@ -1538,8 +1582,8 @@ function AuthenticatedView({
       ctxMenu.open({ clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} }, items, true);
     },
     closeActiveTab: () => {
-      if (!selectedId || !spaceTabs.tabIds.has(selectedId)) return false;
-      closeTab(selectedId);
+      if (!currentTabId || !spaceTabs.tabIds.has(currentTabId)) return false;
+      closeTab(currentTabId);
       return true;
     },
     stepTab,
@@ -1595,6 +1639,8 @@ function AuthenticatedView({
     clearSelection,
     selectAllVisible,
     inSharedSpace,
+    openSharedNinja: sharedSpaces.activeNav?.onOpenNinja,
+    sharedCanCreate: sharedSpaces.activeNav?.canCreate,
   });
 
   // Close stale private overlays, pickers, and context menus whenever entering,
@@ -1604,7 +1650,10 @@ function AuthenticatedView({
   const closeSharedTransitionOverlaysRef = useRef((_enteringShared: boolean) => {});
   closeSharedTransitionOverlaysRef.current = (enteringShared: boolean) => {
     ctxMenu.close();
-    if (enteringShared) shell.setShowSettings(false);
+    setNewMenuAt(null);
+    setOpenTagMenu(null);
+    if (!enteringShared) return;
+    shell.setShowSettings(false);
     shell.setShowAppearance(false);
     shell.setShowStats(false);
     shell.setShowRewind(false);
@@ -1622,8 +1671,6 @@ function AuthenticatedView({
     setTagPickerFor(null);
     setFolderPicker(null);
     setSpacePicker(null);
-    setNewMenuAt(null);
-    setOpenTagMenu(null);
     setPendingProtectedAction(null);
     templates.setTemplatesModal(null);
   };
@@ -1638,7 +1685,7 @@ function AuthenticatedView({
     shell, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
     isNoteLocked, handleLockClick, selected, selectedEditorMode, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
     searchInputRef, userSettings, hiddenTypesInAll, openGraphWorkspace, openCalendarItem, openTrackerSettings,
-    buildNewList: (...a) => buildNewList(...a), getHomePool: () => homePool, trackersVisible, effectiveHiddenViews,
+    buildNewList: (...a) => buildNewList(...a), getHomePool: () => homePool, trackersVisible, effectiveHiddenViews, inSharedSpace,
   });
 
   const { applyTagTo, removeTagFrom, openBulkTagPicker, dropOnTag } = createTagPickerActions({
@@ -1653,7 +1700,7 @@ function AuthenticatedView({
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
     editingBodyRef: { get current() { return editingBodyRef.current; } }, exportSingleMarkdown, exportSingleHtml,
     exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing, exportCanvas, exportDoodle, exportAllMarkdownZip,
-    isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultCxf, exportVaultCxp, exportBookmarks,
+    isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultZip, exportVaultCxf, exportVaultCxp, exportBookmarks,
     exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup, exportEncryptedFullBackup,
   });
   // iOS 26 Credential Exchange import handed over by another app (notesView/useCredentialExchange.ts)
@@ -1782,7 +1829,7 @@ function AuthenticatedView({
   // Section lock (notesView/useSectionLock.tsx)
   const { sectionLockControls, listHidden, sectionGatePane } = useSectionLock({
     shell, settingsBag, flushEditingBodyRef, openSetPinForProtect, mutateSettings, t, tShell, newForView, handleSelectView,
-    handleToggleHiddenView, ctxMenu, markdownEntry, auth,
+    handleToggleHiddenView, ctxMenu, markdownEntry, auth, tabsShown, onOpenViewTab,
   });
 
   const {
@@ -2024,7 +2071,7 @@ function AuthenticatedView({
     handleDeleteTag, handleDeleteTagAndNotes, mutateSettings, runSync, setQuickSwitcherQuery, setSideNewSlot, markdownDir,
     markdownTags, markdownDirFilter, setMarkdownDirFilter, markdownTagFilter, setMarkdownTagFilter, setNotesListCollapsed, handleSelectView,
     viewsCollapsed, setViewsCollapsed, railCounts, effectiveBrowseMode, handleBrowseChange, handleToggleHiddenView,
-    sectionLockControls, openContextMenu, openUnseen,
+    sectionLockControls, openContextMenu, openUnseen, onOpenViewTab,
   });
   const { helpMenuActions, sidebarFooterRow, tagsRail } = sidebarPanels;
 
@@ -2129,9 +2176,9 @@ function AuthenticatedView({
     [spacesOn, effectiveHiddenViews],
   );
   const { handleNewCanvas, canvasNewOptions, allNewOptions, newTabOptions, newTabDialog, newButtonDock, sideNewDock } = useNewMenu({
-    shell, editorChrome, shutViews, hiddenSections, handleSelectView, handleNew, t, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
+    shell, editorChrome, shutViews, hiddenSections, effectiveHiddenViews, handleSelectView, handleNew, t, tShell, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
     handleNewContact, handleNewBookmark, clipper, templates, isMobile, sidebarCollapsed, isPro, taskPort, openCreatedTab,
-    handleQuickBookmark, handleFilesDropped,
+    handleQuickBookmark, handleFilesDropped, currentViewTabId, spaceTabs, spaceScope, isNoteLocked, openTabs, openInTab, onOpenViewTab, setQuickSwitcherQuery,
   });
 
   const { personaIndex, personaNames, personaLinks } = useLinkedPersonas({
@@ -2166,10 +2213,13 @@ function AuthenticatedView({
   const newTabButton = tabsShown && !fullScreenMode && <NewTabButton options={newTabOptions} />;
   const headerNewTab = !tabStripShown && newTabButton;
   const editorTabs = <EditorTabs {...{
-    fullScreenMode, tabStripShown, zenMode, selectedId, isNoteLocked, spaceTabs, openTabs, activeNotes,
-    showTab, closeTab, closeOtherTabs, closeAllTabs, openInTab, ctxMenu, sideRoom, offersSideBySide, openSideBySide, newTabButton,
+    fullScreenMode, tabStripShown, zenMode, selectedId, currentTabId, isNoteLocked, spaceTabs, openTabs, activeNotes,
+    showTab, closeTab, closeOtherTabs, closeAllTabs, openInTab, ctxMenu, sideRoom, offersSideBySide, openSideBySide, newTabButton, paneLayout,
   }} />;
   const sourcesOnly = displayState.taskBrowser && taskPort.open && !paneOccupied && !listHidden && !sectionGatePane;
+  const tabsInList = tabsShown && !fullScreenMode && tabStripShown && !paneOccupied && !listHidden && !sourcesOnly &&
+    gridMode && view !== 'markdown' && view !== 'trash' && (view === 'dashboard' || !wideScreen);
+  const listTabs = tabsInList ? editorTabs : null;
   return (
     <CommandPaletteContext.Provider value={paletteContext}>
     <ReusedLoginsContext.Provider value={reusedLogins}>
@@ -2191,7 +2241,7 @@ function AuthenticatedView({
       ref={shellRootRef}
       // Large iPads exceed lg even in portrait and still need the status-bar
       // inset. On desktop --pn-safe-top already resolves to zero.
-      className="pn-shell-root h-[var(--pn-app-h,100dvh)] flex flex-col bg-surface-0 text-pn overflow-hidden pt-[var(--pn-safe-top)]"
+      className="pn-shell-root h-[var(--pn-app-h,100dvh)] flex flex-col bg-surface-0 text-pn overflow-hidden pt-[var(--pn-safe-top)] pl-[var(--pn-safe-left)] pr-[var(--pn-safe-right)]" /* rtl-ok: physical hardware safe-area insets */
       data-pn-chrome-hidden={chromeHidden ? 'on' : undefined}
       // Single source of truth for the pane widths. The raw --pn-*-w vars
       // carry the stored preferences; the --pn-*-render vars carry the
@@ -2243,7 +2293,7 @@ function AuthenticatedView({
         // meaningless on top of Settings. The right-click falls through to
         // the platform's own menu, which is what a screen of prose and
         // copyable text wants. Spec: issue #208.
-        if (fullScreenMode || optsOutOfAppMenu(e.target)) return;
+        if (fullScreenMode || inSharedSpace || optsOutOfAppMenu(e.target)) return;
         ctxMenu.open(e, buildGlobalMenu());
       }}
     >
@@ -2266,7 +2316,11 @@ function AuthenticatedView({
       {loadError && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-surface-0 text-pn px-6 text-center">
           <p className="text-row max-w-sm opacity-80">
-            {t(typeof indexedDB === 'undefined' ? 'loadError.storageOff' : 'loadError.message')}
+            {typeof indexedDB === 'undefined'
+              ? t('loadError.storageOff')
+              : loadFailure === 'quota'
+                ? t('loadError.localQuota', 'Could not load your notes. PrivacyNotes reached its local storage limit on this device. Try Reload. If your notes still won’t open, quit the app completely and reopen it. This may restore access without increasing the limit.')
+                : t('loadError.message')}
           </p>
           <button
             type="button"
@@ -2289,7 +2343,7 @@ function AuthenticatedView({
         {renderExpandedSidebar({ chromeHidden, sidebarCollapsed, gridMode, selected, sideNewDock, tagsRail })}
         {renderSidebarResizeStrip({ chromeHidden, sidebarCollapsed, t, sidebarWidth, sidebarResize })}
         {renderCollapsedSidebar({
-          chromeHidden, sidebarCollapsed, sideNewDock, sidebarPanels, view, sectionLockControls, spacesRail, handleSelectView,
+          chromeHidden, sidebarCollapsed, sideNewDock, sidebarPanels, view, sectionLockControls, onOpenViewTab, spacesRail, handleSelectView,
           setSideNewSlot, setQuickSwitcherQuery, chooseSidebarCollapsed, effectiveBrowseMode, handleBrowseChange,
           markdownDir, markdownDirFilter, markdownTagFilter, markdownTags, setMarkdownDirFilter, setMarkdownTagFilter,
           setNotesListCollapsed, railCounts, trashedNotes, userSettings,
@@ -2304,6 +2358,20 @@ function AuthenticatedView({
               spaces={spacesRail}
               newButtonDock={newButtonDock}
               isPro={proUnlocked(auth.isPro)}
+              shellCommands={{
+                toggleSidebar: () => chooseSidebarCollapsed((v) => !v),
+                toggleTheme,
+                openSettings: () => setShowSettings(true),
+                openHotkeys,
+                lockApp: lockReady ? handleLockClick : undefined,
+                toggleZen: zenUnlocked ? () => setZenMode((z) => !z) : undefined,
+                toggleFullScreen: canFullScreen || fullScreenMode ? toggleFullScreen : undefined,
+                learn: {
+                  onOverview: helpMenuActions.onNinja,
+                  onQuickTasks: helpMenuActions.onQuickTasks,
+                  onQuickEvents: helpMenuActions.onQuickEvents,
+                },
+              }}
               onOpenDrawer={() => setDrawerOpen(true)}
               onOpenGenerator={(mode) => setGeneratorMode(mode ?? 'default')}
               isPendingCreate={sharedSpaces.isPendingCreate(activeSharedSpace.spaceId)}
@@ -2317,7 +2385,10 @@ function AuthenticatedView({
           <Suspense fallback={<div className="flex-1" aria-busy />}>
             <NewButtonDock.Provider value={newButtonDock}>
               <TaskWorkspaceLazy tabs={editorTabs} newTabButton={headerNewTab} key={filterSpace ?? ''} port={taskPort} owners={taskOwners} selected={selected}
-                onOpenTaskTab={onOpenTaskTab}
+                onOpenTaskTab={onOpenTaskTab} editorRef={setEditorAreaEl} taskSplit={taskSplit}
+                onOpenViewTab={tabsShown ? id => openInTab([id]) : undefined}
+                onOpenTaskSplit={sideRoom && currentViewTabId && !chromeHidden && !notesListCollapsed ? openTaskSplit : undefined}
+                onContextMenu={tabsShown ? openContextMenu : undefined}
                 onOpenSource={row => {
                   rememberNoteAnchor(row.owner.id, null);
                   taskPort.inspect(row.owner);
@@ -2334,7 +2405,7 @@ function AuthenticatedView({
         {renderListPane({
           listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, sourcesOnly, listPaneRef, listScrimRef,
           selectionMode, view, openInTab, listPrefs, tabsPane, newButtonDock, swipeActions, displayState,
-          chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList,
+          chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList, listTabs,
         })}
         {!sourcesOnly && <><ListPaneDivider {...{ listHidden, chromeHidden, notesListCollapsed, t, notesListWidth, listResize, listExpandDrag }} gridMode={gridMode} />
         {renderGridResizeStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, editorDockWidth, editorResize })}
@@ -2359,7 +2430,7 @@ function AuthenticatedView({
           style={paired && !fullScreenMode ? undefined : noteTintVars(noteTint)}
         >
           {renderEditorAccent({ fullScreenMode, tabStripShown, zenMode, noteLook, tabsShown, gridMode, notesListCollapsed, listHidden })}
-          {editorTabs}
+          {!tabsInList && editorTabs}
           {/* Markdown owns this pane outright: its files are read from disk and
               never become notes, so `selected` is always null here and the
               note-shaped empty state below would be nonsense. The wide pane is
@@ -2424,6 +2495,28 @@ function AuthenticatedView({
                 onSettings={openCalendarSettings}
                 trackers={calendarTrackersProp}
                 feeds={feedsControl}
+                countdown={{
+                  pro: !auth.isPro,
+                  unlocked: proUnlocked(auth.isPro),
+                  locked: fromLockedRead(userSettings),
+                  usedColors: liveDateCounters(userSettings.dateCounters).map((c) => c.color).filter((c): c is string => !!c),
+                  canAdd: canSaveDateCounter(userSettings.dateCounters),
+                  onUpgrade: () => setShowUpgrade({ trigger: null }),
+                  onSave: (draft) => {
+                    const id = newRegisterId();
+                    mutateSettings((prev) => {
+                      const saved = saveDateCounter(prev.dateCounters, draft, id);
+                      if (!saved.id) return prev;
+                      const currentWidgets = dashboardWidgets(prev.dashboard, homeKey);
+                      const nextWidgets = addWidget(currentWidgets, 'countdown', { r: saved.id });
+                      const nextDash = nextWidgets !== currentWidgets && fitsDashboard(nextWidgets)
+                        ? writeDashboardSetting(prev.dashboard, nextWidgets, homeKey)
+                        : prev.dashboard;
+                      return { ...prev, dateCounters: saved.counters, dashboard: nextDash };
+                    });
+                    flashToast(t('shell:dateCounter.savedToHome'));
+                  },
+                }}
               />
             </Suspense>
           ) : !selected ? (
@@ -2453,10 +2546,8 @@ function AuthenticatedView({
               </div>
             )}
             <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
-            {/* One side, or two side by side. The focused side is the open
-                item; the columns are keyed by side, so a focus swap, opening
-                a second side and closing one never remount an editor. */}
-            <div className="flex min-h-0 flex-1">
+            {/* Stable slot keys keep both editors alive on a layout change. */}
+            <EditorPanes split={paired && !fullScreenMode} stacked={stacked}>
             {(['left', 'right'] as const).map((at) => {
               const showPaired = paired && !fullScreenMode;
               const focused = at === focusAt;
@@ -2467,7 +2558,7 @@ function AuthenticatedView({
                   key={at}
                   data-side={showPaired ? at : undefined}
                   data-note-full-width={(focused ? fullWidth : sideFullWidth) || undefined}
-                  className={`flex min-h-0 min-w-0 flex-1 flex-col${showPaired ? ' relative bg-surface-2' : ''}${showPaired && at === 'right' ? ' border-s border-divider' : ''}`}
+                  className={`flex min-h-0 min-w-0 flex-1 flex-col${showPaired ? ' relative bg-surface-2' : ''}`}
                   style={showPaired ? ({ '--pn-note-tint': tintOf(note) } as CSSProperties) : undefined}
                   onPointerDownCapture={showPaired && !focused ? () => focusSide(note.id) : undefined}
                   onFocusCapture={showPaired && !focused ? () => focusSide(note.id) : undefined}
@@ -2680,7 +2771,7 @@ function AuthenticatedView({
                 </div>
               );
             })}
-            </div>
+            </EditorPanes>
             </TrackerFocusLinkContext.Provider>
             </>
           )}
@@ -3046,12 +3137,12 @@ function AuthenticatedView({
       })}
       {renderNoteIconPicker({ settingsDoors, settingsBag, isNoteLocked, mutateSettings, runSync })}
       {renderQuickSwitcher({
-        shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, otherSpaceNotes, selectionMode, recentItems, isNoteLocked,
+        shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, spaceScope, otherSpaceNotes, selectionMode, recentItems, isNoteLocked,
         tShell, openInTab, revealNote, handleSelectView, selectBookmarkForEdit, auth, searchInputRef, paletteEntriesRef,
         gatedNoteIds, fileItems, markdownDir, setMarkdownFile, t, setPendingFileScroll, handleNew, handleNewCanvas,
         filesUploadRef, handleNewContact, handleQuickBookmark, handleNewBookmark, clipper, buildNoteMenu, calendar, isMobile,
         foldersUnlocked, handleSelectTag, handleSelectFolder, handleCreateTag, handleCreateFolder, inheritedTags,
-        inheritedFolderId, refresh, pendingFocus, requestNoteFocus, helpMenuActions,
+        inheritedFolderId, refresh, pendingFocus, requestNoteFocus, helpMenuActions, templates, inSharedSpace, exitSharedSpace, lockReady,
       })}
       {smartViewEditor}
       {vaultReplaceModal}

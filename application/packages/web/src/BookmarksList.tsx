@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
 import type { LocalNote } from './db';
 import { CardGlyph, itemDragSelection, typeGlyph } from './NoteRow';
-import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
+import { remainingRowHeights, WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
 import { ListSearchInput } from './ListSearchInput';
 import { ListPrefsPopover } from './ListPrefsPopover';
@@ -40,6 +40,10 @@ export type BookmarkDraft = { url: string; name: string; tags: string[]; folderI
 
 /** A read-only row derived from a URL found inside a note body. */
 type DerivedLink = { url: string; name: string; noteId: string; noteType: LocalNote['type'] };
+
+// The Open button is h-7 on saved and derived links alike.
+const ACTION_HEIGHT = 28;
+const derivedContentHeight = (showPreview: boolean) => ACTION_HEIGHT + (showPreview ? 22.25 : 0);
 
 /**
  * Extract http(s) URLs from a markdown body: named `[text](url)` links
@@ -292,9 +296,25 @@ export function BookmarksList({
     isNoteLocked,
     onContextMenu,
   });
-  const bookmarkRowCount = grouping.entries ? grouping.entries.length : bookmarks.length;
+  const bookmarkRows = grouping.entries ?? bookmarks;
+  const bookmarkRowCount = bookmarkRows.length;
+  const actionHeight = selectionMode ? 0 : ACTION_HEIGHT;
   // Saved bookmarks and links found in notes share one scroll budget.
-  const list = useItemList([search, activeFolderName, activeTag], bookmarkRowCount + filteredDerived.length, place);
+  const revealTotal = bookmarkRowCount + filteredDerived.length;
+  const tailHeights = useMemo(() => {
+    if (viewMode === 'grid' || revealTotal <= 100) return;
+    const saved = remainingRowHeights(bookmarkRows, listPrefs, isNoteLocked, actionHeight);
+    if (saved.length === revealTotal) return saved;
+    // The section heading appears only with the first derived link.
+    const linkHeight = 17 + derivedContentHeight(listPrefs.showPreview);
+    const heights = new Float64Array(revealTotal);
+    for (let i = 0; i < revealTotal; i++) {
+      const links = revealTotal - Math.max(i, saved.length);
+      heights[i] = (saved[i] ?? 0) + links * linkHeight + (i <= saved.length ? 38 : 0);
+    }
+    return heights;
+  }, [viewMode, revealTotal, bookmarkRows, listPrefs, isNoteLocked, actionHeight]);
+  const list = useItemList([search, activeFolderName, activeTag], revealTotal, place, tailHeights);
   // The links found in notes wait until every saved bookmark is revealed, or
   // they would sit in the middle of a long list and move down as it grew.
   const shownDerived = filteredDerived.slice(0, Math.max(0, list.reveal.visible - bookmarkRowCount));
@@ -488,7 +508,8 @@ export function BookmarksList({
         />
       )}
 
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
+      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
+        className="[&_.pn-row-actions>.pn-tip-host]:flex">
         {empty && !filteredAway ? (
           <li className={viewMode === 'grid' ? 'col-span-full' : ''}>
             <EmptyState
@@ -534,6 +555,7 @@ export function BookmarksList({
               const renderBookmark = (n: LocalNote) => (
                 <Item
                   windowed={bookmarks.length > 100}
+                  actionHeight={actionHeight}
                   key={n.id}
                   note={n}
                   isOpen={editingNoteId === n.id && !selectionMode}
@@ -650,7 +672,7 @@ function DerivedLinkItem({ link: d, grid, showPreview, showIcon, onOpen, onOpenN
     size: null,
     flags: [],
     chips: null,
-    look: null,
+    look: grid ? null : { css: { containIntrinsicBlockSize: `auto ${derivedContentHeight(showPreview)}px` } },
   };
   const position = grid ? 'above-start' : 'start';
   const button = 'shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 inline-flex items-center justify-center transition hover:border-accent';

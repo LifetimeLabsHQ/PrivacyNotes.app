@@ -5,6 +5,7 @@
  */
 import {
   buildBrandSvg,
+  spacePicker,
   svgEl,
   type InlineCardItem,
   type InlineIdentityItem,
@@ -217,7 +218,7 @@ export default defineUnlistedScript(() => {
 
   window.addEventListener('keydown', (e) => {
     if (!e.isTrusted || !current) return;
-    if (e.target instanceof HTMLSelectElement && !['Escape', 'Enter', 'Tab'].includes(e.key)) return;
+    if (e.target instanceof HTMLSelectElement && (e.target.classList.contains('pn-select') || !['Escape', 'Enter', 'Tab'].includes(e.key))) return;
     const rtl = current.dir === 'rtl';
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -421,10 +422,11 @@ export default defineUnlistedScript(() => {
       provider.append(document.createTextNode(label));
       text.appendChild(provider);
     }
-    if (item.savedFor) {
+    const space = data.spaces?.options.find(s => s.id === item.spaceId);
+    if (item.savedFor || space) {
       const metaEl = document.createElement('div');
       metaEl.className = 'pn-row-meta';
-      metaEl.textContent = item.savedFor;
+      metaEl.textContent = [space?.name, item.savedFor].filter(Boolean).join(' · ');
       text.appendChild(metaEl);
     }
 
@@ -573,7 +575,7 @@ export default defineUnlistedScript(() => {
     return box;
   }
 
-  function render(data: InlineListRender): void {
+  function render(data: InlineListRender, filter = ''): void {
     // Patch live 2FA countdown ticks in place so `.pn-list-shell` never remounts
     // or replays its entrance animation every second.
     if (
@@ -700,16 +702,25 @@ export default defineUnlistedScript(() => {
       shell.appendChild(card);
       shell.appendChild(makeExcludeOnlyFooter(data.labels.excludeSite));
     } else if (data.mode === 'logins') {
-      const passkeys = data.passkeys ?? [];
-      if (passkeys.length > 0 || data.items.length > 0) {
+      if (data.spaces && data.spaces.options.length > 1) {
+        const picker = spacePicker(data.spaces, filter, true);
+        picker.addEventListener('change', e => {
+          if (e.isTrusted && current === data && !guardBlocksPointer()) render(data, picker.value);
+          else picker.value = filter;
+        });
+        shell.appendChild(picker);
+      }
+      const passkeys = filter ? [] : data.passkeys ?? [];
+      const items = filter ? data.items.filter(item => item.spaceId === filter) : data.items;
+      if (passkeys.length > 0 || items.length > 0) {
         const list = document.createElement('div');
         list.className = 'pn-items';
         for (const pk of passkeys) {
           list.appendChild(renderPasskeyRow(pk, data.labels.passkeyBadge, data.labels.viewItem));
         }
         let showedKey = false;
-        for (const item of data.items) {
-          const showKeyHere = !data.customLabel && !showedKey && item.tier >= 2 && Boolean(data.fillKeys);
+        for (const item of items) {
+          const showKeyHere = !filter && !item.itemId.startsWith('shared:') && !data.customLabel && !showedKey && item.tier >= 2 && Boolean(data.fillKeys);
           if (showKeyHere) showedKey = true;
           list.appendChild(renderLoginRow(item, data, showKeyHere ? data.fillKeys : undefined));
         }

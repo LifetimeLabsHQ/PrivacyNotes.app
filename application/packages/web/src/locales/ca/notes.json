@@ -107,6 +107,7 @@
     "logins": "Accessos",
     "passkeys": "Claus d'accés",
     "totp": "Codis 2FA",
+    "withFiles": "Amb fitxers",
     "cards": "Targetes",
     "personas": "Personatges",
     "identities": "Identitats",
@@ -250,6 +251,7 @@
   },
   "loadError": {
     "message": "No s'han pogut carregar les notes. La connexió amb la base de dades local s'ha interromput. Això pot passar quan l'aplicació ha estat una estona en segon pla.",
+    "localQuota": "No s'han pogut carregar les notes. PrivacyNotes ha arribat al límit d'emmagatzematge local d'aquest dispositiu. Prova l'opció «Torna a carregar». Si les notes encara no s'obren, surt del tot de l'app i torna-la a obrir. Així potser hi podràs tornar a accedir sense augmentar el límit.",
     "storageOff": "No s'han pogut carregar les notes. Aquest dispositiu ha desactivat l'emmagatzematge on PrivacyNotes les desa, cosa que fa el Mode d'aïllament. Per solucionar-ho, obre Configuració, després Privacitat i seguretat, després Mode d'aïllament, després Personalitza els llocs web, i desactiva PrivacyNotes. A Safari, desactiva el Mode d'aïllament per a aquest lloc a Configuració del lloc web.",
     "reload": "Torna a carregar"
   },
@@ -287,7 +289,8 @@
   },
   "paneResize": {
     "hintCollapse": "Fes clic per replegar · Arrossega per redimensionar",
-    "hintExpand": "Fes clic per desplegar · Arrossega per redimensionar"
+    "hintExpand": "Fes clic per desplegar · Arrossega per redimensionar",
+    "hintPair": "Arrossega per redimensionar · Doble clic per restablir"
   },
   "emptyEditor": {
     "selectFile": "Selecciona un fitxer per previsualitzar-lo",
@@ -316,7 +319,7 @@
     "removeVisit": "Elimina aquesta visita",
     "pageNumber": "Pàgina {{value}}",
     "backToGrid": "Torna a la graella",
-    "closeSide": "Tanca aquest costat",
+    "closeSide": "Tanca el panell",
     "titlePlaceholder": "Sense títol (fes-hi clic per editar-lo o deixa que es generi sol)",
     "titlePlaceholderLogin": "p. ex. GitHub",
     "titlePlaceholderCard": "p. ex. Visa acabada en 4242",
@@ -333,9 +336,9 @@
     "unarchiveHint": "Torna a mostrar-la a les teves llistes",
     "showFormatted": "Mostra amb format",
     "splitView": "Vista dividida",
-    "showSplitView": "Mostra la vista dividida",
-    "hideSplitView": "Amaga la vista dividida",
-    "splitViewNeedsWidth": "Eixampla la finestra per activar la vista dividida",
+    "showSplitView": "Mostra la previsualització en viu",
+    "hideSplitView": "Amaga la previsualització en viu",
+    "splitViewNeedsWidth": "Eixampla la finestra per activar la previsualització en viu",
     "swapSides": "Intercanvia els costats",
     "formattedOnly": "{{name}} funciona a la vista amb format",
     "formattedOnlyHint": "Vista amb format",
@@ -794,9 +797,15 @@
     "untitled": "Plantilla sense títol",
     "fromTemplate": "Des d'una plantilla",
     "newTemplate": "Plantilla nova",
+    "importMd": "Importa .md",
     "saveAsTemplate": "Desa com a plantilla",
     "savedToast": "Desat com a plantilla",
     "useTemplate": "Utilitza la plantilla",
+    "useNow": "Utilitza ara",
+    "myTemplatesTab": "Les meves plantilles",
+    "galleryBestOf": "Destacades",
+    "galleryHint": "Gratis i fora de línia. Amb «Utilitza ara» no ocupes cap dels 3 espais per desar plantilles.",
+    "galleryPrefillLabel": "Quan fas clic a «Utilitza ara»:",
     "insertTemplate": "Insereix una plantilla",
     "insertModeTitle": "Insereix una plantilla",
     "browseAll": "Totes les plantilles",

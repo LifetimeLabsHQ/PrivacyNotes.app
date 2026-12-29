@@ -517,6 +517,10 @@
         "label": "Lorem ipsum",
         "detail": "Text de farciment, a punt per copiar o inserir"
       },
+      "templatesGallery": {
+        "label": "Galeria de plantilles",
+        "detail": "Plantilles a punt per fer servir fora de línia, amb fórmules que es recalculen i previsualitzacions"
+      },
       "themes": {
         "detail": "Temes de color per a clar i fosc"
       }

@@ -42,6 +42,7 @@ export interface PendingSavePrompt {
   theme: InlineTheme;
   notifyNonce: string;
   candidateIds: string[];
+  sharedCandidates?: boolean;
   guardUntilMs: number;
   createdAt: number;
   expiresAt: number;

@@ -7,7 +7,7 @@ import { isDemoMode } from './demo';
 import { LOCAL_DATA_LOCK, localDataLocks, markLeftoverWiped } from './localDataLock';
 import { clearSyncLog } from './syncLog';
 import { logAuthEvent } from './authDiag';
-import { PHRASE_STORAGE_KEY, hasPendingPhraseChange } from './authStorage';
+import { currentOwner, PHRASE_STORAGE_KEY, hasPendingPhraseChange, readOwnerMirror } from './authStorage';
 import { isTrustedDevice, readShared, tabSecrets, TRUST_KEY, UNTRUSTED_IN_MEMORY } from './trustStorage';
 import { hasLockWrap, dropBrowserKeyIfUnused } from './phraseAtRest';
 import { hasOAuthPending } from './oauthPending';
@@ -51,12 +51,14 @@ export async function wipeUntrustedLeftover(authKey: string): Promise<boolean> {
     await manager.request(LOCAL_DATA_LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
       if (!lock || !leftoverOnly(authKey)) return;
       if (signOutMarkLeft() !== null) return;
-      let mark = beginSignOutMark('signout');
+      const owner = currentOwner() ?? (await readOwnerMirror());
+      if (!leftoverOnly(authKey) || signOutMarkLeft() !== null) return;
+      let mark = beginSignOutMark('signout', owner ? { owner } : undefined);
       if (!mark) {
         // Make room using only history this cleanup already discards.
         clearSyncLog();
         if (!leftoverOnly(authKey) || signOutMarkLeft() !== null) return;
-        mark = beginSignOutMark('signout');
+        mark = beginSignOutMark('signout', owner ? { owner } : undefined);
       }
       let cleared = false;
       if (!mark || signOutMarkLeft() !== mark || !finishInterruptedSignOut(() => { cleared = true; })) {

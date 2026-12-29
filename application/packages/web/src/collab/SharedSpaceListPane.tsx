@@ -3,7 +3,7 @@
  * `BookmarksList`, `ContactsList`) over an isolated Space Y.Doc.
  */
 
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, type NoteType } from '@notes/shared';
 import type { LocalNote } from '../db';
@@ -44,7 +44,7 @@ import type { VaultItemType } from '../vaultExpiry';
 import type { GeneratorTab } from '../passwordGen';
 import { SpaceMenu } from '../SpaceSwitch';
 import type { SpaceView } from '../spaces';
-import { extractAllTasks, type TaskItem } from '../tasks';
+import { selectTaskNotes, type TaskItem } from '../tasks';
 import { TOUCH_TARGET } from '../touchTarget';
 import { IconButton } from '../ui';
 import { ViewModeContext } from '../viewMode';
@@ -134,6 +134,7 @@ export function SharedSpaceListPane({
   allowedViews = SHARED_PILLAR_VIEWS,
   pillarTitle,
   notes,
+  sharedTasks,
   allLiveNotes,
   trashedCount,
   folders,
@@ -142,6 +143,7 @@ export function SharedSpaceListPane({
   bookmarkKeys,
   selectedId,
   search,
+  searchInputRef: externalSearchInputRef,
   folderFilter,
   activeFolderLabel,
   tagFilter,
@@ -155,6 +157,7 @@ export function SharedSpaceListPane({
   spaces,
   newButtonDock,
   newOptions,
+  pillarTemplateOptions,
   canvasNewOptions,
   isPro,
   exportsApi,
@@ -171,6 +174,7 @@ export function SharedSpaceListPane({
   onOpenInvite,
   onOpenGenerator,
   onNew,
+  onBackfillDate,
   onCreateEvent,
   onAddQuickTask,
   onToggleTask,
@@ -194,6 +198,7 @@ export function SharedSpaceListPane({
   allowedViews?: ReadonlySet<View>;
   pillarTitle: string;
   notes: LocalNote[];
+  sharedTasks: TaskItem[];
   allLiveNotes: LocalNote[];
   trashedCount: number;
   folders: FolderDef[];
@@ -202,6 +207,7 @@ export function SharedSpaceListPane({
   bookmarkKeys: Map<string, string>;
   selectedId: string | null;
   search: string;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
   folderFilter: string | null;
   activeFolderLabel: string | null;
   tagFilter: string | null;
@@ -215,6 +221,7 @@ export function SharedSpaceListPane({
   spaces?: SharedSpaceSwitchInput;
   newButtonDock?: SharedSpaceDockInput;
   newOptions: NewMenuOption[];
+  pillarTemplateOptions?: NewMenuOption[];
   canvasNewOptions: NewMenuOption[];
   isPro?: boolean | null;
   exportsApi: ReturnType<typeof useSharedExports>;
@@ -231,8 +238,9 @@ export function SharedSpaceListPane({
   onOpenInvite: () => void;
   onOpenGenerator: (mode?: GeneratorTab) => void;
   onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => void;
-  onCreateEvent: () => void;
-  onAddQuickTask: (text: string) => void;
+  onCreateEvent: (day?: string) => void;
+  onBackfillDate: (isoDate: string) => void;
+  onAddQuickTask: (text: string, visible: LocalNote[]) => void;
   onToggleTask: (task: TaskItem, checked: boolean) => void;
   onAddBookmarkUrl: (url: string) => void;
   onSaveDerivedBookmark: (draft: BookmarkDraft) => void;
@@ -250,7 +258,8 @@ export function SharedSpaceListPane({
   onPickFiles: () => void;
 }) {
   const { t } = useTranslation(['collab', 'common', 'notes', 'shell']);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const localSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = externalSearchInputRef ?? localSearchInputRef;
   const taskInputRef = useRef<HTMLInputElement | null>(null);
   const viewModeCtx = useContext(ViewModeContext);
   const isPhoneLayout = useIsPhoneLayout();
@@ -305,6 +314,7 @@ export function SharedSpaceListPane({
       passkey: 0,
       totp: 0,
       oauth: 0,
+      files: 0,
       card: 0,
       identity: 0,
       'ssh-key': 0,
@@ -322,7 +332,11 @@ export function SharedSpaceListPane({
     };
     for (const n of notes) {
       if (n.type in c) c[n.type as VaultFilter] += 1;
+      const locked = isSharedNoteLocked(n);
+      if (locked) continue;
       if (n.type === 'custom' && isSoftwareLicenseNote(n)) c['software-license'] += 1;
+      if (matchesVaultFilter('totp', n)) c.totp += 1;
+      if (matchesVaultFilter('files', n)) c.files += 1;
     }
     return c;
   }, [view, notes]);
@@ -589,23 +603,6 @@ export function SharedSpaceListPane({
   });
   const calendarExtras = useMemo(() => ({ onExpand: () => onSelectView('calendar') }), [onSelectView]);
 
-  // Extract live checkboxes strictly from this Shared Space's active notes for TasksList.
-  const scopedNotesForTasks = useMemo(() => {
-    if (view !== 'tasks') return [];
-    return allLiveNotes.filter((n) => {
-      if (folderFilter === '__unfiled__' && n.folderId !== null) return false;
-      if (folderFilter && folderFilter !== '__unfiled__' && n.folderId !== folderFilter) return false;
-      if (tagFilter === '__untagged__' && n.tags.length > 0) return false;
-      if (tagFilter && tagFilter !== '__untagged__' && !n.tags.includes(tagFilter)) return false;
-      return true;
-    });
-  }, [view, allLiveNotes, folderFilter, tagFilter]);
-
-  const sharedTasks = useMemo(
-    () => (view === 'tasks' ? extractAllTasks(scopedNotesForTasks) : []),
-    [view, scopedNotesForTasks],
-  );
-
   const handleBulkFavorite = useCallback(() => {
     if (liveSelectedIds.size === 0) return;
     onToggleStar([...liveSelectedIds], !selectionAllStarred);
@@ -727,7 +724,8 @@ export function SharedSpaceListPane({
                   <TasksListLazy
                     {...sharedListProps}
                     allTasks={sharedTasks}
-                    activeNotes={scopedNotesForTasks}
+                    activeNotes={notes}
+                    preFilteredSearch
                     selectedId={selectedId}
                     activeTag={tagFilter}
                     showDoneTasks={showDoneTasks}
@@ -740,9 +738,10 @@ export function SharedSpaceListPane({
                     }}
                     onOpenTaskSource={(task) => onSelectNote(task.noteId)}
                     onAddQuickTask={(text) => {
-                      if (!readOnly) onAddQuickTask(text);
+                      if (!readOnly) onAddQuickTask(text, selectTaskNotes(notes, sharedTasks, '', listPrefs, isSharedNoteLocked, showDoneTasks));
                     }}
                     onNew={() => { if (!readOnly) onNew(undefined, 'tasks'); }}
+                    templateOptions={pillarTemplateOptions}
                     onNewKanban={() => { if (!readOnly) onNew(undefined, 'tasks', 'kanban'); }}
                     onNewMatrix={() => { if (!readOnly) onNew(undefined, 'tasks', 'matrix'); }}
                     onSelectNote={onSelectNote}
@@ -815,8 +814,8 @@ export function SharedSpaceListPane({
                 onOpenGenerator={onOpenGenerator}
                 isPro={isPro}
                 onCreateEvent={onCreateEvent}
-                pillarTemplateOptions={newOptions}
-                onBackfillDate={() => { if (!readOnly) onNew(undefined, 'journal'); }}
+                pillarTemplateOptions={pillarTemplateOptions}
+                onBackfillDate={(isoDate) => { if (!readOnly) onBackfillDate(isoDate); }}
                 calendarDays={calendarDays}
                 datedLists={{ notes: false, all: false }}
                 onOpenCalendarItem={(id) => onSelectNote(id)}

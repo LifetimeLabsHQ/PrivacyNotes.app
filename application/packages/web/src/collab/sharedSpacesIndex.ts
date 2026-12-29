@@ -18,6 +18,9 @@ export interface SharedSpaceSummary {
   memberCount: number;
   createdAt: number;
   initialHiddenSections?: SpaceSection[];
+  autofillDevice?: string;
+  /** Local consent only. A server row alone never authorizes a new upload. */
+  browserGrants?: Record<string, string>;
 }
 
 export const DEMO_SHARED_SPACE_ID = '00000000-0000-4000-8000-00000000c011';
@@ -43,13 +46,14 @@ export function readSharedSpaceList(): SharedSpaceSummary[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
+        const legacy = parsed.map((s: SharedSpaceSummary) => ({ ...s, autofillDevice: undefined, browserGrants: undefined }));
         if (key) {
           // A quota failure must not leave the unsealed list in place.
-          try { sealList(parsed, key); } catch {
+          try { sealList(legacy, key); } catch {
             if (localStorage.getItem(storageKey()) === raw) localStorage.removeItem(storageKey());
           }
         }
-        return parsed;
+        return legacy;
       }
       if (key) {
         const list = openWithRing('local', key, (k) =>
@@ -139,6 +143,10 @@ export function mergeSharedSpaceList(
     const mem = snap.memberships.find((m) => m.space_id === sp.id);
     return {
       spaceId: sp.id,
+      ...(existing?.autofillDevice && snap.memberships.some(m => m.space_id === sp.id &&
+        m.device_id === existing.autofillDevice && m.key_version === sp.key_version)
+        ? { autofillDevice: existing.autofillDevice } : {}),
+      ...(existing?.browserGrants ? { browserGrants: existing.browserGrants } : {}),
       name: existing?.name ?? defaultName,
       icon: existing?.icon ?? null,
       role: mem?.role ?? 'member',

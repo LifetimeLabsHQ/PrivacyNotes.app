@@ -40,7 +40,11 @@ pub(crate) fn build_main_window(app: &tauri::App) -> Result<(), Box<dyn std::err
         .traffic_light_position(tauri::LogicalPosition::new(14.0, 30.0));
     #[cfg(desktop)]
     let builder = builder.visible(false);
-    let main_window = builder.build()?;
+    let main_window = {
+        #[cfg(target_os = "linux")]
+        let _quota = linux_quota::for_main_window(app);
+        builder.build()?
+    };
     #[cfg(target_os = "linux")]
     {
         crate::spellcheck_linux::enable_for_webview(&main_window);
@@ -275,6 +279,96 @@ pub(crate) fn gate_script_dialogs<R: tauri::Runtime>(window: &tauri::WebviewWind
         let mut token = 0i64;
         let _ = core.add_ScriptDialogOpening(&handler, &mut token);
     });
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn origin_storage_ratio(volume_bytes: u64) -> Option<f64> {
+    const GIB: u64 = 1 << 30;
+    // Keep WebKit's 1 GiB default on small volumes. WebKit rounds capacity
+    // up to whole GiB, so use the same denominator for the 32 GiB ceiling.
+    (volume_bytes > 10 * GIB).then(|| 0.1_f64.min(32.0 / volume_bytes.div_ceil(GIB) as f64))
+}
+
+#[cfg(target_os = "linux")]
+mod linux_quota {
+    use gtk::glib::{self, ffi::GType, gobject_ffi as g, prelude::*, translate::IntoGlib};
+    use std::{ffi::CStr, mem::MaybeUninit, os::unix::ffi::OsStrExt, path::PathBuf, sync::OnceLock};
+    use tauri::Manager;
+
+    type Constructor = unsafe extern "C" fn(GType, u32, *mut g::GObjectConstructParam) -> *mut g::GObject;
+    static ORIGINAL: OnceLock<(Constructor, PathBuf)> = OnceLock::new();
+
+    pub(super) struct Guard {
+        class: *mut g::GObjectClass,
+        _keep_alive: glib::object::ClassRef<'static, glib::Object>,
+    }
+
+    // Wry builds its own manager and caches the context. Only the constructor
+    // receives writable copies of the construct-only defaults. Never change
+    // the shared property spec or enable aggregate eviction of unsynced data.
+    pub(super) fn for_main_window(app: &tauri::App) -> Option<Guard> {
+        if !gtk::is_initialized_main_thread() {
+            return None;
+        }
+        let profile = app.path().app_local_data_dir().ok()?;
+        let ty = webkit2gtk::WebsiteDataManager::static_type();
+        let keep_alive = glib::object::ObjectClass::from_type(ty)?;
+        let spec = keep_alive.find_property("origin-storage-ratio")?;
+        if spec.value_type() != f64::static_type() || !spec.flags().contains(glib::ParamFlags::CONSTRUCT_ONLY) {
+            return None;
+        }
+        // SAFETY: WebKitGTK creates managers on the GTK main thread. The
+        // class reference spans the synchronous build and the restoration.
+        unsafe {
+            let class = g::g_type_class_peek(ty.into_glib()).cast::<g::GObjectClass>();
+            ORIGINAL.set(((*class).constructor?, profile)).ok()?;
+            (*class).constructor = Some(construct);
+            Some(Guard { class, _keep_alive: keep_alive })
+        }
+    }
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            // SAFETY: The guard owns the class reference and cannot leave the GTK thread.
+            unsafe { (*self.class).constructor = ORIGINAL.get().map(|(constructor, _)| *constructor) }
+        }
+    }
+
+    unsafe extern "C" fn construct(ty: GType, count: u32, params: *mut g::GObjectConstructParam) -> *mut g::GObject {
+        let (original, profile) = ORIGINAL.get().expect("installed before construction");
+        // SAFETY: GObject supplies one live GValue per construct property,
+        // including defaults, until the original constructor returns.
+        unsafe {
+            let args = std::slice::from_raw_parts(params, count as usize);
+            let value = |name: &CStr| args.iter().find(|p| CStr::from_ptr((*p.pspec).name) == name).map(|p| p.value);
+            if let (Some(dir), Some(ratio)) = (value(c"base-data-directory"), value(c"origin-storage-ratio")) {
+                let path = g::g_value_get_string(dir);
+                let mut stat = MaybeUninit::uninit();
+                if !path.is_null()
+                    && CStr::from_ptr(path).to_bytes() == profile.as_os_str().as_bytes()
+                    && g::g_value_get_double(ratio) == -1.0
+                    && libc::statvfs(path, stat.as_mut_ptr()) == 0
+                {
+                    let stat = stat.assume_init();
+                    if let Some(limit) = stat.f_blocks.checked_mul(stat.f_frsize).and_then(super::origin_storage_ratio) {
+                        g::g_value_set_double(ratio, limit);
+                    }
+                }
+            }
+            original(ty, count, params)
+        }
+    }
+}
+
+#[test]
+fn linux_origin_quota_keeps_the_default_floor_and_bounds_large_volumes() {
+    const GIB: u64 = 1 << 30;
+    assert_eq!(origin_storage_ratio(0), None);
+    assert_eq!(origin_storage_ratio(8 * GIB), None);
+    assert_eq!(origin_storage_ratio(10 * GIB), None);
+    assert_eq!(origin_storage_ratio(64 * GIB), Some(0.1));
+    assert_eq!(origin_storage_ratio(4096 * GIB), Some(32.0 / 4096.0));
+    assert!(origin_storage_ratio(1024 * GIB + 1).unwrap() * 1025.0 <= 32.0);
 }
 
 /// The web view's own `prompt()` box never opens (it answers null), and its

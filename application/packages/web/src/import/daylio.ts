@@ -462,7 +462,7 @@ async function readDaylio(file: File, onProgress?: (msg: string) => void): Promi
   onProgress?.(i18n.t('importLog:shared.readingZip'));
   let zip: JSZip;
   try {
-    zip = await openZip(await file.arrayBuffer());
+    zip = await openZip(file);
   } catch {
     throw new Error(msg('notBackup'));
   }

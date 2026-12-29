@@ -16,7 +16,10 @@ import type { TrackerFocus } from '../trackerFocusStore';
 import { hasOpenOverlay } from '../useEscapeToClose';
 import { isFilterExclusiveView, viewForFilterPick, type View } from '../views';
 import { closesOnSpaceSwitch, keepsEmptyPane, keepsOpenItem, listScopeKey } from './closedPane';
-import { clearLastOpen, readLastOpen, readReopenLastOpen, rememberSelection, rememberedSelection, writeLastOpen } from './listPlace';
+import {
+  clearLastOpen, readLastOpen, readReopenLastOpen, rememberSelection, rememberedSelection,
+  rememberViewFilter, rememberedViewFilter, writeLastOpen,
+} from './listPlace';
 import type { useDisplayNotes } from './useDisplayNotes';
 import type { useEditorPaneState } from './useEditorPaneState';
 import type { useListScope } from './useListScope';
@@ -24,6 +27,11 @@ import type { useNoteLists } from './useNoteLists';
 import type { useOpenTabs } from './useOpenTabs';
 import type { useSettingsState, useShellState } from './useShellState';
 import type { useSpacesState } from './useSpacesState';
+import type { ViewTabId } from './tabTargets';
+
+function acceptsFilters(view: View): boolean {
+  return !isFilterExclusiveView(view) && view !== 'markdown';
+}
 
 /**
  * Quick-add and created-item focus handoff, open-note persistence across re-lock and cold start,
@@ -182,17 +190,18 @@ export function useSelectionEffects(args: {
   notes: LocalNote[];
   listFocus: TrackerFocus | null;
   gridMode: boolean;
+  activeListViewTab?: ViewTabId | null;
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
   discardIfEmpty: (id: string | null, evenWithTab?: boolean) => Promise<boolean>;
 }) {
   const {
-    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, refresh, runSync, discardIfEmpty,
+    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, activeListViewTab, refresh, runSync, discardIfEmpty,
   } = args;
   const { view, selectedFolder, selectedTag, search, selectedId, linkTargetRef, setSelectedId, openItemsInTabs } = shell;
   const { templateNotes, listedNotes, spaceTabs, openTabs } = noteLists;
   const { hideCheckIns, checkInIds, healthOnlyIds } = scopeBag;
-  const { displayNotes, scopedActiveNotes } = displayState;
+  const { displayNotes, scopedActiveNotes, browsingFolders, folderGroupTree } = displayState;
   // With nothing open, auto-select the first visible note whenever the
   // filtered list changes, so the editor pane is not empty while notes exist.
   // An open note is never replaced (#823). Exceptions:
@@ -212,15 +221,22 @@ export function useSelectionEffects(args: {
   // The note open at the last quit, offered once the list has loaded. A
   // re-lock hands its own note back through the first selection instead.
   const lastOpenRef = useRef<string | null>(selectedId === null ? readLastOpen() : null);
-  // The space the effect below last saw, so it can tell a switch of space.
-  const seenSpaceRef = useRef<SpaceId | null>(filterSpace);
+  const seenFiltersRef = useRef({ filterSpace, view, selectedFolder, selectedTag });
   useEffect(() => {
+    const previous = seenFiltersRef.current;
+    seenFiltersRef.current = { filterSpace, view, selectedFolder, selectedTag };
+    // Chip clears bypass the handlers. Ignore old chips during a switch,
+    // except when picking a folder takes an exclusive view to All items.
+    const folderChanged = previous.selectedFolder !== selectedFolder;
+    const folderPick = folderChanged && selectedFolder !== null && viewForFilterPick(previous.view) === view;
+    const filterEdit = previous.view === view && (folderChanged || previous.selectedTag !== selectedTag);
+    if (previous.filterSpace === filterSpace && acceptsFilters(view) && (filterEdit || folderPick)) {
+      rememberViewFilter(filterSpace, view, { folder: selectedFolder, tag: selectedTag });
+    }
     // A switch of space closes an item the new space does not hold (#1160),
     // on every view and screen. With nothing open, the lines below then
     // bring back what the new space had open, or its first item.
-    const fromSpace = seenSpaceRef.current;
-    seenSpaceRef.current = filterSpace;
-    if (selectedId !== null && closesOnSpaceSwitch(notes.find((n) => n.id === selectedId), fromSpace, filterSpace, spaceOfFolder)) {
+    if (selectedId !== null && closesOnSpaceSwitch(notes.find((n) => n.id === selectedId), previous.filterSpace, filterSpace, spaceOfFolder)) {
       closedScopeRef.current = null;
       setSelectedId(null);
       return;
@@ -305,10 +321,14 @@ export function useSelectionEffects(args: {
         setSelectedId(back);
         return;
       }
-      const first = displayNotes[0];
+      // Auto-selecting a descendant would unfold its branch on first visit.
+      const mixedPins = displayNotes[0]?.starred === 1 && displayNotes.at(-1)?.starred !== 1;
+      const first = browsingFolders && !mixedPins
+        ? displayNotes.find(n => !n.folderId || !folderGroupTree.nodes.get(n.folderId)?.parentId)
+        : displayNotes[0];
       if (first) setSelectedId(first.id);
     }
-  }, [notes, displayNotes, templateNotes, selectedId, view, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes, filterSpace, spaceOfFolder]);
+  }, [notes, displayNotes, browsingFolders, folderGroupTree, templateNotes, selectedId, view, selectedFolder, selectedTag, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes, filterSpace, spaceOfFolder]);
 
   // What each list had open, read back by the effect above. Only an item the
   // list holds is kept: a space switch renders the new list before the old
@@ -332,6 +352,10 @@ export function useSelectionEffects(args: {
   useEffect(() => {
     const prev = tabFollowRef.current;
     if (selectedId === prev || selectedId === null) return;
+    if (activeListViewTab) {
+      tabFollowRef.current = null;
+      return;
+    }
     if (!openItemsInTabs || view === 'trash' || view === 'markdown') {
       tabFollowRef.current = selectedId;
       return;
@@ -359,7 +383,7 @@ export function useSelectionEffects(args: {
       })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, notes, openItemsInTabs, view, openTabs.tabIds, spaceTabs.tabIds, openTabs.pinnedIds]);
+  }, [selectedId, notes, openItemsInTabs, view, activeListViewTab, openTabs.tabIds, spaceTabs.tabIds, openTabs.pinnedIds]);
   return { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef };
 }
 
@@ -383,11 +407,12 @@ export function useSelectionActions(args: {
   flushEditingBodyRef: RefObject<() => void>;
   setZenMode: Dispatch<SetStateAction<boolean>>;
   setNotesListCollapsed: Dispatch<SetStateAction<boolean>>;
+  setActiveViewTab?: Dispatch<SetStateAction<ViewTabId | null>>;
   handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId, firstOnly?: boolean) => string | null;
 }) {
   const {
     shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
-    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, handleCreateFolder, otherPane,
+    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, setActiveViewTab, handleCreateFolder, otherPane,
   } = args;
   const {
     selectedId, setSelectedId, selectedFolder, setSelectedFolder, selectedTag, setSelectedTag, search, setSearch, view,
@@ -533,14 +558,12 @@ export function useSelectionActions(args: {
     const previousId = selectedId;
     setSelectedTag(tag);
     if (tag && tag !== '__untagged__') setSearchJumpNudge((n) => n + 1);
-    // The current view and any active folder are kept: a tag, a folder and a
-    // pillar compose into one combined filter ("tasks tagged #work inside
-    // Stories"), and the list pane names every active one as a chip so none
-    // of them can be forgotten. Views that cannot take a vault tag filter
-    // (Trash, Home, Calendar and disk-backed Markdown) drop back to All items,
-    // the same landing handleSelectFolder uses.
     const nextView: View = viewForFilterPick(view, tag !== null);
-    if (nextView !== view) setView(nextView);
+    if (nextView !== view) {
+      setView(nextView);
+      setSelectedFolder(null);
+    }
+    rememberViewFilter(spacesBag.filterSpace, nextView, { folder: nextView === view ? selectedFolder : null, tag });
     setDrawerOpen(false);
     setNotesListCollapsed(false);
     // The open item stays open on a wide screen (#823).
@@ -560,18 +583,26 @@ export function useSelectionActions(args: {
 
   async function handleSelectViewNow(next: View, onSelect?: () => void) {
     const previousId = selectedId;
+    if (next !== view) {
+      setActiveViewTab?.(null);
+      if (acceptsFilters(view)) {
+        rememberViewFilter(spacesBag.filterSpace, view, { folder: selectedFolder, tag: selectedTag });
+      }
+    }
     setView(next);
-    onSelect?.();
-    // Both filters intentionally survive view switches: a tag, a folder and
-    // a view compose ("Tasks inside Stories tagged #work"). The sidebar
-    // shows all of them as active and the list pane draws a chip per filter.
-    // Trash, Home and Calendar are exclusive: Trash lists deleted notes while
-    // counts speak for active ones, and Home and Calendar ignore folder and
-    // tag filters, so a kept filter would sit visible while filtering nothing.
-    if (isFilterExclusiveView(next)) {
+    if (!acceptsFilters(next)) {
       setSelectedFolder(null);
       setSelectedTag(null);
+    } else if (next !== view) {
+      const saved = rememberedViewFilter(spacesBag.filterSpace, next);
+      if (saved || selectedFolder || selectedTag) {
+        const folder = saved?.folder ?? null;
+        const available = folder === null || folder === UNFILED_ID || spacesBag.spaceFolderList.some(f => f.id === folder);
+        setSelectedFolder(available ? folder : null);
+        setSelectedTag(saved?.tag ?? null);
+      }
     }
+    onSelect?.();
     // A query left in the search field would send Home straight back to
     // All (a search on Home is a search of All).
     if (next === 'dashboard') setSearch('');

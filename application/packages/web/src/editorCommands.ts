@@ -13,13 +13,25 @@ export const EDITOR_COMMAND_IDS = [
 ] as const;
 export type EditorCommand = (typeof EDITOR_COMMAND_IDS)[number];
 
-export const editorCommands: Partial<Record<EditorCommand, () => void>> = {};
+export type EditorCommandScope = 'private' | 'shared';
 
-/** Registers a toggle and returns the call that removes it, unless a newer one replaced it. */
-export function registerEditorCommand(id: EditorCommand, run: () => void): () => void {
-  editorCommands[id] = run;
+export const editorCommands: Partial<Record<EditorCommand, () => void>> = {};
+const sharedEditorCommands: Partial<Record<EditorCommand, () => void>> = {};
+
+function commandBucket(scope: EditorCommandScope): Partial<Record<EditorCommand, () => void>> {
+  return scope === 'shared' ? sharedEditorCommands : editorCommands;
+}
+
+export function getEditorCommand(id: EditorCommand, scope: EditorCommandScope = 'private'): (() => void) | undefined {
+  return commandBucket(scope)[id];
+}
+
+/** Registers a toggle in its workspace scope and returns the call that removes it, unless replaced. */
+export function registerEditorCommand(id: EditorCommand, run: () => void, scope: EditorCommandScope = 'private'): () => void {
+  const bucket = commandBucket(scope);
+  bucket[id] = run;
   return () => {
-    if (editorCommands[id] === run) delete editorCommands[id];
+    if (bucket[id] === run) delete bucket[id];
   };
 }
 
@@ -32,45 +44,55 @@ export interface LiveEditorAction {
 }
 
 type CaptureSelection = () => () => boolean;
-let toolbar: { actions: () => readonly LiveEditorAction[]; capture: CaptureSelection } | null = null;
+type ToolbarOwner = { actions: () => readonly LiveEditorAction[]; capture: CaptureSelection };
+const toolbars: Record<EditorCommandScope, ToolbarOwner | null> = { private: null, shared: null };
 
-export function registerEditorActions(actions: () => readonly LiveEditorAction[], capture: CaptureSelection): () => void {
-  const owner = { actions, capture };
-  toolbar = owner;
-  return () => { if (toolbar === owner) toolbar = null; };
+export function registerEditorActions(
+  actions: () => readonly LiveEditorAction[],
+  capture: CaptureSelection,
+  scope: EditorCommandScope = 'private',
+): () => void {
+  const owner: ToolbarOwner = { actions, capture };
+  toolbars[scope] = owner;
+  return () => { if (toolbars[scope] === owner) toolbars[scope] = null; };
 }
 
 // Ninja can hold a row after its pane lost focus or the selection changed.
-export function getLiveEditorActions(): readonly LiveEditorAction[] {
-  const owner = toolbar;
+export function getLiveEditorActions(scope: EditorCommandScope = 'private'): readonly LiveEditorAction[] {
+  const owner = toolbars[scope];
   if (!owner) return [];
   const current = owner.capture();
   return owner.actions().map((action) => ({
     ...action,
-    run: () => { if (owner === toolbar && current()) action.run(); },
+    run: () => { if (owner === toolbars[scope] && current()) action.run(); },
   }));
 }
 
-let textInserter: { insert: (text: string) => void; capture: CaptureSelection } | null = null;
+type InserterOwner = { insert: (text: string) => void; capture: CaptureSelection };
+const textInserters: Record<EditorCommandScope, InserterOwner | null> = { private: null, shared: null };
 
-export function registerEditorTextInserter(insert: (text: string) => void, capture: CaptureSelection): () => void {
-  const owner = { insert, capture };
-  textInserter = owner;
-  return () => { if (textInserter === owner) textInserter = null; };
+export function registerEditorTextInserter(
+  insert: (text: string) => void,
+  capture: CaptureSelection,
+  scope: EditorCommandScope = 'private',
+): () => void {
+  const owner: InserterOwner = { insert, capture };
+  textInserters[scope] = owner;
+  return () => { if (textInserters[scope] === owner) textInserters[scope] = null; };
 }
 
-export function captureEditorInsertion() {
-  const owner = textInserter;
+export function captureEditorInsertion(scope: EditorCommandScope = 'private') {
+  const owner = textInserters[scope];
   if (!owner) return null;
   const current = owner.capture();
   return (text: string) => {
-    if (owner !== textInserter || !current()) return false;
+    if (owner !== textInserters[scope] || !current()) return false;
     owner.insert(text);
     return true;
   };
 }
 
-export function insertEditorPlainText(text: string, target = captureEditorInsertion()): boolean {
+export function insertEditorPlainText(text: string, target = captureEditorInsertion('private')): boolean {
   return target?.(text) ?? false;
 }
 

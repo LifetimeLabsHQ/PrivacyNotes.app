@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">휴대폰 자동 완성을 켜려면 PrivacyNotes &gt; 설정 &gt; 이 기기 &gt; 휴대폰 자동 완성을 여세요.</string>
     <string name="pn_af_unencrypted_page">암호화되지 않은 HTTP 페이지예요. 로그인 항목이나 코드를 채우려면 검색하세요.</string>
     <string name="pn_af_for_this_site">이 사이트용</string>
+    <string name="pn_af_all_matches">모든 일치 항목</string>
+    <string name="pn_af_shared_space_label">공유됨 · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">공유 공간에 저장할까요?</string>
+    <string name="pn_af_confirm_shared_login">{{space}} 공간의 모든 멤버가 이 로그인 항목을 사용할 수 있어요.</string>
+    <string name="pn_af_confirm_shared_changes">{{space}} 공간의 모든 멤버가 이 로그인 항목을 사용할 수 있어요. 변경 사항을 저장할까요?</string>
     <string name="pn_af_all_logins">모든 로그인</string>
     <string name="pn_af_search_placeholder">로그인 검색...</string>
     <string name="pn_af_no_matches">일치하는 로그인 항목이 없어요</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">패스프레이즈를 사용하려면 PrivacyNotes Pro가 필요해요. PrivacyNotes를 열어 업그레이드하세요.</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN이 틀렸어요 - {{count}}회 남음</string>
     <string name="pn_af_wrong_passcode_remaining_one">패스코드가 틀렸어요 - {{count}}회 남음</string>
+    <string name="pn_af_space_label">공간</string>
+    <string name="pn_af_personal_space">개인</string>
+    <string name="pn_af_shared_space">공유됨</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">취소</string>
     <string name="pn_af_done">완료</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">비밀번호</string>
     <string name="pn_af_use_pin_instead">PIN 사용</string>
     <string name="pn_af_use_passcode_instead">패스코드 사용</string>
-    <string name="pn_af_enter_pin">PIN을 입력하세요</string>
-    <string name="pn_af_enter_passcode">패스코드를 입력하세요</string>
+    <string name="pn_af_enter_pin">PrivacyNotes PIN</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes 패스코드</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA 코드를 복사했어요</string>
     <string name="pn_af_create_passkey_button">패스키 저장</string>

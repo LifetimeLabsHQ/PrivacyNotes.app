@@ -1,0 +1,42 @@
+<main id="main" class="reference feature-page templates-page">
+  <header class="mast feature-mast">
+    <div class="wrap mast-in">
+      <div class="mast-text">
+        <h1>Ready-to-use <em>templates</em></h1>
+        <p class="standfirst">Every template is bundled offline inside PrivacyNotes and free to use right away. Pick one below to inspect the real rendered note, copy the Markdown, or download the <code>.md</code> file.</p>
+        <div class="acts">
+          <a class="btn btn-primary btn-small" href="{{demo}}" target="_blank" rel="noopener noreferrer">{{t:alpineTour.demo}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+          <a class="btn btn-outline btn-small" href="{{app}}" target="_blank" rel="noopener noreferrer">{{t:header.openApp}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+        </div>
+      </div>
+      {{overview}}
+    </div>
+  </header>
+  <div class="wrap" data-catalog data-templates-catalog>
+    {{spotlight}}
+    <div class="feature-filters" hidden>
+      <div class="search">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <label class="sr" for="template-search">Search templates</label>
+        <input id="template-search" type="search" placeholder="Search {{total}} templates, formulas, or topics" data-compact="{{t:common:actions.search}}" autocomplete="off" spellcheck="false">
+        <button type="button" class="search-clear" aria-label="{{t:common:actions.clearSearch}}" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <kbd>/</kbd>
+      </div>
+      <select aria-label="Template category"><option value="">All categories</option><option value="@examples">Best of</option>{{options}}</select>
+      <div class="switch" role="group" aria-label="Item type">
+        <button type="button" data-tier="" aria-pressed="true" aria-label="All types">{{t:shell:filesList.filterAll}}</button>
+        <button type="button" data-tier="Note" aria-pressed="false">Note</button>
+        <button type="button" data-tier="Task" aria-pressed="false">Task list</button>
+        <button type="button" data-tier="Journal" aria-pressed="false">Journal</button>
+      </div>
+      <div class="filter-status" hidden>
+        <output aria-live="polite" data-results="{{results}}"></output><button type="button" class="plain">{{t:common:palette.commands.clearFilters}}</button>
+      </div>
+    </div>
+    <div class="feature-browser" id="feature-catalog">
+      <div class="feature-groups">{{groups}}</div>
+      <div class="feature-desk"></div>
+    </div>
+    <div class="feature-empty" hidden><h2>No matching templates</h2><p>Try a broader keyword or clear your filters.</p></div>
+  </div>
+</main>

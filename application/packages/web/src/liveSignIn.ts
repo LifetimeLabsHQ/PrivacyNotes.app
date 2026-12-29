@@ -218,13 +218,32 @@ function markKey(): string {
 
 /** Writes the mark of a sign-out that begins now and answers its token, or
  *  null when the store refused it. Never in the demo, which owns no session. */
-export function beginSignOutMark(kind: 'signout' | 'wipe', opts?: { chosen?: boolean }): string | null {
+export function beginSignOutMark(
+  kind: 'signout' | 'wipe',
+  opts?: { chosen?: boolean; owner?: string | null },
+): string | null {
   if (isDemoMode()) return null;
-  // A sign-out the person chose carries `.chosen`, so a start that finishes it knows (own storage, step 3).
-  const token = `${kind}.${Date.now()}.${Math.random().toString(36).slice(2)}${opts?.chosen ? '.chosen' : ''}`;
+  // Ordinary sign-outs embed the verified departing owner and optional `.chosen`
+  // suffix so interrupted recovery never wipes a replacement account's mirror.
+  const ownerPart = kind === 'signout' && opts?.owner
+    ? `.o:${encodeURIComponent(opts.owner).replace(/\./g, '%2E')}`
+    : '';
+  const token = `${kind}.${Date.now()}.${Math.random().toString(36).slice(2)}${ownerPart}${opts?.chosen ? '.chosen' : ''}`;
   try {
     localStorage.setItem(markKey(), token);
     return token;
+  } catch {
+    return null;
+  }
+}
+
+/** The verified departing owner embedded in a `signout.` mark, or null. */
+export function signOutMarkOwner(token: string | null): string | null {
+  if (!token || !token.startsWith('signout.')) return null;
+  const part = token.split('.').find((segment) => segment.startsWith('o:'));
+  if (!part || part.length <= 2) return null;
+  try {
+    return decodeURIComponent(part.slice(2));
   } catch {
     return null;
   }

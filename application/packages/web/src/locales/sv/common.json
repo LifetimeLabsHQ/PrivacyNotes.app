@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Platshållartext, redo att kopiera eller infoga"
       },
+      "templatesGallery": {
+        "label": "Mallgalleri",
+        "detail": "Färdiga offlinemallar med formler och förhandsvisning i realtid"
+      },
       "themes": {
         "detail": "Färgteman för ljust och mörkt"
       }

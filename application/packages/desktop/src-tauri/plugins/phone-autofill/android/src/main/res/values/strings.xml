@@ -19,6 +19,11 @@
     <string name="pn_af_not_set_up_body">Open PrivacyNotes &gt; Settings &gt; This device &gt; Phone autofill to turn on Phone autofill.</string>
     <string name="pn_af_unencrypted_page">Unencrypted HTTP page. Search to fill a login or code.</string>
     <string name="pn_af_for_this_site">For this site</string>
+    <string name="pn_af_all_matches">All matches</string>
+    <string name="pn_af_shared_space_label">Shared · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Save to a Shared Space?</string>
+    <string name="pn_af_confirm_shared_login">Everyone in {{space}} can use this login.</string>
+    <string name="pn_af_confirm_shared_changes">Everyone in {{space}} can use this login. Save changes?</string>
     <string name="pn_af_all_logins">All logins</string>
     <string name="pn_af_search_placeholder">Search logins...</string>
     <string name="pn_af_no_matches">No matching logins</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_saved_changes_queued">Changes saved locally and will sync next time you open PrivacyNotes.</string>
     <string name="pn_af_save_failed">Could not save. Check the website and try again.</string>
     <string name="pn_af_passphrase_pro_offline_hint">Passphrases require PrivacyNotes Pro. Open PrivacyNotes to upgrade.</string>
+    <string name="pn_af_space_label">Space</string>
+    <string name="pn_af_personal_space">Personal</string>
+    <string name="pn_af_shared_space">Shared</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Cancel</string>
     <string name="pn_af_done">Done</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Password</string>
     <string name="pn_af_use_pin_instead">Use PIN instead</string>
     <string name="pn_af_use_passcode_instead">Use passcode instead</string>
-    <string name="pn_af_enter_pin">Enter your PIN</string>
-    <string name="pn_af_enter_passcode">Enter your passcode</string>
+    <string name="pn_af_enter_pin">PrivacyNotes PIN</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes passcode</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA code copied</string>
     <string name="pn_af_create_passkey_button">Save passkey</string>

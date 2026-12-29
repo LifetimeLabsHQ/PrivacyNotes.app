@@ -235,7 +235,7 @@ export async function fill(doc: Document, request: FillRequest): Promise<FrameRe
       : !!target && (target === plan.username?.el || target === plan.password?.el);
     if (!matchesTarget) return { filled: [], waiting: false };
   }
-  const guard = guardForms(fields, request.destinationKey);
+  const guard = guardForms(fields, request.destinationKey, request.allowSameOriginHttp === true);
   if (!guard) return { filled: [], waiting: false, reason: 'refused' };
 
   const filled: FillPart[] = [];

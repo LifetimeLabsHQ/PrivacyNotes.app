@@ -43,6 +43,7 @@ export interface SpacesContextValue {
   occupied?: ReadonlySet<SpaceId>;
   storedRootCounts: ReadonlyMap<SpaceId, number>;
   liveRootCounts: ReadonlyMap<SpaceId, number>;
+  storedFeedCounts?: ReadonlyMap<SpaceId, number>;
   emptyOffSlot: SpareSpaceId | null;
   createSpace: (
     name: string,
@@ -52,8 +53,9 @@ export interface SpacesContextValue {
   renameSpace: (id: SpaceId, name: string | null) => void;
   setSpaceIcon: (id: SpaceId, icon: string | null) => void;
   setSpaceOn: (id: SpareSpaceId, on: boolean) => void;
+  removeSpace: (id: SpareSpaceId) => void;
   clearHiddenSpace: (id: SpareSpaceId) => void;
-  openCreateSpace: () => void;
+  openCreateSpace: (mode?: 'private' | 'shared') => void;
   openManageSpaces: () => void;
 }
 
@@ -85,11 +87,13 @@ export const DEFAULT_SPACES_CONTEXT: SpacesContextValue = {
   hiddenSpaces: [],
   storedRootCounts: EMPTY_COUNTS,
   liveRootCounts: EMPTY_COUNTS,
+  storedFeedCounts: EMPTY_COUNTS,
   emptyOffSlot: 's1',
   createSpace: () => null,
   renameSpace: noop,
   setSpaceIcon: noop,
   setSpaceOn: noop,
+  removeSpace: noop,
   clearHiddenSpace: noop,
   openCreateSpace: noop,
   openManageSpaces: noop,

@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Відкрийте PrivacyNotes &gt; Налаштування &gt; Цей пристрій &gt; Автозаповнення на телефоні, щоб увімкнути автозаповнення на телефоні.</string>
     <string name="pn_af_unencrypted_page">Незашифрована сторінка HTTP. Знайдіть логін або код, щоб підставити його.</string>
     <string name="pn_af_for_this_site">Для цього сайту</string>
+    <string name="pn_af_all_matches">Усі збіги</string>
+    <string name="pn_af_shared_space_label">Спільний · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Зберегти в спільному просторі?</string>
+    <string name="pn_af_confirm_shared_login">Усі учасники простору «{{space}}» зможуть користуватися цим логіном.</string>
+    <string name="pn_af_confirm_shared_changes">Усі учасники простору «{{space}}» зможуть користуватися цим логіном. Зберегти зміни?</string>
     <string name="pn_af_all_logins">Усі логіни</string>
     <string name="pn_af_search_placeholder">Пошук логінів...</string>
     <string name="pn_af_no_matches">Немає відповідних логінів</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Для парольних фраз потрібен PrivacyNotes Pro. Відкрийте PrivacyNotes, щоб перейти на Pro.</string>
     <string name="pn_af_wrong_pin_remaining_other">Неправильний PIN - залишилося {{count}} спроб</string>
     <string name="pn_af_wrong_passcode_remaining_other">Неправильний код доступу - залишилося {{count}} спроб</string>
+    <string name="pn_af_space_label">Простір</string>
+    <string name="pn_af_personal_space">Особисте</string>
+    <string name="pn_af_shared_space">Спільний</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Скасувати</string>
     <string name="pn_af_done">Готово</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Пароль</string>
     <string name="pn_af_use_pin_instead">Використати PIN</string>
     <string name="pn_af_use_passcode_instead">Використати код доступу</string>
-    <string name="pn_af_enter_pin">Введіть свій PIN</string>
-    <string name="pn_af_enter_passcode">Введіть свій код доступу</string>
+    <string name="pn_af_enter_pin">PIN PrivacyNotes</string>
+    <string name="pn_af_enter_passcode">Код доступу PrivacyNotes</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Код 2FA скопійовано</string>
     <string name="pn_af_create_passkey_button">Зберегти ключ доступу</string>

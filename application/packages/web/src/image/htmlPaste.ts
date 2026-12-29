@@ -4,6 +4,8 @@ import { APEX_ORIGIN } from '../hosts';
 import { isSameOriginPath } from '../sameOriginPath';
 import { allowedImageSource } from '../markdownFolder/assetSource';
 import { IMAGE_REF_ATTR, isBlobRef, refForObjectUrl, type CaptionAlign } from './store';
+import { parseSharedMediaRef } from '../mediaRefs';
+import { getActiveSharedMedia, type SharedMediaHost } from './sharedMediaBridge';
 import { getUploadContext } from './upload';
 
 // ------------------------------------------------------------------
@@ -31,7 +33,7 @@ const MAX_PICTURES_PER_PASTE = 30;
 const READS_WEB_ARCHIVE = __PN_BUILD_PLATFORM__ === 'darwin' || __PN_BUILD_PLATFORM__ === 'ios';
 
 /** What one paste brought in: pictures still on their way, and pictures left out. */
-type PasteReport = { open: number; leftOut: number; settled: boolean };
+type PasteReport = { open: number; leftOut: number; settled: boolean; shared?: SharedMediaHost | null };
 
 export type PendingSource = {
   src: string;
@@ -185,6 +187,7 @@ type SanitizeOptions = {
   /** This editor may store pictures in the encrypted store. False in a
    *  Markdown folder note, where every foreign picture is removed. */
   store?: boolean;
+  sharedMedia?: SharedMediaHost | boolean;
   /** Keep the report of this call for the paste handlers. */
   report?: boolean;
   /** Take `https:` pictures from Safari's web archive. Defaults to the build. */
@@ -220,16 +223,33 @@ export function sanitizePastedHtml(html: string, opts: SanitizeOptions = {}): st
     pendingSources.clear();
     lastReport = null;
   }
-  if (!/<img|srcset/i.test(html)) return html;
+  if (!/<img|srcset|<a\b/i.test(html)) return html;
+  const shared = opts.sharedMedia === true ? getActiveSharedMedia() : opts.sharedMedia || undefined;
+  const permitted = (src: string, attachment = false) => {
+    const ref = parseSharedMediaRef(src);
+    if (shared !== undefined) return !!ref && (!attachment || ref.kind === 'sfile') && !!shared?.hasBlob(ref.blobId);
+    return !src.startsWith('pn:s');
+  };
   // A tauri: URL has an opaque origin. Resolve root paths against the web
   // equivalent for both path and icon checks, keeping the actual src relative.
   const native = typeof location !== 'undefined' && (location.protocol === 'tauri:' || location.origin === 'tauri://localhost');
   const lookup = opts.lookup ?? refForObjectUrl;
   const archive = opts.archive ?? READS_WEB_ARCHIVE;
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const report: PasteReport = { open: 0, leftOut: 0, settled: false };
+  const report: PasteReport = { open: 0, leftOut: 0, settled: false, shared };
   let changed = false;
 
+  for (const link of doc.querySelectorAll('a[href],a[data-attachment]')) {
+    const href = link.getAttribute('href') ?? '';
+    if (!isBlobRef(href) && !link.hasAttribute('data-attachment')) continue;
+    if (!permitted(href, true)) {
+      removeWithEmptyWrappers(link, doc.body);
+      changed = true;
+    } else if (link.hasAttribute('src')) {
+      link.removeAttribute('src');
+      changed = true;
+    }
+  }
   for (const source of doc.querySelectorAll('source[srcset]')) {
     source.removeAttribute('srcset');
     changed = true;
@@ -245,11 +265,21 @@ export function sanitizePastedHtml(html: string, opts: SanitizeOptions = {}): st
       img.removeAttribute('srcset');
       changed = true;
     }
-    if (isBlobRef(ref)) continue;
+    if (isBlobRef(ref)) {
+      if (permitted(ref)) continue;
+      removeWithEmptyWrappers(img, doc.body);
+      changed = true;
+      continue;
+    }
     if (isSameOriginPath(ref, native ? APEX_ORIGIN : undefined) && allowedImageSource(native ? APEX_ORIGIN + ref : ref)) continue;
 
     if (opts.store) {
       const own = lookup(ref);
+      if (own && !permitted(own)) {
+        removeWithEmptyWrappers(img, doc.body);
+        changed = true;
+        continue;
+      }
       if (own) {
         img.setAttribute(IMAGE_REF_ATTR, own);
         changed = true;
@@ -288,7 +318,10 @@ export function sanitizePastedHtml(html: string, opts: SanitizeOptions = {}): st
 export function settleReport(report: PasteReport): void {
   if (report.settled || report.open > 0) return;
   report.settled = true;
-  if (report.leftOut > 0) getUploadContext()?.onNotice?.(i18n.t('media:image.picturesLeftOut'));
+  if (report.leftOut > 0) {
+    const notify = report.shared === undefined ? getUploadContext()?.onNotice : report.shared?.onError;
+    notify?.(i18n.t('media:image.picturesLeftOut'));
+  }
 }
 
 /** The paste went another way (picture files): its HTML pictures are moot. */

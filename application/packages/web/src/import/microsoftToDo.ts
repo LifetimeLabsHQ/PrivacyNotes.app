@@ -423,7 +423,7 @@ async function readSource(file: File): Promise<NormalizedSource> {
   if (/\.zip$/i.test(file.name)) {
     let zip: JSZip;
     try {
-      zip = await openZip(await file.arrayBuffer());
+      zip = await openZip(file);
     } catch (err) {
       if (err instanceof ImportTooLargeError) throw err;
       throw new Error(msg('notMicrosoftToDo'));

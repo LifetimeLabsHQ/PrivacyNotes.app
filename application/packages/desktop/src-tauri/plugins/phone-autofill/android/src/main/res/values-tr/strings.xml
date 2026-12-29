@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Telefonda otomatik doldurmayı açmak için PrivacyNotes &gt; Ayarlar &gt; Bu cihaz &gt; Telefonda otomatik doldurma yolunu açın.</string>
     <string name="pn_af_unencrypted_page">Şifrelenmemiş HTTP sayfası. Bir giriş bilgisi veya kod doldurmak için arayın.</string>
     <string name="pn_af_for_this_site">Bu site için</string>
+    <string name="pn_af_all_matches">Tüm eşleşmeler</string>
+    <string name="pn_af_shared_space_label">Paylaşılan · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Paylaşılan bir alana kaydedilsin mi?</string>
+    <string name="pn_af_confirm_shared_login">{{space}} alanındaki herkes bu giriş bilgisini kullanabilir.</string>
+    <string name="pn_af_confirm_shared_changes">{{space}} alanındaki herkes bu giriş bilgisini kullanabilir. Değişiklikler kaydedilsin mi?</string>
     <string name="pn_af_all_logins">Tüm giriş bilgileri</string>
     <string name="pn_af_search_placeholder">Giriş bilgilerinde arayın...</string>
     <string name="pn_af_no_matches">Eşleşen giriş bilgisi yok</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Parola cümleleri için PrivacyNotes Pro gerekir. Yükseltmek için PrivacyNotes\'u açın.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Yanlış geçiş kodu - {{count}} deneme kaldı</string>
     <string name="pn_af_wrong_pin_remaining_one">Yanlış PIN - {{count}} deneme kaldı</string>
+    <string name="pn_af_space_label">Alan</string>
+    <string name="pn_af_personal_space">Kişisel</string>
+    <string name="pn_af_shared_space">Paylaşılan</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">İptal</string>
     <string name="pn_af_done">Tamam</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Parola</string>
     <string name="pn_af_use_pin_instead">PIN kullan</string>
     <string name="pn_af_use_passcode_instead">Geçiş kodu kullan</string>
-    <string name="pn_af_enter_pin">PIN\'inizi girin</string>
-    <string name="pn_af_enter_passcode">Geçiş kodunuzu girin</string>
+    <string name="pn_af_enter_pin">PrivacyNotes PIN\'i</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes geçiş kodu</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA kodu kopyalandı</string>
     <string name="pn_af_create_passkey_button">Geçiş anahtarını kaydet</string>

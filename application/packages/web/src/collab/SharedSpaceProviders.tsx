@@ -10,10 +10,11 @@ import { BIP39_WORDS, type NoteType } from '@notes/shared';
 import type { LocalNote } from '../db';
 import type { View } from '../views';
 import { CheckInUnitsContext } from '../checkIn';
-import { CommandPaletteContext } from '../commandPalette';
+import { CommandPaletteContext, type CommandPaletteContextValue } from '../commandPalette';
 import { runAfterDraftLeave } from '../editorMergeGuard';
 import { FolderNamesContext } from '../folderNames';
 import {
+  ClipboardText,
   CreditCard,
   IdentificationCard,
   NEW_GLYPHS,
@@ -46,6 +47,7 @@ export function buildSharedNewOptions(
   t: TFunction,
   addItem: (type: NoteType) => void,
   allowedViews?: ReadonlySet<View>,
+  onOpenTemplates?: () => void,
 ): NewMenuOption[] {
   const all: Array<{ section: View; option: NewMenuOption }> = [
     { section: 'all', option: { key: 'note', label: t('notes:newMenu.note'), icon: <NEW_GLYPHS.note size={16} aria-hidden="true" />, group: 'notes', onSelect: () => addItem('note') } },
@@ -66,7 +68,11 @@ export function buildSharedNewOptions(
     { section: 'journal', option: { key: 'journal', label: t('notes:newMenu.journal'), icon: <NEW_GLYPHS.journal size={16} aria-hidden="true" />, group: 'plan', onSelect: () => addItem('journal') } },
     { section: 'calendar', option: { key: 'event', label: t('notes:newMenu.event'), icon: <NEW_GLYPHS.event size={16} aria-hidden="true" />, group: 'plan', onSelect: () => addItem('event') } },
   ];
-  return all.filter((entry) => !allowedViews || allowedViews.has(entry.section)).map((entry) => entry.option);
+  const options = all.filter((entry) => !allowedViews || allowedViews.has(entry.section)).map((entry) => entry.option);
+  if (onOpenTemplates && options.some(({ key }) => ['note', 'task', 'journal', 'event'].includes(key))) {
+    options.push({ key: 'templates', label: t('notes:templates.title'), icon: <ClipboardText />, onSelect: onOpenTemplates });
+  }
+  return options;
 }
 
 export function buildSharedCanvasNewOptions(
@@ -89,6 +95,7 @@ export function SharedSpaceProviders({
   folderNameMap,
   folderFilter,
   revoked,
+  commandPalette = null,
   onSelectNote,
   onOpenNewLogin,
   children,
@@ -99,6 +106,7 @@ export function SharedSpaceProviders({
   folderNameMap: ReadonlyMap<string, string>;
   folderFilter: string | null;
   revoked: boolean;
+  commandPalette?: CommandPaletteContextValue | null;
   onSelectNote: (id: string) => void;
   onOpenNewLogin: (id: string) => void;
   children: ReactNode;
@@ -169,7 +177,7 @@ export function SharedSpaceProviders({
 
   return (
     <CheckInUnitsContext.Provider value={SHARED_CHECK_IN_UNITS}>
-      <CommandPaletteContext.Provider value={null}>
+      <CommandPaletteContext.Provider value={commandPalette}>
         <SmartViewsContext.Provider value={null}>
           <LooksContext.Provider value={SHARED_LOOKS}>
             <LeakCheckAsk.Provider value={SHARED_LEAK_CHECK}>

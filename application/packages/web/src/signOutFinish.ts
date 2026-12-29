@@ -42,6 +42,7 @@ import {
   signOutFinishSettled,
   signOutMarkLeft,
   signOutMarkChosen,
+  signOutMarkOwner,
   trackSignOutFinish,
 } from './liveSignIn';
 import {
@@ -220,8 +221,8 @@ export async function forgetAccountStorage(owner: string | null, forgetMarkdown 
 /** The credentials and caches of the account that left, every one of them
  *  synchronous. Exported for `duressWipe.ts` so settings (including any plain
  *  PIN wrap on trusted web), flush stash, and credentials clear before the first await. */
-export function removeAccountKeys(keepUnsentSettings: boolean): Promise<boolean> {
-  const owner = currentOwner();
+export function removeAccountKeys(keepUnsentSettings: boolean, knownOwner?: string | null): Promise<boolean> {
+  const owner = knownOwner ?? currentOwner();
   clearSupabaseAuthKeys();
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
   removeBiometricCredential('signout-finish');
@@ -367,12 +368,18 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
     }
     return false;
   }
-  markPhoneShareInboxPending('device');
   const isWipe = mark.startsWith('wipe.');
+  const markOwner = isWipe ? null : signOutMarkOwner(mark);
+  const marker = currentOwner();
+  if (!isWipe && markOwner !== null && marker !== null && marker !== markOwner) {
+    endSignOutMark(mark);
+    return false;
+  }
+  markPhoneShareInboxPending('device');
   const localOnlySync = !isWipe && isUnsyncedLocalVault();
   logAuthEvent('auth:boot-finish-signout');
-  const owner = currentOwner();
-  const forgotten = removeAccountKeys(!isWipe && !localOnlySync);
+  const departingOwner = isWipe ? marker : (markOwner ?? marker);
+  const forgotten = removeAccountKeys(!isWipe && !localOnlySync, departingOwner);
   if (isWipe) {
     clearAllStorageKeys(credentialKey('privacynotes.signOutBegun'));
     announceSignOut('wipe');
@@ -402,9 +409,30 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
         !localOnlySync &&
         ((await db.kv.get(LOCAL_ONLY_OWNER_KEY)) !== undefined ||
           (syncPaused && (await db.kv.get(NEVER_SYNCED_OWNER_KEY)) !== undefined));
+      const readVerifiedMirror = async (): Promise<string | null> => {
+        const value = (await db.kv.get('ownerPubkey'))?.value;
+        return typeof value === 'string' ? value : null;
+      };
+      const stillDeparting = async (): Promise<boolean> => {
+        if (!holdsSignOutMark(mark)) return false;
+        const markerNow = currentOwner();
+        if (departingOwner !== null) {
+          if (markerNow !== null && markerNow !== departingOwner) return false;
+          const mirror = await readVerifiedMirror();
+          if (!holdsSignOutMark(mark)) return false;
+          const markerAfter = currentOwner();
+          if (markerAfter !== null && markerAfter !== departingOwner) return false;
+          return mirror !== null ? mirror === departingOwner : markerAfter === departingOwner;
+        }
+        // Ownerless legacy marks with no localStorage marker must not wipe
+        // a database whose mirror already names an account.
+        if (markerNow !== null) return false;
+        const mirror = await readVerifiedMirror();
+        return holdsSignOutMark(mark) && currentOwner() === null && mirror === null;
+      };
       if (!holdsSignOutMark(mark)) return;
-      if (currentOwner() !== owner) {
-        endSignOutMark(mark);
+      if (!(await stillDeparting())) {
+        if (holdsSignOutMark(mark)) endSignOutMark(mark);
         return;
       }
       const fullLocalOnlyWipe = localOnlySync || localOnlyMirror;
@@ -413,23 +441,27 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
         clearFlushStashKeys();
         clearLocalSettings(false);
       }
-      const stillDeparting = () => holdsSignOutMark(mark) && currentOwner() === owner;
       const [, shareInboxCleared] = await Promise.all([
-        clearLocalDatabase({ keepUnsyncedNotes: !fullLocalOnlyWipe, chosen: signOutMarkChosen(mark) }),
+        clearLocalDatabase({
+          keepUnsyncedNotes: !fullLocalOnlyWipe,
+          chosen: signOutMarkChosen(mark),
+          owner: departingOwner,
+        }),
         clearPhoneShareInbox(),
-        import('./collab/collabStore').then((m) => stillDeparting() ? m.clearCollabStore() : undefined),
-        import('./collab/sharedSpacesIndex').then((m) => stillDeparting() && m.clearSharedSpaceList()),
+        import('./collab/collabStore').then(async (m) => (await stillDeparting()) ? m.clearCollabStore() : undefined),
+        import('./collab/sharedSpacesIndex').then(async (m) => (await stillDeparting()) && m.clearSharedSpaceList()),
         clearPhoneWidgets(),
         clearPhoneAutofillSafe(fullLocalOnlyWipe ? 'all' : 'keep-outbox'),
         clearCxpPendingImport(),
         !signOutMarkChosen(mark) || !isTrustedDevice() ? forgetFolder().catch(() => {}) : undefined,
       ]);
       if (!shareInboxCleared) markPhoneShareInboxPending();
-      if (fullLocalOnlyWipe && holdsSignOutMark(mark)) setSyncPaused(false);
+      if (fullLocalOnlyWipe && (await stillDeparting())) setSyncPaused(false);
       // A failed native removal also needs another start.
       if (storageCleared && holdsSignOutMark(mark)) {
+        const owned = await stillDeparting();
         endSignOutMark(mark);
-        if (currentOwner() === owner) onSignOutCleared?.();
+        if (owned) onSignOutCleared?.();
       }
     })().catch((err: unknown) => {
       logAuthEvent('auth:boot-finish-signout-failed', { name: (err as Error | null)?.name });

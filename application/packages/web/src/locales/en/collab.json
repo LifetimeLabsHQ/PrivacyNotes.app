@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Inviter device key is missing; ask them to generate a fresh invite link.",
     "inviteVerificationFailed": "Verification check failed. Do not continue - ask the inviter for a fresh invite link.",
     "approvalVerificationFailed": "Device verification check failed. Cancel and request approval again.",
-    "approvalDenied": "Your request was denied or expired. Request approval again."
+    "approvalDenied": "Your request was denied or expired. Request approval again.",
+    "deviceLimit": "This Space has reached its limit of {{max}} devices. Remove a device before admitting another."
   },
   "defaults": {
     "myDevice": "My device",
@@ -125,6 +126,7 @@
     "decryptFailed": "Could not decrypt shared file",
     "noFileAttached": "No file attached yet",
     "fileSizeBytes": "{{size}} bytes",
+    "fileSizeLimit": "Choose a file between 1 and {{max}} bytes.",
     "perFileKeyHint": "Per-file random key - rotating the Space key never re-uploads blobs.",
     "replaceFile": "Replace file",
     "attachFile": "Encrypt & attach file",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara holds the wrapped Space key and can edit live in {{spaceName}}."
   },
   "people": {
+    "autofill": "Use this Space for autofill",
+    "autofillPhone": "Include shared passwords on this phone. Open this Space to refresh passwords and finish pending saves.",
+    "autofillBrowser": "Selected browsers can fill this Space’s passwords online, even when the app is closed. Reopen this Space here to refresh passwords. Pending saves expire after 14 days.",
+    "autofillPair": "Pair a browser with Vault access in Settings to use this Space for autofill.",
+    "autofillElsewhere": "Another app manages this browser. Turn it off and back on to sync from here.",
+    "autofillError": "Couldn’t sync browser access. Reopen these settings to check which browsers have access.",
     "title": "{{spaceName}} - Members",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Members ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Set by Space Owner",
     "openOnLabel": "Open on",
     "openOnDesc": "Default section when members open this Space",
-    "privacyBoundaryNote": "Private wellness trackers, private Personas, PIN locks, and Ninja are never included in Shared Spaces.",
+    "privacyBoundaryNote": "Private wellness trackers, private Personas, and PIN locks are never included in Shared Spaces.",
     "exportSpace": "Export Shared Space",
     "closeSpace": "Close Shared Space",
+    "rotationPending": "Wait for this Space to finish syncing before changing members.",
+    "rotationTooLarge": "This Space is too large to rotate its key. Reduce its size and try again.",
     "closeSpaceConfirm": "Close forever?",
-    "closeSpaceBody": "Close \"{{spaceName}}\" and stop syncing for every member? Existing copies stay on each device, and no new updates will be shared.",
+    "closeSpaceBody": "Close \"{{spaceName}}\" for everyone? This removes the local copy, cached files and unsynced edits from this device. Other devices may retain copies. Export first to keep your work. The export excludes Trash and file contents. Download files separately.",
     "leaveSpace": "Leave Shared Space",
     "leaveSpaceConfirm": "Leave Space?",
-    "leaveSpaceBody": "Leave \"{{spaceName}}\" on this device? You will stop receiving updates unless someone invites you again."
+    "leaveSpaceBody": "Leave \"{{spaceName}}\" on all your devices? This removes the local copy, cached files and unsynced edits from this device. You'll need a new invite to rejoin. Export first to keep your work. The export excludes Trash and file contents. Download files separately."
   },
   "approval": {
     "title": "Approve this device for {{spaceName}}",
@@ -251,6 +261,7 @@
     "keyVersion": "Key v{{version}}",
     "statusRevoked": "Access ended",
     "revokedBanner": "Your access to this Shared Space ended. Local copies remain read-only.",
+    "revokedDraft": "Your access to this Shared Space ended. Unsent changes are read-only on this device. Copy them to keep them.",
     "statusLive": "Live synced",
     "statusReconnecting": "Reconnecting",
     "activeCollaboratorsAria": "Active collaborators",
@@ -281,7 +292,10 @@
     "errorUploadTicket": "Shared file upload ticket unavailable",
     "errorMissingTrustAnchor": "Missing local trust anchor for this Shared Space. Re-join via invite or approve this device first.",
     "errorSpaceUnavailable": "This Shared Space is no longer available on the server.",
-    "errorRequestApproval": "Could not request device approval"
+    "errorRequestApproval": "Could not request device approval",
+    "saveFailed": "This device could not save changes. Keep the Space open and check your storage.",
+    "syncFailed": "This Space could not sync. Check your connection and try again.",
+    "syncTooLarge": "These changes are too large to sync. Keep a separate copy of your work."
   },
   "model": {
     "untitledFolder": "Untitled folder"

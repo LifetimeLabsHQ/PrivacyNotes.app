@@ -526,6 +526,10 @@
         "label": "Lorem ipsum",
         "detail": "Tekst zastępczy, gotowy do skopiowania lub wstawienia"
       },
+      "templatesGallery": {
+        "label": "Galeria szablonów",
+        "detail": "Gotowe szablony offline z formułami i podglądem na żywo"
+      },
       "themes": {
         "detail": "Motywy kolorystyczne, jasne i ciemne"
       }

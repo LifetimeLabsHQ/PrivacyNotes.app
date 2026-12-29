@@ -1,27 +1,27 @@
 {
-  "version": "1.0.24",
+  "version": "1.0.68",
   "measuredOn": {
     "platform": "darwin",
     "envInlined": true
   },
-  "bootPathKb": 1928.58,
-  "bootPathCiKb": 1932.38,
+  "bootPathKb": 1949.99,
+  "bootPathCiKb": 1953.79,
   "bootPathChunks": 11,
   "chunks": {
-    "(entry)": 3.33,
-    "entry-core": 564.44,
+    "(entry)": 3.35,
+    "entry-core": 568.74,
     "heic-to": 784.33,
-    "i18n-en": 143.34,
+    "i18n-en": 144.55,
     "katex": 76.04,
     "NoteLocationMap": 2.15,
-    "notes-core": 719.85,
-    "NotesView": 27.11,
-    "PdfPages": 155.19,
+    "notes-core": 732.42,
+    "NotesView": 28.65,
+    "PdfPages": 155.29,
     "rolldown-runtime": 0.65,
-    "route-shared": 32.35,
-    "shared": 70.8,
+    "route-shared": 33.18,
+    "shared": 71.73,
     "vendor-db": 30.72,
-    "vendor-editor": 268.94,
+    "vendor-editor": 268.95,
     "vendor-react": 67.04
   }
 }

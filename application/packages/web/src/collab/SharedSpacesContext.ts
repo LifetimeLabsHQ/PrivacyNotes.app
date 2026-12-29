@@ -43,11 +43,17 @@ interface SharedSpaceSidebarNav {
   syncState: SharedSpaceSyncState;
   keyVersion: number;
   canInvite: boolean;
+  canCreate: boolean;
   mobileEditorOpen: boolean;
   onOpenPeople: () => void;
   onOpenSettings: () => void;
   onOpenInvite: () => void;
+  onOpenNinja: (seed?: string, helpId?: string) => void;
+  onToggleNinja: () => void;
+  onCloseNinja: () => void;
 }
+
+const ROOM_LIMIT = { reason: 'room_limit', max: MAX_SHARED_SPACES } as const;
 
 export interface SharedSpacesContextValue {
   enabled: boolean;
@@ -62,11 +68,12 @@ export interface SharedSpacesContextValue {
   closeSharedSpace: () => void;
   openJoinSharedSpace: (link?: ParsedCollabLink | null) => void;
   closeJoinSharedSpace: () => void;
+  createBlocker: typeof ROOM_LIMIT | null;
   createSharedSpace: (name: string, icon: string | null, hiddenSections?: readonly SpaceSection[]) => SharedSpaceSummary | null;
   isPendingCreate: (spaceId: string) => boolean;
   clearPendingCreate: (spaceId: string) => void;
   addJoinedSharedSpace: (space: SharedSpaceSummary) => void;
-  updateSharedSpaceSummary: (spaceId: string, patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>>) => void;
+  updateSharedSpaceSummary: (spaceId: string, patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon' | 'autofillDevice' | 'browserGrants'>>) => void;
   removeSharedSpaceSummary: (spaceId: string) => void;
 }
 
@@ -85,6 +92,7 @@ const DEFAULT_VALUE: SharedSpacesContextValue = {
   closeSharedSpace: noop,
   openJoinSharedSpace: noop,
   closeJoinSharedSpace: noop,
+  createBlocker: null,
   createSharedSpace: () => null,
   isPendingCreate: () => false,
   clearPendingCreate: noop,
@@ -155,6 +163,13 @@ export function useSharedSpacesShell(authSync?: {
     };
     if (authenticated === false && !isDemoMode()) reset();
     else void load().catch(noop);
+    const refreshAccess = () => {
+      if (document.visibilityState === 'visible' && spacesRef.current.some(s => s.autofillDevice)) {
+        generation++;
+        void load().catch(noop);
+      }
+    };
+    document.addEventListener('visibilitychange', refreshAccess);
     const unsubscribe = onSessionWipe(() => {
       reset();
       // A curtain lock retains the key until reload. A key replacement must
@@ -164,6 +179,7 @@ export function useSharedSpacesShell(authSync?: {
     });
     return () => {
       generation++;
+      document.removeEventListener('visibilitychange', refreshAccess);
       unsubscribe();
     };
   }, [authenticated, getToken]);
@@ -247,7 +263,7 @@ export function useSharedSpacesShell(authSync?: {
   }, [writeSharedSpaceList]);
 
   const updateSharedSpaceSummary = useCallback(
-    (spaceId: string, patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon'>>) => {
+    (spaceId: string, patch: Partial<Pick<SharedSpaceSummary, 'name' | 'memberCount' | 'icon' | 'autofillDevice' | 'browserGrants'>>) => {
       setSpaces((prev) => {
         const next = prev.map((s) => (s.spaceId === spaceId ? { ...s, ...patch } : s));
         writeSharedSpaceList(next);
@@ -286,6 +302,7 @@ export function useSharedSpacesShell(authSync?: {
       closeSharedSpace,
       openJoinSharedSpace,
       closeJoinSharedSpace,
+      createBlocker: spaces.length >= MAX_SHARED_SPACES ? ROOM_LIMIT : null,
       createSharedSpace,
       isPendingCreate,
       clearPendingCreate,

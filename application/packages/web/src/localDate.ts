@@ -28,6 +28,29 @@ export function hhmm(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** A repeated hour uses its first occurrence. Inside a daylight-saving
+ *  gap, fire at the first valid minute after the clock jumps. */
+export function localMoment(day: string, time: string): Date {
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7)) - 1;
+  const d = Number(day.slice(8, 10));
+  const h = Number(time.slice(0, 2));
+  const mi = Number(time.slice(3, 5));
+  const at = new Date(y, m, d, h, mi);
+  if (at.getHours() === h && at.getMinutes() === mi) return at;
+  // The engine skips forward by the gap. Walk back to the first minute
+  // that still has the new offset.
+  const off = at.getTimezoneOffset();
+  let x = at.getTime();
+  while (new Date(x - 60_000).getTimezoneOffset() === off) x -= 60_000;
+  return new Date(x);
+}
+
+/** A timer or a wake-up can run a little behind. */
+export function alertExpired(at: number, now: number) {
+  return at < now - 60_000;
+}
+
 /** A local ISO day as a Date at noon, so a daylight-saving change never moves
  *  the day. Every calendar surface turns a day into a Date through here. */
 export function dayAtNoon(day: string): Date {

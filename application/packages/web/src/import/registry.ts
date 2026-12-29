@@ -6,6 +6,7 @@ import { parseMarkdown } from './markdown';
 import { parseObsidian, parseObsidianCanvas } from './obsidian';
 import { parseNotion } from './notion';
 import { parseNotesnook } from './notesnook';
+import { lunataskImporter } from './lunatask';
 import { parseJoplin } from './joplin';
 import { parseAnytype } from './anytype';
 import { parseSiyuan } from './siyuan';
@@ -769,6 +770,7 @@ export const IMPORTERS: ImporterEntry[] = [
     fileTypes: '.zip',
     guide: 'notion',
   },
+  lunataskImporter,
   {
     id: 'joplin',
     label: 'Joplin',

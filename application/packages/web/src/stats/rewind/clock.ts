@@ -33,16 +33,17 @@ function reducedMotion(): boolean {
 export function useRewindClock(
   durationMs: number,
   runKey: string,
-): { elapsed: number; progress: number; done: boolean } {
+  continuous = false,
+): { elapsed: number; progress: number; done: boolean; reduced: boolean } {
   const safeDur = Math.max(0, durationMs);
   const reduced = reducedMotion();
   const [state, setState] = useState<{ key: string; elapsed: number }>(() => ({
     key: runKey,
-    elapsed: reduced || safeDur === 0 ? safeDur : 0,
+    elapsed: reduced || (!continuous && safeDur === 0) ? safeDur : 0,
   }));
 
   useLayoutEffect(() => {
-    if (reduced || safeDur === 0) return;
+    if (reduced || (!continuous && safeDur === 0)) return;
     setState({ key: runKey, elapsed: 0 });
     let raf = 0;
     let start = 0;
@@ -50,9 +51,10 @@ export function useRewindClock(
     const tick = (now: number) => {
       if (!active) return;
       if (start === 0) start = now;
-      const next = Math.min(safeDur, now - start);
+      const raw = now - start;
+      const next = continuous ? raw : Math.min(safeDur, raw);
       setState({ key: runKey, elapsed: next });
-      if (next < safeDur) schedule();
+      if (continuous || next < safeDur) schedule();
     };
     const schedule = () => {
       raf = requestAnimationFrame(tick);
@@ -62,10 +64,10 @@ export function useRewindClock(
       active = false;
       cancelAnimationFrame(raf);
     };
-  }, [safeDur, runKey, reduced]);
+  }, [safeDur, runKey, reduced, continuous]);
 
-  const elapsed = reduced || safeDur === 0 ? safeDur : state.key === runKey ? state.elapsed : 0;
+  const elapsed = reduced || (!continuous && safeDur === 0) ? safeDur : state.key === runKey ? state.elapsed : 0;
   const progress = safeDur === 0 ? 1 : clamp(0, elapsed / safeDur, 1);
   const done = reduced || safeDur === 0 || elapsed >= safeDur;
-  return { elapsed, progress, done };
+  return { elapsed, progress, done, reduced };
 }

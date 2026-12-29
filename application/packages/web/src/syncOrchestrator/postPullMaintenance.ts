@@ -101,7 +101,14 @@ export async function runPostPullMaintenance({
     await import('../extensionSync')
       .then(async (ext) => {
         if (!copyCurrent()) return;
+        const { loginFolders, privateAutofillSpaces } = await import('../security/autofillSpaces');
+        if (!copyCurrent()) return;
         const orgDeps = {
+          loginSpaces: () => {
+            const settings = loadLocalSettings();
+            if (!settings.spaces || !proUnlocked(auth.isPro)) return;
+            return { spaces: privateAutofillSpaces(settings, true), folders: loginFolders(settings) };
+          },
           foldersUnlocked: () => proUnlocked(auth.isPro),
           folders: () => loadLocalSettings().folders,
           protectedViews: () => loadLocalSettings().protectedViews,

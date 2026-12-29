@@ -107,6 +107,7 @@
     "logins": "Inloggningar",
     "passkeys": "Passkeys",
     "totp": "2FA-koder",
+    "withFiles": "Med filer",
     "cards": "Kort",
     "personas": "Personor",
     "identities": "Identiteter",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Det gick inte att läsa in dina anteckningar. Anslutningen till den lokala databasen avbröts. Det kan hända efter att appen har legat i bakgrunden en stund.",
+    "localQuota": "Det gick inte att läsa in dina anteckningar. PrivacyNotes har nått gränsen för lokal lagring på den här enheten. Prova Ladda om. Om anteckningarna fortfarande inte går att öppna kan du avsluta appen helt och öppna den igen. Det kan ge dig åtkomst igen utan att lagringsgränsen höjs.",
     "storageOff": "Det gick inte att läsa in dina anteckningar. Den här enheten har stängt av lagringen som PrivacyNotes sparar dem i, vilket Låst läge gör. Åtgärda det genom att öppna Inställningar, sedan Integritet och säkerhet, sedan Låst läge, sedan Anpassa webbplatser, och stänga av PrivacyNotes. I Safari stänger du av Låst läge för den här webbplatsen i Webbplatsinställningar.",
     "reload": "Ladda om"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Klicka för att fälla ihop · Dra för att ändra storlek",
-    "hintExpand": "Klicka för att fälla ut · Dra för att ändra storlek"
+    "hintExpand": "Klicka för att fälla ut · Dra för att ändra storlek",
+    "hintPair": "Dra för att ändra storlek · Dubbelklicka för att återställa"
   },
   "emptyEditor": {
     "selectFile": "Välj en fil att förhandsgranska",
@@ -314,7 +317,7 @@
     "removeVisit": "Ta bort besöket",
     "pageNumber": "Sida {{value}}",
     "backToGrid": "Tillbaka till rutnätet",
-    "closeSide": "Stäng den här sidan",
+    "closeSide": "Stäng panel",
     "titlePlaceholder": "Utan titel (klicka för att redigera, eller låt den skapas automatiskt)",
     "titlePlaceholderLogin": "t.ex. GitHub",
     "titlePlaceholderCard": "t.ex. Visa som slutar på 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Visa i dina listor igen",
     "showFormatted": "Visa formaterat",
     "splitView": "Delad vy",
-    "showSplitView": "Visa delad vy",
-    "hideSplitView": "Dölj delad vy",
-    "splitViewNeedsWidth": "Gör fönstret bredare för att använda delad vy",
+    "showSplitView": "Visa förhandsvisning i realtid",
+    "hideSplitView": "Dölj förhandsvisning i realtid",
+    "splitViewNeedsWidth": "Gör fönstret bredare för att förhandsvisa i realtid",
     "swapSides": "Byt sida",
     "formattedOnly": "{{name}} fungerar i den formaterade vyn",
     "formattedOnlyHint": "Formaterad vy",
@@ -785,9 +788,15 @@
     "untitled": "Namnlös mall",
     "fromTemplate": "Från mall",
     "newTemplate": "Ny mall",
+    "importMd": "Importera .md",
     "saveAsTemplate": "Spara som mall",
     "savedToast": "Sparad som mall",
     "useTemplate": "Använd mall",
+    "useNow": "Använd nu",
+    "myTemplatesTab": "Mina mallar",
+    "galleryBestOf": "Utvalda",
+    "galleryHint": "Gratis och tillgängligt offline. Använd nu tar aldrig upp någon av dina 3 platser för sparade mallar.",
+    "galleryPrefillLabel": "När du klickar på Använd nu:",
     "insertTemplate": "Infoga mall",
     "insertModeTitle": "Infoga en mall",
     "browseAll": "Alla mallar",

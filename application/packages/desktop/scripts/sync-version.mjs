@@ -238,10 +238,7 @@ const androidValuesFolder = (lang) => {
 // Native iOS and Android AutoFill read only keys present in the default English
 // catalog; emitting CLDR-only plural forms (_zero/_two/_few/_many) triggers
 // AAPT2 "removing resource ... without required default value" build warnings.
-const enAutofillPath = resolve(root, 'packages/web/src/locales/en/autofill.json');
-const enAutofillKeys = existsSync(enAutofillPath)
-  ? new Set(Object.keys(JSON.parse(readFileSync(enAutofillPath, 'utf8'))))
-  : null;
+const enAutofill = readJson(resolve(root, 'packages/web/src/locales/en'), 'autofill.json');
 
 for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const dirPath = resolve(root, 'packages/web/src/locales', lang);
@@ -257,11 +254,14 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const collab = readJson(dirPath, 'collab.json');
 
   const merged = {
-    ...(enAutofillKeys ? Object.fromEntries(Object.entries(af).filter(([k]) => enAutofillKeys.has(k))) : af),
+    ...Object.fromEntries(Object.entries(af).filter(([k]) => Object.hasOwn(enAutofill, k))),
     ...(af.wrongPinRemaining_one || !af.wrongPinRemaining_other ? {} : { wrongPinRemaining_one: af.wrongPinRemaining_other }),
     ...(af.wrongPasscodeRemaining_one || !af.wrongPasscodeRemaining_other ? {} : { wrongPasscodeRemaining_one: af.wrongPasscodeRemaining_other }),
     ...(af.wrongPinRemaining_other || !af.wrongPinRemaining_many ? {} : { wrongPinRemaining_other: af.wrongPinRemaining_many }),
     ...(af.wrongPasscodeRemaining_other || !af.wrongPasscodeRemaining_many ? {} : { wrongPasscodeRemaining_other: af.wrongPasscodeRemaining_many }),
+    spaceLabel: shell.spaces?.label ?? 'Space',
+    personalSpace: shell.spaces?.personal ?? 'Personal',
+    sharedSpace: shell.spaces?.sharedMode ?? 'Shared',
     title: notes.settings?.groupBrand ?? 'PrivacyNotes',
     cancel: common.actions?.cancel ?? 'Cancel',
     done: common.actions?.done ?? 'Done',
@@ -272,8 +272,8 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
     passwordLabel: auth.loginForm?.passwordLabel ?? 'Password',
     usePinInstead: security.protectedGate?.usePinInstead ?? 'Use PIN instead',
     usePasscodeInstead: security.protectedGate?.usePasscodeInstead ?? 'Use passcode instead',
-    enterPin: extension.logins?.unlockPin ?? 'Enter your PIN',
-    enterPasscode: extension.logins?.unlockPasscode ?? 'Enter your passcode',
+    enterPin: security.phoneAutofill?.pinLabel ?? extension.logins?.unlockPin ?? 'PrivacyNotes PIN',
+    enterPasscode: security.phoneAutofill?.passcodeLabel ?? extension.logins?.unlockPasscode ?? 'PrivacyNotes passcode',
     badgeTotp: security.modal?.tabTwoFactor ?? '2FA',
     totpCopied: extension.logins?.codeCopied ?? '2FA code copied',
     createPasskeyButton: security.passkeysTab?.passwordSave ?? 'Save passkey',
@@ -372,6 +372,8 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
     identityJobTitleLabel: shell.contacts?.jobTitle ?? 'Job title',
   };
 
+  // Native builds between translation batches still need every AutoFill string.
+  for (const [key, value] of Object.entries(enAutofill)) merged[key] ??= value;
   const entries = Object.entries(merged).filter(([, v]) => typeof v === 'string' && v.length > 0);
   const iosStrings = entries.map(([k, v]) => `"${k}" = ${JSON.stringify(v)};\n`).join('');
   const iosDir = resolve(

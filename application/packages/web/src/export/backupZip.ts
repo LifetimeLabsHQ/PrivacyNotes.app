@@ -259,13 +259,37 @@ async function shouldStreamBackupZip(
   return false;
 }
 
-/**
- * Stream a full backup ZIP64 archive directly to disk via `client-zip` +
- * `saveStreamToDisk`, pulling format 2 attachments 8 MiB at a time so multi-GB
- * vaults export with ~16 MiB peak memory.
- */
-async function streamFullBackupZip(
-  filename: string,
+// The 16-bit count is a ZIP64 sentinel even for a small archive. client-zip
+// writes the extended records for large byte offsets only. JSZip wraps counts.
+function withZip64Counts<T extends ArrayBufferLike>(bytes: Uint8Array<T>, count: number) {
+  if (count < 0xffff) return bytes;
+  const at = bytes.length - 22;
+  const end = new DataView(bytes.buffer, bytes.byteOffset + at, 22);
+  if (end.getUint32(0, true) !== 0x06054b50) throw new Error('Missing ZIP end record');
+  const start = end.getUint32(16, true);
+  if (start === 0xffffffff) return bytes;
+  const size = end.getUint32(12, true);
+  const out = new Uint8Array(bytes.length + 76);
+  out.set(bytes.subarray(0, at));
+  const record = new DataView(out.buffer, at);
+  record.setUint32(0, 0x06064b50, true);
+  record.setBigUint64(4, 44n, true);
+  record.setUint16(12, 45, true);
+  record.setUint16(14, 45, true);
+  record.setBigUint64(24, BigInt(count), true);
+  record.setBigUint64(32, BigInt(count), true);
+  record.setBigUint64(40, BigInt(size), true);
+  record.setBigUint64(48, BigInt(start), true);
+  record.setUint32(56, 0x07064b50, true);
+  record.setBigUint64(64, BigInt(start + size), true);
+  record.setUint32(72, 1, true);
+  out.set(bytes.subarray(at), at + 76);
+  record.setUint32(76 + 8, 0xffffffff, true);
+  return out;
+}
+
+/** Both plain and encrypted exports pull from this one ZIP64 producer. */
+export function backupZipStream(
   notes: LocalNote[],
   imageStore?: ImageStore | null,
   attachmentStore?: AttachmentStore | null,
@@ -274,13 +298,12 @@ async function streamFullBackupZip(
   settings: BackupSettings = {},
   signal?: SaveSignal,
   reading = false,
-): Promise<BulkExportResult> {
+) {
   const progress = (at: ExportStep) => {
     signal?.throwIfAborted();
     onProgress?.(at);
   };
   if (reading) notes = notes.map(readingNote);
-  const { makeZip } = await import('client-zip');
   const { allImageIds, allAttLinks } = collectBackupMedia(notes);
   const resolvedImageExts = new Map<string, string>();
   const manifestImages: BackupManifest['images'] = {};
@@ -293,17 +316,21 @@ async function streamFullBackupZip(
   // an entry's stream, so a backup that stops halfway closes it here: its
   // `finally` wipes that file's key.
   let openFile = null as AsyncGenerator<Uint8Array, void, void> | null;
-  const toReadableStream = (gen: AsyncGenerator<Uint8Array, void, void>): ReadableStream<Uint8Array> => {
+  const toReadableStream = (gen: AsyncGenerator<Uint8Array, void, void>, size: number): ReadableStream<Uint8Array> => {
     openFile = gen;
+    let received = 0;
     return new ReadableStream<Uint8Array>({
       async pull(controller) {
         for (;;) {
           const next = await gen.next();
           if (next.done) {
+            if (received !== size) throw new Error('Incomplete attachment stream');
             controller.close();
             return;
           }
           if (next.value.byteLength > 0) {
+            received += next.value.byteLength;
+            if (received > size) throw new Error('Oversized attachment stream');
             controller.enqueue(next.value);
             return;
           }
@@ -323,7 +350,12 @@ async function streamFullBackupZip(
       },
     });
 
-  async function* zipEntries(): AsyncGenerator<{ name: string; input: ReadableStream<Uint8Array> }> {
+  let entryCount = 0;
+  function entry(name: string, input: ReadableStream<Uint8Array>) {
+    entryCount++;
+    return { name, input };
+  }
+  async function* zipEntries() {
     if (allImageIds.size > 0) {
       let done = 0;
       for (const uuid of allImageIds) {
@@ -337,7 +369,7 @@ async function streamFullBackupZip(
         const ext = sniffImageExt(data);
         resolvedImageExts.set(uuid, ext);
         manifestImages[uuid] = { folder: 'images' };
-        yield { name: `images/${uuid}.${ext}`, input: singleChunkStream(data) };
+        yield entry(`images/${uuid}.${ext}`, singleChunkStream(data));
       }
     }
 
@@ -374,7 +406,7 @@ async function streamFullBackupZip(
           folder,
           file: entryFile,
         };
-        yield { name: path, input: toReadableStream(opened.chunks) };
+        yield entry(path, toReadableStream(opened.chunks, opened.meta.size));
       }
     }
 
@@ -384,44 +416,60 @@ async function streamFullBackupZip(
       const body = hasVaultFiles(note.type) || isStandaloneType(note.type)
         ? note.body
         : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
-      yield {
-        name,
-        input: singleChunkStream(utf8.encode(noteToMarkdown({ ...note, body }, true, folderPath))),
-      };
+      yield entry(name, singleChunkStream(utf8.encode(noteToMarkdown({ ...note, body }, true, folderPath))));
     }
 
     if (!reading) {
       const calendar = await calendarFileForBackup(notes, settings.protectedViews);
-      if (calendar) yield { name: 'calendar.ics', input: singleChunkStream(utf8.encode(calendar)) };
+      if (calendar) yield entry('calendar.ics', singleChunkStream(utf8.encode(calendar)));
       const manifest = buildBackupManifest(notes.length, manifestImages, manifestAttachments, folders, missing, settings);
-      yield { name: 'manifest.json', input: singleChunkStream(utf8.encode(JSON.stringify(manifest, null, 2))) };
+      yield entry('manifest.json', singleChunkStream(utf8.encode(JSON.stringify(manifest, null, 2))));
     }
     progress({ step: 'zip' });
   }
 
-  signal?.throwIfAborted();
-  const saved = await saveStreamToDisk(
-    filename,
-    async (sink) => {
-      const stream = makeZip(zipEntries());
-      const reader = stream.getReader();
-      try {
-        for (;;) {
-          signal?.throwIfAborted();
-          const { done, value } = await reader.read();
-          signal?.throwIfAborted();
-          if (done) break;
-          if (value && value.byteLength > 0) await sink.write(value);
-        }
-      } catch (err) {
-        void openFile?.return(undefined).catch(() => {});
-        throw err;
-      } finally {
-        reader.releaseLock();
+  async function* chunks() {
+    const { makeZip } = await import('client-zip');
+    signal?.throwIfAborted();
+    const reader = makeZip(zipEntries()).getReader();
+    try {
+      // Only the final chunk can be the end record. File contents can have the same signature.
+      let last: Uint8Array | undefined;
+      for (;;) {
+        signal?.throwIfAborted();
+        const { done, value } = await reader.read();
+        signal?.throwIfAborted();
+        if (done) break;
+        if (!value.byteLength) continue;
+        if (last) yield last;
+        if (entryCount >= 0xffff) last = value;
+        else yield value;
       }
-    },
-    { mime: 'application/zip', signal },
-  );
+      if (last) yield withZip64Counts(last, entryCount);
+    } finally {
+      void openFile?.return(undefined).catch(() => {});
+      void reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  }
+  return { chunks: chunks(), missing };
+}
+
+async function streamFullBackupZip(
+  filename: string, ...args: Parameters<typeof backupZipStream>
+): Promise<BulkExportResult> {
+  const signal = args[6];
+  signal?.throwIfAborted();
+  const { chunks, missing } = backupZipStream(...args);
+  return saveBackupStream(filename, 'application/zip', chunks, missing, signal);
+}
+
+export async function saveBackupStream(
+  filename: string, mime: string, chunks: AsyncIterable<Uint8Array>, missing: MissingBlob[], signal?: SaveSignal,
+): Promise<BulkExportResult> {
+  const saved = await saveStreamToDisk(filename, async sink => {
+    for await (const chunk of chunks) await sink.write(chunk);
+  }, { mime, signal });
   signal?.throwIfAborted();
   if (!saved.ok && saved.reason === 'failed') throw saved.error;
   return saved.ok ? { missing, savedPath: saved.path } : { missing, cancelled: true };
@@ -537,31 +585,20 @@ export async function buildFullBackupZipBytes(
       : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
     zip.file(name, noteToMarkdown({ ...note, body }, true, folderPath));
   }
-  if (reading) {
-    progress({ step: 'zip' });
-    const bytes = (await zip.generateAsync({ type: 'uint8array' })) as Uint8Array<ArrayBuffer>;
-    signal?.throwIfAborted();
-    return { bytes, missing };
+  if (!reading) {
+    // Restore reads only root .md files, so the companion calendar cannot duplicate events.
+    const calendar = await calendarFileForBackup(notes, settings.protectedViews);
+    if (calendar) zip.file('calendar.ics', calendar);
+    const manifest = buildBackupManifest(notes.length, manifestImages, manifestAttachments, folders, missing, settings);
+    zip.file('manifest.json', JSON.stringify(manifest, null, 2));
   }
-
-  // The calendar as one .ics for other apps. A restore reads only the
-  // root .md files, so it never brings an event back twice.
-  const calendar = await calendarFileForBackup(notes, settings.protectedViews);
-  if (calendar) zip.file('calendar.ics', calendar);
-
-  // ── 5. Add manifest.json ────────────────────────────────────────────
-
-  const manifest = buildBackupManifest(notes.length, manifestImages, manifestAttachments, folders, missing, settings);
-  zip.file('manifest.json', JSON.stringify(manifest, null, 2));
 
   // ── 6. Generate and download ────────────────────────────────────────
 
   progress({ step: 'zip' });
-  // Emit a Uint8Array directly so encrypted backups never round-trip a >100 MiB
-  // Blob through WebKit's BlobRegistry (`blob.arrayBuffer()` fails with NotReadableError).
   const bytes = (await zip.generateAsync({ type: 'uint8array' })) as Uint8Array<ArrayBuffer>;
   signal?.throwIfAborted();
-  return { bytes, missing };
+  return { bytes: withZip64Counts(bytes, Object.keys(zip.files).length), missing };
 }
 
 export async function buildFullBackupZip(

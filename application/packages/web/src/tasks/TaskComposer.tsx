@@ -1,5 +1,5 @@
 import { taskFailure } from './taskError';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import { CalendarBlank, Plus, Tray } from '../icons';
@@ -59,7 +59,7 @@ function Composer({ port, today, group, document, inToday, input, onCreated, com
   const clarify = !literal && !!read && (read.reading.lossy || !title);
   const blocked = busy || !read || !title || clarify || !!target?.locked || (long && !short.trim());
   const where = [name, q?.space && port.spaceName(q.space), q?.folderId && ctx.folders?.find(f => f.id === q.folderId)?.name,
-    ...(q?.tags ?? []).map(tag => '#' + tag)].filter(Boolean).join(' · ');
+    ...(q?.tags ?? []).map(tag => '#' + tag)].filter(Boolean);
 
   useEffect(() => {
     if (!compact && port.intent === 'add') {
@@ -95,7 +95,7 @@ function Composer({ port, today, group, document, inToday, input, onCreated, com
         const request: CaptureRequest = { target: group ? { kind: 'list', group } : { kind: 'inbox', spaceId: space },
           entries: [{ ...read, shortTitle: long ? short.trim() : undefined }], literal };
         const [row] = await port.capture(request, false);
-        onCreated(row!, where);
+        onCreated(row!, where.join(' · '));
       }
       form.reset();
     } catch (error) {
@@ -126,7 +126,12 @@ function Composer({ port, today, group, document, inToday, input, onCreated, com
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-divider/60 bg-track px-2.5 py-1.5 text-small text-pn-muted" data-tasks-preview="">
           <span className="inline-flex min-w-0 items-center gap-1">
             <Tray className="shrink-0" aria-hidden="true" />
-            <span className="min-w-0 truncate">{where}</span>
+            {where.map((label, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' · '}
+                <span dir="auto" className="min-w-0 truncate">{label}</span>
+              </Fragment>
+            ))}
           </span>
           {title && <span className="min-w-0 truncate font-medium text-pn" dir="auto">{title}</span>}
           {!literal && !clarify && (

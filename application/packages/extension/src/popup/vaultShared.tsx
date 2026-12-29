@@ -53,7 +53,7 @@ export interface Vault {
 
 /** The copy, kept in step with the session (the idle lock runs in the
  *  background) and with the rows a pull writes. */
-export function useVault(enabled: boolean): Vault {
+export function useVault(enabled: boolean, passkey = false): Vault {
   const [unlocked, setUnlocked] = useState<boolean | null>(null);
   const [cached, setData] = useState<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[]; pendingStates?: Record<string, PendingSyncState> } | null>(null);
   const data = enabled && unlocked ? cached : null;
@@ -74,13 +74,13 @@ export function useVault(enabled: boolean): Vault {
 
   const load = useCallback(async () => {
     const read = ++reads.current;
-    const got = await allEntries().catch(() => null);
+    const got = await allEntries(passkey ? 'privateAutofill' : 'autofill').catch(() => null);
     if (read !== reads.current) return;
     const open = await isUnlocked().catch(() => false);
     if (read !== reads.current) return;
     if (!open || !got) close();
     else setData(got);
-  }, [close]);
+  }, [close, passkey]);
 
   const refresh = useCallback(() => {
     const request = ++pulls.current;
@@ -132,7 +132,7 @@ export function useVault(enabled: boolean): Vault {
           onUnlocked();
         } else if (previous.tag !== next.tag) void load();
       }
-      if (area === 'local' && (ROWS_KEY in changes || PENDING_KEY in changes || DROPPED_KEY in changes || QUEUE_KEY in changes)) void load();
+      if (area === 'local' && (ROWS_KEY in changes || PENDING_KEY in changes || DROPPED_KEY in changes || QUEUE_KEY in changes || 'prefs' in changes)) void load();
     };
     browser.storage.onChanged.addListener(onChange);
     return () => {

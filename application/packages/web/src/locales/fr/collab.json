@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Il manque la clé de l'appareil de la personne qui t'a invité. Demande-lui de générer un nouveau lien d'invitation.",
     "inviteVerificationFailed": "La vérification a échoué. Ne continue pas. Demande un nouveau lien d'invitation à la personne qui t'a invité.",
     "approvalVerificationFailed": "La vérification de l'appareil a échoué. Annule et demande à nouveau l'approbation.",
-    "approvalDenied": "Ta demande a été refusée ou a expiré. Demande à nouveau l'approbation."
+    "approvalDenied": "Ta demande a été refusée ou a expiré. Demande à nouveau l'approbation.",
+    "deviceLimit": "Cet espace a atteint la limite de {{max}} appareils. Supprime un appareil avant d’en approuver un autre."
   },
   "defaults": {
     "myDevice": "Mon appareil",
@@ -125,6 +126,7 @@
     "decryptFailed": "Impossible de déchiffrer le fichier partagé",
     "noFileAttached": "Aucun fichier joint pour l'instant",
     "fileSizeBytes": "{{size}} o",
+    "fileSizeLimit": "Choisis un fichier de 1 à {{max}} octets.",
     "perFileKeyHint": "Chaque fichier a sa propre clé aléatoire. Renouveler la clé de l'espace ne nécessite jamais de renvoyer les données des fichiers.",
     "replaceFile": "Remplacer le fichier",
     "attachFile": "Chiffrer et joindre un fichier",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "Sara dispose de la clé enveloppée de l'espace et peut modifier le contenu de {{spaceName}} en direct."
   },
   "people": {
+    "autofill": "Utiliser cet espace pour le remplissage automatique",
+    "autofillPhone": "Inclure les mots de passe partagés sur ce téléphone. Ouvre cet espace pour actualiser les mots de passe et terminer les enregistrements en attente.",
+    "autofillBrowser": "Les navigateurs sélectionnés peuvent remplir les mots de passe de cet espace en ligne, même si l’app est fermée. Rouvre cet espace ici pour actualiser les mots de passe. Les enregistrements en attente expirent au bout de 14 jours.",
+    "autofillPair": "Pour activer le remplissage automatique dans cet espace, connecte un navigateur dans les Paramètres et donne-lui accès au Coffre.",
+    "autofillElsewhere": "Une autre app gère ce navigateur. Désactive-le puis réactive-le pour lancer la synchronisation depuis cette app.",
+    "autofillError": "Impossible de synchroniser les autorisations des navigateurs. Rouvre ces paramètres pour vérifier quels navigateurs ont accès à cet espace.",
     "title": "{{spaceName}} - Membres",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Membres ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Choix du propriétaire de l'espace",
     "openOnLabel": "Ouvrir sur",
     "openOnDesc": "Section affichée par défaut à l'ouverture de cet espace",
-    "privacyBoundaryNote": "Les espaces partagés n'incluent jamais les suivis de bien-être privés, les personas privées, les verrouillages par PIN ni le Ninja.",
+    "privacyBoundaryNote": "Les Espaces partagés n'incluent jamais les suivis de bien-être privés, les personas privées ni les verrouillages par PIN.",
     "exportSpace": "Exporter l'espace partagé",
     "closeSpace": "Fermer l'espace partagé",
+    "rotationPending": "Attends la fin de la synchronisation de cet espace avant de modifier la liste des membres.",
+    "rotationTooLarge": "Cet espace est trop volumineux pour renouveler sa clé. Réduis sa taille et réessaie.",
     "closeSpaceConfirm": "Fermer définitivement ?",
-    "closeSpaceBody": "Fermer « {{spaceName}} » et arrêter la synchronisation pour tous les membres ? Les copies existantes restent sur chaque appareil et plus aucune mise à jour ne sera partagée.",
+    "closeSpaceBody": "Fermer « {{spaceName}} » pour tout le monde ? La copie locale, les fichiers en cache et les modifications non synchronisées seront supprimés de cet appareil. Des copies peuvent subsister sur d'autres appareils. Pour conserver ton travail, exporte l'espace avant de le fermer. L'export exclut la Corbeille et le contenu des fichiers. Télécharge les fichiers séparément.",
     "leaveSpace": "Quitter l'espace partagé",
     "leaveSpaceConfirm": "Quitter l'espace ?",
-    "leaveSpaceBody": "Quitter « {{spaceName}} » sur cet appareil ? Tu ne recevras plus de mises à jour à moins qu'on t'invite à nouveau."
+    "leaveSpaceBody": "Quitter « {{spaceName}} » sur tous tes appareils ? La copie locale, les fichiers en cache et les modifications non synchronisées seront supprimés de cet appareil. Il te faudra une nouvelle invitation pour rejoindre cet espace. Pour conserver ton travail, exporte l'espace avant de le quitter. L'export exclut la Corbeille et le contenu des fichiers. Télécharge les fichiers séparément."
   },
   "approval": {
     "title": "Approuver cet appareil pour {{spaceName}}",
@@ -251,6 +261,7 @@
     "keyVersion": "Clé v{{version}}",
     "statusRevoked": "Accès terminé",
     "revokedBanner": "Tu n'as plus accès à cet espace partagé. Les copies locales restent en lecture seule.",
+    "revokedDraft": "Tu n’as plus accès à cet espace partagé. Les modifications non envoyées restent en lecture seule sur cet appareil. Copie-les pour les conserver.",
     "statusLive": "Synchronisé en direct",
     "statusReconnecting": "Reconnexion en cours",
     "activeCollaboratorsAria": "Collaborateurs actifs",
@@ -281,7 +292,10 @@
     "errorUploadTicket": "Ticket d'envoi du fichier partagé indisponible",
     "errorMissingTrustAnchor": "L'ancre de confiance locale de cet espace partagé est introuvable. Rejoins de nouveau l'espace sur invitation ou approuve d'abord cet appareil.",
     "errorSpaceUnavailable": "Cet espace partagé n'est plus disponible sur le serveur.",
-    "errorRequestApproval": "Impossible de demander l'approbation de l'appareil"
+    "errorRequestApproval": "Impossible de demander l'approbation de l'appareil",
+    "saveFailed": "Impossible d’enregistrer les modifications sur cet appareil. Garde l’espace ouvert et vérifie ton espace de stockage.",
+    "syncFailed": "Impossible de synchroniser cet espace. Vérifie ta connexion et réessaie.",
+    "syncTooLarge": "Ces modifications sont trop volumineuses pour être synchronisées. Garde une copie séparée de ton travail."
   },
   "model": {
     "untitledFolder": "Dossier sans titre"

@@ -103,6 +103,8 @@
     "off": "L'enregistrement des pages est désactivé pour ce navigateur. Active Capture web quand tu le connectes."
   },
   "logins": {
+    "shareExtras": "Cela inclut les éventuelles notes et clés secrètes d’authentification à deux facteurs (2FA).",
+    "folderSpace": "Le dossier détermine l’espace.",
     "unlockPin": "Saisis ton PIN",
     "unlockPasscode": "Saisis ton code d'accès",
     "useBiometric": "Utiliser le déverrouillage biométrique",
@@ -239,6 +241,10 @@
     "clearsIn": "Effacé dans {{seconds}} s",
     "copyFailed": "Impossible de copier",
     "loginSaved": "Identifiant enregistré",
+    "sent": "Envoyé",
+    "spaceSent": "Envoyé · Synchro en attente",
+    "spaceSync": "Ouvre l’espace dans les 14 jours dans l’app qui a approuvé ce navigateur.",
+    "spaceFailed": "Impossible de confirmer la réception. Vérifie ta connexion et ton accès à l’espace partagé.",
     "cardSaved": "Carte enregistrée",
     "identitySaved": "Identité enregistrée",
     "sshSaved": "Clé SSH enregistrée",
@@ -276,6 +282,8 @@
     "fillAnyway": "Remplir quand même"
   },
   "settings": {
+    "autofillSpaces": "Remplissage automatique dans ce navigateur",
+    "sharedSpacesHelp": "Approuve ce navigateur dans les paramètres de l’espace depuis l’app pour ordinateur ou la version web. Les identifiants partagés nécessitent une connexion Internet. Ouvre l’espace dans cette même app dans les 14 jours pour terminer les enregistrements en attente.",
     "codesHelp": "Codes en cours sous les identifiants.",
     "bar": "Barre de compte à rebours",
     "disconnect": "Déconnecter l'extension",

@@ -12,6 +12,7 @@ import { customThemesEqual } from '../customThemes';
 import { customIconsEqual } from '../customIcons';
 import { graphViewsEqual } from '../graphViews';
 import { smartViewsEqual } from '../smartViews';
+import { dateCountersEqual } from '../dateCounters/model';
 import { calendarFeedsEqual } from '../calendarFeeds';
 import { formatBarSettingsEqual } from '../formatBar';
 import { dashboardSettingsEqual } from '../dashboard/dashboardLayout';
@@ -296,6 +297,7 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
               !customIconsEqual(pulled.themeIcons, remoteSettings.themeIcons) ||
               !graphViewsEqual(pulled.graphViews, remoteSettings.graphViews) ||
               !smartViewsEqual(pulled.smartViews, remoteSettings.smartViews) ||
+              !dateCountersEqual(pulled.dateCounters, remoteSettings.dateCounters) ||
               !calendarFeedsEqual(pulled.calendarFeeds, remoteSettings.calendarFeeds) ||
               !formatBarSettingsEqual(pulled.formatBar, remoteSettings.formatBar) ||
               !dashboardSettingsEqual(pulled.dashboard, remoteSettings.dashboard) ||

@@ -5,10 +5,11 @@ import { flushSync } from 'react-dom';
  *  border left out. */
 function contentSide(el: HTMLElement, side: 'width' | 'height'): number {
   const cs = getComputedStyle(el);
+  const px = (v: string) => parseFloat(v) || 0;
   const frame = side === 'width'
-    ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
-    : parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
-  return el.getBoundingClientRect()[side] - frame;
+    ? px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth)
+    : px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+  return Math.max(0, el.getBoundingClientRect()[side] - frame);
 }
 
 export function useElementHeight(el: HTMLElement | null): number {

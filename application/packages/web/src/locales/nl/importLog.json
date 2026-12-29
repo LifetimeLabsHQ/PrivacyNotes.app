@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Kies het oorspronkelijke .zip-bestand van de Lunatask-export met minstens één item. Houd de CSV-bestanden en Markdown-mappen bij elkaar.",
+    "table": "{{file}} is overgeslagen omdat de kolommen niet overeenkwamen met die van de Lunatask-export.",
+    "untitledTask": "Lunatask-taak zonder titel",
+    "longTitle": "Lange taaktitels zijn ingekort. De volledige titel staat steeds in de taaknotities.",
+    "skipped_other": "{{count}} ongeldige of dubbele rijen zijn overgeslagen.",
+    "links_other": "{{count}} Lunatask-links zijn behouden omdat het doel ontbrak of meerdere notities dezelfde titel hadden.",
+    "text": "Sommige trackerwaarden staan alleen als tekst in de dagboeknotitie.",
+    "people": "De datums van het laatste en volgende contact, blijven op de contactkaarten staan. Ze leveren geen herinneringen op.",
+    "omissions": "Lunatask exporteert niet welke items zijn vastgezet of vergrendeld. Beveilig gevoelige items opnieuw na de import.",
+    "bodies": "Bij een tabel ontbreken de Markdown-bestanden. Verwachtte je tekst in die items? Controleer dan vóór de import het oorspronkelijke ZIP-bestand.",
+    "orphan": "Markdown-bestanden zonder bijbehorende rij zijn overgeslagen. Controleer of het ZIP-bestand de oorspronkelijke CSV-bestanden bevat.",
+    "links_one": "{{count}} Lunatask-link is behouden omdat het doel ontbrak of meerdere notities die titel hadden.",
+    "skipped_one": "{{count}} ongeldige of dubbele rij is overgeslagen."
+  },
   "authenticator": {
     "invalid": "Kies een geldige export uit de geselecteerde authenticator-app.",
     "protected": "Dit bestand is versleuteld. Exporteer een tijdelijke kopie zonder wachtwoord en houd die privé.",

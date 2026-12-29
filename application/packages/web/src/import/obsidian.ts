@@ -283,8 +283,7 @@ async function parseZip(
   counts: DrawingCounts;
 }> {
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const buf = await file.arrayBuffer();
-  const zip = await openZip(buf);
+  const zip = await openZip(file);
 
   // Find the common root prefix. Many users zip a folder, so paths
   // look like "MyVault/note.md" - strip that prefix for cleaner tags.

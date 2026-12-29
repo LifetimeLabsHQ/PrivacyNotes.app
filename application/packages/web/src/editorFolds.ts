@@ -324,9 +324,10 @@ class FoldGutter {
     const cs = getComputedStyle(line);
     const fontSize = parseFloat(cs.fontSize) || 16;
     const lh = parseFloat(cs.lineHeight) || fontSize * 1.5;
-    const rtl = cs.direction === 'rtl';
+    let rtl = cs.direction === 'rtl';
     // A heading's chevron sits in the editor's gutter; a list item's sits
-    // before its own marker, at the start edge of the list that holds it.
+    // before its own marker, at the start edge of the list that holds it
+    // (using the list's direction so mixed-script items stay outside the text).
     let edge: number;
     if (line.nodeName.startsWith('H')) {
       edge = rtl ? viewBox.right : viewBox.left;
@@ -337,8 +338,8 @@ class FoldGutter {
         lb = container.getBoundingClientRect();
         listBoxes.set(container, lb);
       }
-      const listRtl = getComputedStyle(container).direction === 'rtl';
-      edge = listRtl ? lb.right : lb.left;
+      rtl = getComputedStyle(container).direction === 'rtl';
+      edge = rtl ? lb.right : lb.left;
     }
     // A touch screen's gutter is 16px: a chevron there sat on the screen's
     // edge and against the text. It goes to the line's end side instead, as

@@ -17,6 +17,7 @@ import { createVaultLogins } from '../reusedLogins';
 import { matchesVaultFilter, vaultKindCounts } from '../loginBody';
 import { rateVaultLogins, subscribeWeakLogins, weakLoginsVersion } from '../passwordStrength';
 import type { FileItem } from '../FilesList';
+import { resolveGroupBy } from '../listPrefs';
 import { orderNotesForGroup, useToday } from '../ListGroupHeader';
 import { parseDay } from '../localDate';
 import { compareNotes, filterNotesByListSearch, itemsDatedAs } from '../notesViewUtils';
@@ -28,7 +29,7 @@ import type { useNoteLists } from './useNoteLists';
 import type { useListScope } from './useListScope';
 import type { useTrackerFocusList } from './useTrackerFocusList';
 
-const GATED_FILTERS = new Set<VaultFilter>(['software-license', 'passkey', 'totp', 'oauth', 'weak', 'leaked', 'reused', 'expired', 'expiring', 'http', 'noCode']);
+const GATED_FILTERS = new Set<VaultFilter>(['software-license', 'passkey', 'totp', 'oauth', 'files', 'weak', 'leaked', 'reused', 'expired', 'expiring', 'http', 'noCode']);
 /** No list: the pillars that draw their own surface, and a list that is not searched. */
 const NO_LIST: { notes: LocalNote[]; pool: readonly LocalNote[] } = { notes: [], pool: [] };
 const NO_FOLDERS: FolderDef[] = [];
@@ -41,6 +42,7 @@ const OWN_LISTS = new Set<View>(['bookmarks', 'contacts', 'calendar']);
  * empty-list other-space copy, Markdown search bridge, and scoped Tasks and Files feeds.
  */
 export function useDisplayNotes(args: {
+  gridMode: boolean;
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
   spacesBag: ReturnType<typeof useSpacesState>;
@@ -60,7 +62,7 @@ export function useDisplayNotes(args: {
   isNoteLocked: (n: LocalNote) => boolean;
 }) {
   const {
-    shell, settingsBag, spacesBag, noteLists, scopeBag, focusList, gatedIdsKey, searchIndexVersion, t, allTasks, markdownDir,
+    gridMode, shell, settingsBag, spacesBag, noteLists, scopeBag, focusList, gatedIdsKey, searchIndexVersion, t, allTasks, markdownDir,
     setMarkdownFilterSeed, setMarkdownDirFilter, setMarkdownTagFilter, handleSelectView, fileItems, isNoteLocked,
   } = args;
   const { view, deferredSearch, selectedTag, selectedFolder, vaultFilter, canvasFilter, search } = shell;
@@ -151,11 +153,12 @@ export function useDisplayNotes(args: {
     }
     return labels;
   }, [folders, openBranch]);
+  const groupRoot = selectedFolder === UNFILED_ID ? null : selectedFolder;
   const folderGroupTree = useMemo(() => {
     const counts = userSettings.folderSort.field === 'entries' ? folderCounts(listedNotes) : new Map<string, number>();
     const sortSiblings = folderSiblingSorter(userSettings.folderSort.field, userSettings.folderSort.dir, counts);
-    return buildFolderGroupTree(folders, openBranch, sortSiblings);
-  }, [folders, openBranch, userSettings.folderSort.field, userSettings.folderSort.dir, listedNotes]);
+    return buildFolderGroupTree(folders, groupRoot, sortSiblings, gridMode);
+  }, [folders, groupRoot, gridMode, userSettings.folderSort.field, userSettings.folderSort.dir, listedNotes]);
   useLayoutEffect(() => onSessionWipe(() => {
     session.abort();
     vaultLogins.release();
@@ -419,7 +422,9 @@ export function useDisplayNotes(args: {
     [taskBrowser, scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, folderGroupTree, listToday]
   );
   const reusedLogins = vaultLogins.matches;
+  const browsingFolders = !deferredSearch.trim() && resolveGroupBy(listPrefs) === 'folder';
   return {
+    browsingFolders,
     reusedLogins, hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, folderGroupTree, displayNotes, otherSpaceLine, scopedAllTasks,
     scopedActiveNotes, markdownBridge, scopedFileItems, taskContainingNotes, taskBrowser, fuzzyCorrections, searchHighlight, searchPending,
   };

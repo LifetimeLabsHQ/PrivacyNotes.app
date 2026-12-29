@@ -6,10 +6,10 @@ import type { HelpLocaleBundle } from './helpIndexData';
 import type { HelpArticle } from './helpSearch';
 import type { Group, QuickSwitcherProps, Row } from './quickSwitcher/types';
 import { HELP_LIMIT, PREFIX_ENTRY } from './quickSwitcher/types';
-import { FooterHints, GROUP_HEADER, GROUP_RULE, GuideButtons, ItemPreview, LIST_FADE, ModeButtons, SpaceTabs, optionId } from './quickSwitcher/parts';
+import { FooterHints, GROUP_HEADER, GROUP_RULE, GuideButtons, ItemPreview, LIST_FADE, ModeButtons, ScopeBanner, SpaceTabs, optionId } from './quickSwitcher/parts';
 import { useFoundRows, useSwitcherSearch } from './quickSwitcher/foundRows';
 import { buildActionRows, buildCalculationRows, buildCountRows, buildDayRows, buildFolderPathLookup, buildFolderRows, buildItemRows, buildLoremRows, buildNewFilterRows, buildTagRows, previewItem } from './quickSwitcher/searchRows';
-import { buildBaseEntries, buildCommandRows, buildRecentCommandRows, buildSettingRows, buildThemeEntries, buildThemeRows, buildTopRows } from './quickSwitcher/commandRows';
+import { buildBaseEntries, buildCommandRows, buildGalleryEntries, buildRecentCommandRows, buildSettingRows, buildThemeEntries, buildThemeRows, buildTopRows, loadGalleryCatalog, peekGalleryCatalog } from './quickSwitcher/commandRows';
 import { buildAddWords, buildAppendRows, buildAppendTaskPreviews, buildCreateRows, buildExampleRows, buildMakeRows, buildQuickAddReadCtx, buildSyntaxRows, resolveAppend, resolveItemText } from './quickSwitcher/quickAddRows';
 import { buildGroups, buildPinnedRows } from './quickSwitcher/buildGroups';
 import { buildOtherSpaceRows, buildSpaceRows, buildSwitchEntries, landingSpace, spaceTabs } from './quickSwitcher/spaceRows';
@@ -29,7 +29,7 @@ import { foldForMatch } from './textMatch';
 import { activeLocale, ensureSettingsSearchLoaded } from './i18n';
 import { ArrowCounterClockwise, ArrowLeft, Calculator } from './icons';
 import { HoverLabel } from './HoverLabel';
-import { NinjaIcon } from './NinjaIcon';
+import { NinjaIcon, ninjaGaze, useNinjaTyping } from './NinjaIcon';
 import { NINJA_PICK_MOD, isNinjaDragHandle, ninjaPickIndex, pastedNinjaList } from './ninjaHost';
 import { helpPath } from './localeRoutes';
 import { isHelpArticleId } from './ninjaHelpOpener';
@@ -38,7 +38,7 @@ import { siteHref } from './siteLinks';
 import { APP_KEYS, DESKTOP_APP, KEY_OS, keyText, matchesKey } from './shortcutMatch';
 import { COMMAND_PREFIX } from './commandPalette';
 import { railLabels } from './settingsSearch/SettingsSearchResults';
-import { useItemLookResolver } from './looks/LookGlyph';
+import { LooksContext, NO_LOOKS, useItemLookResolver } from './looks/LookGlyph';
 import { CloseButton, IconButton, Kbd } from './ui';
 import { useIsSmallScreen, useIsTouchDevice } from './useIsMobile';
 import { HideKeyboardButton } from './HideKeyboardButton';
@@ -58,6 +58,9 @@ type ActionPage = {
 
 // The same dialog drives the in-app palette and the desktop Ninja box.
 export default function QuickSwitcher({
+  isolated = false,
+  scopeBanner,
+  placeholder,
   initialQuery = '',
   initialHelpId,
   notes,
@@ -89,6 +92,7 @@ export default function QuickSwitcher({
   daySection,
   themes,
   textTools,
+  onUseGalleryTemplate,
   spaces,
   remote,
   learn,
@@ -96,19 +100,19 @@ export default function QuickSwitcher({
 }: QuickSwitcherProps) {
   const { t } = useTranslation('common');
   const { t: tShell } = useTranslation('shell');
-  const { trackersVisible } = useSpaces();
+  const { trackersVisible: spaceTrackersVisible } = useSpaces();
+  const trackersVisible = isolated ? false : spaceTrackersVisible;
+  const activeSpaces = isolated ? undefined : spaces;
+  const activeRemote = isolated ? undefined : remote;
+  const activeMarkdown = isolated ? undefined : markdown;
+  const activeThemes = isolated ? undefined : themes;
   const isSmallScreen = useIsSmallScreen();
   const isTouch = useIsTouchDevice();
   const keyboardUp = useKeyboardOpen();
   const inputRef = useRef<HTMLInputElement>(null);
-  const hideKeyboard = useCallback(() => {
-    inputRef.current?.blur();
-    dismissSoftKeyboard();
-  }, []);
+  const hideKeyboard = useCallback(() => { inputRef.current?.blur(); dismissSoftKeyboard(); }, []);
   const listTouchY = useRef<number | null>(null);
-  const onListTouchStart = useCallback((e: ReactTouchEvent) => {
-    listTouchY.current = e.touches[0]?.clientY ?? null;
-  }, []);
+  const onListTouchStart = useCallback((e: ReactTouchEvent) => { listTouchY.current = e.touches[0]?.clientY ?? null; }, []);
   const onListTouchMove = useCallback((e: ReactTouchEvent) => {
     if (listTouchY.current === null) return;
     const y = e.touches[0]?.clientY;
@@ -117,17 +121,18 @@ export default function QuickSwitcher({
       hideKeyboard();
     }
   }, [hideKeyboard]);
-  const onListTouchEnd = useCallback(() => {
-    listTouchY.current = null;
-  }, []);
-  const itemLook = useItemLookResolver();
+  const onListTouchEnd = useCallback(() => { listTouchY.current = null; }, []);
+  const outerItemLook = useItemLookResolver();
+  const itemLook: typeof outerItemLook = isolated ? () => ({ look: null }) : outerItemLook;
   const [query, changeQuery] = useState(initialQuery);
-  const ninjaTasks = useNinjaTasks(quickAdd, query, onClose, { titleOf, sectionOf });
+  const ninjaTasks = useNinjaTasks(quickAdd, query, onClose, { titleOf, sectionOf }, isolated);
+  const ninjaTyping = useNinjaTyping();
   const [active, setActive] = useState(0);
   const [preview, setPreview] = useState(false);
   const setQuery: typeof changeQuery = (next) => {
     ninjaTasks.clear();
     setPreview(false);
+    ninjaTyping.onQuery(typeof next === 'function' ? next(query) : next);
     changeQuery(next);
   };
   // Tab on an item lists its own menu in place of the rows; the query typed
@@ -149,16 +154,14 @@ export default function QuickSwitcher({
   const [initialHelpDone, setInitialHelpDone] = useState(!initialHelpId);
   const previewArticle = helpPreviewStack.length ? helpPreviewStack[helpPreviewStack.length - 1]! : null;
   const previewScrollRef = useRef<HTMLDivElement>(null);
-  const leaveHelpPreview = () => {
-    setHelpPreviewStack((prev) => prev.slice(0, -1));
-  };
+  const leaveHelpPreview = () => setHelpPreviewStack((prev) => prev.slice(0, -1));
   const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const setDialogRef = useCallback((el: HTMLDivElement | null) => {
     dialogRef.current = el;
-    if (typeof remote === 'function') remote(el);
-    else if (remote && 'current' in remote) (remote as { current: HTMLDivElement | null }).current = el;
-  }, [remote]);
+    if (typeof activeRemote === 'function') activeRemote(el);
+    else if (activeRemote && 'current' in activeRemote) (activeRemote as { current: HTMLDivElement | null }).current = el;
+  }, [activeRemote]);
   const onTop = useEscapeToClose(() => (
     previewArticle
       ? (helpPreviewStack.length > 1 || !initialHelpId ? leaveHelpPreview() : onClose())
@@ -170,7 +173,9 @@ export default function QuickSwitcher({
   // Read on the first render, before the field takes the focus.
   const [focusBefore] = useState(() => document.activeElement);
   const skipRestoreFocus = useRef(false);
+  const cancelNinjaTyping = ninjaTyping.cancel;
   useEffect(() => () => {
+    cancelNinjaTyping();
     if (skipRestoreFocus.current) return;
     requestAnimationFrame(() => {
       const now = document.activeElement;
@@ -178,7 +183,7 @@ export default function QuickSwitcher({
         focusBefore.focus({ preventScroll: true });
       }
     });
-  }, [focusBefore]);
+  }, [focusBefore, cancelNinjaTyping]);
   // Came in through New tag or New folder: the Create row leads, so Enter
   // after the name makes it. Ends with the prefix.
   const [creatingFilter, setCreatingFilter] = useState(false);
@@ -188,7 +193,7 @@ export default function QuickSwitcher({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragged = useRef(false);
   const startDrag = (e: ReactPointerEvent) => {
-    if (remote || e.pointerType !== 'mouse' || e.button !== 0 || !isNinjaDragHandle(e.target)) return;
+    if (activeRemote || e.pointerType !== 'mouse' || e.button !== 0 || !isNinjaDragHandle(e.target)) return;
     const from = { x: e.clientX - offset.x, y: e.clientY - offset.y };
     const move = (ev: PointerEvent) => {
       dragged.current = true;
@@ -218,11 +223,12 @@ export default function QuickSwitcher({
   const [actionAt, setActionAt] = useState<{ kind: 'link' | 'help'; which: 0 | 1 } | null>(null);
   // The settings search also reads the keyword lists, which load here.
   const [settingsReady, setSettingsReady] = useState(false);
+  const [galleryCatalog, setGalleryCatalog] = useState(peekGalleryCatalog);
   useEffect(() => {
-    void ensureSettingsSearchLoaded()
-      .catch((err) => console.warn('[switcher] settings search failed to load:', err))
-      .then(() => setSettingsReady(true));
-  }, []);
+    if (isolated) return;
+    if (onOpenSetting) void ensureSettingsSearchLoaded().catch((err) => console.warn('[switcher] settings search failed to load:', err)).then(() => setSettingsReady(true));
+    if (onUseGalleryTemplate && !galleryCatalog.length) void loadGalleryCatalog().then(setGalleryCatalog);
+  }, [isolated, onOpenSetting, onUseGalleryTemplate, galleryCatalog.length]);
 
   // The words that open the quick add as "+" does: English everywhere, and
   // the reader's own from the quick add catalog.
@@ -237,10 +243,10 @@ export default function QuickSwitcher({
   }, [t]);
   // The first character, or an add/help word, picks the mode (switcherQuery.ts).
   // After it the quick add's own "#tag" and "/Folder" keep their meaning.
-  const typed = readSwitcherQuery(query, !!filters, addWords, helpWords, !!spaces);
+  const typed = readSwitcherQuery(query, !!filters, addWords, helpWords, !!activeSpaces);
   const spaceRows = useMemo(
-    (): Row[] => typed.mode === 'spaces' && spaces ? buildSpaceRows(spaces, typed.text, tShell) : [],
-    [typed.mode, typed.text, spaces, tShell],
+    (): Row[] => typed.mode === 'spaces' && activeSpaces ? buildSpaceRows(activeSpaces, typed.text, tShell) : [],
+    [typed.mode, typed.text, activeSpaces, tShell],
   );
   // "@john" names no space: it is a title, and the rows are a jump's.
   const plain = actionsFor || (typed.mode === 'create' && !quickAdd) || (typed.mode === 'spaces' && !spaceRows.length);
@@ -265,13 +271,9 @@ export default function QuickSwitcher({
     if (!helpMode || helpBundle?.locale === locale) return;
     let live = true;
     void loadHelpIndex(locale)
-      .then((data) => {
-        if (live) setHelpBundle({ locale, data });
-      })
+      .then((data) => { if (live) setHelpBundle({ locale, data }); })
       .catch((err) => console.warn('[switcher] help index failed to load:', err));
-    return () => {
-      live = false;
-    };
+    return () => { live = false; };
   }, [helpMode, locale, helpBundle?.locale]);
   useEffect(() => {
     if (!initialHelpId || !isHelpArticleId(initialHelpId) || initialHelpDone || helpBundle?.locale !== locale) return;
@@ -298,26 +300,27 @@ export default function QuickSwitcher({
   // The spaces follow the sections, ahead of Ninja's own prefix rows.
   const entries = useMemo(() => {
     const own = baseEntries.findIndex((e) => e.id === PREFIX_ENTRY.calculator);
-    return [...baseEntries.slice(0, own), ...buildSwitchEntries(spaces, tShell, !!remote), ...baseEntries.slice(own)];
-  }, [baseEntries, spaces, tShell, remote]);
+    return [...baseEntries.slice(0, own), ...buildSwitchEntries(activeSpaces, tShell, !!activeRemote), ...baseEntries.slice(own)];
+  }, [baseEntries, activeSpaces, tShell, activeRemote]);
 
   // Every theme, by its name, as ">" rows. "theme frost" finds Frost too.
   const { lightTheme, darkTheme, pickTheme } = useTheme();
   const themeEntries = useMemo(
-    () => buildThemeEntries({ themes, t, lightTheme, darkTheme, pickTheme }),
-    [themes, t, lightTheme, darkTheme, pickTheme],
+    () => buildThemeEntries({ themes: activeThemes, t, lightTheme, darkTheme, pickTheme }),
+    [activeThemes, t, lightTheme, darkTheme, pickTheme],
   );
+  const galleryEntries = useMemo(() => buildGalleryEntries(galleryCatalog, isolated ? undefined : onUseGalleryTemplate, t), [galleryCatalog, isolated, onUseGalleryTemplate, t]);
   // The commands run last, read once per open: ">" lists them first.
-  const [recentCommands] = useState(readRecentCommands);
+  const [recentCommands] = useState(() => (isolated ? [] : readRecentCommands()));
   // Mod held: the first nine rows show the key that opens them (#1255).
   const [pickHints, setPickHints] = useState(false);
   // What this device picks most, read once per open: it orders equal matches
   // in ">" and the Create rows of plain words (#1255).
-  const [picks] = useState(() => readPicks());
+  const [picks] = useState(() => (isolated ? new Map<string, number>() : readPicks()));
   const learnedCommand = useCallback((id: string) => picks.get(`>${id}`) ?? 0, [picks]);
   const learnedCreate = useCallback((type: string) => picks.get(`+${type}`) ?? 0, [picks]);
 
-  const readCtx = useMemo(() => buildQuickAddReadCtx(quickAdd, spaces?.live), [quickAdd, spaces?.live]);
+  const readCtx = useMemo(() => buildQuickAddReadCtx(quickAdd, activeSpaces?.live), [quickAdd, activeSpaces?.live]);
   const itemText = useMemo(
     () => resolveItemText(creating, readCtx, quickAdd, q, createText),
     [creating, readCtx, quickAdd, q, createText],
@@ -329,19 +332,19 @@ export default function QuickSwitcher({
   );
   const search = useSwitcherSearch(visibleNotes);
   const items = useMemo(
-    () => calculating || mode === 'spaces' ? [] : buildItemRows({ commandMode, helpMode, scope, actionsFor, q, itemText, search, recentIds, currentItemId: creating ? undefined : currentItemId, titleOf, files, markdown }),
-    [calculating, mode, commandMode, helpMode, scope, actionsFor, q, itemText, search, recentIds, currentItemId, creating, titleOf, files, markdown],
+    () => calculating || mode === 'spaces' ? [] : buildItemRows({ commandMode, helpMode, scope, actionsFor, q, itemText, search, recentIds, currentItemId: creating ? undefined : currentItemId, titleOf, files, markdown: activeMarkdown }),
+    [calculating, mode, commandMode, helpMode, scope, actionsFor, q, itemText, search, recentIds, currentItemId, creating, titleOf, files, activeMarkdown],
   );
   const otherRows = useMemo(
-    () => buildOtherSpaceRows({ spaces, browse, q, titleOf }),
-    [spaces, browse, q, titleOf],
+    () => buildOtherSpaceRows({ spaces: activeSpaces, browse, q, titleOf }),
+    [activeSpaces, browse, q, titleOf],
   );
 
   // A new function each render from the view; read through a ref so the
   // index is not searched again on every hover.
   const bodyOfRef = useRef(bodyOf);
   bodyOfRef.current = bodyOf;
-  const textRows = useFoundRows({ mode, actionsFor, q, items, search, titleOf, bodyOf: bodyOfRef, folders: filters?.folders });
+  const textRows = useFoundRows({ mode, actionsFor, q, items, search, titleOf, bodyOf: bodyOfRef, folders: filters?.folders, isolated });
 
   const actionNote = useMemo(() => {
     const id = actionsFor?.n.id ?? (commandMode && q ? currentItemId : undefined);
@@ -366,22 +369,24 @@ export default function QuickSwitcher({
   );
 
   const commandRows = useMemo(
-    () => browse || commandMode ? buildCommandRows({ commandMode, helpMode, scope, q, entries, themeEntries, hasLoremRows: loremRows.length > 0, learned: learnedCommand }) : [],
-    [browse, commandMode, helpMode, scope, q, entries, themeEntries, loremRows.length, learnedCommand],
+    () => browse || commandMode ? buildCommandRows({ commandMode, helpMode, scope, q, entries, themeEntries, galleryEntries, hasLoremRows: loremRows.length > 0, learned: learnedCommand }) : [],
+    [browse, commandMode, helpMode, scope, q, entries, themeEntries, galleryEntries, loremRows.length, learnedCommand],
   );
   const { themeRows, themesAsked } = useMemo(
     () => buildThemeRows({ mode, actionsFor, q, themeEntries, t }),
     [mode, actionsFor, q, themeEntries, t],
   );
   const recentRows = useMemo(
-    (): Row[] => buildRecentCommandRows(commandMode, q, entries, themeEntries, recentCommands),
-    [commandMode, q, entries, themeEntries, recentCommands],
+    (): Row[] => buildRecentCommandRows(commandMode, q, entries, themeEntries, recentCommands, galleryEntries),
+    [commandMode, q, entries, themeEntries, recentCommands, galleryEntries],
   );
 
   const sectionLabels = useMemo(railLabels, []);
   const settings = useMemo(
-    () => browse || commandMode ? buildSettingRows(settingsReady, q, commandMode, helpMode, scope, sectionLabels, isSmallScreen, trackersVisible) : [],
-    [browse, settingsReady, q, commandMode, helpMode, scope, sectionLabels, isSmallScreen, trackersVisible],
+    () => (!isolated && onOpenSetting && (browse || commandMode))
+      ? buildSettingRows(settingsReady, q, commandMode, helpMode, scope, sectionLabels, isSmallScreen, trackersVisible)
+      : [],
+    [isolated, onOpenSetting, browse, settingsReady, q, commandMode, helpMode, scope, sectionLabels, isSmallScreen, trackersVisible],
   );
 
   const topRows = useMemo(
@@ -440,9 +445,9 @@ export default function QuickSwitcher({
       commandMode, helpMode, helpRows, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows,
       commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows,
       exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, loremRows,
-      appendRows, textRows, otherRows, landing: landingSpace(spaces, createRows), makeRows, webAddress, append, createText,
+      appendRows, textRows, otherRows, landing: landingSpace(activeSpaces, createRows), makeRows, webAddress, append, createText,
     }),
-    [calculating, textTools?.canInsert, mode, spaceRows, otherRows, spaces, commandMode, helpMode, helpRows, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows, commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows, exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, loremRows, appendRows, textRows, makeRows, webAddress, append, createText],
+    [calculating, textTools?.canInsert, mode, spaceRows, otherRows, activeSpaces, commandMode, helpMode, helpRows, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows, commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows, exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, loremRows, appendRows, textRows, makeRows, webAddress, append, createText],
   );
 
   const searchRow = !!listSearch && !!q && browse;
@@ -453,7 +458,7 @@ export default function QuickSwitcher({
   const rows = useMemo(() => [...groups.flatMap((g) => g.rows), ...pinnedRows], [groups, pinnedRows]);
   const count = rows.length;
   const at = Math.min(active, Math.max(0, count - 1));
-  const previewAt = (i: number) => browse && !remote ? previewItem(rows[i], bodyOf) : null;
+  const previewAt = (i: number) => browse && !activeRemote ? previewItem(rows[i], bodyOf) : null;
   const previewNote = preview ? previewAt(at) : null;
   const reading = !!(previewArticle || previewNote);
   // The fade at the list's lower edge: its offset above the pinned search
@@ -535,19 +540,19 @@ export default function QuickSwitcher({
 
   // The query stays: the rows are the same search in the space just opened.
   const switchSpace = (space: SpaceView) => {
-    spaces?.onSwitch(space);
+    activeSpaces?.onSwitch(space);
     setPreview(false);
     setActionsFor(null);
     setActive(0);
   };
 
   const open = (i: number, inTab: boolean, edit = false) => ninjaTasks.take(rows[i]) || openSwitcherRow(i, inTab, edit, {
-    rows, query, q, isTouch, keyboardUp, forceNewTab, canOpenInTab, t, tShell,
+    isolated, rows, query, q, isTouch, keyboardUp, forceNewTab, canOpenInTab, t, tShell,
     linkAt, hideKeyboard, setQuery, setActive, setCreatingFilter, setHelpPreviewStack,
     quickAdd, onGoToDay, onCountDays, textTools, enterSubmenu,
     onOpen: (n, tab) => { skipRestoreFocus.current = true; onOpen(n, tab); },
-    onEditLink, onOpenFile, onOpenMarkdown,
-    filters, listSearch, onOpenSetting, onClose,
+    onEditLink, onOpenFile, onOpenMarkdown: activeMarkdown ? onOpenMarkdown : undefined,
+    filters, listSearch, onOpenSetting: isolated ? undefined : onOpenSetting, onClose,
   });
 
   /** Mod+Enter runs the list search from any row, so it never needs the arrows. */
@@ -573,11 +578,11 @@ export default function QuickSwitcher({
       if (isTouch) hideKeyboard();
     },
     quickAdd, onClose, setQuery, sectionOf, titleOf, forceNewTab, linkOf, daySection,
-    countBoth, webAddress, filesSection, markdown, sectionIcons, sectionLabels,
+    countBoth, webAddress, filesSection, markdown: activeMarkdown, sectionIcons, sectionLabels,
     settingsReady, q, searchKeys, listSearch, pickHints, ranked: commandMode && !!q, currentItemId, folderPath,
   };
   useSwipeDownDismiss({
-    enabled: isSmallScreen && !remote,
+    enabled: isSmallScreen && !activeRemote,
     panelRef: dialogRef,
     backdropRef,
     scrollRef: reading ? previewScrollRef : listRef,
@@ -586,13 +591,14 @@ export default function QuickSwitcher({
   });
 
   const renderRow = (row: Row, i: number) => renderSwitcherRow(row, i, rowRenderCtx);
+  const gaze = ninjaGaze(query.length, at, ninjaTyping.typing);
 
   let index = 0;
-  return (
+  const overlay = (
     // The field stays still as results shrink. Touch keeps it above the keyboard.
     <div
       ref={backdropRef}
-      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} z-[80] bg-black/50 dark:bg-black/70 flex justify-center items-start pt-[max(0.75rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(0.75rem,var(--pn-safe-bottom))] [@media(hover:hover)]:pt-[max(1rem,calc(25dvh-56px))] [@media(hover:hover)]:pb-4 px-3 sm:px-4${remote ? ' invisible' : ''}`}
+      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} z-[80] bg-black/50 dark:bg-black/70 flex justify-center items-start pt-[max(0.75rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(0.75rem,var(--pn-safe-bottom))] [@media(hover:hover)]:pt-[max(1rem,calc(25dvh-56px))] [@media(hover:hover)]:pb-4 px-3 sm:px-4${activeRemote ? ' invisible' : ''}`}
       onClick={() => {
         if (dragged.current) dragged.current = false;
         else onClose();
@@ -615,12 +621,14 @@ export default function QuickSwitcher({
         style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
         className="w-full max-w-[40rem] max-h-full flex flex-col bg-surface-2 border border-divider rounded-lg shadow-xl overflow-hidden"
       >
-        {isSmallScreen && !remote && (
-          <div data-sheet-handle="" className={`shrink-0 flex justify-center pt-1.5${spaces?.tabs ? ' bg-track' : ''}`} aria-hidden="true">
+        {isSmallScreen && !activeRemote && (
+          <div data-sheet-handle="" className={`shrink-0 flex justify-center pt-1.5${activeSpaces?.tabs || scopeBanner ? ' bg-track' : ''}`} aria-hidden="true">
             <span className="h-1 w-9 rounded-full bg-pn/20" />
           </div>
         )}
-        {spaces?.tabs && <SpaceTabs tabs={spaceTabs(spaces, tShell)} open={spaces.open} label={t('settings:appearance.spacesTitle')} keys={keyText('switchSpace')} onSwitch={switchSpace} />}
+        {activeSpaces?.tabs
+          ? <SpaceTabs tabs={spaceTabs(activeSpaces, tShell)} open={activeSpaces.open} label={t('settings:appearance.spacesTitle')} keys={keyText('switchSpace')} onSwitch={switchSpace} />
+          : scopeBanner && <ScopeBanner icon={scopeBanner.icon} name={scopeBanner.name} badge={scopeBanner.badge} />}
         {/* A launcher's field, as Alfred's: a large query on a tall header,
             the same in the app and in the box above other apps (owner,
             2026-11-10). The placeholder keeps a smaller size, so its whole
@@ -628,9 +636,8 @@ export default function QuickSwitcher({
         <div data-sheet-handle="" className="shrink-0 flex items-center gap-2.5 sm:gap-3.5 px-3.5 sm:px-4.5 border-b border-divider">
           {/* The mark in its real colors, where the rows below show theirs:
               the box says its own name. */}
-          {/* The mark plays the sidebar button's katana cut once each time
-              the box opens: the animation runs on mount. Clicking it opens the
-              Ninja overview in Settings as a central learning hub. */}
+          {/* The mark plays the katana cut on open and tracks typing with an
+              attentive gaze; clicking opens Settings > Ninja. */}
           {learn ? (
             <HoverLabel
               label={t('settings:ninjaGuide.learnTip')}
@@ -649,13 +656,13 @@ export default function QuickSwitcher({
                 className="pn-ninja-open relative flex shrink-0 overflow-hidden rounded-md cursor-pointer transition hover:opacity-85 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <span className="pn-jump-charge" aria-hidden="true" />
-                <NinjaIcon size={40} tone="real" />
+                <NinjaIcon size={40} tone="real" gaze={gaze} />
               </button>
             </HoverLabel>
           ) : (
             <span className="pn-ninja-open relative flex shrink-0 overflow-hidden rounded-md" aria-hidden="true">
               <span className="pn-jump-charge" />
-              <NinjaIcon size={40} tone="real" />
+              <NinjaIcon size={40} tone="real" gaze={gaze} />
             </span>
           )}
           {/* Commands, dates and names, not prose: no red lines, no autocorrect.
@@ -719,11 +726,11 @@ export default function QuickSwitcher({
                   e.preventDefault();
                   e.nativeEvent.stopPropagation();
                   onClose();
-                } else if (spaces?.tabs && matchesKey(e.nativeEvent, APP_KEYS.switchSpace, true)) {
+                } else if (activeSpaces?.tabs && matchesKey(e.nativeEvent, APP_KEYS.switchSpace, true)) {
                   // The app's own key waits behind a dialog, so the tabs take it here.
                   e.preventDefault();
                   e.nativeEvent.stopPropagation();
-                  switchSpace(nextSpaceView(spaces.open, spaces.live.map((sp) => sp.id)));
+                  switchSpace(nextSpaceView(activeSpaces.open, activeSpaces.live.map((sp) => sp.id)));
                 } else if (previewArticle) {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                     e.preventDefault();
@@ -783,7 +790,7 @@ export default function QuickSwitcher({
                   else open(at, e.altKey, e.shiftKey || action === 1);
                 }
               }}
-              placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t(isSmallScreen ? 'actions.search' : 'notes:search.placeholderAll')}
+              placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : placeholder ?? t(isSmallScreen ? 'actions.search' : 'notes:search.placeholderAll')}
               aria-label={actionsFor ? t('quickSwitcher.actionsPlaceholder') : calculating ? t('quickSwitcher.calculate') : creating ? tShell('quickAdd.placeholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
               role="combobox"
               aria-expanded={!reading}
@@ -812,7 +819,7 @@ export default function QuickSwitcher({
                 <ArrowCounterClockwise aria-hidden="true" />
               </IconButton>
             )}
-            <HideKeyboardButton open={!remote && keyboardUp} onHide={hideKeyboard} />
+            <HideKeyboardButton open={!activeRemote && keyboardUp} onHide={hideKeyboard} />
             <span data-ninja-close className="flex shrink-0">
               <CloseButton
                 onMouseDown={(e) => e.preventDefault()}
@@ -849,6 +856,7 @@ export default function QuickSwitcher({
         ) : previewNote ? (
           <ItemPreview note={previewNote} title={titleOf(previewNote)} scrollRef={previewScrollRef}
             group={(previewNote.folderId && folderPath({ parentId: previewNote.folderId })) || sectionOf(previewNote)?.label || t('quickSwitcher.preview')}
+            hideEncryptedMedia={isolated}
             onBack={() => leavePreview()} onOpen={() => open(at, false)} onReadingTouch={isTouch ? hideKeyboard : undefined} />
         ) : initialHelpId && !initialHelpDone ? (
           <div className="min-h-32 flex-1" aria-busy="true" />
@@ -940,4 +948,5 @@ export default function QuickSwitcher({
       </div>
     </div>
   );
+  return isolated ? <LooksContext.Provider value={NO_LOOKS}>{overlay}</LooksContext.Provider> : overlay;
 }

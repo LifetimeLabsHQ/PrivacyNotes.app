@@ -18,7 +18,7 @@ import { PathGlyph, useNoteIconPaths } from '../looks/LookGlyph';
 import { CalendarBlank, Compass, ListChecks, Palette, Plus, Sparkle, Terminal } from '../icons';
 import { KATANA_AFTER_KEY, NinjaIcon } from '../NinjaIcon';
 import { DESKTOP_APP, KEY_OS } from '../shortcutMatch';
-import { Button, ButtonRow, Kbd, SETTINGS_EYEBROW } from '../ui';
+import { Badge, Button, ButtonRow, Kbd, SETTINGS_EYEBROW } from '../ui';
 import { describeSchedule } from '../scheduleText';
 import { taskPriorityLabel } from '../taskPrioritySyntax';
 
@@ -163,10 +163,23 @@ export function SpaceTabs({ tabs, open, label, keys, onSwitch }: {
   );
 }
 
+export function ScopeBanner({ icon, name, badge }: { icon: ReactNode; name: string; badge?: string }) {
+  return (
+    <div
+      data-ninja-scope=""
+      className="shrink-0 flex items-center gap-2 border-b border-divider bg-track px-3.5 py-1.5 text-compact"
+    >
+      <span className="flex shrink-0 text-accent" aria-hidden="true">{icon}</span>
+      <bdi className="min-w-0 truncate font-medium text-pn">{name}</bdi>
+      {badge && <span className="ms-auto shrink-0"><Badge tone="info" size="sm">{badge}</Badge></span>}
+    </div>
+  );
+}
+
 const PreviewEditor = lazyPart(() => import('../Editor').then(m => m.Editor));
 const noop = () => {};
 
-export function ItemPreview({ note, title, group, scrollRef, onBack, onOpen, onReadingTouch }: {
+export function ItemPreview({ note, title, group, scrollRef, onBack, onOpen, onReadingTouch, hideEncryptedMedia = false }: {
   note: LocalNote;
   title: string;
   group: string;
@@ -174,6 +187,7 @@ export function ItemPreview({ note, title, group, scrollRef, onBack, onOpen, onR
   onBack: () => void;
   onOpen: () => void;
   onReadingTouch?: () => void;
+  hideEncryptedMedia?: boolean;
 }) {
   const task = isStandaloneType(note.type) ? standaloneOf(note) : null;
   return (
@@ -187,7 +201,7 @@ export function ItemPreview({ note, title, group, scrollRef, onBack, onOpen, onR
       ) : (
         <Suspense fallback={<div aria-busy="true" className="min-h-32" />}>
           <div className="[&_.ProseMirror]:!min-h-0 [&_.ProseMirror]:!pt-0">
-            <PreviewEditor value={note.body} onChange={noop} readOnly preview />
+            <PreviewEditor value={note.body} onChange={noop} readOnly preview hideEncryptedMedia={hideEncryptedMedia} />
           </div>
         </Suspense>
       )}

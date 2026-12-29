@@ -10,8 +10,6 @@ import type { NewMenuOption } from './NewButton';
 import { CloseButton, IconButton } from './ui';
 import { useEscapeToClose } from './useEscapeToClose';
 
-type Subpage = NonNullable<NewMenuOption['subpage']>;
-
 /** Filter subpage options while preserving section headings on the first surviving row of each section. */
 export function filterSubpageOptions(options: NewMenuOption[], rawQuery: string): NewMenuOption[] {
   const q = rawQuery.trim().toLowerCase();
@@ -121,25 +119,33 @@ export function menuKeys(e: KeyboardEvent<HTMLDivElement>, onBack?: () => void) 
 
 /** Shared root/subpage state for both NewMenuList and FloatingNewMenu. */
 export function useNewMenuPages(
+  options: readonly NewMenuOption[],
   panelRef: RefObject<HTMLDivElement | null>,
   isPhone: boolean,
 ) {
-  const [active, setActive] = useState<{ triggerKey: string; page: Subpage } | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
   const returningKeyRef = useRef<string | null>(null);
+
+  // Resolve the active subpage from live options on every render so PIN lock
+  // expiry, section lock, or Space changes update an already-open submenu.
+  const activePage = activeKey ? options.find((opt) => opt.key === activeKey)?.subpage ?? null : null;
+  const active = activeKey && activePage ? { triggerKey: activeKey, page: activePage } : null;
+  const activeTriggerKey = active?.triggerKey ?? null;
+  const activeSearchable = active?.page.searchable ?? false;
 
   const openSubpage = (opt: NewMenuOption) => {
     if (!opt.subpage) return;
     returningKeyRef.current = null;
     setQuery('');
-    setActive({ triggerKey: opt.key, page: opt.subpage });
+    setActiveKey(opt.key);
   };
 
   const goBack = () => {
-    returningKeyRef.current = active?.triggerKey ?? null;
+    returningKeyRef.current = activeTriggerKey;
     setQuery('');
-    setActive(null);
+    setActiveKey(null);
   };
 
   useEscapeToClose(() => {
@@ -148,9 +154,17 @@ export function useNewMenuPages(
   }, active !== null);
 
   useEffect(() => {
-    if (active) {
-      if (active.page.searchable && !isPhone) searchRef.current?.focus();
-      else if (!active.page.searchable) panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    if (activeTriggerKey) {
+      if (activeSearchable && !isPhone) searchRef.current?.focus();
+      else if (!activeSearchable) panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+      return;
+    }
+    if (activeKey !== null) {
+      setActiveKey(null);
+      setQuery('');
+      if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+        panelRef.current.focus();
+      }
       return;
     }
     const returning = returningKeyRef.current;
@@ -158,7 +172,7 @@ export function useNewMenuPages(
       returningKeyRef.current = null;
       panelRef.current?.querySelector<HTMLButtonElement>(`[data-new-subpage="${returning}"]`)?.focus();
     }
-  }, [active, isPhone, panelRef]);
+  }, [activeKey, activeTriggerKey, activeSearchable, isPhone, panelRef]);
 
   const jumpFirst = () => {
     panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();

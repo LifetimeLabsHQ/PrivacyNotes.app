@@ -1,13 +1,15 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { LocalNote } from './db';
 import type { ContextMenuItem } from './ContextMenu';
 import type { FolderGroupTree } from './folders';
 import { MAX_INDENT_LEVEL } from './folderTreeState';
 import { FolderGroupLabelsContext, FolderGroupTreeContext, FolderNamesContext } from './folderNames';
 import { resolveGroupBy, type ListPrefs } from './listPrefs';
-import type { View } from './views';
+import { isFilterExclusiveView, type View } from './views';
+import { ChipFilterContext } from './chipFilter';
 import { isDemoMode } from './demo';
 import { intlLocale } from './languages';
 import { capitalize, monthName, relativeDayName, toLocalIso } from './intlFormat';
@@ -61,7 +63,7 @@ function readFolds(): Record<string, string[]> {
 /** The collapsed groups of one list scope (a view), kept on this device. */
 function useGroupFold(scope: string) {
   const [all, setAll] = useState(readFolds);
-  const folded = new Set(Array.isArray(all[scope]) ? all[scope] : []);
+  const folded = useMemo(() => new Set(Array.isArray(all[scope]) ? all[scope] : []), [all, scope]);
   /** Takes the next set from the latest one, so two clicks in one frame both count. */
   const update = useCallback(
     (fn: (prev: Set<string>) => Set<string>) => {
@@ -112,7 +114,6 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
   'type:custom': 'notes:vaultFilter.custom',
   'type:image': 'notes:settings.imagesLabel',
   'type:audio': 'shell:filesList.filterAudio',
-  'type:document': 'shell:filesList.filterFiles',
   'type:other': 'notes:listGroups.other',
 };
 
@@ -120,13 +121,14 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
  *  the app language, so no catalog carries them. */
 function groupLabel(
   key: string,
-  t: (k: string) => string,
+  t: TFunction<'notes'>,
   folderNames: ReadonlyMap<string, string>,
   folderTree: FolderGroupTree | undefined,
   grid: boolean,
 ): { label: string; title?: string } {
   const loc = intlLocale();
   if (key === PINNED_KEY) return { label: t('shell:tagsRail.pinned') };
+  if (key === 'type:document') return { label: t('shell:filesList.otherFiles', 'Other files') };
   if (key.startsWith('type:')) return { label: t(TYPE_LABEL_KEYS[key] ?? 'notes:listGroups.other') };
   if (key === UNFILED_GROUP_KEY) return { label: t('shell:folders.unfiled') };
   if (key.startsWith('f:')) {
@@ -167,12 +169,13 @@ const ListGroupHeader = memo(function ListGroupHeader({
   depth = 0,
   as = 'li',
   onToggle,
+  onOpen,
   onContextMenu,
 }: {
   label: string;
   /** Full folder path tooltip when an indented list header shows only the leaf name. */
   title?: string;
-  /** Count shown on the end edge, or null to omit (an expanded empty parent folder). */
+  /** An expanded empty parent folder omits its count. */
   count: number | null;
   collapsed: boolean;
   /** False in selection mode, where every item stays on screen. */
@@ -185,10 +188,18 @@ const ListGroupHeader = memo(function ListGroupHeader({
   /** `'div'` for panes whose list container is a `div` (Files); `'li'` for `ul` panes. */
   as?: 'li' | 'div';
   onToggle: (e: React.MouseEvent) => void;
+  onOpen?: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }) {
+  const { t } = useTranslation('notes');
   const Tag = as;
   const treeDepth = !grid && depth > 0 ? Math.min(depth, MAX_INDENT_LEVEL) : 0;
+  const caret = (
+    <CaretDown
+      aria-hidden="true"
+      className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
+    />
+  );
   return (
     // No data-item-id: the list keys and the tab middle-click skip a header.
     <Tag
@@ -200,7 +211,7 @@ const ListGroupHeader = memo(function ListGroupHeader({
       // and no more, so the header's box never covers the tile above it.
       // In list view, non-first root groups get a hairline and top room;
       // nested folder headers omit mt-2 so vertical tree guide lines stay unbroken.
-      className={`pn-list-group sticky z-10 bg-surface-1 ${
+      className={`pn-list-group flex items-center sticky z-10 bg-surface-1 ${
         grid
           ? 'col-span-full -top-4 -mt-3 pt-4'
           : `top-0 border-b border-divider/50${
@@ -213,25 +224,37 @@ const ListGroupHeader = memo(function ListGroupHeader({
       }`}
       onContextMenu={foldable ? onContextMenu : undefined}
     >
+      {onOpen && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          aria-label={`${t(collapsed ? 'shell:folders.expand' : 'shell:folders.collapse')} ${label}`}
+          className={`self-stretch shrink-0 flex items-center justify-center w-8 text-pn-muted hover:text-pn ${grid ? '' : 'ms-2'}`}
+        >
+          {caret}
+        </button>
+      )}
       <button
         type="button"
         title={title}
-        onClick={foldable ? onToggle : undefined}
-        aria-expanded={foldable ? !collapsed : undefined}
+        aria-label={onOpen ? t('shell:dashboard.openTarget', { target: label }) : undefined}
+        onClick={foldable ? e => {
+          if (onOpen && !e.altKey) onOpen();
+          else onToggle(e);
+        } : undefined}
+        aria-expanded={foldable && !onOpen ? !collapsed : undefined}
         aria-disabled={foldable ? undefined : true}
-        className={`w-full flex items-center gap-1.5 text-start select-none ${
+        className={`min-w-0 flex-1 flex items-center gap-1.5 text-start select-none ${
           grid
             ? 'py-1.5 text-small font-semibold text-pn-muted'
-            : `px-4 py-1.5 ${SETTINGS_EYEBROW} !text-pn-muted`
+            : `${onOpen ? 'pe-4' : 'px-4'} py-1.5 ${SETTINGS_EYEBROW} !text-pn-muted`
         } ${foldable ? 'cursor-pointer hover:!text-pn' : 'cursor-default'}`}
       >
-        <CaretDown
-          aria-hidden="true"
-          className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
-        />
+        {!onOpen && caret}
         <span className="min-w-0 truncate" dir="auto">{label}</span>
         {count !== null && (
-          <span className="ms-auto shrink-0 font-normal normal-case tracking-normal tabular-nums">{count}</span>
+          <span className="shrink-0 font-normal normal-case tracking-normal tabular-nums">{count}</span>
         )}
       </button>
     </Tag>
@@ -330,6 +353,7 @@ export function useItemGroups<T>({
   const { t } = useTranslation('notes');
   const folderGroupLabels = useContext(FolderGroupLabelsContext);
   const folderGroupTree = useContext(FolderGroupTreeContext);
+  const filter = useContext(ChipFilterContext);
   const fallbackFolderNames = useContext(FolderNamesContext);
   const folderNames = folderGroupLabels.size > 0 ? folderGroupLabels : fallbackFolderNames;
   const today = useToday();
@@ -367,42 +391,58 @@ export function useItemGroups<T>({
   }, [searching, basis, Boolean(typeOf), Boolean(folderOf), Boolean(siteOf), items, listPrefs.sortField, today, folderNames, folderGroupTree]);
 
   const fold = useGroupFold(scope);
-  const foldedKey = [...fold.folded].join('\n');
+  // Use the real parent even when the selected folder's empty header is omitted.
+  // Separate open overrides from stored closed keys so past folds stay closed.
+  const nested = useCallback((key: string) =>
+    basis === 'folder' && key.startsWith('f:') && !!folderGroupTree.nodes.get(key.slice(2))?.parentId,
+  [basis, folderGroupTree]);
+  const isClosed = useCallback((key: string, saved = fold.folded) =>
+    nested(key) ? !saved.has(`open:${key}`) : saved.has(key),
+  [nested, fold.folded]);
+  const changeFold = (keys: string[], closed?: boolean) => {
+    fold.update((saved) => {
+      for (const key of keys) {
+        const close = closed ?? !isClosed(key, saved);
+        const child = nested(key);
+        const override = child ? `open:${key}` : key;
+        if (close !== child) saved.add(override);
+        else saved.delete(override);
+      }
+      return saved;
+    });
+  };
   const entries = useMemo((): ItemGroupEntry<T>[] | null => {
     if (!groups) return null;
-    const byKey = new Map(groups.map((g) => [g.key, g]));
-    const isHiddenByAncestor = (g: ListGroup): boolean => {
-      if (selectionMode) return false;
-      let parent = g.parentKey ?? null;
-      while (parent) {
-        if (fold.folded.has(parent)) return true;
-        parent = byKey.get(parent)?.parentKey ?? null;
-      }
-      return false;
-    };
     const out: ItemGroupEntry<T>[] = [];
-    for (const group of groups) {
-      if (isHiddenByAncestor(group)) continue;
-      const collapsed = !selectionMode && fold.folded.has(group.key);
-      out.push({ kind: 'header', group, collapsed });
-      if (!collapsed && group.count > 0) {
-        const depth = group.depth ?? 0;
-        for (let i = group.start; i < group.start + group.count; i++) {
-          out.push({ kind: 'item', item: items[i]!, index: i, depth });
-        }
+    const appendItems = (group: ListGroup) => {
+      for (let i = group.start; i < group.start + group.count; i++) {
+        out.push({ kind: 'item', item: items[i]!, index: i, depth: group.depth ?? 0 });
       }
-    }
+    };
+    // Headers lead their branch. In a list the parent's items finish it.
+    let cursor = 0;
+    const draw = (depth: number, hidden: boolean) => {
+      while (cursor < groups.length && (groups[cursor]!.depth ?? 0) === depth) {
+        const group = groups[cursor++]!;
+        const collapsed = !selectionMode && isClosed(group.key);
+        if (!hidden) out.push({ kind: 'header', group, collapsed });
+        const skip = hidden || collapsed;
+        if (!skip && folderGroupTree.grid) appendItems(group);
+        if ((groups[cursor]?.depth ?? 0) > depth) draw(depth + 1, skip);
+        if (!skip && !folderGroupTree.grid) appendItems(group);
+      }
+    };
+    draw(0, false);
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, foldedKey, selectionMode, items]);
+  }, [groups, isClosed, selectionMode, items, folderGroupTree.grid]);
 
   // Opening an item that sits in a collapsed group (or under a collapsed parent
   // folder) expands the whole ancestor path, so the open row is always on screen.
-  const foldRef = useRef({ groups, fold, items });
-  foldRef.current = { groups, fold, items };
+  const foldRef = useRef({ groups, isClosed, changeFold, items });
+  foldRef.current = { groups, isClosed, changeFold, items };
   const active = groups !== null;
   useEffect(() => {
-    const { groups: gs, fold: f, items: all } = foldRef.current;
+    const { groups: gs, isClosed, changeFold, items: all } = foldRef.current;
     if (!selectedId || !gs) return;
     const index = all.findIndex((item) => accessors.current.idOf(item) === selectedId);
     const group = gs.find((g) => g.count > 0 && index >= g.start && index < g.start + g.count);
@@ -411,23 +451,21 @@ export function useItemGroups<T>({
     const toOpen: string[] = [];
     let cur: ListGroup | undefined = group;
     while (cur) {
-      if (f.folded.has(cur.key)) toOpen.push(cur.key);
+      if (isClosed(cur.key)) toOpen.push(cur.key);
       cur = cur.parentKey ? byKey.get(cur.parentKey) : undefined;
     }
-    if (toOpen.length > 0) {
-      f.update((prev) => {
-        const next = new Set(prev);
-        for (const k of toOpen) next.delete(k);
-        return next;
-      });
-    }
+    if (toOpen.length > 0) changeFold(toOpen, false);
   }, [selectedId, basis, active]);
 
+  const groupKeys = useMemo(() => groups?.map(g => g.key) ?? [], [groups]);
   const header = (entry: { kind: 'header'; group: ListGroup; collapsed: boolean }, grid: boolean) => {
     const { group, collapsed } = entry;
-    const groupKeys = groups ? groups.map((g) => g.key) : [];
     const first = !!groups && groups.length > 0 && groups[0]!.key === group.key && groups[0]!.start === group.start;
     const { label, title } = groupLabel(group.key, t, folderNames, basis === 'folder' ? folderGroupTree : undefined, grid);
+    const folder = basis === 'folder' && group.key.startsWith('f:') && group.key !== UNFILED_GROUP_KEY
+      ? folderGroupTree.nodes.get(group.key.slice(2)) : undefined;
+    const canOpen = filter && folder && folder.id !== folderGroupTree.openBranchId &&
+      !selectionMode && view && !isFilterExclusiveView(view);
     const displayCount = collapsed
       ? (group.subtreeCount ?? group.count)
       : group.count > 0
@@ -439,28 +477,24 @@ export function useItemGroups<T>({
         label={label}
         title={title}
         count={displayCount}
+        onOpen={canOpen ? () => {
+          // A directly opened folder becomes the root. Keep its nested fold intact.
+          if (fold.folded.has(group.key)) fold.update(saved => toggled(saved, group.key));
+          filter.folder(folder.id);
+        } : undefined}
         collapsed={collapsed}
         foldable={!selectionMode}
         grid={grid}
         first={first}
         depth={group.depth ?? 0}
         as={as}
-        onToggle={(e) =>
-          fold.update((prev) => {
-            // Alt-click works as on a macOS disclosure triangle: every group
-            // takes the state the clicked one moves to.
-            if (e.altKey && groupKeys.length > 1) {
-              return prev.has(group.key) ? new Set() : new Set(groupKeys);
-            }
-            return toggled(prev, group.key);
-          })
-        }
+        onToggle={(e) => e.altKey ? changeFold(groupKeys, !collapsed) : changeFold([group.key])}
         onContextMenu={
           onContextMenu && groupKeys.length > 1
             ? (e) =>
                 onContextMenu(e, [
-                  { label: t('listGroups.collapseAll'), onSelect: () => fold.update(() => new Set(groupKeys)) },
-                  { label: t('listGroups.expandAll'), onSelect: () => fold.update(() => new Set()) },
+                  { label: t('listGroups.collapseAll'), onSelect: () => changeFold(groupKeys, true) },
+                  { label: t('listGroups.expandAll'), onSelect: () => changeFold(groupKeys, false) },
                 ])
             : undefined
         }

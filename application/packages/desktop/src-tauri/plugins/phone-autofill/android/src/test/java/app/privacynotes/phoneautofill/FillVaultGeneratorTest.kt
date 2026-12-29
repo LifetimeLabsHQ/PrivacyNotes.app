@@ -169,7 +169,122 @@ class FillVaultGeneratorTest {
         assertThrows(IllegalArgumentException::class.java) { payload.copy(cards = List(FillCrypto.MAX_ITEMS) { card }).toJson() }
     }
 
-    private fun withStore(test: (FillStore, FillMeta, ByteArray) -> Unit) {
+    private val personal = FillSpace("personal", "Personal", false)
+    private val work = FillSpace("work", "Work", false)
+    private val team = FillSpace("shared:22222222-2222-4222-8222-222222222222", "Team", true)
+    private val sharedLogin = login.copy(item = "${team.id}:${login.item}", spaceId = team.id, password = "team-only")
+    private val scoped = payload.copy(spaces = listOf(personal, work, team), items = listOf(login, sharedLogin))
+
+    @Test fun spacesSurviveSealingAndScopeSearchBeforeTheLimit() {
+        val opened = FillCrypto.openFillCopy(FillCrypto.sealFillCopy(scoped, key), key, account)
+        assertEquals(scoped, opened)
+        assertEquals(scoped.items, SiteMatcher.searchLogins(opened.items, "example"))
+        assertEquals(listOf(sharedLogin), SiteMatcher.searchLogins(opened.items, "user", 1, team.id))
+        assertEquals(listOf(login), SiteMatcher.searchLogins(opened.items, "", 1, personal.id))
+        assertTrue(SiteMatcher.searchLogins(opened.items, "", 1, work.id).isEmpty())
+        assertNull(defaultUpdateTarget(opened.items, login.username))
+        assertNull(defaultUpdateTarget(listOf(sharedLogin), login.username))
+        assertNull(defaultUpdateTarget(listOf(login), "someone else"))
+        assertEquals(login.item, defaultUpdateTarget(listOf(login), login.username.uppercase()))
+    }
+
+    @Test fun malformedSharedRoutesNeverBecomePrivateLogins() {
+        for (bad in listOf(scoped.copy(spaces = listOf(personal)), scoped.copy(spaces = listOf(team, team)),
+            scoped.copy(items = listOf(sharedLogin.copy(spaceId = "personal"))),
+            scoped.copy(items = listOf(sharedLogin.copy(item = login.item))),
+            scoped.copy(items = listOf(sharedLogin.copy(item = "${team.id}:bad:${login.item}"))),
+            scoped.copy(items = listOf(sharedLogin.copy(item = "shared:${login.item}:${login.item}"))))) {
+            assertThrows(IllegalArgumentException::class.java) { FillCopyPayload.fromJson(bad.toJson()) }
+        }
+        val json = scoped.toJson()
+        json.getJSONArray("spaces").getJSONObject(2).put("shared", false)
+        assertThrows(IllegalArgumentException::class.java) { FillCopyPayload.fromJson(json) }
+        assertThrows(IllegalArgumentException::class.java) { FillSpace("s5", "Unknown", false) }
+    }
+
+    @Test fun sharedCreateSignsDestinationAndStaysOutOfCredentialTransfer() = withStore(scoped) { store, meta, secret ->
+        val draft = LoginDraft("Added", "", "user", "shared-only", "", emptyList(), team)
+        val added = store.queueLogin(meta, key, draft, null, null)
+        val row = store.openRow(secret)
+        val id = row.getString("id")
+        assertEquals(team.id, row.getString("spaceId"))
+        assertFalse(row.has("sourceSpaceId"))
+        assertEquals(row.getString("phoneProof"), FillCrypto.phoneLoginEditProof(key, account, id, id, row))
+        val items = store.loadUnlockedLogins(key, account)
+        assertEquals(scoped.items + added, items)
+        assertEquals(CxfBuilder.encode(listOf(login), 0, account), CxfBuilder.encode(items, 0, account))
+    }
+
+    @Test fun explicitMovesSignBothRoutesAndPendingMovesCannotBeExportedOrEdited() {
+        for ((source, destination) in listOf(login to team, sharedLogin to work, sharedLogin to personal)) withStore(scoped) { store, meta, secret ->
+            val draft = LoginDraft(source.name, source.website, source.username, source.password, source.notes!!, custom, destination)
+            val next = store.queueLogin(meta, key, draft, source, null)
+            val row = store.openRow(secret)
+            assertEquals(source.item, row.getString("item"))
+            assertEquals(destination.id, row.getString("spaceId"))
+            assertEquals(source.shared, row.has("sourceSpaceId"))
+            assertEquals(0, row.getJSONObject("set").length())
+            val proof = row.getString("phoneProof")
+            val id = row.getString("id")
+            assertEquals(proof, FillCrypto.phoneLoginEditProof(key, account, id, source.item, row))
+            row.put("spaceId", "s1")
+            assertFalse(proof == FillCrypto.phoneLoginEditProof(key, account, id, source.item, row))
+            assertEquals(next, store.loadUnlockedLogins(key, account).single { it.item == source.item })
+            assertFalse(next.canEdit)
+            assertEquals(CxfBuilder.encode(emptyList(), 0, account), CxfBuilder.encode(listOf(next), 0, account))
+        }
+    }
+
+    @Test fun privateDestinationIsExplicitOnCreateAndOmittedWhenUpdatingInPlace() {
+        val draft = LoginDraft("New", login.website, login.username, "changed", login.notes!!, custom, work)
+        withStore(scoped) { store, meta, secret ->
+            store.queueLogin(meta, key, draft, null, null)
+            val row = store.openRow(secret)
+            assertEquals("work", row.getString("spaceId"))
+            assertFalse(row.has("sourceSpaceId"))
+        }
+        val old = login.copy(spaceId = work.id)
+        withStore(scoped.copy(items = listOf(old))) { store, meta, secret ->
+            store.queueLogin(meta, key, draft, old, null)
+            val row = store.openRow(secret)
+            assertFalse(row.has("sourceSpaceId") || row.has("spaceId"))
+            assertEquals("work", store.loadUnlockedLogins(key, account).single().spaceId)
+        }
+    }
+
+    @Test fun sharedWritesRejectPasskeysAndDirectMovesBetweenSharedSpaces() = withStore(scoped) { store, meta, _ ->
+        val passkey = FillSitePasskey(1, "id", "example.org", "user", "name", "display", "key", "prf", "today")
+        val draft = LoginDraft("Edit", login.website, login.username, login.password, "", emptyList(), team)
+        assertThrows(IllegalArgumentException::class.java) {
+            store.queueLogin(meta, key, draft, login.copy(passkeys = listOf(passkey)), null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            store.queueLogin(meta, key, draft.copy(destination = team.copy(id = "shared:${login.item}")), sharedLogin, null)
+        }
+        assertTrue(store.listOutbox().isEmpty())
+    }
+
+    @Test fun pendingSharedLoginCannotOutliveTheSpaceInTheMainCopy() = withStore(scoped) { store, meta, _ ->
+        val draft = LoginDraft("Added", "", "user", "shared-only", "", emptyList(), team)
+        store.queueLogin(meta, key, draft, null, null)
+        store.writeAtomic(store.copyFile, FillCrypto.sealFillCopy(payload, key))
+        assertEquals(payload, store.loadUnlockedPayload(key, account))
+    }
+
+    @Test fun sharedPasswordUpdateAndAppPinKeepSourceWithoutImplicitMove() = withStore(scoped) { store, meta, secret ->
+        val draft = LoginDraft(login.name, login.website, login.username, "changed", login.notes!!, custom, team)
+        val uri = "androidapp://example#sha256:" + "aa".repeat(32)
+        val updated = store.queueLogin(meta, key, draft, sharedLogin, uri)
+        assertEquals(sharedLogin.copy(password = "changed", urls = login.urls + uri), updated)
+        val row = store.openRow(secret)
+        assertEquals(uri, row.getJSONArray("addExtraUrls").getString(0))
+        assertEquals(team.id, row.getString("sourceSpaceId"))
+        assertFalse(row.has("spaceId"))
+        assertEquals("changed", row.getJSONObject("set").getString("password"))
+        assertEquals(row.getString("phoneProof"), FillCrypto.phoneLoginEditProof(key, account, row.getString("id"), sharedLogin.item, row))
+    }
+
+    private fun withStore(payload: FillCopyPayload = this.payload, test: (FillStore, FillMeta, ByteArray) -> Unit) {
         val directory = Files.createTempDirectory("pn-vault").toFile()
         try {
             val store = FillStore(directory, InMemoryFillKeystore().apply { ensureDeviceHmacKey() })
@@ -224,6 +339,8 @@ class FillVaultGeneratorTest {
         val added = store.queueLogin(meta, key, draft, null, uri)
         val row = store.openRow(secret)
         assertEquals("pending:" + row.getString("id"), added.item)
+        assertEquals("personal", added.spaceId)
+        assertFalse(row.has("spaceId") || row.has("sourceSpaceId") || row.has("phoneProof"))
         assertEquals(uri, row.getJSONArray("extraUrls").getString(0))
         assertEquals("A note", row.getString("notes"))
         assertEquals(custom.last(), FillCustomField.fromJson(row.getJSONArray("fields").getJSONObject(2)))

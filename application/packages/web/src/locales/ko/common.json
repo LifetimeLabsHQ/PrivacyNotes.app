@@ -508,6 +508,10 @@
         "label": "Lorem ipsum",
         "detail": "바로 복사하거나 삽입할 수 있는 자리 표시 텍스트"
       },
+      "templatesGallery": {
+        "label": "템플릿 갤러리",
+        "detail": "오프라인에서 바로 쓰는 템플릿, 실시간 수식 계산과 미리보기 지원"
+      },
       "themes": {
         "detail": "라이트와 다크용 색상 테마"
       }

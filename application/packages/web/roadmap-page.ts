@@ -356,7 +356,7 @@ function alpineRoadmap(items: RoadmapItem[]) {
     jump.push(`<a href="#${phase.id}">${phase.icon}${esc(phase.label)} <span>${entries.length}</span></a>`);
     const heading =
       phase.id === 'shipped'
-        ? `<h2>${esc(phase.label)}</h2><p>${summary}</p><progress max="${items.length}" value="${shippedCount}" aria-label="Milestones delivered"></progress><a class="more" href="/features">Explore all ${featureCount} features${arrow}</a>`
+        ? `<h2>${esc(phase.label)}</h2><p>${summary}</p><progress max="${items.length}" value="${shippedCount}" aria-label="Milestones delivered"></progress><p class="phase-note">We committed to ${items.length} milestones, and ended up shipping ${featureCount} features.</p><a class="more" href="/features">Explore all features${arrow}</a>`
         : `<h2>${esc(phase.label)}</h2>`;
     const body = entries
       .map((item) => {

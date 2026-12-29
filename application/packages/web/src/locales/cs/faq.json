@@ -485,7 +485,9 @@
     "phone-autofill": {
       "q": "Jak si na iPhonu nebo Androidu zapnu automatické vyplňování hesel?",
       "a": [
-        "Zapni „Automaticky vyplňovat přes PrivacyNotes“ v Nastavení > Toto zařízení > Automatické vyplňování v telefonu v aplikaci, i když už máš PrivacyNotes vybrané v nastavení telefonu. Při výzvě přidej PIN aplikace. Automatické vyplňování je zdarma a funguje offline pro hesla, přístupové klíče i kódy 2FA. Položky chráněné PINem se vynechávají. Android a iOS 26.2 nebo novější také [nabídnou uložení nových přihlašovacích údajů](/cs/help/save-new-logins).",
+        "V aplikaci zapni „Automaticky vyplňovat přes PrivacyNotes“ v Nastavení > Toto zařízení > Automatické vyplňování v telefonu, i když už máš PrivacyNotes vybrané v nastavení telefonu. Při výzvě přidej PIN aplikace. Automatické vyplňování je zdarma a funguje offline pro hesla, přístupové klíče i kódy 2FA. Položky chráněné PINem se vynechávají. Android a iOS 26.2 nebo novější také [nabídnou uložení nových přihlašovacích údajů](/cs/help/save-new-logins).",
+        "Pokud máš Pro, otevři Sdílený prostor a na každém zařízení v části „Nastavení prostoru“ zapni „Používat tento prostor pro automatické vyplňování“. Otevři prostor v telefonu, aby se aktualizovala sdílená hesla a dokončilo se ukládání čekajících změn. V aplikaci pro počítač nebo na webu vyber, které spárované prohlížeče můžou prostor používat. Rozšíření může online vyplňovat údaje, i když jsou obě aplikace zavřené. Do 14 dnů znovu otevři prostor v aplikaci, která prohlížeč schválila, aby se aktualizovala hesla a dokončilo se ukládání čekajících změn.",
+        "Volba „Všechny shody“ zobrazí hesla ze zapnutých prostorů. Filtrování nemění, kam se ukládají nové přihlašovací údaje. Ve výchozím nastavení se ukládají do prostoru Osobní. Pokud je chceš sdílet, vyber Sdílený prostor a potvrď volbu. Jednoduché heslo můžeš při úpravách přesunout. Když ho přesuneš zpět do soukromého prostoru, ostatním zůstanou kopie, které už mají.",
         "Na iPhonu klepni na „Otevřít Nastavení iOS“ a na výzvu povol PrivacyNotes, nebo ho zapni v části Obecné > Automatické vyplňování a hesla. Pro návrhy nad klávesnicí nech v PrivacyNotes zapnuté „Zobrazovat návrhy nad klávesnicí“. Na Androidu klepni na „Otevřít Nastavení Androidu“ a vyber PrivacyNotes jako preferovanou službu. Chrome, Brave i Vivaldi mají každý [ještě jeden přepínač](/cs/help/autofill-chrome-android). Při vyplňování odemkni aplikaci svým PINem, přístupovým kódem nebo biometrikou."
       ]
     },
@@ -846,7 +848,7 @@
       "q": "Proč mě rozšíření prohlížeče před vyplněním přihlašovacích údajů varuje?",
       "a": [
         "[Rozšíření prohlížeče](/cs/help/browser-extension) tě upozorní, když se web podobá některému z uložených webů nebo když formulář může odeslat tvoje přihlašovací údaje na jiný web. Porovnej aktuální adresu s uloženou. Pokud máš pochybnosti, nech automatické vyplňování zablokované a otevři uložený web ručně.",
-        "Pokud chceš podobné adrese důvěřovat, zkontroluj ji a potvrď ji podruhé. Schválení platí jen na této kartě. Při varování u formuláře zkontroluj před vyplněním každou cílovou adresu. Pokud formulář může odeslat přihlašovací údaje přes HTTP, rozšíření automatické vyplňování zablokuje. Skripty na stránce můžou vyplněné hodnoty přečíst."
+        "Pokud chceš podobné adrese důvěřovat, zkontroluj ji a potvrď ji podruhé. Schválení platí jen na této kartě. Při varování u formuláře zkontroluj před vyplněním každou cílovou adresu. Rozšíření zablokuje automatické vyplňování, pokud formulář na stránce HTTPS může odeslat přihlašovací údaje přes HTTP nebo pokud je formulář HTTP odesílá na jinou adresu. Na nešifrované stránce HTTP, třeba u místního routeru, funguje automatické vyplňování na stejné adrese, pokud máš přihlašovací údaje uložené s předponou http://. Skripty na stránce můžou vyplněné hodnoty přečíst."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Jak od PrivacyNotes odejdu úplně?",
       "a": [
-        "Otevři **Nastavení > Záloha a úložiště**. V části **Vytvořit zálohu** zvol **Všechno, bez šifrování (.zip)** pro úplnou kopii a uchovej ji v soukromí. V části **Exportuj svoje data** můžeš [exportovat poznámky](/cs/help/export) jako Markdown nebo HTML a položky Trezoru jako JSON pro Bitwarden nebo Credential Exchange.",
-        "Zkontroluj, že export jde otevřít a obsahuje vše, co si chceš nechat. [Zruš aktivní rozšíření úložiště](/cs/help/manage-storage-addon). V **Nastavení > Účet a synchronizace > Tarif a platby** zvol **Smazat účet a data...** a [postupuj podle kroků trvalého smazání](/cs/help/delete-account).",
-        "Jednotlivě smazané soubory mohou zůstat až 30 dní v koši souborů a 35 dní v záloze v EU. Po smazání účtu může uzamčený koš souborů zůstat až 30 dní. Nahrávání rozběhnuté při smazání může zanechat zašifrovanou kopii až na 37 dní."
+        "Otevři **Nastavení > Záloha a úložiště**. V části **Vytvořit zálohu** zvol **Všechno, bez šifrování (.zip)** a úplnou kopii ulož na místo, kam máš přístup jen ty. V části **Exportuj svoje data** můžeš [exportovat poznámky](/cs/help/export) ve formátu Markdown nebo HTML a položky Trezoru ve formátu Bitwarden JSON, Bitwarden ZIP (včetně přiložených souborů) nebo Credential Exchange JSON.",
+        "Zkontroluj, že export jde otevřít a obsahuje vše, co si chceš nechat. [Zruš aktivní rozšíření úložiště](/cs/help/manage-storage-addon). V **Nastavení > Účet a synchronizace > Tarif a platby** zvol **Smazat účet a data...** a [postupuj podle návodu k trvalému smazání](/cs/help/delete-account).",
+        "Jednotlivě smazané soubory můžou zůstat až 30 dní v koši souborů a až 35 dní v záloze v EU. Po smazání účtu může uzamčený koš souborů zůstat až 30 dní. Pokud se při smazání účtu právě nahrává soubor, může jeho šifrovaná kopie zůstat až 37 dní."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Jak seřadím nebo seskupím seznam poznámek?",
       "a": [
-        "Klikni na **Možnosti řazení a zobrazení**, tlačítko vedle vyhledávacího pole nad seznamem. V části **Řadit podle** vyber Datum vytvoření, Datum úpravy, Název nebo Velikost a tlačítko VZEST nebo SEST vedle nich obrátí pořadí. **Seskupit podle** rozdělí seznam pod nadpisy podle Data, Prvního písmena nebo Složky a některé seznamy přidávají Typ nebo Web. Připnuté položky zůstávají vždy nahoře, ať je řazení jakékoli.",
-        "Kliknutím na nadpis skupiny ji sbalíš, nebo klikni na nadpis pravým tlačítkem pro **Sbalit všechny skupiny**. **Řádek zobrazuje** ve stejném panelu určuje, co každý řádek nese, třeba náhled, datum nebo titulní obrázek. Uvnitř složky nebo značky dá **Pamatovat pro složku** nebo **Pamatovat pro značku** tomu seznamu vlastní řazení, zobrazení a rozvržení. Tvoje řazení a skupiny jdou s tvým účtem na další zařízení a všechno je zdarma."
+        "Nad seznamem vedle vyhledávacího pole klikni na **Možnosti řazení a zobrazení**. V části **Řadit podle** vyber Datum vytvoření, Datum úpravy, Název nebo Velikost. Tlačítkem VZEST nebo SEST vedle těchto voleb obrátíš pořadí. V části **Seskupit podle** vyber, jak se seznam rozdělí do skupin s nadpisy. Na výběr máš Datum, První písmeno nebo Složka, u některých seznamů taky Typ nebo Web. Připnuté položky zůstanou při jakémkoli řazení nahoře.",
+        "Když pro seskupení vybereš možnost **Složka**, v každé složce uvidíš nad poznámkami sbalené podsložky. Kliknutím na šipku zobrazíš nebo skryješ obsah složky přímo v seznamu. Kliknutím na název složku otevřeš.",
+        "Klikni pravým tlačítkem na nadpis a zvol **Sbalit všechny skupiny**. V části **Řádek zobrazuje** na stejném panelu si vybereš, co uvidíš na každém řádku, třeba náhled, datum nebo titulní obrázek. Uvnitř složky nebo značky můžeš přes **Pamatovat pro složku** nebo **Pamatovat pro značku** nastavit vlastní řazení, zobrazení a rozvržení jen pro daný seznam. Řazení a seskupení se s účtem přenesou i na další zařízení. Všechno je zdarma."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Jak otevřu dvě poznámky vedle sebe?",
+      "q": "Jak otevřu dvě poznámky vedle sebe nebo pod sebou?",
       "a": [
-        "Otevři jednu poznámku, pak v seznamu klikni pravým tlačítkem na další a zvol **Otevřít vedle sebe**. Můžeš taky kliknout pravým tlačítkem na druhou [kartu](/cs/help/tabs). Na širších obrazovkách s viditelnou pruhem karet je tato funkce zdarma. Pokud volbu nevidíš, rozšiř okno.",
-        "Každá strana má vlastní historii procházení. Na jedné straně můžeš přejít přes [odkaz na poznámku](/cs/help/note-links) a vrátit se zpět, zatímco na druhé zůstane otevřený rozepsaný text. Na kterékoli straně poznámky můžeš ukotvit i Nastavení nebo [graf](/cs/help/graph-view)."
+        "Otevři poznámku, pak klikni pravým tlačítkem na jinou poznámku nebo [kartu](/cs/help/tabs) a zvol **Otevřít v rozděleném zobrazení**. Na počítačích a tabletech s dostatkem místa pro obě poznámky je tato funkce zdarma.",
+        "V širokém okně se poznámky zobrazí vedle sebe, ve vysokém pod sebou. Pokud se vejdou obě rozvržení, na konci lišty karet zvol **Panely pod sebou** nebo **Zobrazit vedle sebe**. Volba platí, dokud jeden z panelů nezavřeš.",
+        "Přetažením dělicí čáry dáš jednomu z panelů víc místa. Dvojklikem na čáru vrátíš oběma panelům stejnou velikost. Dělicí čáru můžeš taky vybrat klávesnicí, šipkami změnit velikost panelů a klávesou Enter ji obnovit.",
+        "Pokud chceš vidět Markdown a formátovaný text jedné poznámky vedle sebe, zavři jeden panel a na panelu nástrojů zvol **Zobrazit živý náhled**. Velikost upravíš stejně jako u dvou poznámek.",
+        "Každý panel má vlastní historii procházení. V jednom můžeš otevřít [odkaz na poznámku](/cs/help/note-links) a vrátit se zpět, zatímco ve druhém zůstane otevřený rozepsaný text. Vedle poznámky můžeš taky ukotvit Nastavení nebo [graf](/cs/help/graph-view)."
       ]
     },
     "places-map": {
@@ -1481,7 +1487,7 @@
       "q": "Uloží Trezor moje 2FA klíče (kódy TOTP / MFA)?",
       "a": [
         "Ano. Kódy 2FA můžeš zdarma importovat v Nastavení > Záloha a úložiště > Importovat z jiné aplikace. Použij nešifrovaný export z 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth nebo Proton Authenticator. Můžeš taky naskenovat přenosové QR kódy z Google Authenticator nebo importovat nešifrované soubory OTPAuth. Při importu ze správců hesel [Bitwarden](/cs/help/import/bitwarden), 1Password a Proton Pass se přenesou i uložené klíče autentizátoru.",
-        "U jednotlivých přihlašovacích údajů můžeš v poli **Ověřovací klíč (2FA)** naskenovat QR kód pro nastavení, nahrát snímek obrazovky nebo vložit tajný klíč. [Trezor](/cs/help/vault) generuje pravidelně se měnící kódy a umí je vyplnit v podporovaných prohlížečích i na telefonech. Pokud máš heslo a kód uložené společně, odemčený Trezor zpřístupní obojí. Jestli chceš mít oba faktory odděleně, nech si kód v samostatném autentizátoru."
+        "U jedné sady přihlašovacích údajů můžeš v poli **Ověřovací klíč (2FA)** naskenovat QR kód pro nastavení, nahrát snímek obrazovky nebo vložit tajný klíč. [Trezor](/cs/help/vault) generuje kódy, které se pravidelně mění. Jedním klepnutím je zkopíruješ u každé sady přihlašovacích údajů i v seznamu pod filtrem **Kódy 2FA**. Trezor je umí vyplnit v podporovaných prohlížečích i na telefonech. Pokud máš heslo a kód uložené společně, odemčený Trezor zpřístupní obojí. Jestli chceš mít oba faktory odděleně, nech si kód v samostatném autentizátoru."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Umí tabulky sčítat čísla, třeba celkový součet nebo průměr?",
       "a": [
-        "Ano. Napiš do buňky tabulky `=`, vyber funkci, nebo napiš vzorec ručně. Buňka pak místo textu ukazuje výsledek a každý výsledek se přepočítá hned, jak změníš buňku, ze které čte. Buňky se jmenují podle písmene sloupce a čísla řádku, přičemž záhlaví je řádek 1, takže první řádek dat je řádek 2. Výsledky fungují na každém účtu; výběr z nabídky je v Pro.",
-        "Chceš-li vyzkoušet všechno najednou, stáhni si ukázkovou poznámku, pak otevři Nastavení > Záloha a úložiště > Importovat z jiné aplikace, zvol **Soubory Markdown** a vyber soubor.",
+        "Ano. Do buňky tabulky napiš `=SUM(B2:B4)` a sečteš částky v buňkách B2 až B4. Záhlaví je řádek 1. Rozsah můžeš nechat otevřený. Vzorec `=SUM(B2:B)` sečte vše ve sloupci B od řádku 2 až po poslední řádek a vlastní buňku vynechá. Vzorce jsou zdarma. S Pro můžeš po zadání `=` vybrat funkci z nabídky.",
+        "Když vložíš nebo smažeš řádky či sloupce, odkazy se upraví. Přidej řádek hned pod řádek 4 a rozsah ve vzorci `=SUM(B2:B4)` se rozšíří na `=SUM(B2:B5)`. Pokud vzorce na řádku 4 odkazují jen na buňky v tomto řádku, zkopírují se i do nového řádku. Třeba z `=B4*C4` se stane `=B5*C5`.",
+        "U částek se symbolem `$`, `€`, `£` nebo `¥` se stejný symbol zobrazí i u součtů a průměrů. Třeba dvě položky po `$15` dají dohromady `$30`. Když zkombinuješ různé symboly, výsledkem bude jen číslo.",
+        "Pokud si chceš všechno vyzkoušet najednou, stáhni si ukázkovou poznámku. Pak otevři Nastavení > Záloha a úložiště > Importovat z jiné aplikace, zvol **Soubory Markdown** a vyber stažený soubor.",
         "[Ukázková poznámka (.md)](/help/table-formulas-examples.md)",
-        "Tohle jsou funkce a dají se kombinovat pomocí `+`, `-`, `*`, `/`, `^` pro mocninu a závorek:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` a `COUNT` pracují s celým rozsahem, například `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` a `LOG` pracují s jednou hodnotou, například `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` a `PHI` jsou konstanty a `RAND` vrátí náhodné číslo\n- `=B7-B2` odečte jednu buňku od druhé a `=SUM(B2:B10)*0.2` spočítá procento z celkového součtu",
-        "Klikni na buňku s výsledkem a vrátí se vzorec, připravený k úpravě. Poznámka ukládá samotný vzorec, nikdy výsledek, takže export i jakákoli jiná aplikace s Markdownem ukážou `=SUM(B2:B10)` přesně v podobě, v jaké je vzorec zapsaný."
+        "Následující funkce můžeš kombinovat se závorkami a operátory `+`, `-`, `*`, `/` a `^` (umocnění).",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` a `COUNT` pracují s celým rozsahem, například `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` a `LOG` pracují s jednou hodnotou, například `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` a `PHI` jsou konstanty a `RAND` vrátí náhodné číslo\n- `=B7-B2` odečte jednu buňku od druhé a `=SUM(B2:B10)*0.2` vypočítá 20 % z celkového součtu",
+        "Vzorec upravíš kliknutím na výsledek. V poznámce i při exportu do Markdownu se zachová samotný vzorec. V exportech do HTML a PDF se zobrazí výsledek."
       ]
     },
     "multi-column": {

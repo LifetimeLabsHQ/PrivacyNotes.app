@@ -71,6 +71,7 @@ export const GUIDE_META: Record<string, { name: string; icon?: string; manual?: 
   keepass: { name: 'KeePass', icon: 'keepass.webp' },
   keepassxc: { name: 'KeePassXC', icon: 'keepassxc.svg' },
   lastpass: { name: 'LastPass', icon: 'lastpass.svg' },
+  lunatask: { name: 'Lunatask', icon: 'lunatask.webp' },
   markdown: { name: 'Markdown', icon: 'markdown.svg' },
   'microsoft-authenticator': { name: 'Microsoft Authenticator', icon: 'microsoft-authenticator.webp', manual: true },
   'microsoft-to-do': { name: 'Microsoft To Do', icon: 'microsoft-to-do.svg' },

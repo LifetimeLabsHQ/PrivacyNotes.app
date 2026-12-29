@@ -1,5 +1,6 @@
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
-import type { RefObject } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type { ViewTabId } from './tabTargets';
 import type { TFunction } from 'i18next';
 import { createCanvasPreset, serializeCanvas } from '../canvas/doc';
 import type { CanvasItemKind } from '../canvas/meta';
@@ -64,6 +65,9 @@ const NEW_NOTE_IS_VISIBLE: Record<View, boolean> = {
  * so they arrive via a `.current` getter and `getCalendarDefaults()`.
  */
 export function useHandleNew(args: {
+  currentViewTabId?: string | null;
+  activeListViewTab?: ViewTabId | null;
+  setActiveViewTab?: Dispatch<SetStateAction<ViewTabId | null>>;
   beginTask: () => void;
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
@@ -85,7 +89,7 @@ export function useHandleNew(args: {
   getCalendarDefaults: () => { timed: Alert[]; allDay: Alert[] };
 }) {
   const {
-    beginTask, shell, settingsBag, spacesBag, paneState, auth, t, isNoteLocked, openTabs, tabFollowRef, discardIfEmpty, inheritedFolderId,
+    currentViewTabId, activeListViewTab, setActiveViewTab, beginTask, shell, settingsBag, spacesBag, paneState, auth, t, isNoteLocked, openTabs, tabFollowRef, discardIfEmpty, inheritedFolderId,
     inheritedTags, handleSelectView, calendar, templates, refresh, checkInNotesRef, getCalendarDefaults,
   } = args;
   const {
@@ -320,8 +324,10 @@ export function useHandleNew(args: {
     const current = shell.latestSelectedIdRef.current;
     if (current !== selectedId && current !== id) return;
     const open = () => {
-      const original = selectedId && settingsBag.notes.find(n => n.id === selectedId && !n.trashed && !n.deleted && n.type !== 'taskGroup');
-      openTabs.addTabs(original ? [original.id, id] : [id]);
+      const original = !activeListViewTab && selectedId && settingsBag.notes.find(n => n.id === selectedId && !n.trashed && !n.deleted && n.type !== 'taskGroup');
+      const currentTab = original ? original.id : currentViewTabId;
+      openTabs.addTabs(currentTab ? [currentTab, id] : [id]);
+      setActiveViewTab?.(null);
       tabFollowRef.current = id;
       if (view === 'trash' || view === 'markdown' || view === 'tasks') setView('home');
       if (search) setSearch('');

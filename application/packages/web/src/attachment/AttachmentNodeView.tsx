@@ -10,7 +10,7 @@ import { cleanFileName, escapeMarkdownText, joinFileName, splitFileName, subscri
 import { intlLocale } from '../languages';
 import { formatBytes } from '../formatBytes';
 import { TextAlignLeft, TextT } from '../icons';
-import { isMail, isPdf, isPictureMime, isRichDoc, isText, openMediaViewerInDoc } from '../mediaRefs';
+import { parseSharedMediaRef, isMail, isPdf, isPictureMime, isRichDoc, isText, openMediaViewerInDoc } from '../mediaRefs';
 import { mediaWipeSignal, useMediaRevision } from '../mediaWipe';
 import { mimeToLabel } from '../notesViewUtils';
 import { pluginsShown } from '../onDeviceAi';
@@ -26,7 +26,7 @@ import { useNearScreen } from '../useNearScreen';
 import { useBlobQuotaBlocked } from '../usePendingUploads';
 import { renderAttachmentChip, useFitsRow } from './chipParts';
 import { BUTTON_CONTENT, showsFileCard } from './FilePreview';
-import { cachedPdfCover, claimPendingRename, FILE_URI_PREFIX, getAttachmentStore, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, onVideoWipe, readAttachmentUrl, readError, subscribeToRenameRequests } from './store';
+import { cachedPdfCover, claimPendingRename, FILE_URI_PREFIX, readAttachmentData, saveStoredAttachment, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, onVideoWipe, readAttachmentUrl, readError, subscribeToRenameRequests } from './store';
 import type { AttachmentOptions, PdfCoverImage } from './store';
 import { storeAttachment, storeAttachmentFile, trackAttachment, uniqueNodePosition } from './upload';
 import { useAttachmentPlayback } from './useAttachmentPlayback';
@@ -129,14 +129,15 @@ export function EncryptedAttachmentView({
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
-  const uuid = src?.startsWith(FILE_URI_PREFIX)
-    ? src.slice(FILE_URI_PREFIX.length)
-    : null;
+  const sharedMedia = !!extension.options.sharedMedia;
+  const uuid = sharedMedia
+    ? (typeof src === 'string' && parseSharedMediaRef(src)?.kind === 'sfile' ? src : null)
+    : (typeof src === 'string' && src.startsWith(FILE_URI_PREFIX) && !src.startsWith('pn:file/pn:') ? src.slice(FILE_URI_PREFIX.length) : null);
 
   // Amber "on this device only" chip while the blob cannot fit the
   // storage quota (backlog #143) - clears itself once space frees and
   // the retry sweep uploads it.
-  const localOnly = useBlobQuotaBlocked(uuid);
+  const localOnly = useBlobQuotaBlocked(sharedMedia ? null : uuid);
 
   const isAudio = mimetype?.startsWith('audio/') ?? false;
   const isVideo = mimetype?.startsWith('video/')
@@ -166,8 +167,8 @@ export function EncryptedAttachmentView({
 
   const openViewer = useCallback(() => {
     const pos = getPos();
-    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, pdfEditRef.current ?? undefined, editorNote(editor));
-  }, [editor, getPos]);
+    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, pdfEditRef.current ?? undefined, editorNote(editor), false, sharedMedia);
+  }, [editor, getPos, sharedMedia]);
   const pdfEditRef = useRef<(() => void) | null>(null);
 
   // A PDF's tile shows its first page, drawn once the chip comes near the
@@ -199,6 +200,7 @@ export function EncryptedAttachmentView({
   // cache, which the Files grid and the viewer read too, so it outlives this
   // chip and is not revoked here.
   useEffect(() => {
+    setThumbnailUrl(null);
     if (!isImage || !uuid) return;
     let cancelled = false;
     void readAttachmentUrl(uuid).then((url) => {
@@ -263,11 +265,9 @@ export function EncryptedAttachmentView({
     setDownloading(true);
     setError(null);
     try {
-      const store = getAttachmentStore();
-      if (!store) { setError(t('attachment.fileNotFound')); return; }
       let saved: SaveResult | null;
       try {
-        saved = await store.saveAttachmentToDisk(uuid, filename || 'download', {
+        saved = await saveStoredAttachment(uuid, filename || 'download', {
           signal: controller.signal,
           onProgress: fraction => { if (!controller.signal.aborted) setDownloadProgress(fraction); },
         });
@@ -313,10 +313,9 @@ export function EncryptedAttachmentView({
   // the state (a picture draws its thumbnail); one that is gone or cannot be
   // reached takes the path a Download would have taken.
   const handleRetry = useCallback(async () => {
-    const store = getAttachmentStore();
-    if (!uuid || !store) return;
+    if (!uuid) return;
     try {
-      const attachment = await store.getAttachment(uuid);
+      const attachment = await readAttachmentData(uuid);
       setDamaged(false);
       if (!attachment) { setMissingRemote(true); return; }
       setMissingRemote(false);
@@ -457,7 +456,7 @@ export function EncryptedAttachmentView({
   };
 
   const insertedPages = useRef(new WeakMap<File, ProseMirrorNode>());
-  const pdfEdit = isPdfFile && uuid
+  const pdfEdit = !sharedMedia && isPdfFile && uuid
     ? () => {
       const session = mediaWipeSignal();
       openPdfEditor({
@@ -511,7 +510,7 @@ export function EncryptedAttachmentView({
                 let count = 0;
                 let last: ProseMirrorNode | undefined;
                 const target = () => {
-                  if (!isCurrent(node.attrs)) return undefined;
+                  if (session.aborted || !isCurrent(node.attrs)) return undefined;
                   const pos = last ? uniqueNodePosition(editor.state.doc, last) : getPos();
                   return pos === undefined ? undefined : pos + (last?.nodeSize ?? 1);
                 };
@@ -525,11 +524,12 @@ export function EncryptedAttachmentView({
                     continue;
                   }
                   const placed = await triggerImageUpload(file, editor.view, pos, {
+                    signal: session,
                     position: target,
                     placed: (page) => insertedPages.current.set(file, page),
                   });
                   const page = insertedPages.current.get(file);
-                  if (!placed || !page || !isCurrent(node.attrs) || uniqueNodePosition(editor.state.doc, page) === undefined) break;
+                  if (session.aborted || !placed || !page || !isCurrent(node.attrs) || uniqueNodePosition(editor.state.doc, page) === undefined) break;
                   last = page;
                   count++;
                 }
@@ -546,7 +546,7 @@ export function EncryptedAttachmentView({
 
   // Text in pictures on a PDF: the sheet reads its text layer, and OCR only
   // the pages without one.
-  const pdfText = isPdfFile && uuid && pluginsShown()
+  const pdfText = !sharedMedia && isPdfFile && uuid && pluginsShown()
     ? (primary: 'copy' | 'add') => openPluginSheet({
         kind: 'ocr',
         source: 'pdf',
@@ -643,7 +643,7 @@ export function EncryptedAttachmentView({
     : null;
   // Voice to text on a recording or an imported audio file (free, D25; not
   // in iOS browsers, D24).
-  const audioText = isAudio && uuid && voiceShown()
+  const audioText = !sharedMedia && isAudio && uuid && voiceShown()
     ? () => openPluginSheet({
         kind: 'voice',
         noteId: editorNote(editor),
@@ -679,7 +679,7 @@ export function EncryptedAttachmentView({
     && isAudio && uuid && ownsCleanup(j.id));
   const [cleanUndo, setCleanUndo] = useState<AudioAttrs | null>(null);
   const cleanStarted = useRef<{ at: number; done: number } | null>(null);
-  const audioClean = isAudio && uuid && editable && !cleanJob && cleanupShown()
+  const audioClean = !sharedMedia && isAudio && uuid && editable && !cleanJob && cleanupShown()
     ? () => {
       const live = recording();
       if (!live || !isCurrent(node.attrs)) return;

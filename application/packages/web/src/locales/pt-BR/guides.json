@@ -842,6 +842,58 @@
         "Abra [Telas](/br/help/canvas) na barra lateral. Cada desenho recebe o nome do arquivo como título e mantém a subpasta que tinha no .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Exporte seus dados do Lunatask",
+      "metaTitle": "Como exportar seus dados do Lunatask - PrivacyNotes",
+      "lead": "No computador, abra Settings > Export no app do Lunatask para transferir seus dados para o PrivacyNotes. Você pode escolher quais partes da sua conta incluir.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Tela Settings do Lunatask com os seis tipos de dados selecionados e o botão Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Escolha o que exportar",
+          "steps": [
+            "Se quiser manter sua Quick Note, transforme-a em uma nota comum primeiro.",
+            "No Lunatask, no computador, clique na engrenagem e selecione Export.",
+            "Para exportar tudo, deixe as seis opções ativadas. As entradas de diário, os dados do rastreador de hábitos e os do rastreador de humor têm opções separadas.",
+            "Clique em Export data. Digite sua senha mestra do Lunatask no próprio Lunatask e clique em Export.",
+            "Salve o .zip e mantenha o arquivo intacto. Os arquivos CSV contêm os nomes e as datas. Os arquivos Markdown correspondentes contêm o texto."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "O PrivacyNotes mostra a quantidade de notas, tarefas, contatos e entradas de diário em um ZIP do Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Confira a prévia",
+          "p": [
+            "No PrivacyNotes, escolha Lunatask em Notas e selecione o ZIP. Confira os totais antes de importar. As pessoas aparecem como contatos. Os registros de hábitos e humor ficam nas entradas de diário e não são contados à parte.",
+            "Escolha uma pasta de destino se quiser manter tudo junto. Cada caderno vira uma pasta. As notas mantêm as etiquetas e as datas de criação. Se você atribuiu uma data a uma nota, ela aparece acima do texto. Os links para outras notas viram links entre notas quando a nota de destino tem um título único."
+          ]
+        },
+        {
+          "h": "Onde encontrar suas tarefas e seus contatos",
+          "p": [
+            "Abra Tarefas para ver as tarefas concluídas e em aberto, suas etapas e as datas agendadas. Áreas e metas viram etiquetas. As notas das tarefas mantêm detalhes como status, prioridade e progresso. Compare as repetições e as estimativas de tempo com as do Lunatask.",
+            "Abra Contatos para ver aniversários, endereços de e-mail e outros dados. A seção Lunatask na ficha de cada contato mostra detalhes da relação e as datas para retomar o contato. Configure os lembretes de que precisar. A exportação que testamos não incluía as notas sobre pessoas nem as memórias compartilhadas."
+          ]
+        },
+        {
+          "h": "Confira seu diário e proteja seus dados",
+          "p": [
+            "As entradas do mesmo dia ficam separadas. A primeira contém o check-in do dia. Se um dia tiver apenas registros dos rastreadores, o app cria uma entrada para esse dia. A contagem de cada hábito fica no texto. Se for maior que zero, o hábito é marcado como concluído. Se você já personalizou seu check-in, pode escolher quais hábitos mostrar em Configurações > Rastreadores.",
+            "Compare os dados de alguns dias anteriores antes de excluir qualquer coisa. A exportação que fizemos com uma conta gratuita trouxe menos registros de humor do que havíamos feito. O PrivacyNotes só pode importar os registros que estão no ZIP.",
+            "Bloqueie e fixe de novo os itens correspondentes e confira as imagens vinculadas. O ZIP contém dados pessoais que qualquer pessoa com acesso ao arquivo pode ler. Mantenha o arquivo em local privado e exclua-o quando terminar de conferir a importação."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Importar arquivos Markdown",

@@ -117,10 +117,11 @@ export interface CollabEdgeConfig {
   getToken: () => Promise<string>;
 }
 
-async function invoke<T>(cfg: CollabEdgeConfig, body: Record<string, unknown>): Promise<T> {
+async function invoke<T>(cfg: CollabEdgeConfig, body: Record<string, unknown>, beforeSend?: () => void): Promise<T> {
   // Refuse before getToken() so blocked clients issue neither token refreshes nor control-plane writes.
   if (isServerWriteBlocked()) throw new Error('Sync is paused');
   const token = await cfg.getToken();
+  beforeSend?.();
   return callSharedSpacesEdge<T>({
     supabaseUrl: cfg.supabaseUrl,
     anonKey: cfg.anonKey,
@@ -312,6 +313,7 @@ export const collabServerClient = {
     deviceId: string;
     blobId: string;
     sizeBytes: number;
+    multipart?: boolean;
   }) {
     return invoke<{ ok: true; usedBytes: number; limitBytes: number; uploadTicket?: BlobTicket }>(cfg, {
       action: 'register-blob',
@@ -319,12 +321,16 @@ export const collabServerClient = {
     });
   },
 
+  blobMpTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }) {
+    return invoke<{ ticket: BlobTicket }>(cfg, { action: 'blob-mp-ticket', ...params });
+  },
+
   blobTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }) {
     return invoke<{ ticket: BlobTicket }>(cfg, { action: 'blob-ticket', ...params });
   },
 
-  deleteBlob(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }) {
-    return invoke<{ ok: true }>(cfg, { action: 'delete-blob', ...params });
+  deleteBlob(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }, beforeSend: () => void) {
+    return invoke<{ ok: true }>(cfg, { action: 'delete-blob', ...params }, beforeSend);
   },
 
   createSeatLink(cfg: CollabEdgeConfig, params: { seatId: string; label?: string }) {

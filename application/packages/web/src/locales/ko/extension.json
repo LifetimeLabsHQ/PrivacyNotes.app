@@ -99,6 +99,8 @@
     "off": "이 브라우저에서는 페이지 저장이 꺼져 있어요. 연결할 때 웹 클리퍼를 켜세요."
   },
   "logins": {
+    "shareExtras": "메모와 2단계 인증(2FA) 비밀 키도 포함돼요.",
+    "folderSpace": "폴더에 따라 공간이 정해져요.",
     "unlockPin": "PIN을 입력하세요",
     "unlockPasscode": "패스코드를 입력하세요",
     "useBiometric": "생체 인증 잠금 해제 사용",
@@ -232,6 +234,10 @@
     "clearsIn": "{{seconds}}초 후 지워져요",
     "copyFailed": "복사할 수 없어요",
     "loginSaved": "로그인 항목을 저장했어요",
+    "sent": "전송됨",
+    "spaceSent": "전송됨 · 동기화 대기 중",
+    "spaceSync": "14일 안에 이 브라우저를 승인한 앱에서 해당 공간을 여세요.",
+    "spaceFailed": "전달 여부를 확인하지 못했어요. 인터넷 연결과 공유 공간 접근 권한을 확인하세요.",
     "cardSaved": "카드를 저장했어요",
     "identitySaved": "신원을 저장했어요",
     "sshSaved": "SSH 키를 저장했어요",
@@ -269,6 +275,8 @@
     "fillAnyway": "그래도 채우기"
   },
   "settings": {
+    "autofillSpaces": "이 브라우저에서 자동 완성",
+    "sharedSpacesHelp": "데스크톱이나 웹 앱의 공간 설정에서 이 브라우저를 승인하세요. 공유 로그인 항목을 쓰려면 인터넷 연결이 필요해요. 대기 중인 저장을 마치려면 14일 안에 같은 앱에서 해당 공간을 여세요.",
     "codesHelp": "로그인 항목 아래에 실시간 코드를 표시해요.",
     "bar": "카운트다운 막대",
     "disconnect": "확장 프로그램 연결 해제",

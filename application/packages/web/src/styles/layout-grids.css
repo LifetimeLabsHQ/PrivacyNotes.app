@@ -47,6 +47,12 @@
   }
 }
 
+/* The full footer is a direct child on tablets and wide foldables. The
+   nested phone bar already reserves its own home indicator space. */
+.pn-shell-root > footer {
+  padding-bottom: var(--pn-safe-bottom);
+}
+
 /* Notes / files grid columns. Column COUNT tracks the list panel's own width via
    a container query (the panel is the `.pn-list-panel` query container). This is
    the one definition that behaves for both the full-width grid AND the narrow

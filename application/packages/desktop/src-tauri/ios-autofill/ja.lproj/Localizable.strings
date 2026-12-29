@@ -15,6 +15,11 @@
 "notSetUpBody" = "スマートフォンの自動入力をオンにするには、PrivacyNotes > 設定 > このデバイス > スマートフォンの自動入力 を開いてください。";
 "unencryptedPage" = "暗号化されていない HTTP ページです。検索してログイン情報またはコードを自動入力してください。";
 "forThisSite" = "このサイト用";
+"allMatches" = "すべての候補";
+"sharedSpaceLabel" = "共有 · {{space}}";
+"confirmSharedSave" = "共有スペースに保存しますか?";
+"confirmSharedLogin" = "「{{space}}」のメンバー全員がこのログイン情報を使えます。";
+"confirmSharedChanges" = "「{{space}}」のメンバー全員がこのログイン情報を使えます。変更を保存しますか?";
 "allLogins" = "すべてのログイン";
 "searchPlaceholder" = "ログインを検索...";
 "noMatches" = "一致するログインはありません";
@@ -67,6 +72,9 @@
 "passphraseProOfflineHint" = "パスフレーズを使うには PrivacyNotes Pro が必要です。PrivacyNotes を開いてアップグレードしてください。";
 "wrongPinRemaining_one" = "PIN が正しくありません - あと {{count}} 回";
 "wrongPasscodeRemaining_one" = "パスコードが正しくありません - あと {{count}} 回";
+"spaceLabel" = "スペース";
+"personalSpace" = "個人";
+"sharedSpace" = "共有";
 "title" = "PrivacyNotes";
 "cancel" = "キャンセル";
 "done" = "完了";
@@ -77,8 +85,8 @@
 "passwordLabel" = "パスワード";
 "usePinInstead" = "PINを使う";
 "usePasscodeInstead" = "パスコードを使う";
-"enterPin" = "PIN を入力";
-"enterPasscode" = "パスコードを入力";
+"enterPin" = "PrivacyNotes のPIN";
+"enterPasscode" = "PrivacyNotes のパスコード";
 "badgeTotp" = "2FA";
 "totpCopied" = "2FA コードをコピーしました";
 "createPasskeyButton" = "パスキーを保存";

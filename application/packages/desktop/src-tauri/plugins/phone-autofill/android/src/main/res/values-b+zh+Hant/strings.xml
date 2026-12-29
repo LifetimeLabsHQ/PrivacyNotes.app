@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">開啟「PrivacyNotes &gt; 設定 &gt; 此裝置 &gt; 手機自動填入」以開啟手機自動填入。</string>
     <string name="pn_af_unencrypted_page">未加密的 HTTP 網頁。請搜尋以填入登入資訊或驗證碼。</string>
     <string name="pn_af_for_this_site">適用於這個網站</string>
+    <string name="pn_af_all_matches">所有符合項目</string>
+    <string name="pn_af_shared_space_label">共用 · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">要儲存到共用空間嗎？</string>
+    <string name="pn_af_confirm_shared_login">「{{space}}」的所有成員都能使用這筆登入資訊。</string>
+    <string name="pn_af_confirm_shared_changes">「{{space}}」的所有成員都能使用這筆登入資訊。要儲存變更嗎？</string>
     <string name="pn_af_all_logins">所有登入資訊</string>
     <string name="pn_af_search_placeholder">搜尋登入資訊...</string>
     <string name="pn_af_no_matches">沒有符合的登入資訊</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">密碼短語需要 PrivacyNotes Pro。請開啟 PrivacyNotes 升級方案。</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN 碼錯誤 - 還剩 {{count}} 次機會</string>
     <string name="pn_af_wrong_passcode_remaining_one">通行碼錯誤 - 還剩 {{count}} 次機會</string>
+    <string name="pn_af_space_label">空間</string>
+    <string name="pn_af_personal_space">個人</string>
+    <string name="pn_af_shared_space">共用</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">取消</string>
     <string name="pn_af_done">完成</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">密碼</string>
     <string name="pn_af_use_pin_instead">改用 PIN 碼</string>
     <string name="pn_af_use_passcode_instead">改用通行碼</string>
-    <string name="pn_af_enter_pin">輸入你的 PIN 碼</string>
-    <string name="pn_af_enter_passcode">輸入你的通行碼</string>
+    <string name="pn_af_enter_pin">PrivacyNotes PIN 碼</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes 通行碼</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">已複製 2FA 驗證碼</string>
     <string name="pn_af_create_passkey_button">儲存密碼金鑰</string>

@@ -18,6 +18,7 @@
  *
  */
 import { MAX_CANVAS_PIXELS, OCR_MAX_SIDE } from './plugins/ocrLimits';
+import { nativeDevicePixelRatio, subscribeAppZoom } from './appZoom';
 import { useMediaRevision } from './mediaWipe';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -90,14 +91,14 @@ function failureStatus(err: unknown): 'password' | 'failed' {
   return err instanceof Error && err.name === 'PasswordException' ? 'password' : 'failed';
 }
 
-/** Draw one page onto a canvas at `cssWidth` CSS pixels. When the canvas
+/** Draw one page onto a canvas at the requested pixel width. When the canvas
  *  already holds a drawn page (a zoom step), render into an offscreen buffer
  *  first and swap on completion so zooming never flashes the page blank. */
 function drawPage(
   doc: PDFDocumentProxy,
   pageNumber: number,
   canvas: HTMLCanvasElement,
-  cssWidth: number,
+  pixelWidth: number,
   onAspect: (aspect: number) => void,
 ): { promise: Promise<void>; cancel: () => void } {
   let task: RenderTask | null = null;
@@ -114,7 +115,7 @@ function drawPage(
     if (cancelled) return;
     const base = page.getViewport({ scale: 1 });
     onAspect(base.height / base.width);
-    let scale = (cssWidth * (window.devicePixelRatio || 1)) / base.width;
+    let scale = pixelWidth / base.width;
     const area = base.width * base.height * scale * scale;
     if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
     const viewport = page.getViewport({ scale });
@@ -229,6 +230,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
   const prevCssWidthRef = useRef(0);
   const [opened, setOpened] = useState<Opened>({ status: 'loading' });
   const [fitWidth, setFitWidth] = useState(0);
+  const [dpr, setDpr] = useState(1);
   // The first page's shape stands in for every page until each one is drawn,
   // so the scroll height is close to right before anything renders.
   const [firstAspect, setFirstAspect] = useState(Math.SQRT2);
@@ -259,14 +261,31 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
     };
   }, []);
 
+  // Track scroll width, app zoom, and monitor DPR changes in one effect so
+  // fitted pages redraw crisply even when CSS width stays unchanged.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    const measure = () => setFitWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    let ro: ResizeObserver | null = null;
+    if (el) {
+      const measure = () => setFitWidth(el.clientWidth);
+      measure();
+      ro = new ResizeObserver(measure);
+      ro.observe(el);
+    }
+    let display: MediaQueryList | null = null;
+    const update = () => {
+      setDpr(window.devicePixelRatio || 1);
+      display?.removeEventListener?.('change', update);
+      display = window.matchMedia?.(`(resolution: ${nativeDevicePixelRatio()}dppx)`) ?? null;
+      display?.addEventListener?.('change', update);
+    };
+    const stop = subscribeAppZoom(update);
+    update();
+    return () => {
+      ro?.disconnect();
+      stop();
+      display?.removeEventListener?.('change', update);
+    };
   }, []);
 
   // 12px of gutter on each side at fit in normal mode; 0 in full-screen edge-to-edge mode (#1135).
@@ -683,7 +702,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
               doc={opened.doc}
               pageNumber={i + 1}
               cssWidth={cssWidth}
-              renderWidth={renderWidth}
+              renderWidth={renderWidth * dpr}
               initialAspect={firstAspect}
               root={scrollRef}
               label={t('viewer.pageLabel', { name: label, page: i + 1, count: opened.doc.numPages })}

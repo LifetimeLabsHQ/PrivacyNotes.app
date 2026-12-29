@@ -604,7 +604,7 @@
     "extensionFirefoxDefaults": "Firefox 기본 단축키",
     "extensionChromiumShortcuts": "Chrome, Edge 및 기타 Chromium 브라우저에서는 '이 사이트의 로그인 채우기'에 기본 단축키가 지정돼 있어요. 단축키로 PrivacyNotes를 열거나 페이지를 북마크로 저장하려면 브라우저의 확장 프로그램 단축키 설정에서 해당 명령을 지정하세요.",
     "extensionAria": "{{name}}에 확장 프로그램 추가",
-    "extensionNote": "Chromium 또는 Firefox 계열 브라우저 어디서나 작동해요. 컴퓨터에서만 사용할 수 있어요."
+    "extensionNote": "사용하는 브라우저가 안 보이나요? 대부분의 브라우저에서 Chrome 웹 스토어를 쓸 수 있어요. Firefox 부가 기능도 이용해 보세요. 컴퓨터에서만 사용할 수 있어요."
   },
   "ctaRepeat": {
     "getStarted": "시작하기"

@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Hur autofyller jag mina lösenord på min iPhone eller Android-telefon?",
       "a": [
-        "Slå på ”Autofyll med PrivacyNotes” under Inställningar > Den här enheten > Autofyll på telefonen i appen, även om du redan valde PrivacyNotes i telefonens inställningar. Lägg till en PIN för appen om du blir tillfrågad. Autofyll är gratis och fungerar offline för lösenord, passkeys och 2FA-koder. PIN-skyddade objekt hålls utanför. Android och iOS 26.2 eller senare [erbjuder också att spara nya inloggningar](/sv/help/save-new-logins).",
-        "På iPhone trycker du på ”Öppna iOS-inställningar” och tillåter PrivacyNotes när du blir tillfrågad, eller slår på det under Allmänt > Autofyll och lösenord. För tangentbordsförslag låter du ”Visa förslag ovanför tangentbordet” vara på i PrivacyNotes. På Android trycker du på ”Öppna Android-inställningar” och väljer PrivacyNotes som din föredragna tjänst. Chrome, Brave och Vivaldi har varsitt [extra reglage](/sv/help/autofill-chrome-android). Lås upp med appens PIN, lösenkod eller biometri när du fyller i."
+        "Slå på ”Autofyll med PrivacyNotes” under Inställningar > Den här enheten > Autofyll på telefonen i appen, även om du redan har valt PrivacyNotes i telefonens inställningar. Lägg till en PIN-kod för appen om du blir ombedd att göra det. Autofyll är gratis och fungerar offline för lösenord, passkeys och 2FA-koder. PIN-skyddade objekt ingår inte. På Android och iOS 26.2 eller senare får du också [frågan om du vill spara nya inloggningar](/sv/help/save-new-logins).",
+        "Med Pro öppnar du ett delat utrymme och slår på ”Använd utrymmet för autofyll” under Utrymmesinställningar på varje enhet. Öppna utrymmet på telefonen för att uppdatera delade lösenord och slutföra väntande sparningar. I skrivbordsappen eller på webben väljer du vilka parkopplade webbläsare som får använda utrymmet. När du är online kan tillägget fylla i lösenord även om båda apparna är stängda. Öppna utrymmet igen i den app där du godkände webbläsaren för att uppdatera lösenorden och slutföra väntande sparningar inom 14 dagar.",
+        "”Alla träffar” visar lösenord från de utrymmen där du har aktiverat autofyll. Filtret påverkar inte var nya inloggningar sparas. De sparas som standard i Privat. Välj ett delat utrymme och bekräfta om du vill dela en inloggning. Du kan flytta en enkel lösenordspost när du redigerar den. Om du flyttar tillbaka den till ett privat utrymme behåller andra de kopior de redan har.",
+        "På iPhone trycker du på ”Öppna iOS-inställningar” och tillåter PrivacyNotes när du blir tillfrågad, eller slår på PrivacyNotes under Allmänt > Autofyll och lösenord. För tangentbordsförslag låter du ”Visa förslag ovanför tangentbordet” vara på i PrivacyNotes. På Android trycker du på ”Öppna Android-inställningar” och väljer PrivacyNotes som föredragen tjänst. Chrome, Brave och Vivaldi har varsitt [extra reglage](/sv/help/autofill-chrome-android). Lås upp med appens PIN-kod, lösenkod eller biometri när du fyller i."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Varför varnar webbläsartillägget innan det fyller i en inloggning?",
       "a": [
-        "[Webbläsartillägget](/sv/help/browser-extension) varnar dig om en webbplats liknar en du har sparat eller om ett formulär kan skicka dina inloggningsuppgifter till en annan webbplats. Jämför den aktuella adressen med den sparade. Om du är osäker låter du autofyll vara blockerat och öppnar den sparade webbplatsen själv.",
-        "För att markera en snarlik adress som betrodd granskar du den och bekräftar den en andra gång. Godkännandet gäller bara i den här fliken. Om varningen gäller ett formulär kontrollerar du varje mottagaradress innan du fyller i det. Tillägget blockerar autofyll om formuläret kan skicka dina inloggningsuppgifter via HTTP. Skript på sidan kan läsa de ifyllda värdena."
+        "[Webbläsartillägget](/sv/help/browser-extension) varnar dig om en webbplats liknar en du har sparat eller om ett formulär kan skicka dina inloggningsuppgifter till en annan webbplats. Jämför den aktuella adressen med den sparade. Om du är osäker låter du autofyll vara blockerat och öppnar själv den sparade webbplatsen.",
+        "För att markera en snarlik adress som betrodd granskar du den och bekräftar den en andra gång. Godkännandet gäller bara på den här fliken. Om varningen gäller ett formulär kontrollerar du varje mottagaradress innan du fyller i det. Tillägget blockerar autofyll om ett formulär på en HTTPS-sida kan skicka dina inloggningsuppgifter via HTTP eller om ett HTTP-formulär skickar dem till en annan adress. På en vanlig HTTP-sida, till exempel för en lokal router, fungerar autofyll på samma adress om inloggningen har sparats med http://. Skript på sidan kan läsa de ifyllda värdena."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Hur lämnar jag PrivacyNotes helt?",
       "a": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring**. Under **Skapa en säkerhetskopia** väljer du **Allt, inte krypterat (.zip)** för en fullständig kopia och förvarar den privat. Under **Exportera dina data** kan du [exportera anteckningar](/sv/help/export) som Markdown eller HTML och valvobjekt som Bitwarden- eller Credential Exchange-JSON.",
-        "Kontrollera att din export går att öppna och innehåller det du vill behålla. [Avsluta eventuellt aktivt lagringstillägg](/sv/help/manage-storage-addon). Under **Inställningar > Konto och synk > Plan och betalning** väljer du **Radera konto och data...** och [följer stegen för permanent radering](/sv/help/delete-account).",
-        "Filer du raderar var för sig kan ligga kvar i upp till 30 dagar i filpapperskorgen och 35 dagar i säkerhetskopian i EU. Efter kontoradering kan låst filpapperskorg ligga kvar i upp till 30 dagar. En pågående uppladdning vid raderingen kan lämna en krypterad kopia i upp till 37 dagar."
+        "Öppna **Inställningar > Säkerhetskopiering och lagring**. Under **Skapa en säkerhetskopia** väljer du **Allt, inte krypterat (.zip)** för att få en fullständig kopia. Förvara den där bara du kommer åt den. Under **Exportera dina data** kan du [exportera anteckningar](/sv/help/export) som Markdown eller HTML och valvobjekt som Bitwarden JSON, Bitwarden ZIP (med bifogade filer) eller Credential Exchange JSON.",
+        "Kontrollera att exportfilen går att öppna och innehåller det du vill behålla. [Avsluta eventuella aktiva lagringstillägg](/sv/help/manage-storage-addon). Under **Inställningar > Konto och synk > Plan och betalning** väljer du **Radera konto och data...** och [följer stegen för permanent radering](/sv/help/delete-account).",
+        "Filer du raderar var för sig kan ligga kvar i upp till 30 dagar i filpapperskorgen och 35 dagar i säkerhetskopian i EU. När kontot har raderats kan den låsta filpapperskorgen finnas kvar i upp till 30 dagar. Om en uppladdning pågår när kontot raderas kan en krypterad kopia finnas kvar i upp till 37 dagar."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Hur sorterar eller grupperar jag min anteckningslista?",
       "a": [
-        "Klicka på **Sorterings- och visningsalternativ**, knappen bredvid sökfältet högst upp i listan. Under **Sortera efter** väljer du Skapad, Ändrad, Titel eller Storlek, och knappen STIG eller FALL bredvid dem vänder ordningen. **Gruppera efter** delar listan under rubriker efter Datum, Begynnelsebokstav eller Mapp, och vissa listor lägger till Typ eller Webbplats. Fästa objekt ligger alltid överst, oavsett sortering.",
-        "Klicka på en grupps rubrik för att fälla ihop den, eller högerklicka på en rubrik för **Fäll ihop alla grupper**. **En rad visar** i samma panel väljer vad varje rad innehåller, till exempel förhandsvisningen, datumet eller omslaget. Inuti en mapp eller en tagg ger **Behåll för mappen** eller **Behåll för taggen** just den listan sin egen sortering, vy och layout. Din sortering och dina grupper följer ditt konto till dina andra enheter, och allt är gratis."
+        "Klicka på **Sorterings- och visningsalternativ**, knappen bredvid sökfältet högst upp i listan. Under **Sortera efter** väljer du Skapad, Ändrad, Titel eller Storlek. Vänd ordningen med knappen STIG eller FALL bredvid alternativen. Med **Gruppera efter** delar du in listan i grupper efter Datum, Begynnelsebokstav eller Mapp. I vissa listor kan du också välja Typ eller Webbplats. Fästa objekt ligger alltid överst oavsett sortering.",
+        "När du grupperar efter **Mapp** visas undermapparna först hopfällda ovanför anteckningarna i varje mapp. Klicka på pilen för att visa eller dölja mappens innehåll direkt i listan. Klicka på mappens namn för att öppna den.",
+        "Högerklicka på en rubrik och välj **Fäll ihop alla grupper**. Under **En rad visar** i samma panel väljer du vad som ska synas på varje rad, till exempel förhandsvisningen, datumet eller omslaget. I en mapp eller tagg kan du välja **Behåll för mappen** eller **Behåll för taggen** för att ge just den listan en egen sortering, vy och layout. Sorteringen och grupperingen följer med ditt konto till dina andra enheter. Allt är gratis."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Hur öppnar jag två anteckningar sida vid sida?",
+      "q": "Hur öppnar jag två anteckningar sida vid sida eller ovanför varandra?",
       "a": [
-        "Öppna en anteckning, högerklicka sedan på en annan i listan och välj **Öppna sida vid sida**. Du kan också högerklicka på en annan [flik](/sv/help/tabs). Funktionen är gratis på bredare skärmar när flikfältet är synligt. Gör fönstret bredare om alternativet saknas.",
-        "Varje sida har en egen besökshistorik. Du kan följa en [anteckningslänk](/sv/help/note-links) och gå tillbaka på ena sidan medan utkastet ligger öppet på den andra. Du kan också fästa Inställningar eller [grafen](/sv/help/graph-view) till vänster eller höger om en anteckning."
+        "Öppna en anteckning, högerklicka sedan på en annan anteckning eller [flik](/sv/help/tabs) och välj **Öppna i delad vy**. Det är gratis på datorer och surfplattor där båda anteckningarna får plats.",
+        "I breda fönster visas anteckningarna sida vid sida. I höga fönster visas de ovanför varandra. När båda layouterna får plats kan du välja **Stapla paneler** eller **Visa sida vid sida** längst ut i flikfältet. Ditt val gäller tills du stänger en panel.",
+        "Dra i avdelaren för att ge den ena panelen mer plats. Dubbelklicka på avdelaren för att göra panelerna lika stora igen. Du kan också flytta fokus till avdelaren, ändra storlek med piltangenterna och återställa med Enter.",
+        "Vill du se Markdown och formaterad text sida vid sida i samma anteckning stänger du den ena panelen och väljer **Visa förhandsvisning i realtid** i verktygsfältet. Där kan du ändra storlek på samma sätt.",
+        "Varje panel har en egen besökshistorik. Följ en [anteckningslänk](/sv/help/note-links) och gå tillbaka i den ena panelen medan utkastet ligger öppet i den andra. Du kan också fästa Inställningar eller [grafen](/sv/help/graph-view) bredvid en anteckning."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Kan valvet lagra mina 2FA-nycklar (TOTP / MFA-koder)?",
       "a": [
-        "Ja. Du kan importera 2FA-koder gratis under Inställningar > Säkerhetskopiering och lagring > Importera från en annan app. Importera en okrypterad exportfil från 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth eller Proton Authenticator. Du kan också skanna QR-koder för överföring från Google Authenticator eller importera vanliga OTPAuth-filer. När du importerar från lösenordshanterarna [Bitwarden](/sv/help/import/bitwarden), 1Password och Proton Pass följer även sparade autentiseringsnycklar med.",
-        "För en enskild inloggning använder du **Autentiseringsnyckel (2FA)** för att skanna en QR-kod för konfigurationen, ladda upp en skärmdump eller klistra in den hemliga nyckeln. [Valvet](/sv/help/vault) skapar koder som byts ut regelbundet och kan fylla i dem i webbläsare som stöds och på telefoner. Om du sparar lösenordet och koden tillsammans ger ett upplåst valv åtkomst till båda. Behåll koden i en separat autentiseringsapp om du vill hålla isär de två faktorerna."
+        "Ja. Du kan importera 2FA-koder gratis under Inställningar > Säkerhetskopiering och lagring > Importera från en annan app. Importera en okrypterad exportfil från 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth eller Proton Authenticator. Du kan också skanna QR-koder för överföring från Google Authenticator eller importera vanliga OTPAuth-filer. När du importerar från [Bitwarden](/sv/help/import/bitwarden), 1Password eller Proton Pass följer även sparade autentiseringsnycklar med.",
+        "För en enskild inloggning använder du **Autentiseringsnyckel (2FA)** för att skanna en QR-kod för konfigurationen, ladda upp en skärmdump eller klistra in den hemliga nyckeln. [Valvet](/sv/help/vault) skapar koder som byts ut regelbundet. Du kan kopiera dem med ett tryck direkt i varje inloggning eller i listan under filtret **2FA-koder**. Valvet kan också fylla i koderna i webbläsare som stöds och på telefoner. Om du sparar lösenordet och koden tillsammans ger ett upplåst valv åtkomst till båda. Behåll koden i en separat autentiseringsapp om du vill hålla isär de två faktorerna."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Kan tabeller räkna ihop tal, som en summa eller ett medelvärde?",
       "a": [
-        "Ja. Skriv `=` i en tabellcell för att välja en funktion, eller skriv formeln själv. Cellen visar svaret i stället för texten, och varje svar uppdateras i samma stund som du ändrar en cell som det läser. Celler namnges med kolumnbokstav och radnummer, och rubriken räknas som rad 1, så din första rad med data är rad 2. Svaren fungerar på alla konton; att välja från menyn är Pro.",
-        "Om du vill prova allt på en gång laddar du ner exempelanteckningen, öppnar sedan Inställningar > Säkerhetskopiering och lagring > Importera från en annan app, väljer **Markdown-filer** och pekar ut filen.",
+        "Ja. Skriv `=SUM(B2:B4)` i en tabellcell för att summera beloppen i B2 till och med B4. Rubrikraden är rad 1. För ett öppet område använder du `=SUM(B2:B)`. Då summeras allt i kolumn B från rad 2 till sista raden, förutom själva formelcellen. Formler är gratis. Med Pro kan du skriva `=` för att välja en funktion i menyn.",
+        "Referenserna anpassas när du infogar eller tar bort rader eller kolumner. Lägger du till en rad precis under rad 4 utökas `=SUM(B2:B4)` till `=SUM(B2:B5)`. Om formlerna på rad 4 bara använder värden från den raden får den nya raden egna kopior. Till exempel blir `=B4*C4` då `=B5*C5`.",
+        "Om beloppen har valutasymbolen `$`, `€`, `£` eller `¥` får summor och medelvärden samma symbol. Två varor som kostar `$15` styck ger till exempel `$30`. Blandar du olika symboler visas resultatet som ett tal utan symbol.",
+        "Vill du prova allt på en gång laddar du ner exempelanteckningen. Öppna sedan Inställningar > Säkerhetskopiering och lagring > Importera från en annan app, välj **Markdown-filer** och välj filen.",
         "[Exempelanteckning (.md)](/help/table-formulas-examples.md)",
-        "Det här är funktionerna, och de kan kombineras med `+`, `-`, `*`, `/`, `^` för en potens och parenteser:",
-        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` och `COUNT` fungerar över ett område, som i `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` och `LOG` fungerar på ett enskilt värde, som i `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` och `PHI` är konstanter, och `RAND` ger ett slumptal\n- `=B7-B2` drar en cell från en annan, och `=SUM(B2:B10)*0.2` tar en procentandel av en summa",
-        "Klicka på en cell som visar ett svar så kommer formeln tillbaka, redo att ändras. Din anteckning lagrar själva formeln, aldrig resultatet, så en export och vilken annan Markdown-app som helst visar `=SUM(B2:B10)` precis som du skrev den."
+        "Du kan kombinera följande funktioner med `+`, `-`, `*`, `/`, `^` för upphöjt till och parenteser:",
+        "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` och `COUNT` fungerar på ett område, som i `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` och `LOG` fungerar på ett enskilt värde, som i `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` och `PHI` är konstanter och `RAND` ger ett slumptal\n- `=B7-B2` subtraherar värdet i en cell från värdet i en annan och `=SUM(B2:B10)*0.2` beräknar en procentandel av en summa",
+        "Klicka på ett resultat för att redigera formeln. Själva formeln sparas i anteckningen och följer med när du exporterar till Markdown. I HTML och PDF visas resultatet."
       ]
     },
     "multi-column": {

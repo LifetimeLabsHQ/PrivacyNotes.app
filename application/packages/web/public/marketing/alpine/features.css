@@ -131,7 +131,6 @@
 
 /* Feature directory */
 html:has(.feature-page) { scrollbar-gutter: stable; }
-.feature-page .mast:dir(rtl)::before { inset: auto auto 0 0; transform: scaleX(-1); }
 .feature-page .mast-in {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: center; gap: clamp(28px, 4vw, 56px); padding-block: clamp(32px, 3.6vw, 52px);

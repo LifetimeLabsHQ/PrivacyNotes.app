@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Brakuje klucza urządzenia osoby zapraszającej. Poproś ją o wygenerowanie nowego linku z zaproszeniem.",
     "inviteVerificationFailed": "Weryfikacja nie powiodła się. Nie kontynuuj. Poproś osobę, która Cię zaprosiła, o nowy link z zaproszeniem.",
     "approvalVerificationFailed": "Weryfikacja urządzenia nie powiodła się. Anuluj i ponownie poproś o zatwierdzenie.",
-    "approvalDenied": "Twoja prośba została odrzucona lub wygasła. Ponownie poproś o zatwierdzenie."
+    "approvalDenied": "Twoja prośba została odrzucona lub wygasła. Ponownie poproś o zatwierdzenie.",
+    "deviceLimit": "Osiągnięto limit {{max}} urządzeń w tej przestrzeni. Usuń jedno urządzenie, by dodać kolejne."
   },
   "defaults": {
     "myDevice": "Moje urządzenie",
@@ -131,6 +132,7 @@
     "decryptFailed": "Nie udało się odszyfrować wspólnego pliku",
     "noFileAttached": "Nie załączono jeszcze pliku",
     "fileSizeBytes": "{{size}} B",
+    "fileSizeLimit": "Wybierz plik o rozmiarze od 1 do {{max}} B.",
     "perFileKeyHint": "Każdy plik ma własny losowy klucz. Rotacja klucza przestrzeni nigdy nie powoduje ponownego przesyłania danych plików.",
     "replaceFile": "Zastąp plik",
     "attachFile": "Zaszyfruj i załącz plik",
@@ -195,6 +197,12 @@
     "demoAdmittedBody": "Sara ma zaszyfrowany klucz przestrzeni i może na żywo edytować elementy w przestrzeni {{spaceName}}."
   },
   "people": {
+    "autofill": "Używaj tej przestrzeni do autouzupełniania",
+    "autofillPhone": "Uwzględniaj wspólne hasła na tym telefonie. Otwórz tę przestrzeń, by odświeżyć hasła i dokończyć zapisywanie oczekujących zmian.",
+    "autofillBrowser": "Wybrane przeglądarki mogą uzupełniać hasła z tej przestrzeni online, nawet gdy aplikacja jest zamknięta. Aby odświeżyć hasła, otwórz tu ponownie tę przestrzeń. Zmiany oczekujące na zapis wygasają po 14 dniach.",
+    "autofillPair": "Aby używać tej przestrzeni do autouzupełniania, sparuj przeglądarkę w Ustawieniach i przyznaj jej dostęp do Sejfu.",
+    "autofillElsewhere": "Tą przeglądarką zarządza inna aplikacja. Wyłącz ją i włącz ponownie na tej liście, by synchronizować dane stąd.",
+    "autofillError": "Nie udało się zsynchronizować uprawnień przeglądarek. Otwórz ponownie te ustawienia, by sprawdzić, które przeglądarki mają dostęp.",
     "title": "{{spaceName}} - członkowie",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Członkowie ({{n}})",
@@ -223,14 +231,16 @@
     "sectionsMemberHint": "Ustala właściciel przestrzeni",
     "openOnLabel": "Sekcja początkowa",
     "openOnDesc": "Sekcja, którą członkowie widzą po otwarciu tej przestrzeni",
-    "privacyBoundaryNote": "Wspólne przestrzenie nigdy nie obejmują prywatnych trackerów samopoczucia, prywatnych person, blokad PIN-em ani funkcji Ninja.",
+    "privacyBoundaryNote": "Wspólne przestrzenie nigdy nie obejmują prywatnych trackerów samopoczucia, prywatnych person ani blokad PIN-em.",
     "exportSpace": "Eksportuj Wspólną przestrzeń",
     "closeSpace": "Zamknij Wspólną przestrzeń",
+    "rotationPending": "Zanim zmienisz listę członków, poczekaj na zakończenie synchronizacji tej przestrzeni.",
+    "rotationTooLarge": "Ta przestrzeń jest zbyt duża, by przeprowadzić rotację jej klucza. Zmniejsz jej rozmiar i spróbuj ponownie.",
     "closeSpaceConfirm": "Zamknąć na zawsze?",
-    "closeSpaceBody": "Zamknąć przestrzeń „{{spaceName}}” i zatrzymać synchronizację u wszystkich członków? Dotychczasowe kopie pozostaną na każdym urządzeniu. Nowe zmiany nie będą udostępniane.",
+    "closeSpaceBody": "Zamknąć przestrzeń „{{spaceName}}” dla wszystkich? Z tego urządzenia znikną lokalna kopia, pliki z pamięci podręcznej i niezsynchronizowane zmiany. Na innych urządzeniach mogą pozostać kopie. Aby zachować efekty pracy, najpierw wyeksportuj dane. Eksport nie obejmuje Kosza ani zawartości plików. Pobierz pliki osobno.",
     "leaveSpace": "Opuść Wspólną przestrzeń",
     "leaveSpaceConfirm": "Opuścić przestrzeń?",
-    "leaveSpaceBody": "Opuścić przestrzeń „{{spaceName}}” na tym urządzeniu? Przestaniesz otrzymywać aktualizacje, chyba że ktoś zaprosi Cię ponownie."
+    "leaveSpaceBody": "Opuścić przestrzeń „{{spaceName}}” na wszystkich swoich urządzeniach? Z tego urządzenia znikną lokalna kopia, pliki z pamięci podręcznej i niezsynchronizowane zmiany. Aby ponownie dołączyć, potrzebujesz nowego zaproszenia. Aby zachować efekty pracy, najpierw wyeksportuj dane. Eksport nie obejmuje Kosza ani zawartości plików. Pobierz pliki osobno."
   },
   "approval": {
     "title": "Zatwierdź to urządzenie dla przestrzeni {{spaceName}}",
@@ -257,6 +267,7 @@
     "keyVersion": "Klucz w wersji {{version}}",
     "statusRevoked": "Dostęp zakończony",
     "revokedBanner": "Twój dostęp do tej Wspólnej przestrzeni wygasł. Lokalne kopie pozostają dostępne tylko do odczytu.",
+    "revokedDraft": "Twój dostęp do tej Wspólnej przestrzeni wygasł. Niewysłane zmiany są na tym urządzeniu dostępne tylko do odczytu. Skopiuj je, jeśli chcesz je zachować.",
     "statusLive": "Zsynchronizowano na żywo",
     "statusReconnecting": "Ponowne łączenie",
     "activeCollaboratorsAria": "Aktywni współpracownicy",
@@ -289,6 +300,9 @@
     "errorMissingTrustAnchor": "Na tym urządzeniu brakuje kotwicy zaufania dla tej Wspólnej przestrzeni. Dołącz ponownie za pomocą zaproszenia lub najpierw zatwierdź to urządzenie.",
     "errorSpaceUnavailable": "Ta Wspólna przestrzeń nie jest już dostępna na serwerze.",
     "errorRequestApproval": "Nie udało się wysłać prośby o zatwierdzenie urządzenia",
+    "saveFailed": "Nie udało się zapisać zmian na tym urządzeniu. Pozostaw przestrzeń otwartą i sprawdź ilość wolnej pamięci.",
+    "syncFailed": "Nie udało się zsynchronizować tej przestrzeni. Sprawdź połączenie i spróbuj ponownie.",
+    "syncTooLarge": "Zmiany są zbyt duże, by je zsynchronizować. Zachowaj osobną kopię swojej pracy.",
     "deviceCount_few": "{{count}} urządzenia",
     "deviceCount_other": "{{count}} urządzenia"
   },

@@ -29,27 +29,34 @@ internal data class LoginDraft(
     val password: String,
     val notes: String,
     val fields: List<FillCustomField>,
+    val destination: FillSpace? = null,
 ) {
     fun applyTo(old: FillLoginEntry?, rowId: String, appUri: String?): FillLoginEntry {
         require(name.length <= 1000 && username.length <= 1000 && password.length <= 1000)
         require(website.length <= 4096 && notes.length <= 10000 && fields.size <= 50)
-        require(fields.all { it.type in fieldTypes && it.label.length <= 200 && it.value.length <= 4000 &&
-            (it.value.isEmpty() || it.label.isNotBlank()) })
+        require(fields == old?.fields || fields.all {
+            it.type in fieldTypes && it.label.length <= 200 && it.value.length <= 4000 &&
+                (it.value.isEmpty() || it.label.isNotBlank())
+        })
         val urls = buildList {
-            if (website.isNotEmpty()) add(website)
-            if (old != null) addAll(old.urls - old.website)
-            else if (appUri != null) add(appUri)
-        }.distinct()
-        if (old == null) {
-            require(password.isNotEmpty())
-            return FillLoginEntry(item = "pending:$rowId", name = name, pinned = false, username = username,
-                password = password, totp = "", urls = urls, extrasV = 1, notes = notes, fields = fields)
+            if (old != null && website == old.website) addAll(old.urls)
+            else {
+                if (website.isNotEmpty()) add(website)
+                if (old != null) addAll((old.urls - old.website).filterNot { it == website })
+            }
+            if (appUri != null && none { it.equals(appUri, ignoreCase = true) }) add(appUri)
         }
-        require(FillCrypto.isValidUuid(old.item))
+        if (old == null) {
+            require(password.isNotEmpty() || username.isNotEmpty())
+            return FillLoginEntry(item = "pending:$rowId", name = name, pinned = false, username = username,
+                password = password, totp = "", urls = urls, extrasV = 1, notes = notes, fields = fields,
+                spaceId = destination?.id ?: "personal")
+        }
+        require(old.canEdit && (destination == null || old.allowsDestination(destination)))
         // Keep Android app-bound logins (unverified RP ID under D10) off web origins (FillVaultGeneratorTest).
         require(website == old.website || !CredManVerifier.isAppBoundLogin(old))
-        return old.copy(name = name, username = username, password = password,
-            urls = if (website == old.website) old.urls else urls,
+        return old.copy(name = name, username = username, password = password, spaceId = destination?.id ?: old.spaceId,
+            urls = urls,
             notes = if (old.canEditNotes && notes != old.notes.orEmpty()) notes else old.notes,
             fields = if (old.canEditFields && fields != old.fields.orEmpty()) fields else old.fields)
     }
@@ -94,10 +101,15 @@ internal fun FillStore.queueLogin(
                 if (draft.website != old.website) put("url", draft.website)
                 if (next.notes != old.notes) put("notes", next.notes)
             })
+            if (appUri != null && appUri in next.urls && appUri !in old.urls) put("addExtraUrls", JSONArray().put(appUri))
             if (next.fields != old.fields) put("setFields", next.fields.orEmpty().fieldArray())
             put("addPasskeys", JSONArray())
             put("queuedAt", nextEditSequence())
-            put("phoneProof", FillCrypto.phoneLoginEditProof(key, account, id, old.item, this))
+        }
+        if (next.spaceId != (old?.spaceId ?: "personal")) put("spaceId", next.spaceId)
+        if (old?.shared == true) put("sourceSpaceId", old.spaceId)
+        if (old != null || next.shared) {
+            put("phoneProof", FillCrypto.phoneLoginEditProof(key, account, id, old?.item ?: id, this))
         }
     }
     val bytes = json.toString().toByteArray()
@@ -120,6 +132,7 @@ internal fun FillStore.queueLogin(
 internal class AutofillAddLoginSheet(
     private val host: UnlockActivity,
     private val old: FillLoginEntry?,
+    private val spaces: List<FillSpace>,
     private val back: () -> Unit,
     private val save: (LoginDraft) -> Boolean,
 ) {
@@ -199,7 +212,7 @@ internal class AutofillAddLoginSheet(
         }
     }
 
-    fun show(initialName: String, initialWebsite: String, initialUsername: String, appLabel: String?) {
+    fun show(initialName: String, initialWebsite: String, initialUsername: String, appLabel: String?, initialPassword: String = "") {
         val appBound = old != null && CredManVerifier.isAppBoundLogin(old)
         val lockedAppLabel = appLabel ?: if (appBound) {
             old.urls.firstNotNullOfOrNull { u ->
@@ -209,7 +222,10 @@ internal class AutofillAddLoginSheet(
         val name = input(initialName, 1000)
         val url = input(initialWebsite, 4096, InputType.TYPE_TEXT_VARIATION_URI)
         val username = input(initialUsername, 1000, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val password = Ui.buildRevealablePasswordInput(host, old?.password.orEmpty())
+        val password = Ui.buildRevealablePasswordInput(host, old?.password ?: initialPassword)
+        val destination = Ui.LoginDestination(host, spaces)
+        destination.reset(old)
+        form.addView(destination.view)
         form.addView(Ui.buildFieldLabel(host, host.getString(R.string.pn_af_field_name)))
         form.addView(name)
         form.addView(Ui.buildFieldLabel(host, host.getString(R.string.pn_af_website_label)))
@@ -252,7 +268,7 @@ internal class AutofillAddLoginSheet(
             } else name.text.toString()
             val draft = LoginDraft(title, website, username.text.toString(), password.input.text.toString(),
                 notes?.text?.toString().orEmpty(), entered)
-            if (!save(draft)) failure.visibility = View.VISIBLE
+            destination.submit { if (!save(draft.copy(destination = it))) failure.visibility = View.VISIBLE }
         }
         fun refresh() {
             val value = password.input.text.toString()

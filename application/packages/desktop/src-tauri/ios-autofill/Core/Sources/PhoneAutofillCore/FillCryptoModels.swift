@@ -1,3 +1,5 @@
+import Foundation
+
 public enum FillCryptoError: Error, Equatable {
   case invalidAccount
   case invalidKeyLength
@@ -118,6 +120,18 @@ public struct FillAliasConfig: Codable, Equatable, Sendable {
   public var random: Bool
 }
 
+public struct FillSpace: Codable, Hashable, Identifiable, Sendable {
+  public let id: String
+  public let name: String
+  public let shared: Bool
+
+  var valid: Bool {
+    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    if shared { return id.hasPrefix("shared:") && UUID(uuidString: String(id.dropFirst("shared:".count))) != nil }
+    return ["personal", "work", "s1", "s2", "s3", "s4"].contains(id)
+  }
+}
+
 public struct FillLoginEntry: Codable, Equatable, Sendable {
   public let v: Int
   public let kind: String
@@ -136,6 +150,8 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
   public let fieldsOmitted: Bool?
   public let signIn: String?
   public let expires: String?
+  public let spaceId: String?
+  public let moveRestricted: Bool?
 
   public init(
     v: Int = 2,
@@ -154,7 +170,9 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
     fields: [FillCustomField]? = nil,
     fieldsOmitted: Bool? = nil,
     signIn: String? = nil,
-    expires: String? = nil
+    expires: String? = nil,
+    spaceId: String? = nil,
+    moveRestricted: Bool? = nil
   ) {
     self.v = v
     self.kind = kind
@@ -173,6 +191,8 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
     self.fieldsOmitted = fieldsOmitted
     self.signIn = signIn
     self.expires = expires
+    self.spaceId = spaceId
+    self.moveRestricted = moveRestricted
   }
 }
 
@@ -181,6 +201,7 @@ public struct FillCopyPayload: Codable, Equatable, Sendable {
   public let account: String
   public let updatedAt: Int64
   public let items: [FillLoginEntry]
+  public let spaces: [FillSpace]?
   public let cards: [FillCardEntry]?
   public let identities: [FillIdentityEntry]?
   public let aliasConfig: FillAliasConfig?
@@ -189,7 +210,8 @@ public struct FillCopyPayload: Codable, Equatable, Sendable {
     v: Int = 1, account: String, updatedAt: Int64, items: [FillLoginEntry],
     cards: [FillCardEntry]? = nil,
     identities: [FillIdentityEntry]? = nil,
-    aliasConfig: FillAliasConfig? = nil
+    aliasConfig: FillAliasConfig? = nil,
+    spaces: [FillSpace]? = nil
   ) {
     self.v = v
     self.account = account
@@ -198,6 +220,7 @@ public struct FillCopyPayload: Codable, Equatable, Sendable {
     self.cards = cards
     self.identities = identities
     self.aliasConfig = aliasConfig
+    self.spaces = spaces
   }
 }
 
@@ -315,22 +338,57 @@ public struct OutboxFile: Codable, Equatable, Sendable {
 }
 
 extension FillLoginEntry {
+  var effectiveSpaceId: String { spaceId ?? "personal" }
+
+  // A queued move retains its source item ID until the app assigns a new one.
+  var involvesSharedSpace: Bool { item.hasPrefix("shared:") || effectiveSpaceId.hasPrefix("shared:") }
+
+  var canEditLogin: Bool {
+    if !involvesSharedSpace { return UUID(uuidString: item) != nil }
+    let prefix = effectiveSpaceId + ":"
+    return item.hasPrefix(prefix) && UUID(uuidString: String(item.dropFirst(prefix.count))) != nil
+  }
+
+  static func defaultUpdateTarget(_ matches: [FillLoginEntry], username: String) -> String? {
+    let candidates = matches.filter { username.isEmpty || $0.username.caseInsensitiveCompare(username) == .orderedSame }
+    guard candidates.count == 1, let target = candidates.first, !target.involvesSharedSpace else { return nil }
+    return target.item
+  }
+
+  func allowsDestination(_ space: FillSpace) -> Bool {
+    space.id == effectiveSpaceId || (!space.shared && !involvesSharedSpace) ||
+      (moveRestricted != true && passkeys?.isEmpty != false && !(space.shared && involvesSharedSpace))
+  }
+
+  func routeEdit(_ payload: inout [String: Any], to destination: FillSpace?) throws {
+    if involvesSharedSpace {
+      guard canEditLogin else { throw FillCryptoError.invalidEnvelope }
+      payload["sourceSpaceId"] = effectiveSpaceId
+    }
+    if let destination, destination.id != effectiveSpaceId {
+      guard destination.valid, allowsDestination(destination) else { throw FillCryptoError.invalidEnvelope }
+      payload["spaceId"] = destination.id
+    }
+  }
+
   var website: String {
     urls.first { $0.lowercased().hasPrefix("https://") || $0.lowercased().hasPrefix("http://") } ?? ""
   }
 
   func replacing(name: String? = nil, username: String? = nil, password: String? = nil,
                  urls: [String]? = nil, passkeys: [FillSitePasskey]? = nil,
-                 notes: String? = nil, fields: [FillCustomField]? = nil) -> FillLoginEntry {
+                 notes: String? = nil, fields: [FillCustomField]? = nil, spaceId: String? = nil) -> FillLoginEntry {
     FillLoginEntry(v: v, kind: kind, item: item, name: name ?? self.name, pinned: pinned,
                    username: username ?? self.username, password: password ?? self.password,
                    totp: totp, urls: urls ?? self.urls, passkeys: passkeys ?? self.passkeys,
                    extrasV: extrasV, notes: notes ?? self.notes, notesOmitted: notesOmitted,
-                   fields: fields ?? self.fields, fieldsOmitted: fieldsOmitted, signIn: signIn, expires: expires)
+                   fields: fields ?? self.fields, fieldsOmitted: fieldsOmitted, signIn: signIn, expires: expires,
+                   spaceId: spaceId ?? self.spaceId, moveRestricted: moveRestricted)
   }
 }
 
 struct FillLoginDraft: Equatable {
+  var destination: FillSpace?
   var name: String
   var url: String
   var username: String
@@ -382,14 +440,16 @@ struct FillLoginDraft: Equatable {
     }
     if original.canEditNotes && notes != original.notes { set["notes"] = notes }
     let replaceFields = original.canEditFields && fields != original.fields
-    guard !set.isEmpty || replaceFields else { throw FillCryptoError.invalidEnvelope }
     var payload: [String: Any] = [
       "v": 1, "id": rowId, "item": target.item, "queuedAt": sequence, "set": set,
       "base": ["name": target.name, "username": target.username, "url": original.url],
       "addPasskeys": [] as [Any],
     ]
     if replaceFields { payload["setFields"] = fieldObjects }
+    try target.routeEdit(&payload, to: destination)
+    guard !set.isEmpty || replaceFields || payload["spaceId"] != nil else { throw FillCryptoError.invalidEnvelope }
     return (payload, target.replacing(name: name, username: username, password: password, urls: urls,
-                                      notes: set["notes"], fields: replaceFields ? fields : nil))
+                                      notes: set["notes"], fields: replaceFields ? fields : nil,
+                                      spaceId: destination?.id))
   }
 }

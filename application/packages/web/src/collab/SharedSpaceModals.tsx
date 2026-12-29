@@ -31,6 +31,8 @@ import { SETTINGS_CARD, SETTINGS_CARD_GRID, SETTINGS_CARD_ON, SETTINGS_CARD_REST
 import { SharedSpaceGlyph, SpaceIconPicker } from '../SpaceSwitch';
 import { viewRows } from '../viewRows';
 import { Badge, Button, Callout, CopyButton, DeleteButton, FieldLabel, GlyphTile, IconButton, InlineRenameField, Modal, ModalFooter, SectionEyebrow, Select, SettingsSegmented, Switch } from '../ui';
+import { formatRelative } from '../intlFormat';
+import type { useBrowserAutofill } from './useBrowserAutofill';
 import type { SharedLandingView } from './sharedSpaceModel';
 import type {
   ServerDepartedMemberRow,
@@ -39,6 +41,7 @@ import type {
 } from './collabClient';
 import type { VerifiedApprovalSas, VerifiedInviteSas } from './collabSas';
 import type { EncryptedYjsSessionStatus } from './encryptedYjsSession';
+import { admissionBlocker } from './useSharedSpaceMembers';
 import { buildSharedSpaceInviteUrl } from './joinLink';
 
 export interface ActiveInviteLink {
@@ -55,6 +58,7 @@ export function SharedSpaceInviteModal({
   spaceName,
   spaceId,
   selfDeviceId,
+  deviceCount,
   liveMode,
   activeInvite,
   pendingInvites,
@@ -71,6 +75,7 @@ export function SharedSpaceInviteModal({
   spaceName: string;
   spaceId: string;
   selfDeviceId: string;
+  deviceCount: number;
   liveMode: boolean;
   activeInvite: ActiveInviteLink | null;
   pendingInvites: readonly ServerSharedInviteRow[];
@@ -88,6 +93,7 @@ export function SharedSpaceInviteModal({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [includeSeat, setIncludeSeat] = useState(false);
+  const blocker = admissionBlocker(deviceCount);
   const spareSeatId = availableSeatIds[0];
   const createWithSeat = () => onCreateInvite(includeSeat && spareSeatId ? spareSeatId : undefined);
   const inviteLink = activeInvite
@@ -119,6 +125,7 @@ export function SharedSpaceInviteModal({
       </p>
 
       {error && <Callout tone="danger">{error}</Callout>}
+      {blocker && <Callout tone="warning">{blocker}</Callout>}
 
       {liveMode && availableSeatIds.length > 0 && (
         <div className="rounded-lg border border-divider bg-surface-0 px-3 py-2">
@@ -141,7 +148,7 @@ export function SharedSpaceInviteModal({
               <SectionEyebrow icon={UserPlus}>{t('invite.oneUseLink')}</SectionEyebrow>
               {activeInvite?.seatId && <Badge tone="success">{t('join.includesProSeat')}</Badge>}
             </div>
-            <div className="truncate rounded-md border border-divider bg-surface-2 px-2.5 py-1.5 font-mono text-meta text-pn">
+            <div dir="ltr" className="truncate rounded-md border border-divider bg-surface-2 px-2.5 py-1.5 font-mono text-meta text-pn">
               {inviteLink}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +243,7 @@ export function SharedSpaceInviteModal({
                     <Button
                       variant="primary"
                       icon={<Check aria-hidden="true" />}
-                      disabled={busyId === inv.id || verified.status !== 'ready'}
+                      disabled={!!blocker || busyId === inv.id || verified.status !== 'ready'}
                       onClick={() => void runAction(inv.id, () => onAdmitServerInvite(inv, 'member'))}
                     >
                       {inv.seat_id ? t('invite.admitWithSeat') : t('invite.admit')}
@@ -268,7 +275,7 @@ export function SharedSpaceInviteModal({
               tone="info"
               title={t('invite.demoPartnerTitle')}
               action={
-                <Button variant="primary" icon={<UserPlus aria-hidden="true" />} onClick={() => void onAdmitDemoPartner()}>
+                <Button variant="primary" icon={<UserPlus aria-hidden="true" />} disabled={!!blocker || busyId === 'demo'} onClick={() => void runAction('demo', onAdmitDemoPartner)}>
                   {t('invite.demoAdmitPartner')}
                 </Button>
               }
@@ -296,6 +303,8 @@ export function SharedSpacePeopleModal({
   spaceName,
   spaceIcon = null,
   initialTab = 'members',
+  autofill,
+  browserAutofill,
   selfDevice,
   selfPubkey,
   selfRole,
@@ -324,6 +333,8 @@ export function SharedSpacePeopleModal({
   spaceName: string;
   spaceIcon?: string | null;
   initialTab?: SharedSpaceModalTab;
+  browserAutofill?: ReturnType<typeof useBrowserAutofill>['settings'];
+  autofill?: { enabled: boolean; ready: boolean; set: (checked: boolean) => void };
   selfDevice: CollabDeviceIdentity;
   selfPubkey: string | null;
   selfRole: 'owner' | 'backup' | 'member';
@@ -426,7 +437,7 @@ export function SharedSpacePeopleModal({
                   <div key={m.deviceId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-row font-medium text-pn">{m.label}</span>
+                        <span dir="auto" className="truncate text-row font-medium text-pn">{m.label}</span>
                         <Badge tone={m.role === 'owner' ? 'info' : m.role === 'backup' ? 'success' : 'neutral'}>
                           {t(`roles.${m.role}`)}
                         </Badge>
@@ -596,6 +607,37 @@ export function SharedSpacePeopleModal({
           </div>
         ) : (
           <div className="space-y-4">
+            {browserAutofill && (
+              <div className="space-y-2">
+                <SectionEyebrow icon={Shield}>{t('people.autofill')}</SectionEyebrow>
+                {browserAutofill.failed && <Callout tone="danger">{t('people.autofillError')}</Callout>}
+                {!browserAutofill.failed && (
+                  <p className="text-help text-pn-muted">
+                    {!browserAutofill.choices ? t('common:state.loading') :
+                      browserAutofill.choices.length ? t('people.autofillBrowser') : t('people.autofillPair')}
+                  </p>
+                )}
+                {browserAutofill.choices?.map(row => (
+                  <Switch
+                    key={row.id}
+                    label={row.label}
+                    description={row.elsewhere ? t('people.autofillElsewhere') : t('settings:devices.added', { time: formatRelative(row.added) })}
+                    checked={!!row.grant}
+                    disabled={browserAutofill.busy || (!browserAutofill.available && !row.grant)}
+                    onChange={checked => void browserAutofill.toggle(row, checked)}
+                  />
+                ))}
+              </div>
+            )}
+            {autofill && (
+              <Switch
+                label={t('people.autofill')}
+                description={t('people.autofillPhone')}
+                checked={autofill.enabled}
+                disabled={!autofill.ready && !autofill.enabled}
+                onChange={autofill.set}
+              />
+            )}
             <div className="flex items-center gap-3 rounded-lg border border-divider bg-surface-0 px-3 py-2.5">
               {onChangeSpaceIcon ? (
                 <IconButton

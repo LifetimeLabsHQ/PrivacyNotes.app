@@ -1,14 +1,20 @@
 import { taskFailure } from './taskError';
-import { TOUCH_TARGET } from '../touchTarget';
-import { memo, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { TOUCH_HIT_Y, TOUCH_TARGET } from '../touchTarget';
+import { memo, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { duePlan, rescheduleDue } from './taskReschedule';
 import { ConfirmModal } from '../ConfirmModal';
 import { ResultText } from '../search/Highlights';
 import { ClampedTaskText } from './ClampedTaskText';
-import { dateLabels } from './taskViews';
+import { dateLabels, taskReorder, type TaskDrop } from './taskViews';
 import { useTranslation } from 'react-i18next';
-import { CalendarBlank, CheckCircle, Kanban, ListChecks, NotePencil, Tray } from '../icons';
-import { Badge, Button, SETTINGS_EYEBROW, TaskCheckbox } from '../ui';
+import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, CalendarBlank, CheckCircle, CheckSquare, Kanban, ListChecks, NEW_GLYPHS, NotePencil, PencilSimple, Tray } from '../icons';
+import type { BoardType } from '../calloutKeywords';
+import type { LocalNote } from '../db';
+import { Badge, Button, ContextMenu, Disclosure, DRAG_SOURCE, DragGrip, DragPreview, DropLine, halfOf, IconButton,
+  nearestRow, SETTINGS_EYEBROW, TaskCheckbox, TOUCH_HOLD_MS, useContextMenu, usePointerReorder } from '../ui';
+import type { SpaceId } from '../spaces';
+import type { TaskSection } from './standaloneFormat';
+import type { CheckedTaskBehavior } from '../userSettings';
 import { noteLinkDisplayText } from '../noteLinks';
 import { ItemCounts, tabGestures } from '../listItem';
 import { formatDay } from '../intlFormat';
@@ -47,8 +53,32 @@ function stepCount(row: TaskRow) {
   return steps?.length ? steps.filter(s => s.checked).length + '/' + steps.length : undefined;
 }
 
-// A section heading occupies space only at the first occurrence of its key.
-export function taskLayout(rows: TaskRow[], view: TaskView, touch: boolean) {
+type RowGroup = { heading?: TaskSection; rows: TaskRow[]; open: boolean };
+
+function rowGroups(rows: TaskRow[], named: TaskSection[], behavior: CheckedTaskBehavior, folded: Set<string>, doneOpen: boolean) {
+  const first: RowGroup = { rows: [], open: true };
+  if (!named.length && behavior !== 'group') return [{ rows, open: true }];
+  const groups = new Map(named.map(heading => [heading.id, { heading, rows: [] as TaskRow[], open: !folded.has(heading.id) }]));
+  const done: RowGroup = { rows: [], open: true };
+  for (const row of rows) {
+    const group = row.task.checked && behavior !== 'keep' ? done : groups.get(row.sectionId ?? '') ?? first;
+    group.rows.push(row);
+  }
+  const result = [first, ...groups.values()];
+  if (done.rows.length) {
+    if (behavior === 'group') {
+      done.heading = { id: 'completed', title: '' };
+      done.open = doneOpen;
+    }
+    result.push(done);
+  }
+  return result;
+}
+
+export function taskLayout(selected: TaskRow[], view: TaskView, touch: boolean, named: TaskSection[],
+  behavior: CheckedTaskBehavior, folded: Set<string>, doneOpen: boolean) {
+  const groups = rowGroups(selected, named, behavior, folded, doneOpen);
+  const rows = groups.length === 1 ? selected : groups.flatMap(g => g.open ? g.rows : []);
   function section(row: TaskRow) {
     if (view === 'today') return row.period;
     if (view === 'scheduled') return row.day;
@@ -69,10 +99,43 @@ export function taskLayout(rows: TaskRow[], view: TaskView, touch: boolean) {
     height += touch ? 65 : 53;
   });
   for (let i = 0; i < heights.length; i++) heights[i] = height - heights[i]!;
-  return { section, sections, heights };
+  return { section, sections, heights, groups };
 }
 
-export function TaskRows({ port, rows, layout: { section, sections }, limit, today, view, open, toggle, change, link, overdue }: {
+type QuickMoveTarget = { label: string; groupId: string | null; side?: 'left' | 'right'; spaceId?: SpaceId };
+
+export function SourceHeading({ owner, title, count, kind, view, port, onOpenTaskTab }: {
+  owner: LocalNote;
+  title: string;
+  count: number;
+  kind?: BoardType;
+  view: 'boards' | 'legacy' | 'notes';
+  port: TaskPort;
+  onOpenTaskTab?: (owner: LocalNote) => void;
+}) {
+  const Icon = view === 'boards' ? (kind === 'matrix' ? NEW_GLYPHS.matrix : Kanban)
+    : view === 'legacy' ? CheckSquare : NotePencil;
+  const openTab = onOpenTaskTab ? () => onOpenTaskTab(owner) : undefined;
+  return (
+    <h3 data-tasks-section={owner.id} className={'mt-5 mb-1 flex min-w-0 items-center justify-between gap-2 border-b border-divider/60 pb-1 ' + SETTINGS_EYEBROW + ' !text-pn-muted'}>
+      <button type="button" data-tasks-open-source={owner.id} aria-label={title}
+        {...openTab && tabGestures(() => openTab)}
+        onClick={() => port.inspect(owner)}
+        className={'inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-start transition hover:text-accent focus-visible:text-accent ' + TOUCH_HIT_Y}>
+        <Icon aria-hidden="true" className="shrink-0" />
+        <span className="truncate" dir="auto"><ResultText text={title} /></span>
+      </button>
+      <span className="shrink-0 tabular-nums opacity-80">{count}</span>
+    </h3>
+  );
+}
+
+export function TaskRows({ port, rows, layout: { section, sections, groups }, limit, today, view, open, toggle, change,
+  link, overdue, editSection, setExpanded, onReorder, quickMoveTarget, onOpenTaskTab, boardKinds }: {
+  quickMoveTarget?: QuickMoveTarget;
+  editSection?: (id: string) => void;
+  setExpanded: (id: string, expanded: boolean) => void;
+  onReorder?: () => void;
   port: TaskPort;
   rows: TaskRow[];
   layout: ReturnType<typeof taskLayout>;
@@ -84,6 +147,8 @@ export function TaskRows({ port, rows, layout: { section, sections }, limit, tod
   change: (row: TaskRow, field: FieldChange) => void;
   link: (target: string, row: TaskRow) => void;
   overdue: boolean;
+  onOpenTaskTab?: (owner: LocalNote) => void;
+  boardKinds?: ReadonlyMap<string, BoardType>;
 }) {
   const { t } = useTranslation(['shell', 'editor', 'trackers']);
   const blocked = new Set(rows.filter(row => readOnly(row, port)).map(row => row.task));
@@ -113,9 +178,86 @@ export function TaskRows({ port, rows, layout: { section, sections }, limit, tod
     if (batch.past.length) setReview(batch);
     else void move(batch);
   }
+  const root = useRef<HTMLUListElement>(null);
+  const panel = useId();
+  const menu = useContextMenu();
+  const movable = new Set(onReorder && port.writable
+    ? rows.filter(r => r.task.standalone && !r.task.checked && !blocked.has(r.task) && !isPendingChecked(r.task)) : []);
+  async function reorder(key: string, target: TaskDrop) {
+    if (!onReorder || busy) return;
+    const plan = taskReorder([...movable], view, key, target);
+    if (!plan) return;
+    setBusy(true);
+    try {
+      await port.change(plan.owners, { kind: 'edit', actions: plan.actions });
+      onReorder();
+      if (target.side === 'section') setExpanded(target.id, true);
+    } catch (error) { port.toast(taskFailure(error, t)); }
+    finally { setBusy(false); }
+  }
+  const { drag, preview, pressProps, endedDrag } = usePointerReorder<TaskDrop>({
+    enabled: movable.size > 0 && !busy, touchHoldMs: TOUCH_HOLD_MS,
+    resolve(key, x, y) {
+      const bounds = root.current?.getBoundingClientRect();
+      if (bounds?.width && (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom)) return null;
+      const el = nearestRow(root.current, x, y);
+      const id = el?.dataset.reorderId;
+      if (!el || !id || id === key) return null;
+      return { id, side: el.hasAttribute('data-tasks-section') ? 'section' : halfOf(el, x, y) };
+    },
+    targetKey: target => target.id + target.side,
+    onDrop: reorder,
+  });
+  function moveMenu(event: MouseEvent<HTMLButtonElement>, row: TaskRow) {
+    if (endedDrag()) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const items = [...movable];
+    const index = items.indexOf(row);
+    const before = items[index - 1], after = items[index + 1];
+    menu.open({ clientX: box.left, clientY: box.bottom, preventDefault: () => event.preventDefault(), stopPropagation: () => event.stopPropagation() }, [
+      { label: t('editor:formatBar.moveUp'), icon: <ArrowUp />, disabled: !before,
+        onSelect: () => before && void reorder(row.key, { id: before.key, side: 'before' }) },
+      { label: t('editor:formatBar.moveDown'), icon: <ArrowDown />, disabled: !after,
+        onSelect: () => after && void reorder(row.key, { id: after.key, side: 'after' }) },
+    ], event.detail === 0);
+  }
   const seen = new Set<string>();
+  function entry(row: TaskRow) {
+    const { task, key, period } = row;
+    const draggable = movable.has(row);
+    const target = drag?.target?.id === key ? drag.target : null;
+    const group = section(row);
+    const heading = group && !seen.has(group) ? view === 'today' && period ? t(dateLabels[period]) :
+      view === 'scheduled' || view === 'completed' ? formatDay(group, 'weekdayDate') : task.noteTitle : '';
+    if (group) seen.add(group);
+    const checked = task.checked || isPendingChecked(task);
+    return (
+      <li key={key} data-reorder-id={draggable ? key : undefined}
+        className={'group/drag relative flex items-start ' + (drag?.id === key ? DRAG_SOURCE : '')}>
+        {target && <DropLine edge={target.side === 'before' ? 'top' : 'bottom'} />}
+        {draggable && (
+          <DragGrip variant="row" className="me-1 mt-2.5" data-tasks-drag-handle="" active={drag?.id === key}
+            aria-label={t('standalone.reorderTask')} {...pressProps(key, { grip: true })} onClick={e => moveMenu(e, row)} />
+        )}
+        <div className="min-w-0 flex-1">
+          {heading && group && (view === 'boards' || view === 'legacy' || view === 'notes' ? (
+            <SourceHeading owner={row.owner} title={heading} count={sections.get(group) ?? 0}
+              kind={boardKinds?.get(row.owner.id)} view={view} port={port} onOpenTaskTab={onOpenTaskTab} />
+          ) : (
+            <h3 data-tasks-section={group} className={'mt-5 mb-1 flex min-w-0 items-center justify-between gap-2 border-b border-divider/60 pb-1 ' + SETTINGS_EYEBROW +
+              (period === 'overdue' && !checked && view !== 'completed' ? ' !text-danger' : ' !text-pn-muted')}>
+              <span className="truncate" dir="auto">{heading === task.noteTitle ? <ResultText text={heading} /> : heading}</span>
+              <span className="shrink-0 tabular-nums opacity-80">{sections.get(group)}</span>
+            </h3>
+          ))}
+          <Entry quickMoveTarget={quickMoveTarget} row={row} checked={checked} view={view} today={today} port={port} events={events} />
+        </div>
+      </li>
+    );
+  }
+  let remaining = limit;
   return (
-    <ul data-tasks-rows="" className="min-w-0">
+    <ul ref={root} data-tasks-rows="" className="min-w-0">
       {overdue && port.writable && rows.some(r => !r.task.checked && r.period === 'overdue' && !readOnly(r, port)) && (
         <li className="mt-2 flex flex-wrap items-center justify-end gap-2">
           <Button icon={<CalendarBlank />} data-tasks-move-due="" disabled={busy} onClick={requestMove}>
@@ -132,26 +274,34 @@ export function TaskRows({ port, rows, layout: { section, sections }, limit, tod
           )}
         </li>
       )}
-      {rows.slice(0, limit).map(row => {
-        const { task, key, period } = row;
-        const group = section(row);
-        const heading = group && !seen.has(group) ? view === 'today' && period ? t(dateLabels[period]) :
-          view === 'scheduled' || view === 'completed' ? formatDay(group, 'weekdayDate') : task.noteTitle : '';
-        if (group) seen.add(group);
-        const checked = task.checked || isPendingChecked(task);
+      {groups.map(({ heading, rows: items, open: expanded }) => {
+        if (remaining < 0) return null;
+        const entries = expanded && items.slice(0, remaining).map(entry);
+        if (expanded) remaining -= items.length;
+        if (!heading) return entries;
+        const completed = heading.id === 'completed';
+        const id = panel + heading.id;
         return (
-          <li key={key}>
-            {heading && group && (
-              <h3 data-tasks-section={group} className={'mt-5 mb-1 flex min-w-0 items-center justify-between gap-2 border-b border-divider/60 pb-1 ' + SETTINGS_EYEBROW +
-                (period === 'overdue' && !checked && view !== 'completed' ? ' !text-danger' : ' !text-pn-muted')}>
-                <span className="truncate" dir="auto">{heading === task.noteTitle ? <ResultText text={heading} /> : heading}</span>
-                <span className="shrink-0 tabular-nums opacity-80">{sections.get(group)}</span>
-              </h3>
-            )}
-            <Entry row={row} checked={checked} view={view} today={today} port={port} events={events} />
+          <li key={id} className="mt-3">
+            <div className="relative flex items-center gap-2 border-b border-divider/60"
+              data-tasks-section={heading.id} data-tasks-completed-group={completed ? '' : undefined}
+              data-reorder-id={!completed && onReorder ? heading.id : undefined}>
+              <Disclosure className="min-w-0 flex-1 [&>button]:max-w-full [&>button>span]:min-w-0"
+                label={<span className="block truncate font-semibold" dir="auto">{completed ? t('editor:completedTasks.title') : heading.title}</span>}
+                meta={<Badge>{items.length}</Badge>} controlsId={id} open={expanded} onOpenChange={next => setExpanded(heading.id, next)} />
+              {!completed && editSection && (
+                <IconButton label={t('common:actions.rename')} onClick={() => editSection(heading.id)}><PencilSimple /></IconButton>
+              )}
+              {drag?.target?.id === heading.id && <DropLine edge="bottom" />}
+            </div>
+            <ul id={id} hidden={!expanded}>{entries}</ul>
           </li>
         );
       })}
+      <DragPreview active={!!drag} preview={preview}>
+        <span className="truncate" dir="auto">{drag && rows.find(r => r.key === drag.id)?.title}</span>
+      </DragPreview>
+      <ContextMenu state={menu.state} onClose={menu.close} />
     </ul>
   );
 }
@@ -161,7 +311,8 @@ type Events = Pick<Parameters<typeof TaskRows>[0], 'open' | 'change' | 'link'> &
 
 // Growing the list should only mount the next page. Keep the rendered
 // revision for a picker, but use the current navigation and scroll state.
-const Entry = memo(function Entry({ row, checked, today, view, port, events }: {
+const Entry = memo(function Entry({ row, checked, today, view, port, events, quickMoveTarget }: {
+  quickMoveTarget?: QuickMoveTarget;
   row: TaskRow;
   checked: boolean;
   today: string;
@@ -180,6 +331,10 @@ const Entry = memo(function Entry({ row, checked, today, view, port, events }: {
   const inspect = (mode?: 'tab') => { events.current.flushPending(task.noteId); events.current.open(row, mode); };
   const onOpenTab = canOpenTaskTab(row) && !(task.standalone && checked) ? () => inspect('tab') : undefined;
   const fieldChange = locked || checked ? undefined : (field: FieldChange) => events.current.change(row, field);
+  const record = quickMoveTarget && task.standalone && !checked && !locked && !row.restricted && !row.group?.locked
+    ? standaloneOf(row.owner) : undefined;
+  const canMove = quickMoveTarget && record?.kind === 'task' && record.value.groupId !== quickMoveTarget.groupId &&
+    (!quickMoveTarget.spaceId || quickMoveTarget.spaceId === record.value.spaceId);
   const showDone = !!(task.checked && task.done && (view === 'completed' || !task.standalone));
   const hasMeta = !!(task.priority || task.reminder || steps || task.files || task.pictures || task.links?.length || showDone);
   const sourceBtn = (alignEnd: boolean) => (
@@ -227,6 +382,16 @@ const Entry = memo(function Entry({ row, checked, today, view, port, events }: {
           <TaskQuickActions port={port} priority={task.priority} reminder={task.reminder} onChange={fieldChange} />
           {sourceBtn(false)}
         </div>
+      )}
+      {canMove && (
+        <IconButton label={t('notes:tags.suggestMove', { folder: quickMoveTarget.label })} position="start" data-task-move-across=""
+          className="-my-1 shrink-0 [@media(hover:hover)]:opacity-0 group-hover/task:opacity-100 group-focus-within/task:opacity-100"
+          onClick={() => {
+            void port.change([row.owner], { kind: 'move', spaceId: record.value.spaceId,
+              groupId: quickMoveTarget.groupId, folderId: row.owner.folderId }).catch(error => port.toast(taskFailure(error, t)));
+          }}>
+          {quickMoveTarget.side === 'left' ? <ArrowLeft /> : <ArrowRight />}
+        </IconButton>
       )}
     </div>
   );

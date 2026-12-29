@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, parseTotpScan, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
-import { INBOX_CUSTOM_FIELD_LIMITS, INBOX_LOGINEDIT_LIMITS, isAppBoundLogin, type LoginCopyEntry } from '@notes/shared/extension';
+import { INBOX_CUSTOM_FIELD_LIMITS, INBOX_LOGINEDIT_LIMITS, isAppBoundLogin, spaceLoginFingerprint, type AutofillSpace, type LoginCopyEntry } from '@notes/shared/extension';
 import { Calendar, Globe, Key, Lock, NotePencil, Scan, Shield, SignIn, Tag, User } from '@web/icons';
 import { Button } from '@web/ui/Button';
+import { Checkbox } from '@web/ui/Checkbox';
 import { DeleteButton } from '@web/ui/DeleteButton';
 import { Callout } from '@web/ui/feedback';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
@@ -25,6 +26,9 @@ import { copyAndClear } from '../../src/copy';
 import type { LoginFormDraft } from '../../src/draft';
 import { displayHost } from '../../src/favicon';
 import { loginUsernames, matchedUsername, matchLogins } from '../../src/match';
+import { canShareLogin, isSharedSpace, loginSpaces } from '../../src/loginSpaces';
+import { stillShared } from '../../src/logins';
+import { SpaceSelect } from './SpaceSelect';
 import { loginEditBase, type LoginEditSet } from '../../src/pending';
 import { decodeQrFromImage } from '../../src/qrDecode';
 import type { OrganizeContext } from './ClipView';
@@ -111,11 +115,12 @@ type GenTarget =
   | { kind: 'username'; index?: number }
   | { kind: 'field'; id: string; initialMode: 'password' | 'passphrase' };
 
-export function AddLoginView({ url, oauth = false, logins, pro, organize, syncedAlias, onDone, edit, persistDraft = true, initialDraft, returnTo }: {
+export function AddLoginView({ url, oauth = false, logins, spaces, pro, organize, syncedAlias, onDone, onLiveSave, edit, persistDraft = true, initialDraft, returnTo }: {
   url: string;
   /** The OAuth shortcut starts without a captured password and requires a provider. */
   oauth?: boolean;
   logins: LoginCopyEntry[];
+  spaces?: AutofillSpace[];
   pro: boolean;
   organize?: OrganizeContext;
   /** Synced base email / catch-all domain from the app's encrypted organizer row. */
@@ -129,12 +134,22 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
   returnTo?: string;
   /** Back to the popup, with the footer message of a save. */
   onDone: (notice: Notice | null) => void;
+  onLiveSave?: () => void;
 }) {
   const { t } = useTranslation('extension');
   const appBound = !!edit && isAppBoundLogin(edit.urls);
   const editSite = edit && !appBound ? loginEditBase(edit).url : '';
   const initialExtras = useMemo(() => (appBound ? [] : initialEditExtraUrls(edit)), [appBound, edit]);
   const initialExtraUsernames = useMemo(() => (edit?.extraUsernames ?? []).slice(0, INBOX_LOGINEDIT_LIMITS.extraUsernames), [edit]);
+  const original = edit?.spaceId ?? 'personal';
+  const [spaceId, setSpaceId] = useState(initialDraft?.spaceId ?? original);
+  const [confirmed, setConfirmed] = useState(false);
+  const choices = loginSpaces(spaces, t('shell:spaces.personal')).filter(s =>
+    s.shared ? !oauth && (!edit || s.id === original || canShareLogin(edit)) : !isSharedSpace(original) || !edit?.moveRestricted);
+  const destination = choices.find(s => s.id === spaceId);
+  const live = isSharedSpace(spaceId) || isSharedSpace(original);
+  const sharedSource = isSharedSpace(original) ? edit : undefined;
+  const moved = spaceId !== original;
   const [name, setName] = useState(initialDraft?.name ?? (edit ? edit.name : displayHost(url)));
   const [site, setSite] = useState(appBound ? '' : (initialDraft?.site ?? (edit ? editSite : originOf(url))));
   const [extraSites, setExtraSites] = useState<string[]>(() => (appBound ? [] : (initialDraft?.extraSites ?? initialEditExtraUrls(edit))));
@@ -171,6 +186,7 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
   useEffect(() => { if (expires) setShowExpiry(true); }, [expires]);
 
   useSheetDraft(!done && persistDraft, () => {
+    if (live) return null;
     const hasDraft = edit
       ? Boolean(
           sheet.draftCommonDirty ||
@@ -185,16 +201,16 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
           name !== displayHost(url) || site !== originOf(url) || extraSites.length ||
           username.trim() || extraUsernames.some((u) => u.trim()) || password || totp.trim() || expires || notes.trim(),
         );
-    if (!hasDraft && !signInChanged && !oauth) return null;
+    if (!moved && !hasDraft && !signInChanged && !oauth) return null;
     const data: LoginFormDraft = {
       ...(oauth ? { oauth } : {}),
-      name, site, extraSites, signIn, username, ...(extraUsernames.length ? { extraUsernames } : {}), password, totp, expires,
+      spaceId, name, site, extraSites, signIn, username, ...(extraUsernames.length ? { extraUsernames } : {}), password, totp, expires,
       customFields, notes, ...sheet.draftOrganize,
     };
     return sheetDraft('Login', edit, returnTo, data);
-  }, [edit, editSite, initialExtras, initialExtraUsernames, notesOmitted, url, returnTo, sheet.draftCommonDirty, sheet.draftOrganize, oauth, name, site, extraSites, signIn, signInChanged, username, extraUsernames, password, totp, expires, customFields, notes]);
+  }, [live, moved, spaceId, edit, editSite, initialExtras, initialExtraUsernames, notesOmitted, url, returnTo, sheet.draftCommonDirty, sheet.draftOrganize, oauth, name, site, extraSites, signIn, signInChanged, username, extraUsernames, password, totp, expires, customFields, notes]);
 
-  const usernames = useMemo(() => knownUsernames(logins), [logins]);
+  const usernames = useMemo(() => knownUsernames(logins.filter(l => (l.spaceId ?? 'personal') === spaceId)), [logins, spaceId]);
   const normalizedExtras = useMemo(() => (appBound ? [] : normalizeExtraUrls(extraSites)), [appBound, extraSites]);
   const normalizedInitialExtras = useMemo(() => (appBound ? [] : normalizeExtraUrls(initialExtras)), [appBound, initialExtras]);
   const extraSitesChanged = !!edit && !appBound && (
@@ -228,7 +244,7 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
     if (!notesOmitted && notes !== (edit.notes ?? '')) changed.notes = notes;
   }
   const expiresChanged = !!edit && expires !== (edit.expires ?? '');
-  const unchanged = !!edit && !signInChanged && Object.keys(changed).length === 0 && !extraSitesChanged && !extraUsernamesChanged && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
+  const unchanged = !!edit && !moved && !signInChanged && Object.keys(changed).length === 0 && !extraSitesChanged && !extraUsernamesChanged && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
   const totpParams = useMemo(() => (totp.trim() ? parseTotpInput(totp) : null), [totp]);
   const totpBad = totp.trim() !== '' && !totpParams;
   useEffect(() => {
@@ -320,11 +336,22 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
   const hasLogin = oauth
     ? signIn && (username.trim() || normalizedExtraUsernames.length > 0 || name.trim() || site.trim())
     : username || normalizedExtraUsernames.length > 0 || password || signIn || (edit && (totp.trim() || edit.passkeys?.length));
-  const canSave = !busy && !done && hasLogin && !totpBad && !customError && !unchanged;
+  const organized = sheet.organizeRequest();
+  const folderSelected = !edit && !live && (organized.folder || organized.newFolder);
+  const restricted = live && (signIn || normalizedExtraUsernames.length || expires || sheet.fieldsChanged || customItems.length ||
+    (edit && (notes || totp)));
+  const canSave = !busy && !done && hasLogin && !totpBad && !customError && !unchanged && !restricted && destination &&
+    (!destination.shared || (confirmed && password));
+  const notice = live ? (): Notice => {
+    onLiveSave?.();
+    return { tone: 'info', title: t('notice.spaceSent'), detail: t('notice.spaceSync') };
+  } : savedNotice(t, t(edit ? 'logins.saved' : 'notice.loginSaved'));
 
   const saveEdit = (login: LoginCopyEntry) => sheet.send(() => {
     const request = {
       item: login.item,
+      ...(live ? { sourceFingerprint: spaceLoginFingerprint(login) } : {}),
+      ...(moved ? { spaceId } : {}),
       set: changed,
       ...(signInChanged ? { setSignIn: signIn } : {}),
       addPasskeys: [],
@@ -335,14 +362,13 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
       base: loginEditBase(login),
     };
     return browser.runtime.sendMessage({ type: 'saveLoginEdit', request });
-  }, savedNotice(t, t('logins.saved')));
+  }, notice);
 
   const save = async () => {
     if (edit) return saveEdit(edit);
-    // Save says Saved for a moment, then the sheet closes and the footer says where it went.
     return sheet.send(() => {
-      const organized = sheet.organizeRequest();
       const request = {
+        ...(!folderSelected ? { spaceId } : {}),
         name: name.trim(),
         url: originOf(site.trim()) || (site.trim() ? `https://${site.trim()}` : ''),
         ...(normalizedExtras.length ? { extraUrls: normalizedExtras } : {}),
@@ -355,10 +381,10 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
         ...(customItems.length ? { fields: customItems } : {}),
         ...(expires ? { expires } : {}),
         ...(pinned ? { pinned: true } : {}),
-        ...organized,
+        ...(!live ? organized : {}),
       };
       return browser.runtime.sendMessage({ type: 'saveLogin', request });
-    }, savedNotice(t, t('notice.loginSaved')));
+    }, notice);
   };
 
   if (generating) {
@@ -476,7 +502,7 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
               onClick={() => { setGenTab('username'); setGenerating({ kind: 'username' }); }}
             />
           )}
-          {extraUsernames.length < INBOX_LOGINEDIT_LIMITS.extraUsernames && (
+          {!live && extraUsernames.length < INBOX_LOGINEDIT_LIMITS.extraUsernames && (
             <VaultFieldAction
               kind="add"
               position="above-end"
@@ -622,6 +648,15 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
           void decodeAndApplyQr(file);
         }}
       >
+        {folderSelected ? <p className="text-small text-pn-muted">{t('logins.folderSpace')}</p> : (
+          <SpaceSelect spaces={choices} value={spaceId} disabled={busy || done}
+            onChange={id => { setSpaceId(id); setConfirmed(false); }} />
+        )}
+        {destination?.shared && (
+          <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}
+            label={t('autofill:confirmSharedLogin', { space: destination.name })}
+            description={!edit && (notes || totp) ? t('logins.shareExtras') : undefined} />
+        )}
         {!oauth && nameField}
         {accountFields}
         {passwordVisible && (
@@ -641,7 +676,7 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
                 kind="reveal"
                 active={reveal}
                 title={reveal ? t('auth:loginForm.hidePassword') : t('auth:loginForm.showPassword')}
-                onClick={() => setReveal(!reveal)}
+                onClick={async () => { if (reveal || !sharedSource || await stillShared(sharedSource)) setReveal(!reveal); }}
               />
               <VaultFieldAction
                 kind="generate"
@@ -654,8 +689,8 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
                 position="above-end"
                 active={copied}
                 title={t('auth:loginForm.copyPassword')}
-                onClick={() => {
-                  if (password) void copyAndClear(password).then((ok) => setCopied(ok));
+                onClick={async () => {
+                  if (password && (!sharedSource || await stillShared(sharedSource))) setCopied(await copyAndClear(password));
                 }}
               />
             </div>
@@ -729,10 +764,11 @@ export function AddLoginView({ url, oauth = false, logins, pro, organize, synced
             {customError && <p className="text-small text-danger">{customError}</p>}
           </>
         )}
-        <VaultAddBar chips={addChips} disabled={busy || done} />
-        {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
+        {(!live || !edit) && <VaultAddBar chips={live ? addChips.filter(c => c.key === 'totp' || c.key === 'notes') : addChips} disabled={busy || done} />}
+        {!edit && !live && organize && <OrganizeFields {...organize} {...sheet.organizeProps} canFolder={spaceId === 'personal' && organize.canFolder} />}
       </div>
-      <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={Boolean(canSave)} onCancel={sheet.cancel} />
+      <ItemSheetFooter error={live && sheet.error ? t('notice.spaceFailed') : sheet.error}
+        doneLabel={live ? t('notice.sent') : undefined} busy={busy} done={done} canSave={Boolean(canSave)} onCancel={sheet.cancel} />
     </ItemSheetForm>
   );
 }

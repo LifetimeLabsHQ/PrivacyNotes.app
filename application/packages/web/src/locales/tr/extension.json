@@ -101,6 +101,8 @@
     "picturesFailed_one": "Kaydedildi. {{count}} görsel kaydedilemedi"
   },
   "logins": {
+    "shareExtras": "Varsa notlar ve iki faktörlü kimlik doğrulama (2FA) için kullanılan gizli anahtarlar da paylaşılır.",
+    "folderSpace": "Alanı klasör belirler.",
     "unlockPin": "PIN'inizi girin",
     "unlockPasscode": "Geçiş kodunuzu girin",
     "useBiometric": "Biyometrik kilit açmayı kullan",
@@ -236,6 +238,10 @@
     "clearsIn": "{{seconds}} sn içinde temizlenir",
     "copyFailed": "Kopyalanamadı",
     "loginSaved": "Giriş bilgisi kaydedildi",
+    "sent": "Gönderildi",
+    "spaceSent": "Gönderildi. Eşitleme bekleniyor",
+    "spaceSync": "Alanı 14 gün içinde bu tarayıcıyı onayladığınız uygulamada açın.",
+    "spaceFailed": "Teslimat doğrulanamadı. Bağlantınızı ve Paylaşılan alana erişiminizi kontrol edin.",
     "cardSaved": "Kart kaydedildi",
     "identitySaved": "Kimlik kaydedildi",
     "sshSaved": "SSH anahtarı kaydedildi",
@@ -273,6 +279,8 @@
     "fillAnyway": "Yine de doldur"
   },
   "settings": {
+    "autofillSpaces": "Bu tarayıcıda otomatik doldurma",
+    "sharedSpacesHelp": "Masaüstü veya web uygulamasında alan ayarlarından bu tarayıcıyı onaylayın. Paylaşılan giriş bilgileri için internet bağlantısı gerekir. Bekleyen kayıtları tamamlamak için alanı 14 gün içinde aynı uygulamada açın.",
     "codesHelp": "Giriş bilgilerinin altında canlı kodlar.",
     "bar": "Geri sayım çubuğu",
     "disconnect": "Uzantının bağlantısını kes",

@@ -4,13 +4,15 @@ import notoNaskhRegular from './fonts/noto-naskh-arabic-400.woff2?url';
 import notoNaskhBold from './fonts/noto-naskh-arabic-700.woff2?url';
 import vazirRegular from './fonts/vazirmatn-arabic-400.woff2?url';
 import vazirBold from './fonts/vazirmatn-arabic-700.woff2?url';
+import yOffsetProbe from './fonts/vazirmatn-yoffset-probe.woff2?url';
 import { clearBundledLocalFonts, registerBundledLocalFonts } from './localFonts';
 import { registerFontUseListener } from './noteFont';
 
 // WebKitGTK 2.46-2.52 (WebKit Bug 337452) paints horizontal SkTextBlobs with
-// allocRunPosH, discarding per-glyph Y offsets while shifting the whole run by
-// glyph 0's initialAdvance. In RTL words, decomposed dots (Noto v2.016+) drop
-// words and detach dots, and vowel marks (e.g. U+064B) lift entire words.
+// allocRunPosH, dropping per-glyph Y offsets and shifting whole RTL runs by
+// glyph 0's initialAdvance. Bundled subsets bake vertical mark offsets into
+// composite outlines via GSUB `rlig` with zero GPOS Y (bake-linux-arabic-marks.py);
+// unbundled custom system fonts fall back to mark=0.
 export const LINUX_ARABIC_RANGE =
   'U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF';
 
@@ -35,6 +37,7 @@ const SKIP_DYNAMIC_FAMILIES = new Set([
   'pn arabic sans',
   'pn arabic serif',
   'pn arabic mono',
+  'pn arabic title',
   'pn arabic ui',
   'sans-serif',
   'serif',
@@ -78,8 +81,7 @@ function bundledFacePair(
       font-weight: ${index ? 700 : 400};
       font-display: swap;
       src: url("${url}") format('woff2');
-      unicode-range: ${LINUX_ARABIC_RANGE};
-      font-feature-settings: "mark" 0, "mkmk" 0;${adjust}
+      unicode-range: ${LINUX_ARABIC_RANGE};${adjust}
     }`,
     )
     .join('\n');
@@ -88,7 +90,7 @@ function bundledFacePair(
 /** Build the Linux Arabic/Persian @font-face stylesheet for buggy WebKitGTK. */
 export function buildLinuxArabicCss(urls: BundledLinuxArabicUrls = BUNDLED_URLS): string {
   // Keep local Vazirmatn for non-Arabic glyphs when installed, then override
-  // only the Arabic range with mark/mkmk disabled so Latin metrics stay intact.
+  // only the Arabic range with the zero-Y baked subset so Latin metrics stay intact.
   const vazirLocalLatin = `
     @font-face {
       font-family: "Vazirmatn";
@@ -107,7 +109,8 @@ export function buildLinuxArabicCss(urls: BundledLinuxArabicUrls = BUNDLED_URLS)
     bundledFacePair('PN Arabic Sans', urls.sans, 130),
     bundledFacePair('PN Arabic Serif', urls.naskh, 120),
     bundledFacePair('PN Arabic Mono', urls.sans, 130),
-    bundledFacePair('PN Arabic UI', urls.sans, 115),
+    bundledFacePair('PN Arabic Title', urls.sans, 115),
+    bundledFacePair('PN Arabic UI', urls.sans, 105),
     bundledFacePair('Noto Sans Arabic', urls.sans),
     bundledFacePair('Noto Sans Arabic UI', urls.sans),
     bundledFacePair('Noto Naskh Arabic', urls.naskh),
@@ -132,7 +135,9 @@ export function buildLinuxArabicCss(urls: BundledLinuxArabicUrls = BUNDLED_URLS)
     }`,
     bundledFacePair('DejaVu Sans Mono', urls.sans),
     `
-    .pn-note-title,
+    .pn-note-title {
+      font-family: 'Inter', 'PN Arabic Title', var(--font-sans);
+    }
     :is(.pn-row, .pn-card) :is([data-slot="title"], [data-slot="preview"]) {
       font-family: 'Inter', 'PN Arabic UI', var(--font-sans);
     }`,
@@ -317,7 +322,9 @@ function protectCustomFont(rawName: string): void {
 async function probeWebKitHorizontalYOffsetBug(baseStyle: HTMLStyleElement): Promise<void> {
   if (typeof FontFace !== 'function' || !document.fonts) return;
   const probeName = 'PN Arabic YOffset Probe';
-  const face = new FontFace(probeName, `url("${vazirRegular}") format('woff2')`, {
+  // Probe uses an unbaked 5-glyph Vazirmatn subset whose GPOS mark still emits
+  // a non-zero Y offset on رسماً, so fixed WebKitGTK builds still stand down.
+  const face = new FontFace(probeName, `url("${yOffsetProbe}") format('woff2')`, {
     weight: '400',
   });
   try {

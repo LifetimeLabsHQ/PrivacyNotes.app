@@ -81,7 +81,7 @@ export interface HiddenSpace extends Omit<ResolvedSpace, 'id'> {
 
 const SPARE_SLOT_SET: ReadonlySet<string> = new Set(SPARE_SLOTS);
 
-function isSpareSpaceId(v: unknown): v is SpareSpaceId {
+export function isSpareSpaceId(v: unknown): v is SpareSpaceId {
   return typeof v === 'string' && SPARE_SLOT_SET.has(v);
 }
 
@@ -418,16 +418,9 @@ export function createSpareSpace(
   let next = writeSpaceOn(slots, id, true);
   next = writeSpaceName(next, id, name);
   if (icon !== undefined) next = writeSpaceIcon(next, id, icon);
-  if (opts?.hiddenSections !== undefined) {
-    const clean = SPACE_SECTIONS.filter((s) => opts.hiddenSections!.includes(s));
-    next = writeSlotRegister(
-      next,
-      `${id}.hide`,
-      clean.length > 0 && clean.length < SPACE_SECTIONS.length ? clean.join(',') : null,
-    );
-  } else {
-    next = writeSlotRegister(next, `${id}.hide`, null);
-  }
+  next = opts?.hiddenSections === undefined
+    ? writeSlotRegister(next, `${id}.hide`, null)
+    : writeSpaceHiddenSections(next, id, opts.hiddenSections);
   if (typeof opts?.trackersVisible === 'boolean') {
     next = writeSpaceTrackers(next, id, opts.trackersVisible, liveSpaceIds(next));
   } else {
@@ -487,7 +480,7 @@ export function storedRootCounts(folders: readonly FolderDef[], styles: ItemStyl
 
 /** Count of subscribed calendars assigned to each space slot (ignoring on/off).
  *  When `liveFeedIds` is given, orphaned `c:<id>` entries for removed feeds are skipped. */
-function storedFeedCounts(styles: ItemStyles, liveFeedIds?: ReadonlySet<string>): Map<SpaceId, number> {
+export function storedFeedCounts(styles: ItemStyles, liveFeedIds?: ReadonlySet<string>): Map<SpaceId, number> {
   const counts = new Map<SpaceId, number>();
   for (const [key, entry] of Object.entries(styles)) {
     if (!key.startsWith('c:')) continue;
@@ -549,6 +542,20 @@ export function hiddenSpareSpaces(
   return out;
 }
 
+/** True when a spare slot holds 0 root folders, 0 live subscribed feeds, and no tasks (including Archive/Trash). */
+export function isSpareEmpty(
+  id: SpareSpaceId,
+  folders: readonly FolderDef[],
+  styles: ItemStyles,
+  liveFeedIds?: ReadonlySet<string>,
+  occupied?: ReadonlySet<SpaceId>,
+): boolean {
+  if (occupied?.has(id)) return false;
+  const folderCount = storedRootCounts(folders, styles).get(id) ?? 0;
+  const feedCount = storedFeedCounts(styles, liveFeedIds).get(id) ?? 0;
+  return folderCount === 0 && feedCount === 0;
+}
+
 /** True only when a spare slot is off and has 0 root folders and 0 live subscribed feeds. */
 export function canRemoveHiddenSpare(
   slots: RegisterMap | undefined,
@@ -558,10 +565,8 @@ export function canRemoveHiddenSpare(
   liveFeedIds?: ReadonlySet<string>,
   occupied?: ReadonlySet<SpaceId>,
 ): boolean {
-  if (isSpaceOn(slots, id) || occupied?.has(id)) return false;
-  const folderCount = storedRootCounts(folders, styles).get(id) ?? 0;
-  const feedCount = storedFeedCounts(styles, liveFeedIds).get(id) ?? 0;
-  return folderCount === 0 && feedCount === 0;
+  if (isSpaceOn(slots, id)) return false;
+  return isSpareEmpty(id, folders, styles, liveFeedIds, occupied);
 }
 
 /** Resolve which space view is open on this device cleanly across lock/setting boundaries. */

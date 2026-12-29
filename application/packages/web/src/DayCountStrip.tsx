@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowsLeftRight } from './icons';
-import { Checkbox, CloseButton, IconButton, NumberStepper, choiceTileClass } from './ui';
+import { ArrowsLeftRight, Hourglass } from './icons';
+import { Button, Checkbox, CloseButton, IconButton, NumberStepper, choiceTileClass } from './ui';
 import { capitalize, formatInstant, relativeDayName, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
 import { dayAtNoon } from './MonthGrid';
-import { countDays, type DayCountState } from './dayCount';
+import { calendarDiff, countDays, type DayCountState } from './dayCount';
+import { formatCalendarSpan } from './dateCounters/format';
 import { dayNumber } from './schedule';
 
 /**
@@ -52,7 +53,7 @@ function useTween(target: number | null, run: boolean, initial = target, duratio
   return run && running !== null ? running : target;
 }
 
-export function DayCountStrip({ count, preview, both, onBoth, onEnd, onDays, onSwap, onClose }: {
+export function DayCountStrip({ count, preview, both, onBoth, onEnd, onDays, onSwap, onSaveCountdown, countdownPro = false, onClose }: {
   count: DayCountState;
   preview: string | null;
   both: boolean;
@@ -60,9 +61,11 @@ export function DayCountStrip({ count, preview, both, onBoth, onEnd, onDays, onS
   onEnd: (end: 'from' | 'to') => void;
   onDays: (days: number) => void;
   onSwap: () => void;
+  onSaveCountdown?: () => void;
+  countdownPro?: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation('shell');
+  const { t } = useTranslation(['shell', 'stats']);
   const loc = intlLocale();
   const today = toLocalIso(new Date());
   const from = count.end === 'from' && preview ? preview : count.from;
@@ -74,7 +77,9 @@ export function DayCountStrip({ count, preview, both, onBoth, onEnd, onDays, onS
   const summaryOf = (f: string, tt: string | null) => {
     if (!tt) return t('calendar.count.hint');
     const c = countDays(f, tt, both);
+    const cal = calendarDiff(f, tt, both);
     const parts: string[] = [];
+    if (cal.years > 0 || cal.months > 0) parts.push(formatCalendarSpan(cal, t, 3));
     if (c.days >= 14) {
       const weeks = t('calendar.count.weeks', { count: c.weeks });
       parts.push(c.rest ? t('calendar.count.weeksAndDays', { weeks, days: t('stats:wellness.units.days', { count: c.rest }) }) : weeks);
@@ -139,9 +144,16 @@ export function DayCountStrip({ count, preview, both, onBoth, onEnd, onDays, onS
           <CloseButton onClick={onClose} />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <p className="flex-1 min-w-48 text-small text-pn-muted tabular-nums">{summaryOf(from, to)}</p>
-        <Checkbox label={<span className="text-small">{t('calendar.count.both')}</span>} checked={both} onChange={(e) => onBoth(e.target.checked)} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Checkbox label={<span className="text-small">{t('calendar.count.both')}</span>} checked={both} onChange={(e) => onBoth(e.target.checked)} />
+          {onSaveCountdown && count.to && (
+            <Button icon={<Hourglass aria-hidden="true" />} pro={countdownPro} onClick={onSaveCountdown}>
+              {t('calendar.count.saveCountdown')}
+            </Button>
+          )}
+        </div>
       </div>
       {/* What a screen reader hears: the count that holds, not the one under the pointer. */}
       <p className="sr-only" aria-live="polite">{spoken}</p>

@@ -225,6 +225,11 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       if (typeof data.guardUntilMs !== 'number' || !Number.isFinite(data.guardUntilMs)) return;
       payload.guardUntilMs = data.guardUntilMs;
     }
+    if (role === 'notify' && data.spaceId !== undefined) {
+      if (typeof data.spaceId !== 'string' || !data.spaceId) return;
+      payload.spaceId = data.spaceId;
+      payload.shareConfirmed = data.shareConfirmed === true;
+    }
     if (typeof data.itemId === 'string') payload.itemId = data.itemId;
     if (typeof data.requestId === 'string') payload.requestId = data.requestId;
     if (Number.isSafeInteger(data.index)) payload.index = data.index;

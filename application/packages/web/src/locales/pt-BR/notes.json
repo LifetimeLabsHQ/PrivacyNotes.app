@@ -107,6 +107,7 @@
     "logins": "Logins",
     "passkeys": "Passkeys",
     "totp": "Códigos 2FA",
+    "withFiles": "Com arquivos",
     "cards": "Cartões",
     "personas": "Personas",
     "identities": "Identidades",
@@ -248,6 +249,7 @@
   },
   "loadError": {
     "message": "Não foi possível carregar suas notas. A conexão com o banco de dados local foi interrompida. Isso pode acontecer depois que o app fica em segundo plano por um tempo.",
+    "localQuota": "Não foi possível carregar suas notas. O PrivacyNotes atingiu o limite de armazenamento local neste dispositivo. Tente usar Recarregar. Se as notas ainda não abrirem, feche o app por completo e abra de novo. Isso pode restaurar o acesso sem aumentar o limite.",
     "storageOff": "Não foi possível carregar suas notas. Este dispositivo desativou o armazenamento em que o PrivacyNotes as guarda, algo que o Modo de Isolamento faz. Para corrigir, abra Ajustes, depois Privacidade e Segurança, depois Modo de Isolamento, depois Personalizar Sites, e desative o PrivacyNotes. No Safari, desative o Modo de Isolamento para este site em Ajustes do Site.",
     "reload": "Recarregar"
   },
@@ -285,7 +287,8 @@
   },
   "paneResize": {
     "hintCollapse": "Clique para recolher · Arraste para redimensionar",
-    "hintExpand": "Clique para expandir · Arraste para redimensionar"
+    "hintExpand": "Clique para expandir · Arraste para redimensionar",
+    "hintPair": "Arraste para redimensionar · Clique duas vezes para restaurar"
   },
   "emptyEditor": {
     "selectFile": "Selecione um arquivo para visualizar",
@@ -314,7 +317,7 @@
     "removeVisit": "Remover esta visita",
     "pageNumber": "Página {{value}}",
     "backToGrid": "Voltar à grade",
-    "closeSide": "Fechar este painel",
+    "closeSide": "Fechar painel",
     "titlePlaceholder": "Sem título (clique para editar ou deixe gerar automaticamente)",
     "titlePlaceholderLogin": "ex.: GitHub",
     "titlePlaceholderCard": "ex.: Visa terminando em 4242",
@@ -331,9 +334,9 @@
     "unarchiveHint": "Mostrar nas suas listas de novo",
     "showFormatted": "Ver formatado",
     "splitView": "Visualização dividida",
-    "showSplitView": "Mostrar visualização dividida",
-    "hideSplitView": "Ocultar visualização dividida",
-    "splitViewNeedsWidth": "Amplie a janela para ativar a visualização dividida",
+    "showSplitView": "Mostrar prévia ao vivo",
+    "hideSplitView": "Ocultar prévia ao vivo",
+    "splitViewNeedsWidth": "Amplie a janela para ativar a prévia ao vivo",
     "swapSides": "Trocar os lados",
     "formattedOnly": "{{name}} funciona na visualização formatada",
     "formattedOnlyHint": "Visualização formatada",
@@ -786,9 +789,15 @@
     "untitled": "Modelo sem título",
     "fromTemplate": "A partir de modelo",
     "newTemplate": "Novo modelo",
+    "importMd": "Importar .md",
     "saveAsTemplate": "Salvar como modelo",
     "savedToast": "Salvo como modelo",
     "useTemplate": "Usar modelo",
+    "useNow": "Usar agora",
+    "myTemplatesTab": "Meus modelos",
+    "galleryBestOf": "Destaques",
+    "galleryHint": "Grátis e offline. Usar agora não ocupa nenhuma das 3 vagas para modelos salvos.",
+    "galleryPrefillLabel": "Ao clicar em Usar agora:",
     "insertTemplate": "Inserir modelo",
     "insertModeTitle": "Inserir um modelo",
     "browseAll": "Todos os modelos",

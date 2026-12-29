@@ -84,7 +84,8 @@ export function TaskNotes({ owner, port, notes, change, uploading, busy }: {
   );
 }
 
-export function TaskSteps({ steps, change, draft, setDraft }: {
+export function TaskSteps({ steps, change, draft, setDraft, onToggleStep }: {
+  onToggleStep?: (stepId: string, checked: boolean) => void;
   steps: TaskStep[]; change?: (patch: Changes) => void; draft: string; setDraft: (next: string) => void;
 }) {
   const { t } = useTranslation(['shell', 'editor']);
@@ -109,7 +110,7 @@ export function TaskSteps({ steps, change, draft, setDraft }: {
         return (
           <div key={step.id} data-tasks-step={step.id} className="flex min-w-0 items-center gap-1">
             <TaskCheckbox className={'justify-center [@media(hover:none)]:-ms-2 ' + TOUCH_TARGET} checked={step.checked} disabled={!change} aria-label={step.title || t('standalone.stepTitle', { number: i + 1 })}
-              onChange={e => patch({ checked: e.target.checked })} />
+              onChange={e => onToggleStep ? onToggleStep(step.id, e.target.checked) : patch({ checked: e.target.checked })} />
             {change ? (
               <>
                 <TextField size="sm" value={step.title} onChange={e => patch({ title: e.target.value })}

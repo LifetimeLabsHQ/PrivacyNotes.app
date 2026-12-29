@@ -842,6 +842,58 @@
         "Öppna [Rityta](/sv/help/canvas) i sidofältet. Varje teckning får sitt namn från filnamnet och behåller sin undermapp från .zip-filen."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Exportera dina data från Lunatask",
+      "metaTitle": "Så exporterar du dina data från Lunatask - PrivacyNotes",
+      "lead": "Öppna Settings > Export i Lunatasks skrivbordsapp för att flytta dina data till PrivacyNotes. Du väljer själv vilka delar av kontot du vill ta med.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Settings i Lunatask med alla sex datatyperna valda och knappen Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Välj vad du vill exportera",
+          "steps": [
+            "Om du vill behålla din Quick Note gör du först om den till en vanlig anteckning.",
+            "Klicka på kugghjulet i Lunatask på datorn och välj Export.",
+            "Låt alla sex reglagen vara på för en fullständig export. Dagboksinlägg, data om vanor och data om humör har var sitt reglage.",
+            "Klicka på Export data. Ange ditt huvudlösenord för Lunatask i Lunatask och klicka på Export.",
+            "Spara .zip-filen och låt den vara oförändrad. Namn och datum finns i CSV-filerna och texten i motsvarande Markdown-filer."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes visar antalet anteckningar, uppgifter, kontakter och dagboksinlägg i en ZIP-fil från Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Kontrollera förhandsvisningen",
+          "p": [
+            "Välj Lunatask under Anteckningar i PrivacyNotes och välj sedan ZIP-filen. Kontrollera antalen innan du importerar. Personer visas som kontakter. Mätvärden för vanor och humör hamnar i dagboksinläggen och räknas därför inte separat.",
+            "Välj en målmapp om du vill hålla ihop allt. Varje anteckningsbok blir en mapp. Anteckningarna behåller sina taggar och skapandedatum. Datum som du själv har angett för en anteckning visas ovanför texten. Länkar mellan anteckningar blir anteckningslänkar om målanteckningen har en unik titel."
+          ]
+        },
+        {
+          "h": "Här hittar du uppgifter och kontakter",
+          "p": [
+            "Öppna Uppgifter för att se slutförda och öppna uppgifter med tillhörande steg och planerade datum. Områden och mål blir taggar. Uppgiftsanteckningarna behåller uppgifter om bland annat status, prioritet och förlopp. Jämför eventuella upprepningar och tidsuppskattningar med dem i Lunatask.",
+            "Öppna Kontakter för att se födelsedagar, e-postadresser och andra uppgifter. Avsnittet Lunatask på kontaktkortet visar detaljer om relationen och datum för senaste och nästa kontakt. Ställ själv in de påminnelser du behöver. I exporten vi testade saknades anteckningar om personer och gemensamma minnen."
+          ]
+        },
+        {
+          "h": "Kontrollera dagboken och skydda dina data",
+          "p": [
+            "Inlägg från samma dag förblir separata. Dagens incheckning finns i det första inlägget. En dag med enbart mätvärden får ett eget inlägg. Antalet gånger du har utfört en vana står kvar i texten. Om antalet är större än noll bockas vanan av. Om du redan har anpassat din incheckning kan du välja vilka vanor som ska visas under Inställningar > Mätvärden.",
+            "Jämför några tidigare dagar innan du tar bort något. Vår export från ett gratiskonto innehöll färre humörvärden än vi hade registrerat. PrivacyNotes kan bara ta med de värden som finns i ZIP-filen.",
+            "Lås och fäst objekt på nytt och kontrollera eventuella länkade bilder. ZIP-filen innehåller läsbara personuppgifter. Håll den privat och ta bort den när du har kontrollerat importen."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Importera Markdown-filer",

@@ -103,6 +103,8 @@
     "off": "Ukladanie stránok je pre tento prehliadač vypnuté. Zapni Ukladanie stránok, keď ho budeš pripájať."
   },
   "logins": {
+    "shareExtras": "Zahŕňa to aj prípadné poznámky a tajné kľúče na dvojfaktorové overenie (2FA).",
+    "folderSpace": "Priestor závisí od priečinka.",
     "unlockPin": "Zadaj svoj PIN",
     "unlockPasscode": "Zadaj svoj prístupový kód",
     "useBiometric": "Použiť biometrické odomknutie",
@@ -240,6 +242,10 @@
     "clearsIn": "Vymaže sa o {{seconds}} s",
     "copyFailed": "Nepodarilo sa skopírovať",
     "loginSaved": "Prihlasovacie údaje uložené",
+    "sent": "Odoslané",
+    "spaceSent": "Odoslané. Čaká sa na synchronizáciu",
+    "spaceSync": "Do 14 dní otvor priestor v aplikácii, v ktorej bol tento prehliadač schválený.",
+    "spaceFailed": "Doručenie sa nepodarilo potvrdiť. Skontroluj pripojenie a prístup k zdieľanému priestoru.",
     "cardSaved": "Karta uložená",
     "identitySaved": "Identita uložená",
     "sshSaved": "SSH kľúč uložený",
@@ -277,6 +283,8 @@
     "fillAnyway": "Napriek tomu vyplniť"
   },
   "settings": {
+    "autofillSpaces": "Automatické vypĺňanie v tomto prehliadači",
+    "sharedSpacesHelp": "Schváľ tento prehliadač v nastaveniach priestoru v aplikácii pre počítače alebo na webe. Zdieľané prihlasovacie údaje vyžadujú pripojenie na internet. Do 14 dní otvor priestor v tej istej aplikácii, aby sa dokončilo čakajúce ukladanie.",
     "codesHelp": "Kódy pod prihlasovacími údajmi.",
     "bar": "Odpočítavací pruh",
     "disconnect": "Odpojiť rozšírenie",

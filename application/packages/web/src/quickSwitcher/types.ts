@@ -5,7 +5,7 @@ import type { FileItem } from '../FilesList';
 import type { DirectoryEntry } from '../markdownFolder/fileAccess';
 import type { ContextMenuItem } from '../ContextMenu';
 import type { HelpSearchHit } from '../helpSearch';
-import type { engineWords, QuickAdd, QuickAddType, readWords } from '../quickAdd';
+import type { engineWords, QuickAdd, QuickAddPartKind, QuickAddType, readWords } from '../quickAdd';
 import type { previewQuickTaskWithCtx, TaskReading } from '../quickTaskLine';
 import type { Mark as SearchMark } from '../search/Highlights';
 import type { BodySnippet } from '../searchSnippets';
@@ -16,6 +16,7 @@ import type { runSettingsSearch } from '../settingsSearch/SettingsSearchResults'
 import type { CustomThemes } from '../customThemes';
 import type { Icon } from '../icons';
 import type { SpaceId, SpaceView } from '../spaces';
+import type { GalleryTemplate } from '../templates/templateGallery';
 import { CALCULATE_PREFIX, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX } from '../switcherQuery';
 import { NEW_GLYPHS, ArrowElbowDownRight, ArrowsHorizontal, BellSimple, Briefcase, CalendarBlank, Clock, Flag, Hash, ListChecks, PencilSimple, Repeat } from '../icons';
 
@@ -202,6 +203,14 @@ export type AppendTaskPreviews = {
 };
 
 export type QuickSwitcherProps = {
+  /** Hard isolation mode for Shared Spaces: disables private search/attachment/meaning/fuzzy
+   *  indexes, settings search, localStorage habit reads/writes, private spaces, and encrypted
+   *  media resolution in previews. */
+  isolated?: boolean;
+  /** Optional header strip naming the active Shared Space when space tabs are absent. */
+  scopeBanner?: { icon: ReactNode; name: string; badge?: string };
+  /** Custom input placeholder for jump mode (e.g. "Search <SpaceName>..."). */
+  placeholder?: string;
   /** ">" opens it in command mode, "+" in the quick add. */
   initialQuery?: string;
   /** Opens directly into Ninja's offline Help reader for this `/help/<id>` entry. */
@@ -234,8 +243,10 @@ export type QuickSwitcherProps = {
     canInsert: boolean;
     onCopy: (text: string, message: string) => void;
     onInsert: (text: string) => void;
-    onCreate: (text: string, title: string) => false | void;
+    onCreate?: (text: string, title: string) => false | void;
   };
+  /** Creates a new item directly from an offline Templates Gallery entry. Absent in isolated mode. */
+  onUseGalleryTemplate?: (tpl: GalleryTemplate) => void;
   /** The items opened last, newest first. */
   recentIds: string[];
   /** The title the list shows: a note behind the PIN shows no body text. */
@@ -258,8 +269,8 @@ export type QuickSwitcherProps = {
   onEditLink?: (n: LocalNote) => void;
   /** Each settings section's rail icon. */
   sectionIcons: Record<SectionId, Icon>;
-  /** Opens Settings at the setting's row. */
-  onOpenSetting: (entry: SettingEntry) => void;
+  /** Opens Settings at the setting's row. Absent in isolated mode. */
+  onOpenSetting?: (entry: SettingEntry) => void;
   /**
    * The list search. `scoped` when the list is narrower than everything (a
    * section other than All, or a tag or folder filter), with the section's
@@ -286,7 +297,7 @@ export type QuickSwitcherProps = {
    */
   markdown?: { entries: DirectoryEntry[]; section: { label: string; icon: Icon } | undefined };
   /** Opens the file in the Markdown section. */
-  onOpenMarkdown: (e: DirectoryEntry) => void;
+  onOpenMarkdown?: (e: DirectoryEntry) => void;
   /**
    * Quick add: the Create rows under the hits, which read a day, a time, a
    * repeat, alerts, a folder and a tag out of the query. After a "+" typed
@@ -301,6 +312,14 @@ export type QuickSwitcherProps = {
     folders: readonly { id: string; name: string }[];
     /** Spaces is on, so "@work" means something. */
     spaces: boolean;
+    /** Restrict quick-add Create rows and new lists to these types (e.g. enabled Shared Space sections). */
+    allowedTypes?: ReadonlySet<QuickAddType>;
+    /** Restrict quick-add parser part kinds so unsupported syntax stays literal in the title. */
+    allowedParts?: readonly QuickAddPartKind[];
+    /** Strip keep-as-text grouping quotes and disable task-syntax previews for plain CRDT `>>` appends. */
+    plainAppend?: boolean;
+    /** Extra board detector (e.g. Y.XmlFragment Kanban/Matrix callouts) for `>>` append blocking. */
+    isBoard?: (n: LocalNote) => boolean;
     /** Pro task reminders are unlocked; when false, date/time tokens stay literal. */
     alertsUnlocked?: boolean;
     tasks?: {
@@ -334,10 +353,10 @@ export type QuickSwitcherProps = {
     folders: readonly { id: string; name: string; parentId: string | null }[];
     onTag: (tag: string) => void;
     onFolder: (id: string) => void;
-    /** A new note with the tag, as the sidebar's new tag field makes. */
-    onCreateTag: (tag: string) => void;
-    /** A new top folder, then its filter. */
-    onCreateFolder: (name: string) => false | void;
+    /** A new note with the tag, as the sidebar's new tag field makes. Omitted when read-only. */
+    onCreateTag?: (tag: string) => void;
+    /** A new top folder, then its filter. Omitted when read-only. */
+    onCreateFolder?: (name: string) => false | void;
     /** The sidebar's Untagged filter, offered last in "#" while a note has no
      *  tag (#1255). `label` is its sidebar name, which a query matches. */
     untagged?: { count: number; label: string; onPick: () => void };

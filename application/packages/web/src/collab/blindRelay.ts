@@ -3,16 +3,17 @@
  * Routes opaque signed ciphertexts only; never sees keys or plaintext.
  */
 
-import type { CollabWireEnvelope, SignedCollabDeviceGrant, SignedCollabRoster, WrappedSpaceKey } from '@notes/shared/collab';
+import type { CollabWireEnvelope, CollabWriteReceipt, SignedCollabDeviceGrant, SignedCollabRoster, WrappedSpaceKey } from '@notes/shared/collab';
 
 export type RelayServerEvent =
+  | CollabWriteReceipt
   | { type: 'connected' }
   | { type: 'disconnected' }
-  | { type: 'replay-end'; rosterRevision: number; keyVersion: number }
+  | { type: 'replay-end'; rosterRevision: number; keyVersion: number; seq?: number; snapshotId?: string | null }
   | { type: 'resync'; reason: string }
   | { type: 'roster'; roster: SignedCollabRoster; wrappedKeys: WrappedSpaceKey[] }
   | { type: 'device-grant'; grant: SignedCollabDeviceGrant; wrappedKey?: WrappedSpaceKey }
-  | { type: 'envelope'; envelope: CollabWireEnvelope }
+  | { type: 'envelope'; envelope: CollabWireEnvelope; seq?: number }
   | { type: 'booted'; reason: string };
 
 export interface RelayWireLogEntry {
@@ -48,7 +49,7 @@ export interface CollabRelayTransport {
   };
 }
 
-const MAX_IN_MEMORY_UPDATES = 200;
+export const MAX_RELAY_UPDATES = 200;
 
 /**
  * In-memory blind relay mirroring one Cloudflare Durable Object room.
@@ -66,6 +67,7 @@ export class InMemoryBlindRelay implements CollabRelayTransport {
   private wireLog: RelayWireLogEntry[] = [];
   private logListeners = new Set<() => void>();
   private seq = 0;
+  private updateSeq = 0;
 
   private pushLog(entry: Omit<RelayWireLogEntry, 'seq' | 'at'>): void {
     this.wireLog.push({ ...entry, seq: ++this.seq, at: Date.now() });
@@ -115,13 +117,14 @@ export class InMemoryBlindRelay implements CollabRelayTransport {
       onEvent({ type: 'device-grant', grant, wrappedKey: wrap });
     }
     if (this.latestSnapshot) {
-      onEvent({ type: 'envelope', envelope: this.latestSnapshot });
+      onEvent({ type: 'envelope', envelope: { ...this.latestSnapshot }, seq: this.updateSeq - this.updates.length });
     }
+    let seq = this.updateSeq - this.updates.length;
     for (const upd of this.updates) {
-      onEvent({ type: 'envelope', envelope: upd });
+      onEvent({ type: 'envelope', envelope: { ...upd }, seq: ++seq });
     }
     onEvent({
-      type: 'replay-end',
+      type: 'replay-end', seq: this.updateSeq, snapshotId: this.latestSnapshot?.snapshotId ?? null,
       rosterRevision: this.latestRoster?.payload.revision ?? 0,
       keyVersion: this.latestRoster?.payload.keyVersion ?? 0,
     });
@@ -221,10 +224,19 @@ export class InMemoryBlindRelay implements CollabRelayTransport {
     const sender = this.sockets.get(envelope.authorDeviceId);
     if (!sender) return false;
 
+    const { msgId, kind } = envelope;
+    const reject = (reason: string) => { sender({ type: 'reject', reason, msgId }); return true; };
     const byteSize = envelope.ciphertext.length;
     if (envelope.kind === 'snapshot') {
+      if (this.latestSnapshot?.msgId === msgId && this.latestSnapshot.authorDeviceId === envelope.authorDeviceId) {
+        if (JSON.stringify(this.latestSnapshot) !== JSON.stringify(envelope)) return reject('conflict');
+        sender({ type: 'ack', msgId, kind: 'snapshot', seq: this.updateSeq - this.updates.length });
+        return true;
+      }
+      if ((envelope.throughSeq ?? 0) !== this.updateSeq ||
+          (envelope.baseSnapshotId ?? null) !== (this.latestSnapshot?.snapshotId ?? null)) return reject('stale_snapshot');
       const pruned = this.updates.length;
-      this.latestSnapshot = envelope;
+      this.latestSnapshot = { ...envelope };
       this.updates = [];
       this.pushLog({
         kind: 'snapshot',
@@ -235,15 +247,16 @@ export class InMemoryBlindRelay implements CollabRelayTransport {
         note: `Squash snapshot ${envelope.snapshotId.slice(0, 8)} (key v${envelope.keyVersion}, pruned ${pruned} updates)`,
       });
     } else if (envelope.kind === 'update') {
-      if (this.latestSnapshot && envelope.snapshotId !== this.latestSnapshot.snapshotId) {
-        sender({ type: 'resync', reason: 'stale_snapshot' });
-        return false;
+      if (envelope.snapshotId !== this.latestSnapshot?.snapshotId || envelope.keyVersion !== this.latestSnapshot.keyVersion) return reject('stale_head');
+      const idx = this.updates.findIndex(u => u.msgId === msgId && u.authorDeviceId === envelope.authorDeviceId);
+      if (idx !== -1) {
+        if (JSON.stringify(this.updates[idx]) !== JSON.stringify(envelope)) return reject('conflict');
+        sender({ type: 'ack', msgId, kind: 'update', seq: this.updateSeq - this.updates.length + idx + 1 });
+        return true;
       }
-      if (this.updates.length >= MAX_IN_MEMORY_UPDATES) {
-        sender({ type: 'resync', reason: 'update_log_full' });
-        return false;
-      }
-      this.updates.push(envelope);
+      if (this.updates.length >= MAX_RELAY_UPDATES) return reject('update_limit');
+      this.updates.push({ ...envelope });
+      this.updateSeq++;
       this.pushLog({
         kind: 'update',
         actorDeviceId: envelope.authorDeviceId,
@@ -263,9 +276,10 @@ export class InMemoryBlindRelay implements CollabRelayTransport {
       });
     }
 
+    if (kind !== 'ephemeral') sender({ type: 'ack', msgId, seq: this.updateSeq, kind });
     for (const [deviceId, listener] of this.sockets) {
       if (deviceId === envelope.authorDeviceId) continue;
-      listener({ type: 'envelope', envelope });
+      listener({ type: 'envelope', envelope, seq: kind === 'ephemeral' ? undefined : this.updateSeq });
     }
     return true;
   }

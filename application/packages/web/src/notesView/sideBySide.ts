@@ -3,9 +3,8 @@ import { useItemHistory } from '../itemHistory';
 import type { SidePair } from './useOpenTabs';
 
 /**
- * Two items side by side ("Open side by side"): which side is focused, and
- * an editor count per side that a focus swap leaves alone. The room it needs
- * is Split view's (`fitsSourcePreview` in sourcePreviewButtons.tsx).
+ * Two editors keep independent focus and revision state. The same two
+ * slots run from top to bottom when stacked.
  */
 
 export type Side = 'left' | 'right';
@@ -21,17 +20,16 @@ export const otherSide = (side: Side): Side => (side === 'left' ? 'right' : 'lef
 export function pairView(pair: SidePair | null, openId: string | null, lastFocus: Side): { pair: SidePair; focusAt: Side; otherId: string } | null {
   if (!pair || openId === null) return null;
   const focusAt: Side = pair.left === openId ? 'left' : pair.right === openId ? 'right' : lastFocus;
-  const shown = focusAt === 'left' ? { left: openId, right: pair.right } : { left: pair.left, right: openId };
+  const shown = { ...pair, [focusAt]: openId };
   if (shown.left === shown.right) return null;
   return { pair: shown, focusAt, otherId: shown[otherSide(focusAt)] };
 }
 
-/** Where "Open side by side" puts `id`: on the side away from the open item,
- *  replacing what the other side showed. The right unless the open item sits
- *  on the right, so the open item's editor never moves. */
-export function pairWith(openId: string, id: string, current: { focusAt: Side } | null, lastFocus: Side): SidePair {
+/** Keep the current editor in its slot so opening another never remounts it. */
+export function pairWith(openId: string, id: string, current: { focusAt: Side; pair?: SidePair } | null, lastFocus: Side): SidePair {
   const focusAt = current?.focusAt ?? lastFocus;
-  return focusAt === 'left' ? { left: openId, right: id } : { left: id, right: openId };
+  const slots = focusAt === 'left' ? { left: openId, right: id } : { left: id, right: openId };
+  return { ...current?.pair, ...slots };
 }
 
 /**

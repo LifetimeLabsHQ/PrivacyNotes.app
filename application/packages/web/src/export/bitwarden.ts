@@ -13,7 +13,11 @@ import { parseWifiBody } from '../wifiBody';
 import { vaultFiles } from '../vaultBody';
 import { storedVaultExpiryDay, vaultExpiryAlertsOf } from '../vaultExpiry';
 import { ancestorIds, folderNamePath, type FolderDef } from '../folders';
-import { downloadBlob } from './save';
+import { windowsSafeFileName } from '../exportNames';
+import type { SaveSignal } from '../saveFile';
+import { extensionFromName, uniqueAttachmentName } from './attachments';
+import { readForExport, type AttachmentStore, type MissingBlob } from './blobs';
+import { downloadBlob, saveBulkBlob, type BulkExportResult, type ExportStep } from './save';
 
 // ─── Bitwarden-compatible vault export ───────────────────────────────
 //
@@ -217,17 +221,16 @@ interface BwExportPayload {
   items: BwExportItem[];
 }
 
-/**
- * Export vault items (logins, cards, identities, personas, SSH keys) in Bitwarden's
- * unencrypted JSON format. Non-vault notes are excluded, and so is what sits
- * in the Trash, as in the other exports of one kind: the format would write a
- * deleted item as a live one. `folders` is the account's folder tree, which
- * names the folders the items sit in.
- */
-export async function exportVaultBitwarden(
+/** Build the unencrypted Bitwarden payload shared by the JSON and ZIP vault exports. */
+function buildBitwardenVaultPayload(
   notes: LocalNote[],
   folders: FolderDef[],
-): Promise<{ omittedFiles: number; omittedReminders: number }> {
+): {
+  payload: BwExportPayload;
+  vaultNotes: LocalNote[];
+  omittedFiles: number;
+  omittedReminders: number;
+} {
   const vaultNotes = notes.filter(
     (n) => n.deleted !== 1 && n.trashed !== 1 && (n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'persona' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'custom'),
   );
@@ -418,17 +421,157 @@ export async function exportVaultBitwarden(
     return base;
   });
 
-  const payload: BwExportPayload = {
-    encrypted: false,
-    exportedBy: BW_EXPORTED_BY,
-    folders: [...bwFolders.values()],
-    items,
+  return {
+    payload: {
+      encrypted: false,
+      exportedBy: BW_EXPORTED_BY,
+      folders: [...bwFolders.values()],
+      items,
+    },
+    vaultNotes,
+    omittedFiles,
+    omittedReminders,
   };
+}
 
+/**
+ * Export vault items (logins, cards, identities, personas, SSH keys) in Bitwarden's
+ * unencrypted JSON format. Non-vault notes are excluded, and so is what sits
+ * in the Trash, as in the other exports of one kind: the format would write a
+ * deleted item as a live one. `folders` is the account's folder tree, which
+ * names the folders the items sit in.
+ */
+export async function exportVaultBitwarden(
+  notes: LocalNote[],
+  folders: FolderDef[],
+): Promise<{ omittedFiles: number; omittedReminders: number }> {
+  const { payload, omittedFiles, omittedReminders } = buildBitwardenVaultPayload(notes, folders);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
   const stamp = toLocalIso(new Date());
   await downloadBlob(blob, `privacynotes-vault-${stamp}.json`);
   return { omittedFiles, omittedReminders };
+}
+
+/** An item's name as Bitwarden writes it for its attachments folder. */
+export const bwAttachmentFolderName = (name: string): string => name.replace(/[/\\><:"|?*]/g, '_').replace(/__+/g, '_');
+
+const UNSAFE_ZIP_DIR_EDGE = /^[\s.]|[\s.]$|\.\.|[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+
+function hasControlChar(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Pick an unambiguous, filesystem-safe folder name under `attachments/` for an item.
+ * Uses Bitwarden's readable item-name folder whenever it is safe, unique (case-blind),
+ * and free of the importer's `_N` duplicate-name ambiguity; otherwise falls back to
+ * `item.id`, which the Bitwarden importer always resolves directly to that item.
+ */
+function vaultAttachmentFolder(
+  item: BwExportItem,
+  nameCounts: ReadonlyMap<string, number>,
+  lowerNameCounts: ReadonlyMap<string, number>,
+  allIds: ReadonlySet<string>,
+): string {
+  const raw = bwAttachmentFolderName(item.name);
+  if (!raw || UNSAFE_ZIP_DIR_EDGE.test(raw) || hasControlChar(raw) || windowsSafeFileName(raw) !== raw) return item.id;
+  if ((lowerNameCounts.get(raw.toLowerCase()) ?? 0) !== 1) return item.id;
+  if (allIds.has(raw) && raw !== item.id) return item.id;
+  const suffix = /_([1-9]\d*)$/.exec(raw);
+  if (suffix && (nameCounts.get(raw.slice(0, suffix.index)) ?? 0) > Number(suffix[1])) return item.id;
+  return raw;
+}
+
+/**
+ * Export vault items and their attached files in Bitwarden's unencrypted `.zip`
+ * layout (`data.json` plus `attachments/<item>/<file>`). Re-importing this ZIP
+ * into PrivacyNotes restores items, timestamps, folders, and attachments.
+ */
+export async function exportVaultBitwardenZip(
+  notes: LocalNote[],
+  folders: FolderDef[],
+  attachmentStore?: AttachmentStore | null,
+  onProgress?: (at: ExportStep) => void,
+  signal?: SaveSignal,
+): Promise<BulkExportResult & { omittedReminders: number }> {
+  const progress = (at: ExportStep) => {
+    signal?.throwIfAborted();
+    onProgress?.(at);
+  };
+  const { payload, vaultNotes, omittedReminders } = buildBitwardenVaultPayload(notes, folders);
+
+  const nameCounts = new Map<string, number>();
+  const lowerNameCounts = new Map<string, number>();
+  const allIds = new Set<string>();
+  for (const item of payload.items) {
+    allIds.add(item.id);
+    const key = bwAttachmentFolderName(item.name);
+    if (!key) continue;
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+    const low = key.toLowerCase();
+    lowerNameCounts.set(low, (lowerNameCounts.get(low) ?? 0) + 1);
+  }
+
+  const itemAttachments = vaultNotes.map((note, i) => ({
+    item: payload.items[i]!,
+    files: vaultFiles(note.body),
+  })).filter((entry) => entry.files.length > 0);
+
+  // Count references per UUID so shared blobs are fetched once and single-use buffers are not cached.
+  const refCounts = new Map<string, number>();
+  for (const { files } of itemAttachments) {
+    for (const f of files) refCounts.set(f.uuid, (refCounts.get(f.uuid) ?? 0) + 1);
+  }
+  const totalUnique = refCounts.size;
+
+  const { default: JSZip } = await import('jszip');
+  const zip = new JSZip();
+  zip.file('data.json', JSON.stringify(payload, null, 2));
+
+  const missing: MissingBlob[] = [];
+  const taken = new Set<string>();
+  const cached = new Map<string, { data: Uint8Array; name: string; mime: string } | null>();
+  const seenMissing = new Set<string>();
+  let done = 0;
+
+  for (const { item, files } of itemAttachments) {
+    const folder = vaultAttachmentFolder(item, nameCounts, lowerNameCounts, allIds);
+    for (const f of files) {
+      let resolved: { data: Uint8Array; name: string; mime: string } | null;
+      if (cached.has(f.uuid)) {
+        resolved = cached.get(f.uuid) ?? null;
+      } else {
+        progress({ step: 'files', done: ++done, total: totalUnique });
+        const att = await readForExport(
+          attachmentStore && (() => attachmentStore.getAttachment(f.uuid)),
+          { id: f.uuid, kind: 'file' },
+          seenMissing.has(f.uuid) ? [] : missing,
+        );
+        if (!att) seenMissing.add(f.uuid);
+        resolved = att ? { data: att.data, name: att.meta.name || f.name, mime: att.meta.mime || f.mime } : null;
+        if ((refCounts.get(f.uuid) ?? 0) > 1) cached.set(f.uuid, resolved);
+      }
+      if (!resolved) continue;
+      const ext = extensionFromName(resolved.name || f.name, resolved.mime || f.mime);
+      const fileName = uniqueAttachmentName(resolved.name || f.name || 'Attachment', ext, folder, taken);
+      zip.file(`attachments/${folder}/${fileName}`, resolved.data);
+    }
+  }
+  cached.clear();
+
+  progress({ step: 'zip' });
+  const blob = await zip.generateAsync({ type: 'blob' });
+  signal?.throwIfAborted();
+  const stamp = toLocalIso(new Date());
+  return {
+    missing,
+    omittedReminders,
+    ...(await saveBulkBlob(blob, `privacynotes-vault-${stamp}.zip`, signal)),
+  };
 }

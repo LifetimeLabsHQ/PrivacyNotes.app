@@ -7,7 +7,8 @@ import { COMMANDS_LIMIT, PREFIX_ENTRY, SETTINGS_LIMIT, THEMES_LIMIT, THEMES_MIN,
 import { ThemeSwatch, themeWords } from './parts';
 import { CALCULATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX } from '../switcherQuery';
 import { foldForMatch, textMatcher } from '../textMatch';
-import { BookOpenText, Calculator, Folder, Hash } from '../icons';
+import { BookOpenText, Calculator, ClipboardText, Folder, Hash } from '../icons';
+import type { GalleryTemplate } from '../templates/templateGallery';
 import { commandScore, rankEntries } from '../commandPalette';
 import { runSettingsSearch } from '../settingsSearch/SettingsSearchResults';
 import { DARK_THEMES, LIGHT_THEMES, themeDisplayName, customChoice, isFreeTheme, themeSwatch } from '../theme';
@@ -32,8 +33,12 @@ export function buildBaseEntries(
           ...(filters.folders.length
             ? [{ id: PREFIX_ENTRY.folders, group: 'goTo', label: t('quickSwitcher.goToFolder'), keys: FOLDER_PREFIX, icon: Folder, run: () => {} } satisfies PaletteEntry]
             : []),
-          { id: PREFIX_ENTRY.newTag, group: 'new', label: t('shell:tagsRail.createTag'), icon: Hash, run: () => {} } satisfies PaletteEntry,
-          { id: PREFIX_ENTRY.newFolder, group: 'new', label: t('shell:folders.new'), icon: Folder, run: () => {} } satisfies PaletteEntry,
+          ...(filters.onCreateTag
+            ? [{ id: PREFIX_ENTRY.newTag, group: 'new', label: t('shell:tagsRail.createTag'), icon: Hash, run: () => {} } satisfies PaletteEntry]
+            : []),
+          ...(filters.onCreateFolder
+            ? [{ id: PREFIX_ENTRY.newFolder, group: 'new', label: t('shell:folders.new'), icon: Folder, run: () => {} } satisfies PaletteEntry]
+            : []),
         ]
       : []),
   ];
@@ -85,6 +90,42 @@ export function buildThemeEntries(args: {
   return out.sort((a, b) => Number(!!b.checked) - Number(!!a.checked));
 }
 
+export function buildGalleryEntries(
+  galleryTemplates: readonly GalleryTemplate[],
+  onUse: ((tpl: GalleryTemplate) => void) | undefined,
+  t: CommonT,
+): PaletteEntry[] {
+  if (!onUse || galleryTemplates.length === 0) return [];
+  return galleryTemplates.map((tpl) => {
+    const label = t('notes:templates.newFrom', { name: tpl.name });
+    return {
+      id: `gallery:new:${tpl.id}`,
+      group: 'new',
+      label,
+      detail: tpl.summary,
+      match: `${label} ${tpl.name} ${tpl.category} ${tpl.tags.join(' ')} ${tpl.features.join(' ')}`,
+      icon: ClipboardText,
+      run: () => onUse(tpl),
+    };
+  });
+}
+
+let cachedGalleryCatalog: readonly GalleryTemplate[] = [];
+
+export function peekGalleryCatalog(): readonly GalleryTemplate[] {
+  return cachedGalleryCatalog;
+}
+
+export async function loadGalleryCatalog(): Promise<readonly GalleryTemplate[]> {
+  if (cachedGalleryCatalog.length > 0) return cachedGalleryCatalog;
+  try {
+    cachedGalleryCatalog = (await import('../templates/templateGallery')).GALLERY_TEMPLATES;
+  } catch (err) {
+    console.warn('[switcher] templates gallery failed to load:', err);
+  }
+  return cachedGalleryCatalog;
+}
+
 export function buildCommandRows(args: {
   commandMode: boolean;
   helpMode: boolean;
@@ -92,18 +133,20 @@ export function buildCommandRows(args: {
   q: string;
   entries: PaletteEntry[];
   themeEntries: PaletteEntry[];
+  galleryEntries?: PaletteEntry[];
   hasLoremRows: boolean;
   /** How much each command was picked on this device (readPicks). */
   learned?: (id: string) => number;
 }): Row[] {
-  const { commandMode, helpMode, scope, q, entries, themeEntries, hasLoremRows, learned } = args;
+  const { commandMode, helpMode, scope, q, entries, themeEntries, galleryEntries = [], hasLoremRows, learned } = args;
   if (scope || helpMode || (!commandMode && !q)) return [];
-  // Theme rows in ">" past two characters, so an empty ">" stays short.
-  // Without ">" they have a group of their own (themeRows).
+  // Theme and gallery rows join once two characters are typed, so an empty ">" stays short.
+  // Without ">" themes have a group of their own (themeRows).
   const baseEntries = !commandMode && hasLoremRows
     ? entries.filter((e) => e.id !== PREFIX_ENTRY.lorem)
     : entries;
-  const pool = commandMode && q.length >= THEMES_MIN ? [...baseEntries, ...themeEntries] : baseEntries;
+  const withGallery = q.length >= THEMES_MIN && galleryEntries.length ? [...baseEntries, ...galleryEntries] : baseEntries;
+  const pool = commandMode && q.length >= THEMES_MIN ? [...withGallery, ...themeEntries] : withGallery;
   const found = rankEntries(pool, q, learned).map(({ entry, m, score }): Row => ({ kind: 'command', entry, m, score }));
   return commandMode ? found : found.slice(0, COMMANDS_LIMIT);
 }
@@ -144,9 +187,10 @@ export function buildRecentCommandRows(
   entries: PaletteEntry[],
   themeEntries: PaletteEntry[],
   recentCommands: string[],
+  galleryEntries: PaletteEntry[] = [],
 ): Row[] {
   if (!commandMode || q) return [];
-  const byId = new Map([...entries, ...themeEntries].map((e) => [e.id, e]));
+  const byId = new Map([...entries, ...themeEntries, ...galleryEntries].map((e) => [e.id, e]));
   return recentCommands.flatMap((id): Row[] => {
     const entry = byId.get(id);
     return entry ? [{ kind: 'command', entry, m: null }] : [];

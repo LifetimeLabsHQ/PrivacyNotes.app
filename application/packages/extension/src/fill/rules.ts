@@ -69,14 +69,15 @@ function roleOf(f: Field, card: boolean): Role {
     words(f, VOCAB.card) ||
     words(f, VOCAB.neverOther);
 
+  if (never) return 'never';
   if (f.kind === 'password') {
     if (otp || (codeWord && !notCode && !card)) return 'code';
-    return never || (codeWord && card) ? 'never' : 'password';
+    return codeWord && card ? 'never' : 'password';
   }
   const codeType = f.type === 'text' || f.type === 'number' || f.type === 'tel';
   if (otp) return 'code';
   if (codeWord && !notCode && !card && codeType) return 'code';
-  if (never || (codeWord && card)) return 'never';
+  if (codeWord && card) return 'never';
   const user1 = words(f, VOCAB.username);
   const user2 = f.type === 'email' || f.el.inputMode === 'email' || f.el.getAttribute('inputmode') === 'email' || f.auto.includes('email') || words(f, VOCAB.email);
   const notUser = f.personAuto || words(f, VOCAB.notUsername);
@@ -211,7 +212,7 @@ export function readGroup(group: Group, pageFallback: Prepared | null): Read {
   if (boxes?.[0]) {
     const context = contextOf(boxes[0]);
     const own = boxes.some((f) => words(f, VOCAB.code) || words(f, VOCAB.codeWeak));
-    const cancelled = has(context, VOCAB.notCode) || boxes.some((f) => words(f, VOCAB.notCode)) || card;
+    const cancelled = has(context, VOCAB.notCode) || boxes.some((f) => roles.get(f) === 'never' || words(f, VOCAB.notCode)) || card;
     const onlyText = group.fields.filter((f) => live(f) && f.kind === 'text').every((f) => boxSet.has(f));
     boxesSure = !cancelled && !shown.length && (own || onlyText || has(context, VOCAB.code) || has(context, VOCAB.codeWeak));
   }

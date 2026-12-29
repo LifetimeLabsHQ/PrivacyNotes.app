@@ -71,12 +71,13 @@ export function usePaletteEntries(args: {
   getHomePool: () => LocalNote[];
   trackersVisible: boolean;
   effectiveHiddenViews?: View[];
+  inSharedSpace?: boolean;
 }) {
   const {
     shell, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
     isNoteLocked, handleLockClick, selected, selectedEditorMode, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
     searchInputRef, userSettings, hiddenTypesInAll, openGraphWorkspace, openCalendarItem, openTrackerSettings, buildNewList,
-    getHomePool, trackersVisible, effectiveHiddenViews,
+    getHomePool, trackersVisible, effectiveHiddenViews, inSharedSpace,
   } = args;
   const {
     view, search, selectedId, setGeneratorMode, lockNote, syncPaused, flashToast, setSettingsCategory, setSettingsRow,
@@ -91,7 +92,10 @@ export function usePaletteEntries(args: {
   paletteEntriesRef.current = () => {
     const commandKey = (id: PaletteCommand) =>
       id === 'clearFilters' ? '' : keyText(id === 'help' ? 'help' : id);
-    const commands: PaletteEntry[] = PALETTE_COMMANDS.filter((id) => palette.available(id)).map((id) => ({
+    const commands: PaletteEntry[] = PALETTE_COMMANDS.filter((id) => (
+      palette.available(id)
+      && !(inSharedSpace && (id === 'moveToTrash' || id === 'closeTab' || id === 'nextTab' || id === 'previousTab'))
+    )).map((id) => ({
       id: `cmd:${id}`,
       group: 'commands',
       label: t(`common:palette.commands.${id}`),
@@ -143,10 +147,11 @@ export function usePaletteEntries(args: {
       placesMap: { available: true, run: () => openGraphWorkspace({ lens: 'places' }) },
       passwordGenerator: { available: true, run: () => setGeneratorMode('default') },
       lorem: { available: true, run: () => setQuickSwitcherQuery('lorem ') },
+      templatesGallery: { available: !inSharedSpace, run: () => templates.setTemplatesModal({ mode: 'create', initialTab: 'gallery' }) },
       lock: { available: true, run: handleLockClick },
       // Offered while the open note is protected and open.
       lockProtected: {
-        available: Boolean(selected && selected.pinProtected === 1 && !isNoteLocked(selected)),
+        available: Boolean(!inSharedSpace && selected && selected.pinProtected === 1 && !isNoteLocked(selected)),
         run: () => { if (selected) lockNote(selected.id); },
       },
       syncNow: { available: signedIn && !auth.localOnly && !syncPaused, run: () => void runSync() },
@@ -251,14 +256,16 @@ export function usePaletteEntries(args: {
         run,
       }];
     });
-    const editorActions: PaletteEntry[] = getLiveEditorActions().map((action) => ({
-      id: `editor:${action.key}`,
-      group: 'commands',
-      label: action.label,
-      icon: action.icon,
-      run: action.run,
-    }));
-    const canTemplateSource = !!selected && view !== 'trash' && !isNoteLocked(selected) && (
+    const editorActions: PaletteEntry[] = inSharedSpace
+      ? []
+      : getLiveEditorActions('private').map((action) => ({
+          id: `editor:${action.key}`,
+          group: 'commands',
+          label: action.label,
+          icon: action.icon,
+          run: action.run,
+        }));
+    const canTemplateSource = !inSharedSpace && !!selected && view !== 'trash' && !isNoteLocked(selected) && (
       selected.type === 'note' || selected.type === 'task' || selected.type === 'journal' || selected.type === 'event'
     );
     const canInsertIntoSelected = canTemplateSource && selected.locked !== 1;

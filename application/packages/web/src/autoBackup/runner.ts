@@ -10,14 +10,13 @@
  * old copy is touched.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { decodeBackup, decodeZipBackup } from '@notes/shared';
+import { decodeBackup } from '@notes/shared';
 import type { LocalNote } from '../db';
 import type { ImageStore } from '../imageStore';
 import type { AttachmentStore } from '../attachmentStore';
 import type { UserSettings } from '../userSettings';
 import type { ExportStep } from '../export';
 import { sha256Hex } from '../sha256Hex';
-import { sameBytes } from '../blobUploadRecovery';
 import { backupSettingsKey, carriedSettings } from '../backupRestore';
 import { PUBKEY_OWNER_KEY, currentOwner, ownsLocalData } from '../authStorage';
 import { isDemoMode } from '../demo';
@@ -233,28 +232,22 @@ async function buildChecked(
   signal: AbortSignal,
   epoch: number,
   owner: RunOwner,
-): Promise<{ bytes: Uint8Array; missing: { reason: string }[] }> {
-  const ex = await import('../export');
+) {
   if (type === 'text') {
+    const ex = await import('../export');
     const bytes = ex.buildEncryptedTextBackup(rows, key, s.folders, s.itemStyles, s.customThemes, s.factors, s.customHabits, s.customIcons, s.spaceSlots, s.themeIcons);
     if (decodeBackup(bytes, key).notes.length !== rows.length) throw new RunFailure('seal');
     return { bytes, missing: [] };
   }
-  const { sealed, zip, missing } = await ex.buildEncryptedFullBackup(
+  const { checkedFullBackup } = await import('../export/encryptedBackup');
+  const checked = await checkedFullBackup(
     rows, d.imageStore(), d.attachmentStore(), key, (step) => { if (stillSameAccount(epoch, owner)) setLive({ step }); }, s.folders,
     { ...carriedSettings(s), protectedViews: s.protectedViews },
     signal,
   );
   signal.throwIfAborted();
-  // The seal opened again with the key must be the zip that went in, and
-  // the zip must list every item. A file that fails either is never placed.
-  const opened = decodeZipBackup(sealed, key);
-  if (!sameBytes(opened, zip)) throw new RunFailure('seal');
-  const { inspectZip } = await import('../import/zipOpen');
-  const rawManifest = await (await inspectZip(opened, 64 * 1024 * 1024)).text('manifest.json');
-  const listed = rawManifest ? (JSON.parse(rawManifest) as { noteCount?: number }).noteCount : undefined;
-  if (listed !== rows.length) throw new RunFailure('seal');
-  return { bytes: sealed, missing };
+  if (!checked) throw new RunFailure('seal');
+  return checked;
 }
 
 /**
@@ -369,9 +362,9 @@ async function runWithKey(
   // The list is in placement order even if the clock moves backwards.
   const latest = files.at(-1);
   const newest = files.filter((file) => !file.partial).at(-1);
-  let uncertain = false;
-  const markUnknown = () => { uncertain = true; };
-  if (print === config.lastFingerprint && latest?.ref === config.lastRef && latest?.owner === device && !latest.partial && (await backupConfirmed(latest.ref, markUnknown))) {
+  const failedChecks = new Set<string>();
+  const confirm = (file: PlacedFile) => backupConfirmed(file.ref, file.bytes, () => failedChecks.add(file.ref), status?.handle);
+  if (print === config.lastFingerprint && latest?.ref === config.lastRef && latest?.owner === device && !latest.partial && await confirm(latest)) {
     if (!(await sameDestination())) return false;
     return advance({ lastGood: Date.now(), lastFailure: undefined }, { at: Date.now(), result: 'unchanged' });
   }
@@ -384,7 +377,7 @@ async function runWithKey(
   if (!(await sameDestination())) return false;
   // Rebuild before comparing omissions: a missing file may return without a note edit.
   const partialFingerprint = missing.length ? print + '|' + await sha256Hex(new TextEncoder().encode(JSON.stringify(missing))) : undefined;
-  if (partialFingerprint && partialFingerprint === config.partialFingerprint && latest?.partial && latest.ref === config.partialRef && latest.owner === device && await backupConfirmed(latest.ref)) {
+  if (partialFingerprint && partialFingerprint === config.partialFingerprint && latest?.partial && latest.ref === config.partialRef && latest.owner === device && await confirm(latest)) {
     if (!(await sameDestination())) return false;
     return advance({ lastFailure: Date.now() }, { at: Date.now(), result: 'unchanged', missing: missing.length });
   }
@@ -392,7 +385,7 @@ async function runWithKey(
   const at = new Date();
   const name = backupName(at, slug, config.type);
   const listed = files.some((file) => file.ref === name);
-  const occupied = listed && await backupConfirmed(name, markUnknown);
+  const occupied = listed && (failedChecks.has(name) || await backupExists(name, status?.handle, () => failedChecks.add(name)));
   if (listed && !occupied && !(await sameDestination())) return false;
   let placed: Placed | undefined;
   try {
@@ -415,7 +408,7 @@ async function runWithKey(
   if (!(await stillPlacing())) return false;
   // A deleted file may leave a stale list entry under a freshly reserved name.
   const prior = listed && !occupied && placed.ref === name ? files.filter((f) => f.ref !== name) : files;
-  if (kind !== 'download' && (!placed.checked || prior.some((f) => f.ref === placed.ref))) throw new RunFailure('mismatch');
+  if (kind !== 'download' && (!placed.checked || placed.bytes !== bytes.length || prior.some((f) => f.ref === placed.ref))) throw new RunFailure('mismatch');
   const now = Date.now();
   const file: PlacedFile = { ref: placed.ref, name: placed.name, at: now, bytes: placed.bytes, items, owner: device, partial: !!missing.length };
   if (missing.length) {
@@ -425,11 +418,12 @@ async function runWithKey(
     return advance({ lastFailure: now });
   }
 
-  // Keep an uncertain reference on the list, but never use it to justify deletion.
+  // A failed check blocks pruning but cannot hide a different file's definite absence.
+  const byRef = new Map(prior.map((f) => [f.ref, f]));
   const older = await stillThere(prior, async (ref) => {
-    if (await backupConfirmed(ref, markUnknown) || uncertain) return true;
-    if (!(await backupExists(ref))) return false;
-    uncertain = true;
+    if (await confirm(byRef.get(ref)!) || failedChecks.has(ref)) return true;
+    if (!(await backupExists(ref, status?.handle))) return false;
+    failedChecks.add(ref);
     return true;
   });
   if (!(await stillPlacing())) return false;
@@ -443,7 +437,7 @@ async function runWithKey(
   if (!(await advance({ lastGood: now, lastFailure: undefined, snoozedUntil: undefined }))) return false;
   if (shrunk) {
     tell({ kind: 'shrunk', ...shrunk }, 'shrunk');
-  } else if (!uncertain) {
+  } else if (!failedChecks.size) {
     const owned = kept.filter((f) => f.owner === device);
     const count = kept.length;
     for (const old of pruneList(owned, config.keep, placed.ref)) {

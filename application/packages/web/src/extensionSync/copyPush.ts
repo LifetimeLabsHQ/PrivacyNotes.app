@@ -145,7 +145,7 @@ function copyVaultExtras(
  * the stored title of a persona a copied login links to, with the lock, as
  * the app's login view shows it (`copyPersonaOf`); nothing of its body.
  */
-export async function vaultCopy(): Promise<CopyEntry[]> {
+export async function vaultCopy(spaces?: ReadonlyMap<string, string>): Promise<CopyEntry[]> {
   const rows = (await liveNotesOfType(COPY_TYPES)).filter((n) => n.trashed !== 1 && n.pinProtected !== 1);
   // A bookmark names the note its page was clipped into; the notes are read
   // once a pass, and only while there is a bookmark to name one.
@@ -170,6 +170,9 @@ export async function vaultCopy(): Promise<CopyEntry[]> {
       // A login's site passkeys go with it, for the extension to sign with.
       out.push({
         ...base, ...copyVaultExtras(l.notes, extras.fields),
+        ...(l.notes || l.totp || l.passkeys.length || extras.fields.length || extras.extraUsernames?.length ||
+          extras.signIn || personaId || expires || n.locked ? { moveRestricted: true } : {}),
+        ...(spaces ? { spaceId: n.folderId && spaces.get(n.folderId) || 'personal' } : {}),
         ...(extras.signIn ? { signIn: extras.signIn } : {}),
         kind: 'login', username: l.username,
         ...(extras.extraUsernames?.length ? { extraUsernames: extras.extraUsernames } : {}),
@@ -307,7 +310,7 @@ export async function vaultCopy(): Promise<CopyEntry[]> {
  * Pro folders are unlocked and the Notes section is not behind a PIN; tags
  * skip trashed, deleted, PIN-protected, and locked-section items.
  */
-async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>): Promise<OrganizerCopyEntry | null> {
+async function organizerCopy(deps: OrganizerSigDeps): Promise<OrganizerCopyEntry | null> {
   const lockedViews = deps.protectedViews?.() ?? [];
   const rawFolders = (deps.foldersUnlocked?.() ?? false) && !inSection({ type: 'note' }, lockedViews)
     ? (deps.folders?.() ?? [])
@@ -331,7 +334,8 @@ async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersU
   const alias = deps.usernameAlias?.();
   const aliasEmail = alias?.email.trim().slice(0, 254) ?? '';
   const aliasDomain = alias?.domain.trim().slice(0, 254) ?? '';
-  if (!folders.length && !tags.length && !aliasEmail && !aliasDomain) return null;
+  const spaces = deps.loginSpaces?.()?.spaces ?? [];
+  if (!spaces.length && !folders.length && !tags.length && !aliasEmail && !aliasDomain) return null;
   return padOrganizerEntry({
     v: COPY_VERSION,
     kind: 'organizer',
@@ -340,6 +344,7 @@ async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersU
     pinned: false,
     folders,
     tags,
+    ...(spaces.length ? { spaces } : {}),
     ...(aliasEmail ? { aliasEmail } : {}),
     ...(aliasDomain ? { aliasDomain } : {}),
   });
@@ -347,14 +352,16 @@ async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersU
 
 /** Lightweight signature of settings that feed the organizer row, so a folder
  *  rename or Pro/lock change runs the copy pass without waiting 10 minutes. */
-function organizerSettingsSig(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>): string {
+function organizerSettingsSig(deps: OrganizerSigDeps): string {
   const pro = deps.foldersUnlocked?.() ? '1' : '0';
   const locked = [...(deps.protectedViews?.() ?? [])].sort().join(',');
   const folders = pro === '1'
     ? (deps.folders?.() ?? []).map((f) => `${f.id}:${f.parentId ?? ''}:${f.order}:${f.name}`).join('|')
     : '';
   const alias = deps.usernameAlias?.();
-  return `${pro};${locked};${folders};${alias?.email ?? ''};${alias?.domain ?? ''}`;
+  const login = deps.loginSpaces?.();
+  const spaceSig = login ? JSON.stringify([login.spaces, [...login.folders]]) : '';
+  return `${spaceSig};${pro};${locked};${folders};${alias?.email ?? ''};${alias?.domain ?? ''}`;
 }
 
 /**
@@ -384,7 +391,7 @@ export type ExtensionTickWatermark = {
   copyMaxAt: string | null;
 };
 
-type OrganizerSigDeps = Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>;
+type OrganizerSigDeps = Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias' | 'loginSpaces'>;
 
 let lastExtTick: {
   pubkey: string;
@@ -676,7 +683,7 @@ export async function keepLoginsCopy(
   // older app writes the same row without them, and its write leaves this
   // memo as it was, so each is opened and compared once a full pass.
   const unsure = new Map<string, CopyEntry>();
-  const entries = await vaultCopy();
+  const entries = await vaultCopy(deps.loginSpaces?.()?.folders);
   if (!deps.isCurrent()) return { copied: 0, rekeyed };
   for (const entry of entries) {
     const id = loginsRowId(idKey, entry.item);

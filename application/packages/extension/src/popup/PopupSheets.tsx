@@ -148,6 +148,7 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
             onChange={changeView}
             locked={connection.logins && !unlocked}
             vault={connection.logins && unlocked ? {
+              spaces: vault.organizer?.spaces,
               lockLabel: lockLabel(lockAfter),
               openLock: (el) => openUnder(el, lockItems()),
               clearLabel: clearLabel(viewPrefs.clearClipboard),
@@ -300,10 +301,10 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
               (viewedEntry.kind === 'card' && hasCardFillValues(viewedEntry))
             )
           }
-          domainMismatch={viewedEntry.kind === 'login' && loginMatchTier(viewedEntry, url) === 0}
+          domainMismatch={viewedEntry.kind === 'login' && !viewedEntry.item.startsWith('shared:') && loginMatchTier(viewedEntry, url) === 0}
           pageUrl={url}
           // The key takes only the site's own logins (match.ts).
-          fillKeys={viewedEntry.kind === 'login' && loginMatchTier(viewedEntry, url) >= SAME_SITE_TIER ? keys['copy-login'] : undefined}
+          fillKeys={viewedEntry.kind === 'login' && !viewedEntry.item.startsWith('shared:') && loginMatchTier(viewedEntry, url) >= SAME_SITE_TIER ? keys['copy-login'] : undefined}
           pendingState={vault.pendingStates[viewedEntry.item]}
           pulling={vault.pulling}
           onRefresh={vault.refresh}
@@ -336,22 +337,26 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           oauth={view.oauth ?? view.draft?.oauth}
           url={url}
           logins={unlocked ? loginsOf(vault.entries) : []}
+          spaces={unlocked ? vault.organizer?.spaces : undefined}
           pro={pro}
           organize={organize}
           syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
           persistDraft={unlocked}
           initialDraft={view.draft}
+          onLiveSave={vault.refresh}
           onDone={backFrom}
         />
       ) : view.kind === 'editLogin' && !editLocked ? (
         <AddLoginView
           url={url}
           logins={loginsOf(vault.entries)}
+          spaces={vault.organizer?.spaces}
           pro={vault.pro}
           syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
           persistDraft={unlocked}
           initialDraft={view.draft}
           returnTo={view.returnTo}
+          onLiveSave={vault.refresh}
           onDone={(n) => backFrom(n, view.returnTo)}
           edit={view.login}
         />

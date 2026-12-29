@@ -142,6 +142,7 @@
     "notesnook": "Notesnook-export som .zip. Välj HTML vid exporten för att behålla formatering, anteckningsböcker, taggar och bilagor.",
     "notion": "Välj Settings > General > Export > Workspace content (eller en sidas meny > More > Export) i Notion, välj \"HTML\" (behåller kolumner, textfärger och överstrykningar) eller \"Markdown & CSV\" med undersidor och mappar påslagna, och släpp sedan .zip-filen här. Tar bort Notion-ID:n från titlar och mappar, behåller undersidor som mappar, konverterar kolumner och informationsrutor, gör om interna länkar till anteckningslänkar och tar med bilder, filer och sidor för databasrader.",
     "bear": "Välj File > Backup Notes... i Bear och släpp .bear2bk-filen här. Taggar och undertaggar, fästa anteckningar, arkivet, papperskorgen, överstrykningar med sina färger, anteckningslänkar och bilagor följer med.",
+    "lunatask": "Öppna Settings > Export i Lunatasks skrivbordsapp och välj Export data. Välj .zip-filen för att importera anteckningar, uppgifter, dagboksinlägg, vanor, humör och personer.",
     "joplin": "Filen .jex från File > Export all > ”JEX - Joplin Export File”. Anteckningsböcker blir mappar, och taggar, att göra-punkter, anteckningslänkar och bilagor följer med.",
     "anytype": "Any-Block v1 JSON-.zip:en från utrymmets inställningar > Export, med filer och arkiverade objekt medtagna. Samlingar blir mappar, och taggar, uppgifter, informationsrutor, hopfällbara block, tabeller, anteckningslänkar och filer följer med.",
     "capacities": ".zip-filen från Capacities: Settings > Full Export > Manual Full Export, med media medtagna. Objekttyper blir mappar, och taggar, egenskaper, datum, länkar mellan objekt, tabeller, bilder och filer följer med.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "Dekrypteringen misslyckades. Fel fras eller skadad fil.",
     "unreadable": "Den här filen kunde inte läsas. Kontrollera att det är filen som {{importer}} exporterade och försök sedan igen.",
     "outOfMemory": "Den här filen ({{size}}) är för stor för att öppnas på den här enheten.",
+    "smallerExport": "Exportera mindre filer och importera dem en i taget.",
     "importNothingChanged": "Ingenting importerades, och dina anteckningar, mappar och filer är som de var. {{detail}}",
     "unprocessedImages_other": "Importen behöll {{count}} originalbilder eftersom den inte kunde bearbeta dem. Filerna kan fortfarande innehålla metadata.",
     "unprocessedImages_one": "Importen behöll {{count}} originalbild eftersom den inte kunde bearbeta den. Filen kan fortfarande innehålla metadata.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Ett Word-dokument (.docx) per anteckning, med inloggningar, kort och nycklar i klartext. Bra för att redigera i Word, Google Docs eller Pages, inte för att återställa. Förvara det på ett säkert ställe.",
     "textBackupTitle": "All text (.json)",
     "textBackupDesc": "Allt textinnehåll och all metadata som vanlig JSON, för läsning eller för skript. Utelämnar bilder, ljud och filer. Inte krypterad, så förvara den på ett säkert ställe.",
-    "vaultExportTitle": "Valvobjekt (.json)",
-    "vaultExportDesc": "Inloggningar, kort, identiteter, SSH-nycklar, Wi-Fi-nätverk, egna objekt och personor med tillhörande passkeys. De flesta lösenordshanterare kan importera Bitwardens format. Credential Exchange är FIDO Alliances standard. Bifogade filer och påminnelser om utgångsdatum ingår inte. Exportfilen är okrypterad, så förvara den på ett säkert ställe.",
+    "vaultExportTitle": "Valvobjekt (.json, .zip)",
+    "vaultExportDesc": "Inloggningar, kort, identiteter, SSH-nycklar, Wi-Fi-nätverk, egna objekt och personor med tillhörande passkeys. I Bitwarden (.zip) ingår även bifogade filer. De flesta lösenordshanterare kan importera Bitwardens format. Credential Exchange är FIDO Alliances standard. Påminnelser om utgångsdatum ingår inte. Exportfilen är okrypterad, så förvara den på ett säkert ställe.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Överför till en annan app",
     "vaultAndroidTransferHint": "Om du vill flytta dina inloggningar och passkeys till en annan app på den här telefonen slår du på Autofyll på telefonen här, startar sedan importen i den appen och väljer PrivacyNotes. Du låser upp med biometri eller appens PIN-kod eller lösenkod innan något skickas.",
@@ -528,7 +531,8 @@
   "destination": {
     "none": "Ingen mapp",
     "newFolder": "Ny mapp \"{{name}}\"",
-    "help": "Mappar från källan hamnar i mappen du väljer, och objekt utan mapp läggs direkt i den."
+    "help": "Mappar från källan hamnar i mappen du väljer, och objekt utan mapp läggs direkt i den.",
+    "unavailable": "Importmålet är inte tillgängligt. Välj en annan mapp eller öppna importen igen."
   },
   "auto": {
     "title": "Automatiska säkerhetskopior",

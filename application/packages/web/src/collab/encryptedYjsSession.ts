@@ -1,27 +1,22 @@
-/**
- * Encrypted Yjs session binding one `Y.Doc` + `Awareness` to a blind relay,
- * with pinned trust anchors, DB-before-DO commits, replay-before-flush offline
- * audience pause, compaction, device approval, and key rotation.
- */
-
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import {
-  generateSpaceKey, openCollabMessage, resolveVerifiedDeviceGrants, sealCollabMessage,
+  generateSpaceKey, resolveVerifiedDeviceGrants, sealCollabMessage,
   signCollabDeviceGrant, signCollabRoster, unwrapSpaceKey, verifyCollabDeviceGrant,
   verifyCollabRoster, wrapSpaceKey,
-  type CollabDeviceGrantPayload, type CollabDeviceIdentity, type CollabRole,
+  type CollabDeviceGrantPayload, type CollabDeviceIdentity, type CollabRole, type CollabWriteReceipt,
   type CollabRosterMember, type CollabRosterPayload, type SignedCollabDeviceGrant,
   type SignedCollabRoster, type WrappedSpaceKey,
 } from '@notes/shared/collab';
 import type { CollabRelayTransport, RelayServerEvent } from './blindRelay';
-import type { SpaceTrustAnchor } from './collabStore';
+import { BOUNDARY_ORIGIN, CollabDelivery, RELAY_LIMIT_ERROR } from './collabDelivery';
+import type { SpaceTrustAnchor, StoredPendingOfflineState } from './collabStore';
 import { encodeCleanSharedDocUpdate, sanitizeSharedDocInPlace } from './sharedBoundary';
 
 const REMOTE_ORIGIN = 'pn-collab-remote';
 export const HYDRATE_ORIGIN = 'pn-collab-hydrate';
-const BOUNDARY_ORIGIN = 'pn-collab-boundary';
-const SQUASH_UPDATE_THRESHOLD = 40;
+export { RELAY_LIMIT_ERROR };
+export const WAITING_FOR_SNAPSHOT = 'Waiting for the current Space snapshot';
 const WAITING_FOR_ROSTER = 'Waiting for the current Space roster';
 
 export interface AudiencePauseState { newMembers: readonly CollabRosterMember[]; pendingCount: number; }
@@ -36,13 +31,7 @@ export interface RosterCommitArtifact {
 export interface PreparedRosterChange { artifact: RosterCommitArtifact; apply: () => Promise<void>; }
 export interface PreparedDeviceGrant { grant: SignedCollabDeviceGrant; wrappedKey: WrappedSpaceKey; keyVersion: number; apply: () => Promise<void>; }
 export type SessionTrustSnapshot = Omit<SpaceTrustAnchor, 'spaceId' | 'updatedAt'>;
-export interface SessionPendingSnapshot { delta: Uint8Array; pendingCount: number; lastKnownRevision: number; lastKnownMemberIds: string[]; }
-
-function randomId(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
+export type SessionPendingSnapshot = StoredPendingOfflineState;
 
 function adminIdsOf(roster: CollabRosterPayload): string[] {
   const out = new Set<string>([roster.ownerDeviceId]);
@@ -66,7 +55,7 @@ export class EncryptedYjsSession {
   readonly device: CollabDeviceIdentity;
   private readonly relay: CollabRelayTransport & { reconcile?(): void };
   private readonly onTrustAdvance?: (snap: SessionTrustSnapshot) => void;
-  private readonly onPendingStateChange?: (snap: SessionPendingSnapshot | null) => void;
+  private readonly onPendingStateChange?: (snap: SessionPendingSnapshot | null) => void | Promise<void>;
   private readonly onDiscardReload?: () => void;
 
   private pinnedApprovers: Set<string>;
@@ -77,7 +66,7 @@ export class EncryptedYjsSession {
 
   private spaceKey: Uint8Array | null = null;
   private keyVersion = 0;
-  private snapshotId: string | null = null;
+  private readonly delivery: CollabDelivery;
   private roster: CollabRosterPayload | null = null;
   private ticketRosterRevision = 0;
   private ticketKeyVersion = 0;
@@ -85,19 +74,15 @@ export class EncryptedYjsSession {
   private deviceGrants = new Map<string, SignedCollabDeviceGrant>();
   private resolvedGrants: CollabDeviceGrantPayload[] = [];
   private allowedAuthors = new Set<string>();
-  private updatesSinceSnapshot = 0;
 
   private disconnectRelay: (() => void) | null = null;
   private socketConnected = false;
   private replayComplete = false;
-  private needsInitialSnapshot = false;
-  private docHadBoundaryScrub = false;
   private replayWaiters: Array<() => void> = [];
 
   private offline = false;
   private wasDisconnected = false;
   private revoked = false;
-  private pendingLocalUpdates: Uint8Array[] = [];
   private rosterRevisionWhenOffline = 0;
   private memberIdsWhenOffline = new Set<string>();
   private audiencePause: AudiencePauseState | null = null;
@@ -122,7 +107,7 @@ export class EncryptedYjsSession {
     minRevision?: number;
     minKeyVersion?: number;
     onTrustAdvance?: (snap: SessionTrustSnapshot) => void;
-    onPendingStateChange?: (snap: SessionPendingSnapshot | null) => void;
+    onPendingStateChange?: (snap: SessionPendingSnapshot | null) => void | Promise<void>;
     onDiscardReload?: () => void;
     user: { name: string; color: string };
     doc?: Y.Doc;
@@ -131,6 +116,7 @@ export class EncryptedYjsSession {
     this.docId = params.docId;
     this.device = params.device;
     this.relay = params.relay;
+    this.delivery = new CollabDelivery(params.relay);
     this.pinnedApprovers = new Set([params.trustedRootDeviceId, ...(params.pinnedApprovers ?? [])].filter(Boolean));
     if (params.ownerDeviceId && params.ownerDeviceIds) {
       this.pinnedOwners = { ownerDeviceId: params.ownerDeviceId, ownerDeviceIds: params.ownerDeviceIds };
@@ -164,14 +150,12 @@ export class EncryptedYjsSession {
     for (const fn of this.listeners) fn();
   }
 
-  private notifyPending(): void {
+  private notifyPending() {
     if (this.destroyed || !this.onPendingStateChange) return;
-    this.onPendingStateChange(this.pendingLocalUpdates.length ? {
-      delta: Y.mergeUpdates(this.pendingLocalUpdates),
-      pendingCount: this.pendingLocalUpdates.length,
-      lastKnownRevision: this.rosterRevisionWhenOffline,
-      lastKnownMemberIds: [...this.memberIdsWhenOffline],
-    } : null);
+    return this.onPendingStateChange(this.delivery.pendingState(
+      this.doc, this.rosterRevisionWhenOffline || this.roster?.revision || 0,
+      this.memberIdsWhenOffline.size ? this.memberIdsWhenOffline : this.allowedAuthors,
+    ));
   }
 
   private recordTrust(verified: CollabRosterPayload): void {
@@ -200,7 +184,7 @@ export class EncryptedYjsSession {
     if (state.delta.byteLength === 0) return;
     // The pending row can be newer than the debounced document used for recovery snapshots.
     Y.applyUpdate(this.doc, state.delta, HYDRATE_ORIGIN);
-    this.pendingLocalUpdates = [state.delta];
+    this.delivery.restore(state);
     this.rosterRevisionWhenOffline = state.lastKnownRevision;
     this.memberIdsWhenOffline = new Set(state.lastKnownMemberIds);
     this.wasDisconnected = true;
@@ -215,16 +199,12 @@ export class EncryptedYjsSession {
     if (!this.cachedStatus) {
       const needsKeyWrap = !this.revoked && !!this.roster && (!this.spaceKey || this.keyVersion < this.roster.keyVersion);
       this.cachedStatus = {
-        connected: this.disconnectRelay !== null && this.socketConnected && !this.offline && !this.revoked && !needsKeyWrap && !this.behindTicket(),
-        offline: this.offline,
-        revoked: this.revoked,
-        keyVersion: this.keyVersion,
-        rosterRevision: this.roster?.revision ?? 0,
+        connected: this.disconnectRelay !== null && this.socketConnected && this.replayComplete && !this.offline && !this.revoked && !needsKeyWrap && !this.behindTicket(),
+        offline: this.offline, revoked: this.revoked, needsKeyWrap,
+        keyVersion: this.keyVersion, rosterRevision: this.roster?.revision ?? 0,
         members: this.members(),
-        needsKeyWrap,
-        pendingOfflineUpdates: this.pendingLocalUpdates.length,
-        audiencePause: this.audiencePause,
-        lastError: this.lastError,
+        pendingOfflineUpdates: this.delivery.pending.length || Number(this.delivery.snapshotPending || this.delivery.hasGap),
+        audiencePause: this.audiencePause, lastError: this.lastError,
       };
     }
     return this.cachedStatus;
@@ -260,8 +240,12 @@ export class EncryptedYjsSession {
   }
 
   async flush(): Promise<void> {
-    await this.inboundQueue; await this.outboundQueue;
-    await this.inboundQueue; await this.outboundQueue;
+    // A local relay can deliver the next receipt while the previous queue drains.
+    for (;;) {
+      const incoming = this.inboundQueue, outgoing = this.outboundQueue;
+      await Promise.all([incoming, outgoing]);
+      if (incoming === this.inboundQueue && outgoing === this.outboundQueue) return;
+    }
   }
 
   async prepareInitAsOwner(ownerLabel: string): Promise<PreparedRosterChange> {
@@ -288,13 +272,10 @@ export class EncryptedYjsSession {
         this.wrapSender = { deviceId: this.device.deviceId, keyVersion: 1 };
         this.allowedAuthors = new Set([this.device.deviceId]);
         this.recordTrust(rosterPayload);
-        this.needsInitialSnapshot = true;
+        this.delivery.snapshotRequest = 'required';
         this.relay.publishRoster({ roster: signedRoster, wrappedKeys: [selfWrap] });
         this.connectToRelay();
-        await this.inboundQueue;
-        if (this.socketConnected && this.replayComplete && !this.snapshotId) {
-          await this.publishSquashSnapshot();
-        }
+        await this.flush();
         this.emit();
       },
     };
@@ -455,10 +436,17 @@ export class EncryptedYjsSession {
     grants?: readonly SignedCollabDeviceGrant[];
   }): Promise<PreparedRosterChange> {
     this.assertOnlineForRosterChange();
+    const roster = this.roster!;
+    const ready = () => this.canPublish() && this.delivery.settled && this.roster?.revision === roster.revision;
+    if (!ready()) throw new Error(WAITING_FOR_SNAPSHOT);
     const nextKeyVersion = this.keyVersion + 1;
+    const previous = await wrapSpaceKey({
+      spaceId: this.spaceId, keyVersion: this.keyVersion, spaceKey: this.spaceKey!, sender: this.device,
+      recipientDeviceId: this.device.deviceId, recipientBoxHex: this.device.boxPublicHex,
+    });
     const nextKey = generateSpaceKey();
     const nextRoster: CollabRosterPayload = {
-      ...this.roster!, revision: this.roster!.revision + 1, keyVersion: nextKeyVersion,
+      ...roster, revision: roster.revision + 1, keyVersion: nextKeyVersion,
       ownerDeviceId: params.nextOwnerId, members: params.nextMembers,
     };
     const signedRoster = await signCollabRoster(nextRoster, this.device);
@@ -470,6 +458,9 @@ export class EncryptedYjsSession {
     const artifact: RosterCommitArtifact = {
       signedRoster, wrappedKey: targetWrap, wrappedKeys, rosterRevision: nextRoster.revision, keyVersion: nextKeyVersion,
     };
+    if (!ready()) throw new Error(WAITING_FOR_SNAPSHOT);
+    await this.delivery.stageRotation(this.doc, previous, this.allowedAuthors, () => this.notifyPending());
+    if (!ready()) throw new Error(WAITING_FOR_SNAPSHOT);
 
     return {
       artifact,
@@ -481,8 +472,7 @@ export class EncryptedYjsSession {
         this.wrapSender = { deviceId: this.device.deviceId, keyVersion: nextKeyVersion };
         this.adoptRotatedMembers(nextRoster, params.grants);
         this.recordTrust(nextRoster);
-        this.snapshotId = null;
-        this.needsInitialSnapshot = true;
+        this.delivery.snapshotRequest = 'required';
         this.relay.publishRoster({ roster: signedRoster, wrappedKeys, revokeDeviceIds: params.revokeDeviceIds });
         await this.publishSquashSnapshot();
         this.emit();
@@ -625,31 +615,22 @@ export class EncryptedYjsSession {
   }
 
   async publishSquashSnapshot(): Promise<boolean> {
-    if (!this.canPublish() || !this.spaceKey) return false;
-    if (sanitizeSharedDocInPlace(this.doc, BOUNDARY_ORIGIN)) this.docHadBoundaryScrub = true;
-    const nextSnapshotId = randomId();
-    // A clean projection drops stripped fields from CRDT history. Apply it locally too so
-    // subsequent edits follow that same head (sharedSpaceBoundary.test.ts).
-    const state = this.docHadBoundaryScrub ? encodeCleanSharedDocUpdate(this.doc) : Y.encodeStateAsUpdate(this.doc);
-    if (this.docHadBoundaryScrub) Y.applyUpdate(this.doc, state, BOUNDARY_ORIGIN);
-    const envelope = await sealCollabMessage({
-      kind: 'snapshot', spaceId: this.spaceId, docId: this.docId, keyVersion: this.keyVersion,
-      snapshotId: nextSnapshotId, spaceKey: this.spaceKey, author: this.device, payload: state,
-    });
-    if (!this.canPublish() || envelope.keyVersion !== this.keyVersion) return false;
-    const sent = this.relay.publishEnvelope(envelope);
-    if (!sent) return false;
-    this.snapshotId = nextSnapshotId;
-    this.updatesSinceSnapshot = 0;
-    this.needsInitialSnapshot = false;
+    if (!this.canPublish()) return false;
+    const result = this.delivery.requestSnapshot();
     this.emit();
-    return true;
+    void this.flushPendingOfflineUpdates();
+    return result;
+  }
+
+  afterDurableWrite(run: () => Promise<void>) {
+    if (this.delivery.pending.length && !this.destroyed && !this.revoked) this.delivery.afterAck(run);
   }
 
   async setOffline(nextOffline: boolean): Promise<void> {
     if (this.destroyed || this.revoked || nextOffline === this.offline) return;
     if (nextOffline) {
       this.offline = true;
+      this.delivery.interrupt(true);
       this.captureOfflineBaseline();
       this.disconnectRelay?.();
       this.disconnectRelay = null;
@@ -663,8 +644,7 @@ export class EncryptedYjsSession {
     this.offline = false;
     this.connectToRelay();
     await this.waitForReplay();
-    await this.inboundQueue;
-    await this.outboundQueue;
+    await this.flush();
   }
 
   private captureOfflineBaseline(): void {
@@ -675,10 +655,10 @@ export class EncryptedYjsSession {
   }
 
   private refreshAudiencePause(): void {
-    if (!this.wasDisconnected || !this.pendingLocalUpdates.length || !this.roster || !this.rosterRevisionWhenOffline) return;
+    if (!this.wasDisconnected || !this.delivery.pending.length || !this.roster || !this.rosterRevisionWhenOffline) return;
     // Grants can expand the audience without changing the roster revision (collabClientSecurity.test.ts).
     const newMembers = this.members().filter(m => m.deviceId !== this.device.deviceId && !this.memberIdsWhenOffline.has(m.deviceId));
-    this.audiencePause = newMembers.length ? { newMembers, pendingCount: this.pendingLocalUpdates.length } : null;
+    this.audiencePause = newMembers.length ? { newMembers, pendingCount: this.delivery.pending.length } : null;
   }
 
   async confirmAudienceAndFlush(expectedMemberIds?: readonly string[]): Promise<void> {
@@ -693,13 +673,16 @@ export class EncryptedYjsSession {
     this.audiencePause = null;
     this.wasDisconnected = false;
     await this.flushPendingOfflineUpdates();
+    await this.flush();
   }
 
   /** Discard queued offline updates and reload clean relay state so discarded text never leaks. */
   discardPausedOfflineUpdates(): void {
     if (this.destroyed) return;
     this.destroy();
-    this.pendingLocalUpdates = [];
+    this.delivery.pending = [];
+    this.delivery.retry = null;
+    this.delivery.snapshotRequest = undefined;
     this.audiencePause = null;
     this.emit();
     this.onDiscardReload?.();
@@ -710,77 +693,84 @@ export class EncryptedYjsSession {
       this.ticketGrantDeviceIds.some(id => !this.allowedAuthors.has(id));
   }
 
+  canEdit(): boolean {
+    return !this.destroyed && !this.doc.isDestroyed && !this.revoked && !this.behindTicket() &&
+      !!this.roster && !!this.spaceKey && this.keyVersion === this.roster.keyVersion;
+  }
+
   private canPublish(): boolean {
-    return !this.destroyed && !this.offline && !this.revoked && !this.audiencePause && !this.behindTicket() &&
-      !!this.roster && !!this.spaceKey && this.keyVersion === this.roster.keyVersion &&
+    return this.canEdit() && !this.offline && !this.audiencePause &&
       !!this.disconnectRelay && this.socketConnected && this.replayComplete;
   }
 
-  private isLiveWritable(): boolean {
-    return this.canPublish() && !!this.snapshotId;
+  canRetireBlob(): boolean {
+    return this.canPublish() && this.delivery.settled && !this.delivery.pending.length;
   }
 
-  private queueOfflineUpdate(update: Uint8Array): void {
-    if (this.destroyed) return;
-    this.captureOfflineBaseline();
-    this.pendingLocalUpdates.push(update);
-    this.notifyPending();
-  }
-
-  private async publishPendingSnapshot(): Promise<void> {
-    const count = this.pendingLocalUpdates.length;
-    if (await this.publishSquashSnapshot() && count > 0) {
-      this.pendingLocalUpdates.splice(0, count);
-      this.notifyPending();
+  private receiveReceipt(receipt: CollabWriteReceipt) {
+    const delivery = this.delivery;
+    const sent = delivery.receive(receipt);
+    if (!sent) return;
+    if (receipt.type === 'reject') {
+      this.lastError = receipt.reason === 'too_large' ? RELAY_LIMIT_ERROR : 'Shared Space write refused';
+      if (receipt.reason === 'update_limit') void this.flushPendingOfflineUpdates(undefined, true);
+      if (['stale_head', 'stale_snapshot', 'stale_key', 'unauthorized'].includes(receipt.reason)) {
+        this.replayComplete = false;
+        if (this.relay.reconcile) this.relay.reconcile();
+        else {
+          this.disconnectRelay?.();
+          this.disconnectRelay = null;
+          this.connectToRelay();
+        }
+      }
+      return this.emit();
     }
+    this.lastError = null;
+    if (!delivery.pending.length) this.wasDisconnected = false;
+    if (sent.pendingChanged) this.notifyPending();
+    if (this.canRetireBlob()) delivery.drainDeferred();
+    if (delivery.pending.length || delivery.snapshotRequest || delivery.retry) void this.flushPendingOfflineUpdates(delivery.pending[0]);
     this.emit();
   }
 
-  private async flushPendingOfflineUpdates(): Promise<void> {
-    if (!this.pendingLocalUpdates.length || !this.canPublish()) return this.emit();
-    if (sanitizeSharedDocInPlace(this.doc, BOUNDARY_ORIGIN)) this.docHadBoundaryScrub = true;
-    if (!this.snapshotId || this.docHadBoundaryScrub) return this.publishPendingSnapshot();
-    const merged = Y.mergeUpdates(this.pendingLocalUpdates);
-    this.pendingLocalUpdates = [];
-    this.notifyPending();
-    await this.sendEncryptedUpdate(merged);
-    this.emit();
+  private flushPendingOfflineUpdates(through?: Uint8Array, snapshot = false): Promise<void> {
+    const delivery = this.delivery;
+    if (snapshot) delivery.snapshotRequest = 'required';
+    this.outboundQueue = this.outboundQueue.then(async () => {
+      if (delivery.flight) return;
+      if (!this.canPublish()) return delivery.interrupt(false);
+      const write = await delivery.prepare(this.doc, {
+        spaceId: this.spaceId, docId: this.docId, author: this.device, spaceKey: this.spaceKey!, keyVersion: this.keyVersion,
+      }, through);
+      if (!write) {
+        if (this.canRetireBlob()) delivery.drainDeferred();
+        return this.emit();
+      }
+      const { envelope } = write;
+      if (!this.canPublish() || envelope.keyVersion !== this.keyVersion) return delivery.interrupt(false);
+      if (delivery.start(write, this.doc)) this.notifyPending();
+      this.emit();
+      if (!this.relay.publishEnvelope(envelope)) throw new Error('Shared Space send failed');
+    }).catch((err) => {
+      delivery.interrupt(false);
+      this.lastError = err instanceof Error ? err.message : String(err);
+      this.emit();
+    });
+    return this.outboundQueue;
   }
 
   private handleLocalDocUpdate = (update: Uint8Array, origin: unknown): void => {
     if (origin === REMOTE_ORIGIN || origin === BOUNDARY_ORIGIN || origin === HYDRATE_ORIGIN || this.destroyed || this.revoked) return;
-    // Defense-in-depth: if any direct Y.Doc write bypassed sharedSpaceModel and
-    // introduced forbidden private metadata, scrub in-place and publish a clean
-    // snapshot/update without ever sealing the tainted delta onto the wire.
     const violated = sanitizeSharedDocInPlace(this.doc, BOUNDARY_ORIGIN);
-    if (violated) this.docHadBoundaryScrub = true;
+    if (violated) this.delivery.requireCleanSnapshot();
     const outbound = violated ? encodeCleanSharedDocUpdate(this.doc) : update;
-    if (!this.isLiveWritable()) {
-      this.queueOfflineUpdate(outbound);
-      this.emit();
-      return;
-    }
-    this.outboundQueue = this.outboundQueue
-      .then(async () => {
-        if (violated) await this.publishSquashSnapshot();
-        else await this.sendEncryptedUpdate(outbound);
-      })
-      .catch((err) => { this.lastError = err instanceof Error ? err.message : String(err); this.emit(); });
+    // Teardown can precede the first outbound microtask, even on a connected socket.
+    this.captureOfflineBaseline();
+    this.delivery.pending.push(outbound);
+    this.notifyPending();
+    this.emit();
+    if (this.canPublish()) void this.flushPendingOfflineUpdates(outbound);
   };
-
-  private async sendEncryptedUpdate(update: Uint8Array): Promise<void> {
-    if (!this.isLiveWritable()) { this.queueOfflineUpdate(update); return; }
-    const envelope = await sealCollabMessage({
-      kind: 'update', spaceId: this.spaceId, docId: this.docId, keyVersion: this.keyVersion,
-      snapshotId: this.snapshotId!, spaceKey: this.spaceKey!, author: this.device, payload: update,
-    });
-    if (!this.isLiveWritable() || this.keyVersion !== envelope.keyVersion || !this.relay.publishEnvelope(envelope)) {
-      this.queueOfflineUpdate(update);
-      return;
-    }
-    this.updatesSinceSnapshot++;
-    if (this.updatesSinceSnapshot >= SQUASH_UPDATE_THRESHOLD) await this.publishSquashSnapshot();
-  }
 
   private broadcastAwareness(clients: number[]): void {
     if (!clients.length || !this.canPublish()) return;
@@ -806,16 +796,16 @@ export class EncryptedYjsSession {
     return out;
   }
 
-  private revoke(): void {
+  revoke(): void {
     this.revoked = true;
-    this.spaceKey = this.snapshotId = this.audiencePause = null;
+    this.spaceKey = this.audiencePause = null;
+    this.delivery.interrupt(false);
     this.socketConnected = this.replayComplete = false;
     this.knownPeerClientIds.clear();
-    this.pendingLocalUpdates = [];
-    this.notifyPending();
     this.disconnectRelay?.();
     this.disconnectRelay = null;
     this.resolveReplayWaiters();
+    this.emit();
   }
 
   private async adoptRelayWrap(wrapped: WrappedSpaceKey, allowedSenders: Set<string>): Promise<void> {
@@ -837,10 +827,8 @@ export class EncryptedYjsSession {
     this.refreshAudiencePause();
     if (!this.canPublish()) return this.emit();
     this.wasDisconnected = false;
-    if (this.pendingLocalUpdates.length) await this.flushPendingOfflineUpdates();
-    else if (this.snapshotId ? this.updatesSinceSnapshot >= SQUASH_UPDATE_THRESHOLD : this.needsInitialSnapshot) {
-      await this.publishSquashSnapshot();
-    }
+    this.delivery.scheduleCompaction();
+    if (this.delivery.pending.length || this.delivery.snapshotPending || this.delivery.retry) void this.flushPendingOfflineUpdates();
     this.broadcastAwareness([this.doc.clientID]);
     this.emit();
   }
@@ -848,8 +836,10 @@ export class EncryptedYjsSession {
   private async handleRelayEvent(ev: RelayServerEvent & {
     ticketRosterRevision?: number; ticketKeyVersion?: number; ticketGrantDeviceIds?: string[];
   }): Promise<void> {
-    if (this.destroyed) return;
+    if (this.destroyed || this.revoked) return;
+    if (ev.type === 'ack' || ev.type === 'reject') return this.receiveReceipt(ev);
     if (ev.type === 'connected') {
+      this.delivery.beginReplay();
       this.ticketRosterRevision = Math.max(this.ticketRosterRevision, this.rosterRevisionWhenOffline, ev.ticketRosterRevision ?? 0);
       this.ticketKeyVersion = Math.max(this.ticketKeyVersion, ev.ticketKeyVersion ?? 0);
       this.ticketGrantDeviceIds = ev.ticketGrantDeviceIds ?? [];
@@ -858,21 +848,22 @@ export class EncryptedYjsSession {
       this.replayComplete = false;
       return this.emit();
     }
-    if (ev.type === 'disconnected') { this.captureOfflineBaseline(); this.socketConnected = false; this.replayComplete = false; this.emit(); return; }
-    if (ev.type === 'booted') {
-      this.lastError = `Access ended: ${ev.reason}`;
-      this.revoke();
+    if (ev.type === 'disconnected') {
+      this.delivery.interrupt(true);
+      this.captureOfflineBaseline();
+      this.socketConnected = this.replayComplete = false;
       return this.emit();
     }
+    if (ev.type === 'booted') {
+      this.lastError = `Access ended: ${ev.reason}`;
+      return this.revoke();
+    }
     if (ev.type === 'resync') {
-      if (this.canPublish()) {
-        this.outboundQueue = this.outboundQueue
-          .then(() => this.publishPendingSnapshot())
-          .catch((err) => { this.lastError = err instanceof Error ? err.message : String(err); this.emit(); });
-      }
+      if (this.canPublish()) void this.flushPendingOfflineUpdates(undefined, true);
       return;
     }
     if (ev.type === 'replay-end') {
+      this.delivery.endReplay();
       this.resolveReplayWaiters();
       if (this.revoked || this.offline) return this.emit();
       // A stale room silently drops updates for the newer key. Keep the draft
@@ -881,6 +872,15 @@ export class EncryptedYjsSession {
         this.replayComplete = this.socketConnected = false;
         this.lastError = 'Waiting for the relay to catch up';
         this.relay.reconcile?.();
+        return this.emit();
+      }
+      if (!Number.isSafeInteger(ev.seq)) {
+        this.lastError = 'Waiting for relay upgrade';
+        this.relay.reconcile?.();
+        return this.emit();
+      }
+      if (ev.snapshotId !== this.delivery.snapshotId || ev.seq !== this.delivery.throughSeq) {
+        this.lastError = WAITING_FOR_SNAPSHOT;
         return this.emit();
       }
       this.replayComplete = true;
@@ -919,12 +919,11 @@ export class EncryptedYjsSession {
       this.roster = verified;
       if (verified.keyVersion > this.keyVersion) {
         this.spaceKey = null;
-        this.snapshotId = null;
         this.wrapSender = null;
         this.adoptRotatedMembers(verified);
       } else await this.refreshVerifiedGrants();
       if (!this.allowedAuthors.has(this.device.deviceId)) {
-        if (wasMemberBefore) this.revoke();
+        if (wasMemberBefore) return this.revoke();
         return this.emit();
       }
 
@@ -943,29 +942,34 @@ export class EncryptedYjsSession {
 
     if (!this.spaceKey) return;
     const env = ev.envelope;
-    if (env.keyVersion !== this.keyVersion) return;
-    const plaintext = await openCollabMessage({
-      envelope: env,
-      expectedSpaceId: this.spaceId,
-      expectedDocId: this.docId,
-      expectedKeyVersion: this.keyVersion,
-      spaceKey: this.spaceKey,
-      allowedAuthors: this.allowedAuthors,
+    const plaintext = await this.delivery.open(env, ev.seq, this.device, {
+      expectedSpaceId: this.spaceId, expectedDocId: this.docId, expectedKeyVersion: this.keyVersion,
+      spaceKey: this.spaceKey, allowedAuthors: this.allowedAuthors,
     });
+    if (!plaintext) return;
 
     if (env.kind === 'snapshot') {
-      this.snapshotId = env.snapshotId;
-      this.updatesSinceSnapshot = 0;
-      this.needsInitialSnapshot = false;
       Y.applyUpdate(this.doc, plaintext, REMOTE_ORIGIN);
+      if (this.delivery.applySnapshot(env, ev.seq ?? 0)) this.notifyPending();
+      if (this.lastError === WAITING_FOR_SNAPSHOT) {
+        this.lastError = null;
+        this.replayComplete = true;
+        return this.resumeAfterReplay();
+      }
       // Drain edits typed while waiting for the first snapshot once replay has completed.
-      if (this.replayComplete && !this.offline && !this.audiencePause && this.pendingLocalUpdates.length > 0) {
-        await this.flushPendingOfflineUpdates();
+      if (this.canPublish()) {
+        if (this.canRetireBlob()) this.delivery.drainDeferred();
+        if (this.delivery.pending.length || this.delivery.snapshotRequest) void this.flushPendingOfflineUpdates();
       }
       this.emit();
     } else if (env.kind === 'update') {
-      this.updatesSinceSnapshot++;
       Y.applyUpdate(this.doc, plaintext, REMOTE_ORIGIN);
+      this.delivery.applyUpdate(ev.seq ?? 0);
+      if (!this.delivery.hasGap && this.canPublish()) {
+        if (this.canRetireBlob()) this.delivery.drainDeferred();
+        if (this.delivery.snapshotRequest) void this.flushPendingOfflineUpdates();
+      }
+      this.emit();
     } else {
       applyAwarenessUpdate(this.awareness, plaintext, REMOTE_ORIGIN);
       const states = this.awareness.getStates();
@@ -980,6 +984,7 @@ export class EncryptedYjsSession {
 
   destroy(): void {
     if (this.destroyed) return;
+    this.delivery.interrupt(false);
     this.destroyed = true; this.socketConnected = false; this.replayComplete = false;
     this.knownPeerClientIds.clear(); this.resolveReplayWaiters();
     this.disconnectRelay?.(); this.disconnectRelay = null;

@@ -2,12 +2,12 @@ import { normalizeSpan, normalizeSpans } from './tableGrid';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Table, type TableOptions } from '@tiptap/extension-table';
-import { getHTMLFromFragment } from '@tiptap/core';
+import { getHTMLFromFragment, type Command } from '@tiptap/core';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection } from '@tiptap/pm/state';
 import { blockContains, touchesTopBlock } from './editorDirection';
 import { fitsTableGrid } from './tableCells';
-import { CellSelection, selectionCell } from '@tiptap/pm/tables';
+import { CellSelection, isInTable, selectionCell, TableMap, type Rect } from '@tiptap/pm/tables';
 import { TABLE_MIN_WIDTH, delimiterRow } from './tableColumnWidths';
 import { tableFillMarker, tableWidthMarker } from './tableDelimiterRow';
 import { cellFillColor } from './editorColors';
@@ -15,10 +15,10 @@ import { ColumnWidthTableView, columnResizePlugin, registerTableWidthsMarkdown, 
 import { isStoredAlignment } from './editorAlignment';
 import { nodeDirection } from './editorDirection';
 import { renderInlineWithBadges } from './editorTextNodes';
-import { tableFormulaPlugin } from './editorTableFormula';
+import { tableFormulaPlugin, tableTargets } from './editorTableFormula';
 import { tableSortPlugin } from './editorTableSort';
 import { formulaSuggestion } from './FormulaSuggestion';
-import { isFormulaText } from './tableFormula';
+import { carryRowFormulas, isFormulaText, rewriteFormulaForEdit, type TableStructureEdit } from './tableFormula';
 
 /**
  * A cell holding only a formula, as one unmarked text run, is written verbatim:
@@ -215,6 +215,61 @@ function serializeTableToMarkdown(this: any, state: any, node: any, _parent: any
 
 const overBudget = (node: PMNode) => blockContains(node, (n) => n.type.name === 'table' && !fitsTableGrid(n));
 
+function editFormulas(tr: Transaction, pos: number, edit: TableStructureEdit, carry: boolean) {
+  const table = tr.doc.nodeAt(pos);
+  if (!table || table.type.name !== 'table' || !fitsTableGrid(table)) return;
+  const { targets, grid } = tableTargets(table);
+  if (!targets.length) return;
+  const changes: { from: number; to: number; text: string }[] = [];
+  for (const { row, col, relFrom, relTo, text } of targets) {
+    const next = rewriteFormulaForEdit(text, edit);
+    if (next === text) continue;
+    grid[row]![col] = next;
+    changes.push({ from: pos + relFrom, to: pos + relTo, text: next });
+  }
+  if (carry) {
+    const to = edit.at;
+    const from = to - 1;
+    const map = TableMap.get(table);
+    const source = table.child(from);
+    // A spanning cell can occupy the new row too. Only fill a clean one-to-one row.
+    if (source.childCount === map.width && table.child(to).childCount === map.width &&
+        !cellsOf(source).some((cell) => cell.type.name === 'tableHeader' || cellHasSpan(cell))) {
+      const formulas = carryRowFormulas(grid[from]!, from, to);
+      for (const target of targets) {
+        if (target.row !== from) continue;
+        const text = formulas[target.col];
+        if (!text) continue;
+        const start = pos + map.map[to * map.width + target.col]! + 3;
+        changes.push({ from: start, to: start, text });
+      }
+    }
+  }
+  // Work backwards so earlier coordinates stay valid as reference lengths change.
+  for (const { from, to, text } of changes.sort((a, b) => b.from - a.from)) {
+    tr.replaceWith(from, to, tr.doc.type.schema.text(text));
+  }
+}
+
+function withFormulaEdit(parent: () => Command, describe: (rect: Rect) => TableStructureEdit, carry = false): () => Command {
+  return () => (props) => {
+    const { state, dispatch } = props;
+    if (!isInTable(state)) return false;
+    const cell = selectionCell(state);
+    const table = cell.node(-1);
+    if (!fitsTableGrid(table)) return false;
+    if (!dispatch) return parent()(props);
+    const start = cell.start(-1);
+    // CellSelection can come from a different module instance than TableMap.
+    const { $anchorCell = cell, $headCell = cell } = state.selection as Partial<CellSelection>;
+    const edit = describe(TableMap.get(table).rectBetween($anchorCell.pos - start, $headCell.pos - start));
+    return parent()({ ...props, dispatch: (tr) => {
+      editFormulas(tr, start - 1, edit, carry);
+      dispatch(tr);
+    } });
+  };
+}
+
 // Table editing pads every short row to the widest one. Intercept its repair
 // before it allocates a TableMap, even for a paste with no merged cells.
 function guardTableRepair(plugin: Plugin): Plugin {
@@ -258,6 +313,12 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
     const parent = this.parent!();
     return {
       ...parent,
+      addRowBefore: withFormulaEdit(parent.addRowBefore!, (r) => ({ kind: 'insertRow', at: r.top })),
+      addRowAfter: withFormulaEdit(parent.addRowAfter!, (r) => ({ kind: 'insertRow', at: r.bottom }), true),
+      deleteRow: withFormulaEdit(parent.deleteRow!, (r) => ({ kind: 'deleteRow', at: r.top, count: r.bottom - r.top })),
+      addColumnBefore: withFormulaEdit(parent.addColumnBefore!, (r) => ({ kind: 'insertCol', at: r.left })),
+      addColumnAfter: withFormulaEdit(parent.addColumnAfter!, (r) => ({ kind: 'insertCol', at: r.right })),
+      deleteColumn: withFormulaEdit(parent.deleteColumn!, (r) => ({ kind: 'deleteCol', at: r.left, count: r.right - r.left })),
       fixTables: () => (props) => !overBudget(props.state.doc) && parent.fixTables!()(props),
     };
   },

@@ -51,7 +51,7 @@ function plainTextRange(cell: ProseMirrorNode, cellRelPos: number): { relFrom: n
 }
 
 /** Every formula cell of one table, with the grid it must be evaluated against. */
-function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Target[] } {
+export function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Target[] } {
   if (!fitsTableGrid(table)) return { grid: [], targets: [] };
   const map = TableMap.get(table);
   const byPos = tableCells(table);
@@ -103,7 +103,7 @@ function entriesOf(table: ProseMirrorNode, locale: string): FormulaEntry[] {
         relFrom: target.relFrom,
         relTo: target.relTo,
         source: target.text,
-        shown: formatFormulaValue(result.value, locale),
+        shown: formatFormulaValue(result.value, locale, result.currency),
       });
     }
   }

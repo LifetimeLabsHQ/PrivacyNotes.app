@@ -103,6 +103,8 @@
     "picturesFailed_many": "Zapisano. Nie udało się zapisać {{count}} obrazów"
   },
   "logins": {
+    "shareExtras": "Udostępnisz też wszystkie notatki i sekrety uwierzytelniania dwuskładnikowego (2FA).",
+    "folderSpace": "Folder określa przestrzeń.",
     "unlockPin": "Wpisz swój PIN",
     "unlockPasscode": "Wpisz swój kod dostępu",
     "useBiometric": "Użyj odblokowania biometrycznego",
@@ -240,6 +242,10 @@
     "clearsIn": "Wyczyszczenie za {{seconds}} s",
     "copyFailed": "Nie udało się skopiować",
     "loginSaved": "Zapisano login",
+    "sent": "Wysłano",
+    "spaceSent": "Wysłano. Oczekiwanie na synchronizację",
+    "spaceSync": "W ciągu 14 dni otwórz przestrzeń w aplikacji, w której zatwierdzono tę przeglądarkę.",
+    "spaceFailed": "Nie udało się potwierdzić dostarczenia. Sprawdź połączenie i dostęp do Wspólnej przestrzeni.",
     "cardSaved": "Zapisano kartę",
     "identitySaved": "Zapisano tożsamość",
     "sshSaved": "Zapisano klucz SSH",
@@ -277,6 +283,8 @@
     "fillAnyway": "Wypełnij mimo to"
   },
   "settings": {
+    "autofillSpaces": "Autouzupełnianie w tej przeglądarce",
+    "sharedSpacesHelp": "Zatwierdź tę przeglądarkę w ustawieniach przestrzeni w aplikacji na komputerze lub w wersji internetowej. Wspólne loginy wymagają połączenia z internetem. W ciągu 14 dni otwórz przestrzeń w tej samej aplikacji, by dokończyć zapisywanie oczekujących zmian.",
     "codesHelp": "Bieżące kody pod każdym loginem.",
     "bar": "Pasek odliczania",
     "disconnect": "Odłącz rozszerzenie",

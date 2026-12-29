@@ -11,7 +11,7 @@ import type { TaskAction } from '../tasks/taskChanges';
 import i18n from '../i18n';
 import type { SelectionChange } from '../tasks/taskBatch';
 import { isStandaloneType } from '../tasks/standaloneType';
-import { proUnlocked } from '../demo';
+import { isDemoMode, proUnlocked } from '../demo';
 import type { Authed } from './shellTypes';
 import type { useShellState, useSettingsState } from './useShellState';
 import type { useSpacesState } from './useSpacesState';
@@ -79,6 +79,14 @@ export function useStandalone(args: Inputs) {
   if (location.current?.session !== session) location.current = { session, map: new Map() };
   const memory = location.current.map;
   const key = filterSpace ?? '';
+  const initialView = (): TaskView => memory.get(key)?.view ?? (isDemoMode() ? 'today' : 'all');
+  const [activeView, setActiveView] = useState<TaskView>(initialView);
+  const contextKey = owner + '/' + open + '/' + key;
+  const [viewKey, setViewKey] = useState(contextKey);
+  if (viewKey !== contextKey) {
+    setViewKey(contextKey);
+    setActiveView(initialView());
+  }
   const reading: TaskScope = {
     owner,
     access() {
@@ -112,13 +120,17 @@ export function useStandalone(args: Inputs) {
     latest.current?.scheduleSync();
     await latest.current?.refresh();
   }
-  function begin(which: 'add' | 'inbox' | 'list') {
+  function openView(next: TaskView, pending: Pending = null) {
     if (!scope.access()) return;
+    setActiveView(next);
     shell.setTaskPage('rows');
-    setIntent({ owner, intent: which });
+    setIntent(pending);
     setSelectedId(null);
     setDrawerOpen(false);
     setView('tasks');
+  }
+  function begin(which: 'add' | 'inbox' | 'list') {
+    openView(activeView, { owner, intent: which });
   }
   function inspect(row: LocalNote, steps = false) {
     if (!open || latest.current?.auth.pubkey !== owner) return;
@@ -199,6 +211,7 @@ export function useStandalone(args: Inputs) {
   }
   const taskPort = { scope, documentScope, accessKey: gatedIdsKey, selection, duplicate, showMoves, canShare, openTasks: openTasks.current,
     setVisibleTasks: shell.setVisibleTasks,
+    activeView, setActiveView, openView,
     page: shell.taskPage, setPage: shell.setTaskPage,
     browse: () => { shell.setTaskPage('sources'); setSelectedId(null); },
     controls: { selectedTag, selectedFolder, setSelectedTag, setSelectedFolder, setDrawerOpen },

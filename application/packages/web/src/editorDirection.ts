@@ -9,11 +9,11 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { firstLetter, letterDirection, listNumerals, writesPersian, type TextDirection } from './textDirection';
 
-// Textblocks (paragraph, heading, calloutTitle) get `dir` so WebKit's caret
-// follows the line's own direction. Container blocks get `dir` so their chrome
-// sits on the reading side. A task item turns on its own as well: it is a row
-// with no list gutter, so an English task in a Persian checklist keeps its
-// checkbox beside its text. A bullet or number keeps the list's side.
+// Textblocks get `dir` for WebKit caret motion (#1121) and inline punctuation;
+// top-level lists, quotes, callouts, table headers and footnotes get `dir` so
+// chrome sits on the reading side. Nested lists and task items inherit their
+// outer list's side so markers and checkboxes form one column (#1427).
+const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
 const DIRECTED = new Set([
   'paragraph',
   'heading',
@@ -21,9 +21,9 @@ const DIRECTED = new Set([
   'bulletList',
   'orderedList',
   'taskList',
-  'taskItem',
   'blockquote',
   'callout',
+  'tableHeader',
   'footnotes',
   'footnote',
 ]);
@@ -81,12 +81,28 @@ function notePersian(doc: PMNode): boolean {
  */
 type DirectionState = { decorations: DecorationSet; persian: boolean | null };
 
-type DirSpec = { dir: string; numerals?: string };
+type DirSpec = { dir?: string; numerals?: string };
 
 /** The direction attributes for one DIRECTED node, or null when it has no
- *  letter yet (it then inherits its container or the app language). An ordered
- *  list in Arabic script that writes Persian counts in Persian digits. */
-function nodeDirectionAttrs(node: PMNode, isPersian: () => boolean): Record<string, string> | null {
+ *  own attributes to apply (it then inherits its container or the app
+ *  language). Nested lists inherit the outer list's direction so sub-items stay
+ *  indented on the same edge; a nested ordered list under an RTL list still
+ *  counts in Persian digits when it writes Persian. */
+function nodeDirectionAttrs(
+  node: PMNode,
+  isPersian: () => boolean,
+  outerListDir: TextDirection | null = null,
+): Record<string, string> | null {
+  const isList = LIST_TYPES.has(node.type.name);
+  if (isList && outerListDir) {
+    if (node.type.name === 'orderedList' && outerListDir === 'rtl') {
+      const letter = firstLetterIn(node);
+      if (letter && listNumerals(letter, () => node.textContent, isPersian)) {
+        return { 'data-numerals': 'persian' };
+      }
+    }
+    return null;
+  }
   const letter = firstLetterIn(node);
   if (!letter) return null;
   const dir = letterDirection(letter);
@@ -98,19 +114,41 @@ function nodeDirectionAttrs(node: PMNode, isPersian: () => boolean): Record<stri
 }
 
 /** The decorations for one node and everything inside it, at `base`. */
-function decorate(node: PMNode, base: number, out: Decoration[], isPersian: () => boolean): void {
-  const visit = (child: PMNode, pos: number): boolean => {
-    if (DIRECTED.has(child.type.name)) {
-      const attrs = nodeDirectionAttrs(child, isPersian);
-      if (attrs) {
-        const spec: DirSpec = { dir: attrs.dir!, numerals: attrs['data-numerals'] };
-        out.push(Decoration.node(pos, pos + child.nodeSize, attrs, spec));
+function decorate(
+  node: PMNode,
+  base: number,
+  out: Decoration[],
+  isPersian: () => boolean,
+  inheritedListDir: TextDirection | null = null,
+): void {
+  let activeListDir = inheritedListDir;
+  if (DIRECTED.has(node.type.name)) {
+    const attrs = nodeDirectionAttrs(node, isPersian, activeListDir);
+    if (attrs) {
+      const spec: DirSpec = { dir: attrs.dir, numerals: attrs['data-numerals'] };
+      out.push(Decoration.node(base, base + node.nodeSize, attrs, spec));
+      if (LIST_TYPES.has(node.type.name) && (attrs.dir === 'rtl' || attrs.dir === 'ltr')) {
+        activeListDir = attrs.dir;
       }
     }
-    // No block that takes a direction lives inside a textblock or an atom.
-    return !child.isTextblock && !child.isAtom;
-  };
-  if (visit(node, base)) node.descendants((child, pos) => visit(child, base + 1 + pos));
+  }
+  // No block that takes a direction lives inside a textblock or an atom.
+  if (node.isTextblock || node.isAtom) return;
+  let offset = base + 1;
+  for (let i = 0; i < node.childCount; i++) {
+    const child = node.child(i);
+    decorate(child, offset, out, isPersian, activeListDir);
+    offset += child.nodeSize;
+  }
+}
+
+function outerListDirectionAt(doc: PMNode, pos: number): TextDirection | null {
+  const $pos = doc.resolve(pos);
+  for (let depth = 1; depth <= $pos.depth; depth++) {
+    const ancestor = $pos.node(depth);
+    if (LIST_TYPES.has(ancestor.type.name)) return nodeDirection(ancestor);
+  }
+  return null;
 }
 
 function build(doc: PMNode): DirectionState {
@@ -227,19 +265,34 @@ function update(tr: Transaction, state: DirectionState): DirectionState {
   const isPersian = () => (persian ??= notePersian(tr.doc));
   let decorations = state.decorations.map(tr.mapping, tr.doc);
   const added: Decoration[] = [];
+  const rebuiltSpans: [number, number][] = [];
   for (const [pos, node] of touchedDirectedNodes(tr)) {
+    if (rebuiltSpans.some(([from, to]) => pos >= from && pos < to)) continue;
     const end = pos + node.nodeSize;
     // Match only this container's own decoration (and any split-stretched
-    // artifact sharing its exact start or end), leaving untouched nested list
-    // and taskItem decorations intact (their boundaries lie strictly inside).
+    // artifact sharing its exact start or end), leaving untouched nested
+    // decorations intact unless a top-level list flipped direction.
     const existing = decorations.find(pos, end).filter((d) => d.from === pos || d.to === end);
-    const attrs = nodeDirectionAttrs(node, isPersian);
+    const outerListDir = LIST_TYPES.has(node.type.name) ? outerListDirectionAt(tr.doc, pos) : null;
+    const attrs = nodeDirectionAttrs(node, isPersian, outerListDir);
+    const prevDir = existing.length === 1 && existing[0]!.from === pos && existing[0]!.to === end
+      ? (existing[0]!.spec as DirSpec | undefined)?.dir
+      : undefined;
+    // Mid-composition commits briefly clear preedit text before inserting
+    // the committed character (`deleteCompositionText` -> `insertFromComposition`).
+    // Keep existing `dir` on both lists and textblocks through that empty step.
+    if (!attrs && tr.getMeta('composition')) continue;
+    // When a top-level list's direction changes (or appears/disappears), rebuild
+    // its subtree so nested ordered lists refresh Persian numeral flags too.
+    if (LIST_TYPES.has(node.type.name) && !outerListDir && prevDir !== attrs?.dir) {
+      const allInside = decorations.find(pos, end).filter((d) => d.from >= pos && d.to <= end);
+      if (allInside.length) decorations = decorations.remove(allInside);
+      decorate(node, pos, added, isPersian, null);
+      rebuiltSpans.push([pos, end]);
+      continue;
+    }
     if (!attrs) {
-      // Mid-composition commits briefly clear preedit text before inserting
-      // the committed character (`deleteCompositionText` -> `insertFromComposition`).
-      // Keep the existing `dir` through that empty step so WebKit does not
-      // tear down and rebuild bidi layout mid-commit.
-      if (existing.length && !tr.getMeta('composition')) decorations = decorations.remove(existing);
+      if (existing.length) decorations = decorations.remove(existing);
       continue;
     }
     if (existing.length === 1 && existing[0]!.from === pos && existing[0]!.to === end) {
@@ -247,7 +300,7 @@ function update(tr: Transaction, state: DirectionState): DirectionState {
       if (spec?.dir === attrs.dir && spec?.numerals === attrs['data-numerals']) continue;
     }
     if (existing.length) decorations = decorations.remove(existing);
-    const spec: DirSpec = { dir: attrs.dir!, numerals: attrs['data-numerals'] };
+    const spec: DirSpec = { dir: attrs.dir, numerals: attrs['data-numerals'] };
     added.push(Decoration.node(pos, end, attrs, spec));
   }
   if (!added.length) return { decorations, persian };

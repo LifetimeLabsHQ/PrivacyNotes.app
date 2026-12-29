@@ -142,6 +142,7 @@
     "notesnook": "Notesnook-export als .zip. Kies bij het exporteren HTML om opmaak, notitieboeken, tags en bijlagen te behouden.",
     "notion": "Kies in Notion Settings > General > Export > Workspace content (of het menu van een pagina > More > Export), kies \"HTML\" (behoudt kolommen, tekstkleuren en markeringen) of \"Markdown & CSV\" met subpagina's en mappen aan, en sleep de .zip hierheen. Verwijdert Notion-ID's uit titels en mappen, behoudt subpagina's als mappen, neemt kolommen mee, zet Notion-callouts om in aandachtsblokken en interne links in notitielinks, en importeert afbeeldingen, bestanden en rijpagina's uit databases.",
     "bear": "Kies in Bear File > Backup Notes... en sleep het .bear2bk-bestand hierheen. Tags en geneste tags, vastgezette notities, het archief, de prullenbak, markeringen met hun kleuren, notitielinks en bijlagen komen mee.",
+    "lunatask": "Open in de desktopapp van Lunatask Settings > Export en kies Export data. Selecteer het .zip-bestand om notities, taken, dagboeknotities, gewoonten, stemmingen en personen te importeren.",
     "joplin": "Het .jex-bestand uit File > Export all > \"JEX - Joplin Export File\". Notitieboeken worden mappen, en tags, taken, notitielinks en bijlagen komen mee.",
     "anytype": "De Any-Block v1 JSON-.zip uit de space-instellingen > Export, met bestanden en gearchiveerde objecten erbij. Collecties worden mappen, en tags, taken, aandachtsblokken, toggles, tabellen, notitielinks en bestanden komen mee.",
     "capacities": "De .zip uit Capacities: Settings > Full Export > Manual Full Export, met media erbij. Objecttypen worden mappen, en tags, eigenschappen, datums, links tussen objecten, tabellen, afbeeldingen en bestanden komen mee.",
@@ -251,6 +252,7 @@
     "decryptionFailed": "Ontsleutelen mislukt. Verkeerde herstelzin of beschadigd bestand.",
     "unreadable": "Dit bestand kan niet worden gelezen. Controleer of het het bestand is dat {{importer}} heeft geëxporteerd en probeer het opnieuw.",
     "outOfMemory": "Dit bestand ({{size}}) is te groot om op dit apparaat te openen.",
+    "smallerExport": "Exporteer kleinere bestanden en importeer ze een voor een.",
     "importNothingChanged": "Er is niets geïmporteerd, en je notities, mappen en bestanden zijn gebleven zoals ze waren. {{detail}}",
     "unprocessedImages_other": "De import heeft {{count}} oorspronkelijke afbeeldingen behouden omdat ze niet verwerkt konden worden. De bestanden kunnen nog metadata bevatten.",
     "unprocessedImages_one": "De import heeft {{count}} oorspronkelijke afbeelding behouden omdat die niet verwerkt kon worden. Het bestand kan nog metadata bevatten.",
@@ -391,9 +393,10 @@
     "docxArchiveDesc": "Eén Word-document (.docx) per notitie, met logins, kaarten en sleutels als platte tekst. Handig om te bewerken in Word, Google Docs of Pages, niet om te herstellen. Bewaar het op een veilige plek.",
     "textBackupTitle": "Alle tekst (.json)",
     "textBackupDesc": "Alle tekstinhoud en metagegevens als gewone JSON, om te lezen of voor scripts. Laat afbeeldingen, audio en bestanden weg. Niet versleuteld, dus bewaar het op een veilige plek.",
-    "vaultExportTitle": "Kluisitems (.json)",
-    "vaultExportDesc": "Logins, kaarten, identiteiten, SSH-sleutels, wifinetwerken, eigen items en persona's, met hun passkeys. De meeste wachtwoordmanagers kunnen het Bitwarden-formaat importeren. Credential Exchange is de standaard van de FIDO Alliance. Bijlagen en vervalherinneringen worden weggelaten. De export is niet versleuteld, dus bewaar hem op een veilige plek.",
+    "vaultExportTitle": "Kluisitems (.json, .zip)",
+    "vaultExportDesc": "Logins, kaarten, identiteiten, SSH-sleutels, wifinetwerken, eigen items en persona's, met hun passkeys. Bitwarden (.zip) bevat ook de bijlagen. De meeste wachtwoordmanagers kunnen het Bitwarden-formaat importeren. Credential Exchange is de standaard van de FIDO Alliance. Vervalherinneringen worden weggelaten. De export is niet versleuteld, dus bewaar hem op een veilige plek.",
     "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportBitwardenZip": "Bitwarden (.zip)",
     "vaultExportCxf": "Credential Exchange (.json)",
     "vaultTransferApp": "Overzetten naar een andere app",
     "vaultAndroidTransferHint": "Om je logins en passkeys naar een andere app op deze telefoon te verhuizen, zet je hier Automatisch invullen op telefoon aan, start je de import in die app en kies je PrivacyNotes. Je ontgrendelt met biometrie of je app-PIN of toegangscode voordat er iets wordt verstuurd.",
@@ -528,7 +531,8 @@
   "destination": {
     "none": "Geen map",
     "newFolder": "Nieuwe map \"{{name}}\"",
-    "help": "Mappen uit de bron komen in de map die je kiest, en items zonder map komen erin terecht."
+    "help": "Mappen uit de bron komen in de map die je kiest, en items zonder map komen erin terecht.",
+    "unavailable": "De importbestemming is niet beschikbaar. Kies een andere map of open de import opnieuw."
   },
   "auto": {
     "title": "Automatische back-ups",

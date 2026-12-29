@@ -101,6 +101,8 @@
     "picturesFailed_one": "Guardado. No se pudo guardar {{count}} imagen"
   },
   "logins": {
+    "shareExtras": "Se incluyen las notas y las claves secretas de autenticación de dos factores (2FA) de este inicio de sesión.",
+    "folderSpace": "La carpeta determina el Espacio.",
     "unlockPin": "Introduce tu PIN",
     "unlockPasscode": "Introduce tu código de acceso",
     "useBiometric": "Usar el desbloqueo biométrico",
@@ -236,6 +238,10 @@
     "clearsIn": "Se borra en {{seconds}} s",
     "copyFailed": "No se pudo copiar",
     "loginSaved": "Inicio de sesión guardado",
+    "sent": "Enviado",
+    "spaceSent": "Enviado. Pendiente de sincronización",
+    "spaceSync": "Abre el Espacio en un plazo de 14 días en la app donde aprobaste este navegador.",
+    "spaceFailed": "No se pudo confirmar la entrega. Comprueba tu conexión y tu acceso al Espacio compartido.",
     "cardSaved": "Tarjeta guardada",
     "identitySaved": "Identidad guardada",
     "sshSaved": "Clave SSH guardada",
@@ -273,6 +279,8 @@
     "fillAnyway": "Rellenar de todos modos"
   },
   "settings": {
+    "autofillSpaces": "Autorrelleno en este navegador",
+    "sharedSpacesHelp": "Aprueba este navegador en los ajustes del Espacio desde la app de escritorio o la web. Los inicios de sesión compartidos requieren conexión a internet. Abre el Espacio en esa misma app en un plazo de 14 días para terminar de guardar los cambios pendientes.",
     "codesHelp": "Códigos bajo los inicios de sesión.",
     "bar": "Barra de cuenta atrás",
     "disconnect": "Desconectar la extensión",

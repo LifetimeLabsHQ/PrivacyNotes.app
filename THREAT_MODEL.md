@@ -1,6 +1,6 @@
 # Threat Model
 
-Last updated: 2026-12-15 (v1.0.0)
+Last updated: 2026-12-28 (Shared Space browser autofill)
 
 For reviewers: who PrivacyNotes trusts for what, which cryptography protects what, and every weakness we know of, one line each. The client code is the evidence, starting at [`crypto/crypto.ts`](crypto/crypto.ts). [SECURITY.md](SECURITY.md) says what each protection does for you; [VERIFY.md](VERIFY.md) says how to check it.
 
@@ -193,6 +193,7 @@ With the app lock armed, the app saves only a sealed session. If sealing fails, 
 
 - **The server learns** that an account uses it, browser, version, clip times and rough sizes, and the IP; never the page.
 - **The logins copy:** vault items, bookmarks and a single 4 KiB-padded row carrying folder names and tags, under a separate key; the server sees counts, changes, unlocks and pulls, and keeps half the key and a PIN checker.
+- **Shared passwords.** The server sees which browser can use which Space. An approved browser can receive the last synced password until refreshed. Removing access cannot recall a password already read.
 - **Drafts** sit in session memory: vault drafts up to 10 minutes, note drafts until the browser exits.
 - **The pairing code is enough:** whoever pastes it first in 10 minutes connects and reads the copy; Remove does not undo what was read, and its sent passkeys and edits still wait for an app.
 - **Removing a browser.** An older app can expose the new key to someone holding the removed browser's key and both server halves. An outdated browser can keep the old key. An inbox writer can substitute a half only while a remaining browser still has the old key tag after removal.

@@ -82,7 +82,7 @@ export async function queuedIds(): Promise<Set<string>> {
  *  so a clip with 10 MB of pictures (about 14 MB sealed) is still sent. */
 export async function enqueue(rows: Queued[], now = Date.now(), preferred?: Queued): Promise<boolean> {
   const connection = await readConnection();
-  if (!connection || !rows.every((r) => belongs(r, connection))) return false;
+  if (!connection || !rows.every((r) => r.kind !== 'spacefill' && belongs(r, connection))) return false;
   const added = await update(connection, (items) => {
     const next = [...items, ...rows.map((r) => ({ ...r, at: r.at ?? now }))];
     const bytes = next.reduce((n, r) => n + r.payload.length, 0);
@@ -188,6 +188,11 @@ async function flushOnce(connection: Connection, now: () => number): Promise<Flu
     seen = generation;
     const item = (await readQueue()).find((r) => belongs(r, connection) && !(skipTabs && r.kind === 'tabs'));
     if (!item || !sameConnection(await readConnection(), connection)) break;
+    // A persisted row cannot prove that its Space grant and unlock are still current.
+    if (item.kind === 'spacefill') {
+      await update(connection, items => items.filter(r => r.kind !== 'spacefill'));
+      continue;
+    }
     if (EDIT_KINDS.has(item.kind) && item.since === undefined && (item.at === undefined || now() - item.at > LOGINEDIT_MAX_AGE_MS)) {
       await drop(connection, item.group, dropped);
       continue;
@@ -233,17 +238,12 @@ async function flushOnce(connection: Connection, now: () => number): Promise<Flu
 export type PostNowResult = 'sent' | 'revoked' | 'failed' | 'unknown';
 
 /**
- * Send one sealed row now, never leaving it in the queue: a site passkey
- * may exist only once its row is on the server, and the page gets it only
- * then (P24). It waits for a send in flight, so the two never send at once,
- * and tries again while offline for `limitMs`. A refusal is a failure, and
- * the row is gone with it. A request still out when the time runs out is
- * cancelled, so it does not land after the page was told to use the
- * browser. One the server had already taken can still land: the Vault then
- * holds a passkey the site never got (section 16, finding 16), so no answer
- * reads as `unknown`, never as a refusal.
+ * Wait for the current flush without ever queuing this row. A site passkey
+ * may reach the page only after server acceptance (P24). Retry it offline
+ * until the deadline, then report uncertain delivery as `unknown` because
+ * the server may already have taken it. A Space grant gets one attempt.
  */
-export async function postNow(row: Queued, limitMs = 10_000): Promise<PostNowResult> {
+export async function postNow(row: Queued, limitMs = 10_000, current?: () => Promise<boolean>): Promise<PostNowResult> {
   const connection = await readConnection();
   if (!connection || !belongs(row, connection)) return 'failed';
   const until = Date.now() + limitMs;
@@ -255,8 +255,11 @@ export async function postNow(row: Queued, limitMs = 10_000): Promise<PostNowRes
   }, limitMs));
   const send = async (): Promise<PostNowResult> => {
     for (;;) {
-      if (!sameConnection(await readConnection(), connection) || gaveUp.signal.aborted) return 'failed';
+      if (!sameConnection(await readConnection(), connection) ||
+          (row.kind === 'spacefill' && !await current?.()) || gaveUp.signal.aborted) return 'failed';
       const answer = await call('clip-inbox', { token: connection.token, id: row.id, kind: row.kind, payload: row.payload }, gaveUp.signal);
+      // A Space grant is for one online attempt under the same unlock (extensionSpaces.test.ts).
+      if (row.kind === 'spacefill') return landed(answer) && await current?.() ? 'sent' : 'failed';
       if (landed(answer)) {
         if (answer.serverTime) accepted.set(row.id, answer.serverTime);
         return 'sent';

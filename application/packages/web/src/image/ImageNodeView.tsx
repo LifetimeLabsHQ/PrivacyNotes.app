@@ -17,7 +17,8 @@ import { currentImageOptions } from '../imageProcessing';
 import type { ImageToolbarAlign } from '../imageToolbarPlacement';
 import { IMAGE_WIDTH_MAX, clampImageWidth } from '../imageWidth';
 import { allowedImageSource } from '../markdownFolder/assetSource';
-import { openMediaViewerInDoc } from '../mediaRefs';
+import { getActiveSharedMedia } from './sharedMediaBridge';
+import { openMediaViewerInDoc, sharedPictureSource, isSharedMediaRef } from '../mediaRefs';
 import { clampCoverY } from '../noteCover';
 import { pluginsShown } from '../onDeviceAi';
 import { insertTextAfter, type TextTarget } from '../plugins/insertText';
@@ -33,7 +34,7 @@ import { makePictureCover, removeCover, repositionCover } from './cover';
 import { openCoverMenu } from './coverMenu';
 import { copyPictureToClipboard, fetchLocalPicture } from './htmlPaste';
 import { renderImageFrameOverlays, renderImageLoadStatus } from './imageFrameParts';
-import { IMAGE_URI_PREFIX, blobSource, cachedSourceUrl, fetchSourceUrl, getImageStore, inOwnStorage, normalizeCaptionAlign, pendingRetryIds, safeImageLinkHref, saveStoredImage, type CaptionAlign } from './store';
+import { IMAGE_URI_PREFIX, isBlobRef, blobSource, cachedSourceUrl, fetchSourceUrl, getImageStore, inOwnStorage, normalizeCaptionAlign, pendingRetryIds, safeImageLinkHref, saveStoredImage, type CaptionAlign } from './store';
 import { pictureSession, plaintextViews, storePicture } from './upload';
 
 const ScanEditor = lazy(() => import('../scan/ScanEditor').then((m) => ({ default: m.ScanEditor })));
@@ -65,7 +66,7 @@ type ImageNodeViewProps = {
   };
   /** Document position of this image, or undefined once the node is gone. */
   getPos: () => number | undefined;
-  extension?: { options?: { onEditLink?: () => void; plaintextOnly?: boolean } };
+  extension?: { options?: { onEditLink?: () => void; plaintextOnly?: boolean; sharedMedia?: boolean } };
   updateAttributes: (attrs: Record<string, unknown>) => void;
   deleteNode: () => void;
 };
@@ -91,7 +92,8 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   deleteNode,
 }: ImageNodeViewProps) {
   const { t } = useTranslation('media');
-  const { src, alt, title, captionAlign: rawCaptionAlign, width, textAlign, linkHref, linkTitle } = node.attrs;
+  const { alt, title, captionAlign: rawCaptionAlign, width, textAlign, linkHref, linkTitle } = node.attrs;
+  const src = typeof node.attrs.src === 'string' ? node.attrs.src : '';
   const caption = typeof title === 'string' ? title : '';
   const captionAlign = normalizeCaptionAlign(rawCaptionAlign);
   const safeHref = safeImageLinkHref(linkHref);
@@ -102,8 +104,9 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   const isCover = coverY !== null;
   const plaintextOnly = !!extension?.options?.plaintextOnly;
   const blob = blobSource(src);
-  const source = plaintextOnly ? null : blob;
-  const blocked = plaintextOnly && blob !== null;
+  const sharedMedia = !!extension?.options?.sharedMedia;
+  const blocked = sharedMedia ? !sharedPictureSource(src) : isSharedMediaRef(src) || (isBlobRef(src) && (plaintextOnly || !blob));
+  const source = blocked || plaintextOnly ? null : blob;
   // What Download can save: a stored picture, or one the app ships, which a
   // starter note names by its path. Any other address is never fetched, so
   // it has no Download. The viewer follows the same rule (`canSaveMedia`).
@@ -167,7 +170,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     }
 
     setObjectUrl(null);
-    if (source.store === 'img' && !getImageStore()) {
+    if (sharedMedia ? !getActiveSharedMedia() : source.store === 'img' && !getImageStore()) {
       setError(t('image.storeUnavailable'));
       setLoading(false);
       return;
@@ -209,7 +212,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
           if (attempt === RETRY_DELAYS.length - 1) {
             console.warn('[EncryptedImage] load failed:', err);
             setError(t('image.loadFailed'));
-            setOwnMiss(inOwnStorage() ? 'unreachable' : null);
+            setOwnMiss(!sharedMedia && inOwnStorage() ? 'unreachable' : null);
             setLoading(false);
             pendingRetryIds.add(imageId);
             return;
@@ -222,7 +225,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       // background upload finishes and a subsequent sync completes.
       if (!cancelled) {
         setError(t('image.notFound'));
-        setOwnMiss(inOwnStorage() ? 'notUploaded' : null);
+        setOwnMiss(!sharedMedia && inOwnStorage() ? 'notUploaded' : null);
         setLoading(false);
         pendingRetryIds.add(imageId);
       }
@@ -279,14 +282,14 @@ export const EncryptedImageView = memo(function EncryptedImageView({
         return;
       }
       setError(t('image.notFound'));
-      setOwnMiss(inOwnStorage() ? 'notUploaded' : null);
+      setOwnMiss(!sharedMedia && inOwnStorage() ? 'notUploaded' : null);
       pendingRetryIds.add(imageId);
     } catch (err) {
       if (isBlobDamaged(err)) setDamaged(true);
       else {
         console.warn('[EncryptedImage] retry failed:', err);
         setError(t('image.loadFailed'));
-        setOwnMiss(inOwnStorage() ? 'unreachable' : null);
+        setOwnMiss(!sharedMedia && inOwnStorage() ? 'unreachable' : null);
       }
     } finally {
       setLoading(false);
@@ -382,7 +385,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       const file = await fetchLocalPicture(src);
       if (!file) return;
       saved = await saveBlob(file, file.name);
-    } else if (source.store === 'file') {
+    } else if (source.store === 'file' || source.store === 'sfile') {
       // The upload keeps its own name and type; the alt text may be empty.
       const att = await loadAttachmentData(source.uuid);
       if (!att) return;
@@ -445,8 +448,8 @@ export const EncryptedImageView = memo(function EncryptedImageView({
 
   const handleView = useCallback(() => {
     const pos = getPos();
-    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, undefined, editorNote(editor), plaintextOnly);
-  }, [editor, getPos, plaintextOnly]);
+    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, undefined, editorNote(editor), plaintextOnly, sharedMedia);
+  }, [editor, getPos, plaintextOnly, sharedMedia]);
 
   // Text in pictures: the sheet reads the picture's decrypted bytes, and
   // "Add text to note" puts the text below it.
@@ -493,7 +496,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     editor.on('update', sync);
     return () => { editor.off('update', sync); };
   }, [editor]);
-  const canScan = pluginsShown() && editable && !isCover && !plaintextViews.has(editor.view as unknown as EditorView);
+  const canScan = !sharedMedia && pluginsShown() && editable && !isCover && !plaintextViews.has(editor.view as unknown as EditorView);
   const handleScan = useCallback(() => {
     if (!editor.isEditable || !objectUrl) return;
     const current = pictureSession(editor.view as EditorView);
@@ -541,7 +544,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       ...(editor.isEditable && !isCover && typeof pos === 'number' && editor.state.doc.resolve(pos).depth === 0
         ? [{ label: t('cover.use'), icon: <ImageGlyph size={14} />, onSelect: () => { makePictureCover(pmView, pos); } }]
         : []),
-      ...(pluginsShown() ? textRows() : []),
+      ...(!sharedMedia && pluginsShown() ? textRows() : []),
       ...(canScan ? [{ label: t('scanPage'), icon: <Scan size={14} />, onSelect: handleScan }] : []),
       ...(canSave ? [{ label: t('image.downloadAria'), icon: iconDownload(), onSelect: () => { void handleDownload(); } }] : []),
     ]);
@@ -817,7 +820,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
             onView={handleView}
             onDownload={canSave ? handleDownload : null}
             onDelete={handleDelete}
-            onText={pluginsShown() ? openTextMenu : null}
+            onText={!sharedMedia && pluginsShown() ? openTextMenu : null}
             onScan={canScan ? handleScan : null}
             onToolbarFocusChange={handleToolbarFocusChange}
             onRestoreEditorFocus={handleRestoreEditorFocus}

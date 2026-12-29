@@ -1,6 +1,6 @@
 import {
   SyncOptionsModal, AppearanceSheet, SecurityModal, SettingsShell, buildSettingsCategories,
-  syncOptionsProps, securityProps, appearanceProps,
+  GLOBAL_PREF_SECTIONS, syncOptionsProps, securityProps, appearanceProps,
 } from './settingsCategories';
 import { Button } from '../ui';
 import { SignOut } from '../icons';
@@ -37,6 +37,10 @@ import type { useBridgeHost } from './useBridgeHost';
 
 function storageReport(quota: QuotaUsage | null, localBytes: number) {
   return quota ? { serverNotesBytes: quota.totalBytes, serverFilesBytes: quota.imageBytes, localBytes } : undefined;
+}
+
+function sharedSettingsAllowed(inSharedSpace: boolean, category: string | undefined) {
+  return !inSharedSpace || Boolean(category && GLOBAL_PREF_SECTIONS.has(category));
 }
 
 export function renderSyncOptions(args: {
@@ -272,8 +276,8 @@ export function renderSettingsShell(args: {
       key={settingsLanding}
       onClose={() => setShowSettings(false)}
       solo={settingsSolo}
-      initialCategory={inSharedSpace ? 'design' : settingsCategory}
-      initialSetting={inSharedSpace ? undefined : settingsRow}
+      initialCategory={sharedSettingsAllowed(inSharedSpace, settingsCategory) ? settingsCategory : 'design'}
+      initialSetting={sharedSettingsAllowed(inSharedSpace, settingsCategory) ? settingsRow : undefined}
       overview={inSharedSpace ? undefined : { usedBytes: displayStorageUsedBytes, maxBytes: viewQuota?.maxTotalBytes, isPro: !!auth.isPro, localOnly: unsyncedLocal }}
       bind={settingsBinder(userSettings, mutateSettings)}
       // The demo has no account to sign out of: the button would only close
@@ -362,7 +366,10 @@ export function renderSettingsShell(args: {
           templates: templateNotes,
           onUseTemplate: (tpl) => void templates.handleUseTemplate(tpl),
           onNewTemplate: (targetType) => void templates.handleNewTemplate(targetType),
+          onImportTemplates: (files) => void templates.handleImportTemplates(files),
           onAddStarter: (starter) => void templates.handleAddStarter(starter),
+          onUseGalleryTemplate: (tpl) => void templates.handleUseGalleryTemplate(tpl),
+          onSaveGalleryTemplate: (tpl) => void templates.handleSaveGalleryTemplate(tpl),
           onEditTemplate: (tpl) => templates.handleEditTemplate(tpl),
           onDuplicateTemplate: (tpl) => void templates.handleDuplicateTemplate(tpl),
           onToggleDefault: templates.toggleTemplateDefault,

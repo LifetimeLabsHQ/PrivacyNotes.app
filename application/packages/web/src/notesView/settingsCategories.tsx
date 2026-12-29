@@ -24,6 +24,7 @@ import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, Compass, Credi
 import { NinjaIcon } from '../NinjaIcon';
 import type { TemplateTargetType } from '../templates/templateMeta';
 import type { StarterTemplateDef } from '../templates/starterTemplates';
+import type { GalleryTemplate } from '../templates/templateGallery';
 import { proUnlocked } from '../demo';
 import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { commandLineShown } from '../cliRelease';
@@ -244,6 +245,7 @@ export function buildSettingsCategories({
   exportEncryptedFullBackup,
   decryptFullBackup,
   exportVault,
+  exportVaultZip,
   exportVaultCxf,
   exportVaultCxp,
   exportBookmarks,
@@ -341,6 +343,7 @@ export function buildSettingsCategories({
   exportEncryptedFullBackup: (ns: LocalNote[]) => Promise<void>;
   decryptFullBackup: (file: File, foreignPhrase?: string) => Promise<File>;
   exportVault: (ns: LocalNote[]) => Promise<void>;
+  exportVaultZip?: (ns: LocalNote[]) => Promise<void>;
   exportVaultCxf: (ns: LocalNote[]) => Promise<void>;
   exportVaultCxp: (ns: LocalNote[]) => Promise<void>;
   exportBookmarks: (ns: LocalNote[]) => Promise<void>;
@@ -413,7 +416,10 @@ export function buildSettingsCategories({
     templates: readonly LocalNote[];
     onUseTemplate: (tpl: LocalNote) => void;
     onNewTemplate: (targetType?: TemplateTargetType) => void;
+    onImportTemplates: (files: File[]) => void;
     onAddStarter: (starter: StarterTemplateDef) => void;
+    onUseGalleryTemplate: (tpl: GalleryTemplate) => void;
+    onSaveGalleryTemplate: (tpl: GalleryTemplate) => void;
     onEditTemplate: (tpl: LocalNote) => void;
     onDuplicateTemplate: (tpl: LocalNote) => void;
     onToggleDefault: (tpl: LocalNote, makeDefault: boolean) => void;
@@ -507,6 +513,7 @@ export function buildSettingsCategories({
       }}
       decryptFullBackup={decryptFullBackup}
       onExportVault={exportVault}
+      onExportVaultZip={exportVaultZip}
       onExportVaultCxf={exportVaultCxf}
       onCxpExport={exportVaultCxp}
       onExportBookmarks={exportBookmarks}
@@ -587,7 +594,10 @@ export function buildSettingsCategories({
                   isPro={proUnlocked(auth.isPro)}
                   onSelectTemplate={(tpl) => { setShowSettings(false); templatesPane.onUseTemplate(tpl); }}
                   onNewTemplate={(targetType) => { setShowSettings(false); templatesPane.onNewTemplate(targetType); }}
+                  onImportTemplates={(files) => { setShowSettings(false); templatesPane.onImportTemplates(files); }}
                   onAddStarter={(starter) => { setShowSettings(false); templatesPane.onAddStarter(starter); }}
+                  onUseGalleryTemplate={(tpl) => { setShowSettings(false); templatesPane.onUseGalleryTemplate(tpl); }}
+                  onSaveGalleryTemplate={(tpl) => { setShowSettings(false); templatesPane.onSaveGalleryTemplate(tpl); }}
                   onEditTemplate={(tpl) => { setShowSettings(false); templatesPane.onEditTemplate(tpl); }}
                   onDuplicateTemplate={(tpl) => { setShowSettings(false); templatesPane.onDuplicateTemplate(tpl); }}
                   onToggleDefault={templatesPane.onToggleDefault}
@@ -845,7 +855,7 @@ export function buildSettingsCategories({
               id: 'ninja',
               label: t('common:quickSwitcher.jumpTo'),
               icon: <NinjaIcon size={18} />,
-              render: ({ initialTab }) => <NinjaPane initialTab={initialTab} />,
+              render: ({ initialTab }) => <NinjaPane initialTab={initialTab} sharedSpaceOnly={sharedSpaceOnly} />,
             },
             ...(isTouchOnly() ? [] : [{
               id: 'hotkeys',
@@ -962,6 +972,9 @@ export function buildSettingsCategories({
             },
           ];
   if (!sharedSpaceOnly) return categories;
-  const GLOBAL_PREF_SECTIONS = new Set(['design', 'editor', 'formatBar', 'language', 'hotkeys', 'system', 'about', 'help']);
   return categories.filter((c) => GLOBAL_PREF_SECTIONS.has(c.id));
 }
+
+export const GLOBAL_PREF_SECTIONS: ReadonlySet<string> = new Set([
+  'design', 'editor', 'formatBar', 'language', 'ninja', 'hotkeys', 'system', 'about', 'help',
+]);

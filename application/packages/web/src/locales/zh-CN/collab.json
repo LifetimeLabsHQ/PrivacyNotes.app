@@ -11,7 +11,8 @@
     "inviterKeyMissing": "缺少邀请人的设备密钥。请让对方重新生成邀请链接。",
     "inviteVerificationFailed": "验证失败。不要继续操作，请向邀请人索取新的邀请链接。",
     "approvalVerificationFailed": "设备验证失败。请取消后重新请求批准。",
-    "approvalDenied": "你的请求已被拒绝或已过期。请重新请求批准。"
+    "approvalDenied": "你的请求已被拒绝或已过期。请重新请求批准。",
+    "deviceLimit": "此空间已达到 {{max}} 台设备的上限。先移除一台设备，再批准新设备加入。"
   },
   "defaults": {
     "myDevice": "我的设备",
@@ -122,6 +123,7 @@
     "decryptFailed": "无法解密共享文件",
     "noFileAttached": "尚未添加附件",
     "fileSizeBytes": "{{size}} 字节",
+    "fileSizeLimit": "选择大小在 1 到 {{max}} 字节之间的文件。",
     "perFileKeyHint": "每个文件都使用独立的随机密钥，轮换空间密钥时不会重新上传文件数据。",
     "replaceFile": "替换文件",
     "attachFile": "加密并附加文件",
@@ -186,6 +188,12 @@
     "demoAdmittedBody": "Sara 已收到封装后的空间密钥，可以在 {{spaceName}} 中实时编辑。"
   },
   "people": {
+    "autofill": "使用此空间自动填充",
+    "autofillPhone": "在这部手机上使用共享密码。打开此空间即可刷新密码并完成待处理的保存操作。",
+    "autofillBrowser": "联网时，选中的浏览器即使在 App 关闭后也能填充此空间的密码。在这里重新打开此空间即可刷新密码。待处理的保存请求会在 14 天后过期。",
+    "autofillPair": "在“设置”中配对浏览器并授予保险库访问权限，即可使用此空间自动填充。",
+    "autofillElsewhere": "此浏览器由另一个 App 管理。将此浏览器的开关关掉再打开，即可从这里同步。",
+    "autofillError": "无法同步浏览器的访问权限。重新打开此设置页面，查看哪些浏览器有权访问。",
     "title": "{{spaceName}} 的成员",
     "modalTitle": "{{spaceName}}",
     "membersTab": "成员（{{n}}）",
@@ -214,14 +222,16 @@
     "sectionsMemberHint": "由空间所有者设置",
     "openOnLabel": "默认打开",
     "openOnDesc": "成员打开此空间时显示的分区",
-    "privacyBoundaryNote": "共享空间绝不包含私人身心健康追踪项目、私人虚拟身份、PIN 码锁或 Ninja。",
+    "privacyBoundaryNote": "共享空间绝不包含私人身心健康追踪项目、私人虚拟身份或 PIN 码锁。",
     "exportSpace": "导出共享空间",
     "closeSpace": "关闭共享空间",
+    "rotationPending": "等此空间同步完成后再更改成员。",
+    "rotationTooLarge": "此空间过大，无法轮换密钥。减少此空间中的内容后再试。",
     "closeSpaceConfirm": "永久关闭？",
-    "closeSpaceBody": "关闭“{{spaceName}}”并停止所有成员的同步？每台设备都会保留已有副本，之后的更新将不再共享。",
+    "closeSpaceBody": "要为所有成员关闭“{{spaceName}}”吗？这会删除此设备上的本地副本、缓存文件和未同步的更改。其他设备上可能仍有副本。如需保留自己的工作成果，先导出此空间。导出内容不含回收站中的项目和文件内容。文件需单独下载。",
     "leaveSpace": "退出共享空间",
     "leaveSpaceConfirm": "退出空间？",
-    "leaveSpaceBody": "在此设备上退出“{{spaceName}}”？退出后将不再收到更新，除非有人再次邀请你。"
+    "leaveSpaceBody": "要在你的所有设备上退出“{{spaceName}}”吗？这会删除此设备上的本地副本、缓存文件和未同步的更改。再次加入需要新的邀请。如需保留自己的工作成果，先导出此空间。导出内容不含回收站中的项目和文件内容。文件需单独下载。"
   },
   "approval": {
     "title": "批准此设备访问 {{spaceName}}",
@@ -247,6 +257,7 @@
     "keyVersion": "密钥 v{{version}}",
     "statusRevoked": "访问权限已终止",
     "revokedBanner": "你已无权访问此共享空间。本地副本仍为只读。",
+    "revokedDraft": "你已无权访问此共享空间。尚未发送的更改在此设备上为只读状态。如需保留，请复制这些更改。",
     "statusLive": "已实时同步",
     "statusReconnecting": "正在重新连接",
     "activeCollaboratorsAria": "活跃协作者",
@@ -276,7 +287,10 @@
     "errorUploadTicket": "无法获取共享文件的上传凭证",
     "errorMissingTrustAnchor": "本地缺少此共享空间的信任锚。请通过邀请重新加入，或先批准此设备。",
     "errorSpaceUnavailable": "服务器上的这个共享空间已不可用。",
-    "errorRequestApproval": "无法请求批准此设备"
+    "errorRequestApproval": "无法请求批准此设备",
+    "saveFailed": "此设备无法保存更改。请保持空间打开，并检查存储空间。",
+    "syncFailed": "此空间无法同步。检查网络连接后重试。",
+    "syncTooLarge": "这些更改太大，无法同步。请另存一份副本。"
   },
   "model": {
     "untitledFolder": "无标题文件夹"

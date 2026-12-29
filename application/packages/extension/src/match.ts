@@ -80,17 +80,26 @@ export function sameSite(a: string, b: string): boolean {
   return !!domain && domain === siteOf(b);
 }
 
-/** A submission can have several destinations. A single unsafe one rules
- *  out the whole form, including when a login was saved on plain HTTP. */
-export function destinationHosts(pageUrl: string, urls: readonly string[]): string[] | 'insecureDestination' | 'refused' {
+/** A submission can have several destinations. Any HTTP downgrade or cross-origin
+ *  HTTP destination rules out the whole form; a same-origin HTTP form is allowed
+ *  only when the caller already verified an explicit HTTP login or loopback. */
+export function destinationHosts(
+  pageUrl: string,
+  urls: readonly string[],
+  { allowSameOriginHttp = false }: { allowSameOriginHttp?: boolean } = {},
+): string[] | 'insecureDestination' | 'refused' {
   try {
     const page = new URL(pageUrl);
     if (!['https:', 'http:'].includes(page.protocol)) return 'refused';
     const hosts = new Set<string>();
     for (const url of urls) {
       const u = new URL(url);
-      if (u.protocol === 'http:') return 'insecureDestination';
-      if (u.protocol !== 'https:' || u.username || u.password) return 'refused';
+      if (u.username || u.password) return 'refused';
+      if (u.protocol === 'http:') {
+        if (allowSameOriginHttp && page.protocol === 'http:' && u.origin === page.origin) continue;
+        return 'insecureDestination';
+      }
+      if (u.protocol !== 'https:') return 'refused';
       const target = pageTarget(u.href);
       if (!target) return 'refused';
       if (!hostTier(page.hostname, target, true)) hosts.add(u.host);

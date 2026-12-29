@@ -8,11 +8,13 @@ import type { TaskPriority } from '../taskPrioritySyntax';
 import { isUuid } from '../uuid';
 import { isStandaloneType } from './standaloneType';
 
+export interface TaskSection { id: string; title: string }
 export interface TaskStep { id: string; title: string; checked: boolean }
 
 export interface TaskGroupBody {
   v: 1;
   spaceId: SpaceId;
+  sections?: TaskSection[];
 }
 
 export interface FinishedTask {
@@ -26,7 +28,9 @@ export interface FinishedTask {
   done?: TaskDone;
 }
 
-export interface TaskBody extends TaskGroupBody {
+export interface TaskBody extends Omit<TaskGroupBody, 'sections'> {
+  sectionId?: string;
+  order?: number;
   groupId: string | null;
   occurrence: number;
   checked: boolean;
@@ -91,6 +95,18 @@ function validateRepeat(raw: unknown) {
   }
 }
 
+function validateSections(raw: unknown): asserts raw is TaskSection[] {
+  check(Array.isArray(raw));
+  const ids = new Set<string>();
+  for (const section of raw) {
+    const s = fields(section, 'id title');
+    id(s.id);
+    title(s.title);
+    check(!ids.has(s.id));
+    ids.add(s.id);
+  }
+}
+
 function validateSnapshot(value: Fields, owner: string, finished: boolean) {
   const { occurrence, groupId, priority, reminder, steps, done } = value;
   sequence(occurrence);
@@ -139,7 +155,12 @@ function validateSnapshot(value: Fields, owner: string, finished: boolean) {
 }
 
 function validateTask(value: Fields, owner: string): asserts value is Fields & TaskBody {
-  fields(value, 'v spaceId groupId occurrence checked priority notes steps reminder done history suppression');
+  fields(value, 'v spaceId groupId sectionId order occurrence checked priority notes steps reminder done history suppression');
+  if (value.sectionId !== undefined) {
+    check(value.groupId !== null);
+    id(value.sectionId);
+  }
+  if (value.order !== undefined) check(typeof value.order === 'number' && Number.isFinite(value.order) && Math.abs(value.order) <= 1e15);
   check(typeof value.checked === 'boolean');
   check(value.notes === undefined || typeof value.notes === 'string');
   validateSnapshot(value, owner, false);
@@ -174,9 +195,10 @@ export function readStandalone(row: unknown): Decoded {
     if (typeof value.v === 'number' && value.v > 1) throw unsupported;
     check(value.v === 1 && isSpaceId(value.spaceId));
     if (row.type === 'taskGroup') {
-      fields(value, 'v spaceId');
+      fields(value, 'v spaceId sections');
+      if (value.sections !== undefined) validateSections(value.sections);
       check(row.folderId == null && !row.archived);
-      return { kind: 'group', value: { v: 1, spaceId: value.spaceId } };
+      return { kind: 'group', value: { v: 1, spaceId: value.spaceId, sections: value.sections } };
     }
     validateTask(value, row.id);
     return { kind: 'task', value };
@@ -205,10 +227,13 @@ export function encodeStandalone(row: { id: string; type: string; title: string 
   const decoded = readStandalone({ ...row, body: JSON.stringify(value) });
   check(decoded.kind === 'task' || decoded.kind === 'group');
   const { v, spaceId } = decoded.value;
-  if (decoded.kind === 'group') return JSON.stringify({ v, spaceId });
-  const { groupId, occurrence, checked, priority, notes, steps, reminder, done, history, suppression: s } = decoded.value;
+  if (decoded.kind === 'group') {
+    const { sections } = decoded.value;
+    return JSON.stringify({ v, spaceId, sections: sections?.length ? sections.map(({ id, title }) => ({ id, title })) : undefined });
+  }
+  const { groupId, sectionId, order, occurrence, checked, priority, notes, steps, reminder, done, history, suppression: s } = decoded.value;
   return JSON.stringify({
-    v, spaceId, groupId, occurrence, checked, priority, notes: notes || undefined, steps: canonicalSteps(steps),
+    v, spaceId, groupId, sectionId, order, occurrence, checked, priority, notes: notes || undefined, steps: canonicalSteps(steps),
     reminder: canonicalReminder(reminder), done: canonicalDone(done),
     history: history?.length ? history.map(h => ({
       occurrence: h.occurrence, title: h.title, groupId: h.groupId, groupTitle: h.groupTitle, priority: h.priority,

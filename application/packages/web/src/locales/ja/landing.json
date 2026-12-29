@@ -604,7 +604,7 @@
     "extensionFirefoxDefaults": "Firefox の既定ショートカット",
     "extensionChromiumShortcuts": "Chrome、Edge などの Chromium 系ブラウザでは、「このサイトのログイン情報を自動入力」に既定のキーがあります。キーで PrivacyNotes を開いたりページをブックマークしたりするには、ブラウザの拡張機能ショートカット設定でそれらのコマンドを割り当ててください。",
     "extensionAria": "{{name}} に拡張機能を追加",
-    "extensionNote": "ChromiumベースまたはFirefoxベースのどのブラウザでも使えます。コンピューターのみ対応です。"
+    "extensionNote": "お使いのブラウザが見当たりませんか？ほとんどのブラウザでChrome ウェブストアを利用できます。Firefox Add-onsもお試しください。コンピューターのみ対応です。"
   },
   "ctaRepeat": {
     "getStarted": "始める"

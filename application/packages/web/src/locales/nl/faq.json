@@ -485,8 +485,10 @@
     "phone-autofill": {
       "q": "Hoe vul ik mijn wachtwoorden automatisch in op mijn iPhone of Android-telefoon?",
       "a": [
-        "Zet \"Automatisch invullen met PrivacyNotes\" aan in Instellingen > Dit apparaat > Automatisch invullen op telefoon in de app, ook als je PrivacyNotes al in de instellingen van je telefoon hebt gekozen. Voeg een app-PIN toe als daarom wordt gevraagd. Automatisch invullen is gratis en werkt offline voor wachtwoorden, passkeys en 2FA-codes. Met een PIN beveiligde items blijven erbuiten. Android en iOS 26.2 of later [bieden ook aan nieuwe logins op te slaan](/nl/help/save-new-logins).",
-        "Tik op een iPhone op \"iOS-instellingen openen\" en sta PrivacyNotes toe als daarom wordt gevraagd, of zet het aan onder Algemeen > Vul automatisch in en wachtwoorden. Laat voor toetsenbordsuggesties \"Suggesties boven het toetsenbord tonen\" aan staan in PrivacyNotes. Tik op Android op \"Android-instellingen openen\" en kies PrivacyNotes als voorkeursdienst. Chrome, Brave en Vivaldi hebben elk [nog één schakelaar](/nl/help/autofill-chrome-android). Ontgrendel met je app-PIN, toegangscode of biometrie wanneer je invult."
+        "Zet in de app \"Automatisch invullen met PrivacyNotes\" aan via Instellingen > Dit apparaat > Automatisch invullen op telefoon, ook als je PrivacyNotes al in de instellingen van je telefoon hebt gekozen. Voeg een app-PIN toe als daarom wordt gevraagd. Automatisch invullen is gratis en werkt offline voor wachtwoorden, passkeys en 2FA-codes. Items die met een PIN zijn beveiligd, worden overgeslagen. Op Android en op iPhones met iOS 26.2 of hoger krijg je ook [de optie om nieuwe logins op te slaan](/nl/help/save-new-logins).",
+        "Met Pro open je op elk apparaat een gedeelde ruimte en zet je in Ruimte-instellingen de optie \"Automatisch invullen vanuit deze ruimte\" aan. Open de ruimte op je telefoon om gedeelde wachtwoorden bij te werken en wijzigingen uit de wachtrij op te slaan. In de desktopapp of webapp kies je welke gekoppelde browsers de ruimte mogen gebruiken. De extensie kan online wachtwoorden invullen, ook als beide apps gesloten zijn. Open de ruimte binnen 14 dagen opnieuw in de app waarin je de browser hebt goedgekeurd om wachtwoorden bij te werken en wijzigingen uit de wachtrij op te slaan.",
+        "Onder \"Alle resultaten\" zie je wachtwoorden uit de ruimtes waarvoor je automatisch invullen hebt aangezet. Filters hebben geen invloed op waar je nieuwe logins opslaat. De standaardlocatie is Persoonlijk. Kies een gedeelde ruimte en bevestig dat je de login wilt delen. Je kunt een eenvoudig wachtwoorditem tijdens het bewerken verplaatsen. Als je het terugzet in een privéruimte, behouden anderen de kopieën die ze al hebben.",
+        "Tik op je iPhone op \"iOS-instellingen openen\" en geef PrivacyNotes toestemming als daarom wordt gevraagd, of zet PrivacyNotes aan onder Algemeen > Vul automatisch in en wachtwoorden. Laat voor toetsenbordsuggesties \"Suggesties boven het toetsenbord tonen\" aan staan in PrivacyNotes. Tik op Android op \"Android-instellingen openen\" en kies PrivacyNotes als voorkeursdienst. Chrome, Brave en Vivaldi hebben elk [nog één schakelaar](/nl/help/autofill-chrome-android). Ontgrendel bij het invullen met je app-PIN, toegangscode of biometrie."
       ]
     },
     "autofill-chrome-android": {
@@ -845,8 +847,8 @@
     "extension-warnings": {
       "q": "Waarom waarschuwt de browserextensie me voordat ze een login invult?",
       "a": [
-        "De [browserextensie](/nl/help/browser-extension) waarschuwt je als een site lijkt op een opgeslagen site of als een formulier je aanmeldgegevens naar een andere site kan sturen. Vergelijk het huidige adres met het opgeslagen adres. Laat bij twijfel automatisch invullen geblokkeerd en open zelf de opgeslagen site.",
-        "Wil je een adres vertrouwen dat op een ander adres lijkt? Controleer het en bevestig het een tweede keer. Die goedkeuring geldt alleen in dit tabblad. Krijg je een waarschuwing voor een formulier, controleer dan vóór het invullen elke bestemming. De extensie blokkeert automatisch invullen als het formulier je aanmeldgegevens via HTTP kan versturen. Scripts op de pagina kunnen ingevulde waarden lezen."
+        "De [browserextensie](/nl/help/browser-extension) waarschuwt je als een site op een opgeslagen site lijkt of als een formulier je aanmeldgegevens naar een andere site kan sturen. Vergelijk het huidige adres met het opgeslagen adres. Laat bij twijfel automatisch invullen geblokkeerd en open zelf de opgeslagen site.",
+        "Wil je een adres vertrouwen dat op een ander adres lijkt? Controleer het en bevestig het een tweede keer. Die goedkeuring geldt alleen in dit tabblad. Krijg je een waarschuwing voor een formulier, controleer dan vóór het invullen elke bestemming. De extensie blokkeert automatisch invullen als een formulier op een HTTPS-pagina je aanmeldgegevens via HTTP kan versturen of als een HTTP-formulier ze naar een ander adres stuurt. Op een gewone HTTP-pagina, zoals die van je lokale router, werkt automatisch invullen op hetzelfde adres als je de login met http:// hebt opgeslagen. Scripts op de pagina kunnen ingevulde waarden lezen."
       ]
     },
     "contacts": {
@@ -1194,9 +1196,9 @@
     "leaving": {
       "q": "Hoe verlaat ik PrivacyNotes volledig?",
       "a": [
-        "Open **Instellingen > Back-up & opslag**. Kies onder **Back-up maken** voor **Alles, niet versleuteld (.zip)** voor een volledige kopie en bewaar die op een privéplek. Onder **Je gegevens exporteren** kun je [notities exporteren](/nl/help/export) als Markdown of HTML en Kluisitems als Bitwarden- of Credential Exchange-JSON.",
-        "Controleer of je export opent en alles bevat wat je wilt bewaren. [Zeg een lopende opslaguitbreiding op](/nl/help/manage-storage-addon). Kies in **Instellingen > Account & synchronisatie > Plan & facturering** voor **Account & gegevens verwijderen...** en [volg de stappen voor definitief verwijderen](/nl/help/delete-account).",
-        "Bestanden die je afzonderlijk verwijdert kunnen tot 30 dagen in de bestandsprullenbak en 35 dagen in de EU-back-up blijven staan. Na het verwijderen van je account kan een vergrendelde bestandsprullenbak tot 30 dagen blijven staan. Een upload die tijdens het verwijderen bezig is, kan tot 37 dagen een versleutelde kopie achterlaten."
+        "Open **Instellingen > Back-up & opslag**. Kies voor een volledige kopie onder **Back-up maken** de optie **Alles, niet versleuteld (.zip)** en bewaar de kopie op een plek waar alleen jij bij kunt. Onder **Je gegevens exporteren** kun je [notities exporteren](/nl/help/export) als Markdown of HTML en Kluisitems als Bitwarden JSON, Bitwarden ZIP (met bijlagen) of Credential Exchange JSON.",
+        "Controleer of je het exportbestand kunt openen en of het alles bevat wat je wilt bewaren. [Zeg eventuele actieve opslaguitbreidingen op](/nl/help/manage-storage-addon). Kies in **Instellingen > Account & synchronisatie > Plan & facturering** voor **Account & gegevens verwijderen...** en [volg de stappen om je account definitief te verwijderen](/nl/help/delete-account).",
+        "Bestanden die je afzonderlijk verwijdert, kunnen tot 30 dagen in de bestandsprullenbak en tot 35 dagen in de EU-back-up blijven staan. Na verwijdering van je account kan de vergrendelde bestandsprullenbak nog tot 30 dagen blijven bestaan. Als er tijdens het verwijderen een upload loopt, kan er tot 37 dagen een versleutelde kopie achterblijven."
       ]
     },
     "data-rights": {
@@ -1334,8 +1336,9 @@
     "sort-and-group": {
       "q": "Hoe sorteer of groepeer ik mijn notitielijst?",
       "a": [
-        "Klik op **Sorteer- en weergaveopties**, de knop naast het zoekveld boven aan de lijst. Kies onder **Sorteren op** Aanmaakdatum, Wijzigingsdatum, Titel of Grootte, en de knop OPL of AFL ernaast draait de volgorde om. **Groeperen op** verdeelt de lijst onder kopjes op Datum, Beginletter of Map, en sommige lijsten voegen Type of Website toe. Vastgezette items blijven altijd bovenaan, welke sortering ook.",
-        "Klik op de kop van een groep om hem in te klappen, of klik met de rechtermuisknop op een kop voor **Alle groepen inklappen**. **Een rij toont** in hetzelfde paneel bepaalt wat elke rij draagt, zoals het voorbeeld, de datum of de omslag. In een map of tag geeft **Bewaren voor deze map** of **Bewaren voor deze tag** die ene lijst een eigen sortering, weergave en indeling. Je sortering en groepen volgen je account naar je andere apparaten, en het is allemaal gratis."
+        "Klik op **Sorteer- en weergaveopties**, de knop naast het zoekveld boven aan de lijst. Kies onder **Sorteren op** Aanmaakdatum, Wijzigingsdatum, Titel of Grootte. Met de knop OPL of AFL ernaast draai je de volgorde om. Met **Groeperen op** deel je de lijst in onder kopjes op basis van Datum, Beginletter of Map. In sommige lijsten kun je ook Type of Website kiezen. Vastgezette items blijven altijd bovenaan, hoe je ook sorteert.",
+        "Als je groepeert op **Map**, staan de submappen in elke map eerst ingeklapt boven de notities. Klik op het pijltje om de inhoud van een map in de lijst te tonen of te verbergen. Klik op de naam om de map te openen.",
+        "Klik met de rechtermuisknop op een kop en kies **Alle groepen inklappen**. Met **Een rij toont** in hetzelfde paneel kies je wat je in elke rij ziet, zoals de voorvertoning, de datum of de omslag. Met **Bewaren voor deze map** of **Bewaren voor deze tag** geef je de lijst van die map of tag een eigen sortering, weergave en indeling. Je sortering en groepering gaan via je account mee naar je andere apparaten. Dit is allemaal gratis."
       ]
     },
     "tabs": {
@@ -1349,10 +1352,13 @@
       ]
     },
     "side-by-side": {
-      "q": "Hoe open ik twee notities naast elkaar?",
+      "q": "Hoe open ik twee notities naast of onder elkaar?",
       "a": [
-        "Open een notitie, klik met de rechtermuisknop op een andere notitie in de lijst en kies **Naast elkaar openen**. Je kunt ook met de rechtermuisknop op een tweede [tabblad](/nl/help/tabs) klikken. Dit is gratis op bredere schermen als de tabbladbalk zichtbaar is. Zie je de optie niet? Maak het venster dan breder.",
-        "Elke kant heeft een eigen navigatiegeschiedenis. Je kunt aan de ene kant een [notitielink](/nl/help/note-links) volgen en weer teruggaan terwijl je aan de andere kant je concept openhoudt. Je kunt ook Instellingen of de [graaf](/nl/help/graph-view) links of rechts van een notitie vastzetten."
+        "Open een notitie, klik met de rechtermuisknop op een andere notitie of een [tabblad](/nl/help/tabs) en kies **Openen in tweede paneel**. Dit is gratis op computers en tablets met genoeg ruimte voor beide notities.",
+        "In een breed venster staan de notities naast elkaar, in een hoog venster onder elkaar. Passen beide indelingen? Kies dan aan het einde van de tabbladbalk **Onder elkaar tonen** of **Naast elkaar tonen**. Je keuze blijft gelden tot je een paneel sluit.",
+        "Versleep de scheidingslijn om een van de panelen meer ruimte te geven. Dubbelklik erop om de panelen weer even groot te maken. Je kunt ook de scheidingslijn selecteren, de grootte aanpassen met de pijltjestoetsen en met Enter de panelen weer even groot maken.",
+        "Wil je de Markdown van één notitie naast de opgemaakte tekst zien? Sluit dan één paneel en kies **Livevoorbeeld tonen** op de werkbalk. Je past de grootte op dezelfde manier aan.",
+        "Elk paneel heeft een eigen navigatiegeschiedenis. Volg in het ene paneel een [notitielink](/nl/help/note-links) en ga weer terug terwijl je in het andere paneel je concept openhoudt. Je kunt ook Instellingen of de [graaf](/nl/help/graph-view) naast een notitie vastzetten."
       ]
     },
     "places-map": {
@@ -1480,8 +1486,8 @@
     "vault-totp": {
       "q": "Kan de Kluis mijn 2FA-authenticatorsleutels bewaren (TOTP / MFA-codes)?",
       "a": [
-        "Ja. Je kunt gratis 2FA-codes importeren via Instellingen > Back-up & opslag > Importeren uit een andere app. Importeer een onversleuteld exportbestand van 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth of Proton Authenticator. Je kunt ook QR-codes voor overdracht uit Google Authenticator scannen of gewone OTPAuth-bestanden importeren. Importeer je gegevens uit de wachtwoordmanager [Bitwarden](/nl/help/import/bitwarden), 1Password of Proton Pass, dan gaan opgeslagen authenticator-sleutels ook mee.",
-        "Gebruik voor één login **Authenticator-sleutel (2FA)** om een QR-code voor de installatie te scannen, een schermafbeelding te uploaden of de geheime sleutel te plakken. De [Kluis](/nl/help/vault) genereert wisselende codes en kan ze in ondersteunde browsers en op telefoons invullen. Bewaar je het wachtwoord en de code samen, dan geeft een ontgrendelde Kluis toegang tot beide. Bewaar de code in een aparte authenticator als je de twee factoren gescheiden wilt houden."
+        "Ja. Je kunt gratis 2FA-codes importeren via Instellingen > Back-up & opslag > Importeren uit een andere app. Importeer een onversleuteld exportbestand van 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth of Proton Authenticator. Je kunt ook QR-codes voor overdracht uit Google Authenticator scannen of gewone OTPAuth-bestanden importeren. Bij een import uit de wachtwoordmanagers [Bitwarden](/nl/help/import/bitwarden), 1Password of Proton Pass komen ook de opgeslagen authenticator-sleutels mee.",
+        "Gebruik voor één login **Authenticator-sleutel (2FA)** om een QR-code voor de installatie te scannen, een schermafbeelding te uploaden of de geheime sleutel te plakken. De [Kluis](/nl/help/vault) genereert wisselende codes die je met één tik kunt kopiëren bij elke login en in de lijst onder het filter **2FA-codes**. De Kluis kan ze ook invullen in ondersteunde browsers en op telefoons. Bewaar je het wachtwoord en de code samen, dan geeft een ontgrendelde Kluis toegang tot beide. Bewaar de code in een aparte authenticator als je de twee factoren gescheiden wilt houden."
       ]
     },
     "vault-health": {
@@ -1610,12 +1616,14 @@
     "table-formulas": {
       "q": "Kunnen tabellen getallen optellen, zoals een totaal of een gemiddelde?",
       "a": [
-        "Ja. Typ `=` in een tabelcel om een functie te kiezen, of schrijf de formule zelf. De cel toont het antwoord in plaats van de tekst, en elk antwoord wordt bijgewerkt zodra je een cel wijzigt die erin wordt gelezen. Cellen heten naar kolomletter en rijnummer, en de koprij telt als rij 1, dus je eerste rij met gegevens is rij 2. De antwoorden werken op elk account; kiezen uit het menu is Pro.",
+        "Ja. Typ `=SUM(B2:B4)` in een tabelcel om de bedragen in B2 tot en met B4 op te tellen. De koprij is rij 1. Met een open bereik zoals `=SUM(B2:B)` tel je alles in kolom B op vanaf rij 2 tot en met de laatste rij. De formule slaat de eigen cel over. Formules zijn gratis. Met Pro kun je `=` typen om een functie uit het menu te kiezen.",
+        "Celverwijzingen passen zich aan als je rijen of kolommen invoegt of verwijdert. Voeg direct onder rij 4 een rij toe en `=SUM(B2:B4)` wordt `=SUM(B2:B5)`. Als de formules in rij 4 alleen naar die rij verwijzen, krijgt de nieuwe rij eigen kopieën. Zo wordt `=B4*C4` in de nieuwe rij `=B5*C5`.",
+        "Bij bedragen met `$`, `€`, `£` of `¥` nemen totalen en gemiddelden het valutasymbool over. Twee artikelen van `$15` per stuk geven bijvoorbeeld een totaal van `$30`. Combineer je verschillende symbolen, dan krijg je een getal zonder symbool.",
         "Wil je alles in één keer uitproberen, download dan de voorbeeldnotitie, open daarna Instellingen > Back-up & opslag > Importeren uit een andere app, kies **Markdown-bestanden** en selecteer het bestand.",
         "[Voorbeeldnotitie (.md)](/help/table-formulas-examples.md)",
-        "Dit zijn de functies, en ze zijn te combineren met `+`, `-`, `*`, `/`, `^` voor een macht en haakjes:",
+        "Je kunt de volgende functies combineren met `+`, `-`, `*`, `/`, `^` voor machtsverheffen en haakjes:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` en `COUNT` werken over een bereik, zoals in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` en `LOG` werken op één waarde, zoals in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` en `PHI` zijn constanten, en `RAND` geeft een willekeurig getal\n- `=B7-B2` trekt de ene cel van de andere af, en `=SUM(B2:B10)*0.2` neemt een percentage van een totaal",
-        "Klik op een cel die een antwoord toont en de formule komt terug, klaar om te wijzigen. Je notitie bewaart de formule zelf, nooit het resultaat, dus een export en elke andere Markdown-app tonen `=SUM(B2:B10)` precies zoals je het schreef."
+        "Klik op een uitkomst om de formule te bewerken. In je notitie en in Markdown-exports blijft de formule zelf bewaard. In HTML- en PDF-exports zie je de uitkomst."
       ]
     },
     "multi-column": {

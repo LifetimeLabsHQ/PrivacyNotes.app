@@ -146,10 +146,20 @@ ${customFontOverrides}  .content {
     unicode-bidi: isolate;
   }
   /* Keep opposite-direction items anchored beside their list marker instead
-     of jumping across the page, while still shaping text via plaintext. */
-  .content li:not([dir]) {
+     of jumping across the page, and prevent unicode-bidi: plaintext on <li>
+     from flipping outside ::marker bullets to the far margin in WebKit. */
+  .content li:not([dir]):not([style*='text-align']) {
     text-align: -webkit-match-parent;
     text-align: match-parent;
+  }
+  .content :is(ul, ol)[dir] li {
+    unicode-bidi: normal;
+  }
+  .content :is(ul, ol)[dir='rtl'] li:not([style*='text-align']) {
+    text-align: right;
+  }
+  .content :is(ul, ol)[dir='ltr'] li:not([style*='text-align']) {
+    text-align: left;
   }
   /* The reader's own paragraph gap, so an exported or printed note lays out
      the way it looked on screen. A fixed 1em here reopened every break a

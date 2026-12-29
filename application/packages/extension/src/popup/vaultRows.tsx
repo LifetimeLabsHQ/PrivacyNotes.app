@@ -11,7 +11,6 @@ import { ArrowSquareOut, Check, Copy, CreditCard, Envelope, Fingerprint, GlobeSi
 import { HoverLabel } from '@web/HoverLabel';
 import { IconButton } from '@web/ui/Button';
 import { Badge } from '@web/ui/feedback';
-import { groupTotpCode } from '@web/TotpRing';
 import { toLocalIso } from '@web/localDate';
 import { cardExpiryDayFromParts, vaultExpiryStatus } from '@web/vaultExpiry';
 import { VaultExpiryBadge } from '@web/VaultExpiryBadge';
@@ -123,7 +122,7 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, pendingStat
     </>
   );
   return (
-    <li className="group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg border border-divider bg-surface-2 px-2.5 py-2 shadow-xs transition-colors hover:border-accent/40">
+    <li className="group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg border border-divider bg-surface-2 px-2.5 py-2 shadow-xs transition-colors hover:border-accent/40">
       {/* The icon opens the site when there is one, or the item view otherwise. */}
       {site ? (
         <button type="button" tabIndex={-1} aria-label={t('logins.openSite')} onClick={() => openUrl(site)} className="shrink-0 rounded-md cursor-pointer hover:opacity-80">
@@ -145,7 +144,7 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, pendingStat
       ) : (
         <div className="min-w-0">{words}</div>
       )}
-      <div className="flex items-center justify-end gap-0.5">
+      <div className="flex items-start justify-end gap-0.5">
         {tools}
         {site && (
           <IconButton label={t('logins.openSite')} className={ROW_ICON_BTN} onClick={() => openUrl(site)}>
@@ -155,8 +154,8 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, pendingStat
       </div>
       {(sub || side) && (
         <>
-          <div className="col-start-2 min-w-0 self-start">{sub}</div>
-          <div className="col-start-3 min-w-0 self-start">{side}</div>
+          <div className="col-start-2 min-w-0 self-center">{sub}</div>
+          <div className="col-start-3 min-w-0 self-center">{side}</div>
         </>
       )}
     </li>
@@ -172,7 +171,7 @@ function loginDisplayUser(login: LoginCopyEntry): string {
   return '';
 }
 
-export function LoginRow({ login, copy, onFill, fillKeys, savedFor, pendingState, onView, onEdit }: { login: LoginCopyEntry; copy: Copy; onFill?: () => Promise<void>; fillKeys?: string; savedFor?: string; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+export function LoginRow({ login, space, copy, onFill, fillKeys, savedFor, pendingState, onView, onEdit }: { login: LoginCopyEntry; space?: string; copy: Copy; onFill?: () => Promise<void>; fillKeys?: string; savedFor?: string; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const { showTotp, totpBar } = useViewPrefs();
   const totp = login.totp ? parseTotpInput(login.totp) : null;
@@ -185,21 +184,27 @@ export function LoginRow({ login, copy, onFill, fillKeys, savedFor, pendingState
   // which site it was saved for, on the line under the username.
   const saved = savedFor ? t('logins.savedFor', { site: savedFor }) : '';
   const twoFa = !!totp && showTotp;
-  const under = user || login.signIn ? saved || (site && twoFa ? site : '') : '';
-  // Authenticator-only entries have no site to pair with a second line.
+  // Authenticator-only entries have no site to pair with a second line, so keep
+  // any Space label on the subtitle line instead of opening an empty second row.
   const compact = !login.urls.length && !login.password && !saved;
+  const under = compact ? '' : [user || login.signIn ? saved || (site && twoFa ? site : '') : '', space].filter(Boolean).join(' · ');
+  const compactMeta = [user || saved || site, space].filter(Boolean).join(' · ');
+  const mid = code ? Math.ceil(code.length / 2) : 0;
   const codeBlock = totp && showTotp && code ? (
     <div className={compact ? 'ms-1.5' : undefined}>
-      <div className="flex h-8 items-center gap-2 whitespace-nowrap text-small">
+      <div className="flex h-7 items-center gap-2 whitespace-nowrap text-small">
         <Badge tone="info">{t('security:modal.tabTwoFactor')}</Badge>
         {/* The code takes the room between the tag and Copy and sits
             in its middle, however wide the tools make the block. */}
-        <span className={`flex-1 text-center font-mono font-medium tabular-nums ${left <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`} dir="ltr">{groupTotpCode(code)}</span>
-        <span>
+        <span className={`flex-1 inline-flex items-baseline justify-center gap-1.5 font-mono font-medium tabular-nums ${left <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`} dir="ltr">
+          <span>{code.slice(0, mid)}</span>
+          <span>{code.slice(mid)}</span>
+        </span>
+        <span className="inline-flex shrink-0">
           <CopyTool label={t('logins.copyCode')} done={t('logins.codeCopied')} value={code} copy={copy}><Copy aria-hidden="true" /></CopyTool>
         </span>
       </div>
-      {totpBar && <TotpBar period={totp.period} now={now} className="mt-0.5" />}
+      {totpBar && <TotpBar period={totp.period} now={now} className="mt-0.5 me-1.5" />}
     </div>
   ) : undefined;
   return (
@@ -221,13 +226,13 @@ export function LoginRow({ login, copy, onFill, fillKeys, savedFor, pendingState
       meta={login.signIn ? (
         <span className="flex items-center gap-1.5">
           <ProviderName provider={login.signIn} />
-          {user && <span className="truncate" dir="auto">{user}</span>}
+          {(compact ? [user, space].filter(Boolean).join(' · ') : user) && (
+            <span className="truncate" dir="auto">{compact ? [user, space].filter(Boolean).join(' · ') : user}</span>
+          )}
         </span>
-      ) : user || saved || site}
+      ) : compact ? compactMeta : (user || saved || site)}
       sub={under ? (
-        <div className={twoFa ? 'flex h-8 items-center text-meta text-pn-muted' : 'text-meta text-pn-muted'} dir="auto">
-          <span className="block truncate">{under}</span>
-        </div>
+        <div className="text-meta text-pn-muted truncate" dir="auto">{under}</div>
       ) : undefined}
       tools={
         <>

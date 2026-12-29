@@ -352,10 +352,11 @@ export function SpaceMenu({
             aria-label={tip}
             aria-haspopup="menu"
             aria-expanded={menu !== null}
-            className={`w-9 h-9 flex items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET} ${
+            data-strong={strongRail ? 'on' : undefined}
+            className={`pn-rail-space w-9 h-9 flex items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET} ${
               strongRail
                 ? 'bg-accent-fill text-white hover:bg-accent-fill-hover'
-                : 'bg-accent/10 text-accent-strong hover:bg-accent/20'
+                : 'text-pn-muted hover:bg-pn/5 hover:text-accent'
             }`}
           >
             <ProGlyph pro={noAll}>
@@ -363,7 +364,7 @@ export function SpaceMenu({
                 ? <Stack size={20} weight="regular" aria-hidden="true" />
                 : sharedOpen
                   ? <SharedSpaceGlyph icon={sharedOpen.icon} size={20} weight="fill" />
-                  : <SpaceGlyph space={active} size={20} weight="fill" />}
+                  : <SpaceGlyph space={active} size={20} weight={strongRail ? 'fill' : 'regular'} />}
             </ProGlyph>
           </button>
         </HoverLabel>

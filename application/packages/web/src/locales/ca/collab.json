@@ -11,7 +11,8 @@
     "inviterKeyMissing": "Falta la clau del dispositiu de qui t'ha convidat. Demana-li que generi un enllaç d'invitació nou.",
     "inviteVerificationFailed": "La verificació ha fallat. No continuïs. Demana a qui t'ha convidat un enllaç d'invitació nou.",
     "approvalVerificationFailed": "La verificació del dispositiu ha fallat. Cancel·la la sol·licitud i torna a demanar l'aprovació.",
-    "approvalDenied": "La teva sol·licitud s'ha denegat o ha caducat. Torna a demanar l'aprovació."
+    "approvalDenied": "La teva sol·licitud s'ha denegat o ha caducat. Torna a demanar l'aprovació.",
+    "deviceLimit": "Aquest Espai ha arribat al límit de {{max}} dispositius. Elimina'n un abans d'admetre'n un altre."
   },
   "defaults": {
     "myDevice": "El meu dispositiu",
@@ -125,6 +126,7 @@
     "decryptFailed": "No s'ha pogut desxifrar el fitxer compartit",
     "noFileAttached": "Encara no hi ha cap fitxer adjunt",
     "fileSizeBytes": "{{size}} bytes",
+    "fileSizeLimit": "Tria un fitxer d'entre 1 i {{max}} bytes.",
     "perFileKeyHint": "Cada fitxer té una clau aleatòria pròpia. Quan es fa rotar la clau de l'Espai, els blocs de dades no es tornen a pujar mai.",
     "replaceFile": "Substitueix el fitxer",
     "attachFile": "Xifra i adjunta el fitxer",
@@ -189,6 +191,12 @@
     "demoAdmittedBody": "La Sara té la clau de l'Espai embolcallada i ja pot editar en directe a {{spaceName}}."
   },
   "people": {
+    "autofill": "Fes servir aquest Espai per a l'emplenament automàtic",
+    "autofillPhone": "Inclou les contrasenyes compartides en aquest telèfon. Obre aquest Espai per actualitzar-les i acabar de desar els canvis pendents.",
+    "autofillBrowser": "Els navegadors seleccionats poden emplenar les contrasenyes d'aquest Espai en línia fins i tot amb l'app tancada. Torna a obrir l'Espai aquí per actualitzar-les. Els canvis pendents de desar caduquen al cap de 14 dies.",
+    "autofillPair": "A Configuració, vincula un navegador i dona-li accés a la Caixa forta per fer servir aquest Espai per a l'emplenament automàtic.",
+    "autofillElsewhere": "Una altra app gestiona aquest navegador. Desactiva'n l'accés a l'Espai i torna'l a activar per sincronitzar des d'aquí.",
+    "autofillError": "No s'ha pogut sincronitzar l'accés dels navegadors. Torna a obrir aquesta configuració per comprovar quins navegadors hi tenen accés.",
     "title": "{{spaceName}} - Membres",
     "modalTitle": "{{spaceName}}",
     "membersTab": "Membres ({{n}})",
@@ -217,14 +225,16 @@
     "sectionsMemberHint": "Ho defineix el propietari de l'Espai",
     "openOnLabel": "Obre a",
     "openOnDesc": "Secció que veuen els membres en obrir aquest Espai",
-    "privacyBoundaryNote": "Els Espais compartits no inclouen mai els seguiments de benestar privats, els personatges privats, els bloquejos amb PIN ni Ninja.",
+    "privacyBoundaryNote": "Els Espais compartits no inclouen mai els seguiments de benestar privats, els personatges privats ni els bloquejos amb PIN.",
     "exportSpace": "Exporta l'Espai compartit",
     "closeSpace": "Tanca l'Espai compartit",
+    "rotationPending": "Espera que aquest Espai s'acabi de sincronitzar abans de canviar els membres.",
+    "rotationTooLarge": "Aquest Espai és massa gran per fer rotar la clau. Redueix-ne la mida i torna-ho a provar.",
     "closeSpaceConfirm": "Vols tancar-lo per sempre?",
-    "closeSpaceBody": "Vols tancar «{{spaceName}}» i aturar la sincronització per a tots els membres? Cada dispositiu conservarà les còpies que ja té i no es compartirà cap més actualització.",
+    "closeSpaceBody": "Vols tancar «{{spaceName}}» per a tothom? S'eliminaran d'aquest dispositiu la còpia local, els fitxers de la memòria cau i els canvis sense sincronitzar. En altres dispositius hi poden quedar còpies. Exporta primer l'Espai per conservar la feina. L'exportació no inclou la Paperera ni el contingut dels fitxers. Baixa els fitxers per separat.",
     "leaveSpace": "Surt de l'Espai compartit",
     "leaveSpaceConfirm": "Vols sortir de l'Espai?",
-    "leaveSpaceBody": "Vols sortir de «{{spaceName}}» en aquest dispositiu? Deixaràs de rebre actualitzacions tret que algú et torni a convidar."
+    "leaveSpaceBody": "Vols sortir de «{{spaceName}}» en tots els teus dispositius? S'eliminaran d'aquest dispositiu la còpia local, els fitxers de la memòria cau i els canvis sense sincronitzar. Et caldrà una invitació nova per tornar-hi a entrar. Exporta primer l'Espai per conservar la feina. L'exportació no inclou la Paperera ni el contingut dels fitxers. Baixa els fitxers per separat."
   },
   "approval": {
     "title": "Aprova aquest dispositiu per a {{spaceName}}",
@@ -250,6 +260,7 @@
     "keyVersion": "Clau v{{version}}",
     "statusRevoked": "Accés finalitzat",
     "revokedBanner": "Ja no tens accés a aquest Espai compartit. Les còpies locals es conserven en mode de només lectura.",
+    "revokedDraft": "Ja no tens accés a aquest Espai compartit. En aquest dispositiu, els canvis sense enviar són només de lectura. Copia'ls per conservar-los.",
     "statusLive": "Sincronitzat en directe",
     "statusReconnecting": "S'està restablint la connexió",
     "activeCollaboratorsAria": "Col·laboradors actius",
@@ -281,6 +292,9 @@
     "errorMissingTrustAnchor": "Falta l'àncora de confiança local d'aquest Espai compartit. Torna a unir-t'hi amb una invitació o aprova primer aquest dispositiu.",
     "errorSpaceUnavailable": "Aquest Espai compartit ja no està disponible al servidor.",
     "errorRequestApproval": "No s'ha pogut demanar l'aprovació del dispositiu",
+    "saveFailed": "Aquest dispositiu no ha pogut desar els canvis. Mantén l'Espai obert i comprova l'espai d'emmagatzematge disponible.",
+    "syncFailed": "No s'ha pogut sincronitzar aquest Espai. Comprova la connexió i torna-ho a provar.",
+    "syncTooLarge": "Aquests canvis són massa grans per sincronitzar-los. Desa una còpia de la feina a part.",
     "deviceCount_one": "{{count}} dispositiu"
   },
   "model": {

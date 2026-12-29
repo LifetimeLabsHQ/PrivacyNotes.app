@@ -385,7 +385,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
       settings,
       spaceEdit,
       guard,
-      sharedSpaces: sharedSpaces.enabled && sharedSpaces.spaces.length > 0
+      sharedSpaces: sharedSpaces.enabled
         ? {
             spaces: sharedSpaces.spaces,
             onOpenSpace: (spaceId) => {
@@ -437,13 +437,13 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         )}
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
           {isTasks && onOpenQuickTasks && (
-            <div className="px-6 pt-4">
+            <div className="px-4 sm:px-6 pt-4">
               <Button icon={<NinjaIcon />} onClick={onOpenQuickTasks}>{t('settings:ninjaGuide.tasksTab')}</Button>
             </div>
           )}
-          <div className={`px-6 divide-y divide-divider${isTasks ? ' flex-1 flex flex-col' : ''}`}>{rows}</div>
+          <div className={`px-4 sm:px-6 divide-y divide-divider${isTasks ? ' flex-1 flex flex-col' : ''}`}>{rows}</div>
           {!hideBottomReset && (
-            <div className="px-6 pb-4">
+            <div className="px-4 sm:px-6 pb-4">
               <ResetDefaultsButton key={`${pane}.${pane === 'editor' ? editorTab : ''}`} onReset={reset} />
             </div>
           )}

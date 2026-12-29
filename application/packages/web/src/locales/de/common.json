@@ -515,6 +515,10 @@
         "label": "Lorem ipsum",
         "detail": "Platzhaltertext, bereit zum Kopieren oder Einfügen"
       },
+      "templatesGallery": {
+        "label": "Vorlagengalerie",
+        "detail": "Sofort nutzbare Offline-Vorlagen mit Live-Formeln und Vorschau"
+      },
       "themes": {
         "detail": "Farbdesigns für hell und dunkel"
       }

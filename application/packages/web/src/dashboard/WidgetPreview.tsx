@@ -324,6 +324,35 @@ function PreviewInner({ kind }: { kind: WidgetKind }) {
         </div>
       );
 
+    case 'countdown':
+      return (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="h-4 w-4 rounded bg-accent/25" />
+            <span className="h-3 w-10 rounded-full bg-accent/20" />
+          </div>
+          <span className="h-4 w-24 rounded bg-pn-muted/50" />
+          <Bar pct={68} tone="accent" />
+        </div>
+      );
+
+    case 'countdowns':
+      return (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <span className="h-3 w-3 shrink-0 rounded bg-accent/30" />
+            <span className="h-1.5 flex-1 rounded-full bg-pn-muted/45" />
+            <span className="h-1.5 w-10 rounded-full bg-accent/70" />
+          </div>
+          <Bar pct={68} tone="accent" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-3 w-3 shrink-0 rounded bg-success/30" />
+            <span className="h-1.5 flex-1 rounded-full bg-pn-muted/40" />
+            <span className="h-1.5 w-12 rounded-full bg-success/65" />
+          </div>
+        </div>
+      );
+
     case 'weekRecap':
       return (
         <div className="flex flex-col gap-1.5">

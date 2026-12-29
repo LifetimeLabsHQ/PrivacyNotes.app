@@ -1,5 +1,4 @@
 import { db, requestPersistence, type LocalNote } from '../db';
-import { TITLE_MAX_LENGTH } from '../itemLimits';
 import type { QuotaUsage } from '../devices/quota';
 import { markCopiesPinProtected, newRow, recordCreation } from '../notesRepo/writeCore';
 import { FREE_MAX_NOTES, PRO_MAX_NOTES } from '../pricing';
@@ -7,7 +6,7 @@ import type { SpaceId } from '../spaceIds';
 import { NOTE_MAX_STORED_BYTES, storedNoteBytes } from '../sync/types';
 import { writeRecord } from './recordCommand';
 import { encodeStandalone, type TaskBody } from './standaloneFormat';
-import { bodyOf, projectRecord, sameTaskRevision, standaloneOf } from './standaloneProjection';
+import { bodyOf, projectRecord, sameTaskRevision, standaloneOf, taskCopyTitle } from './standaloneProjection';
 import { TaskError } from './taskError';
 import { reverseTransition, silencePast, transition, type TaskAction, type TaskFields } from './taskChanges';
 import { discardCommand, readCommand, retainCommand } from './taskUndo';
@@ -45,6 +44,7 @@ function draftRow(input: NewTask) {
   const item = input.type === 'taskItem' ? input : null;
   const row = newRow(input.title.trim(), '', item?.tags, false, input.type, item?.folderId ?? null, input.id);
   const value: TaskBody = { v: 1, spaceId: input.spaceId, occurrence: 0, checked: false, groupId: item?.groupId ?? null,
+    sectionId: item?.sectionId ?? undefined, order: item?.order ?? undefined,
     notes: item?.notes || undefined, priority: item?.priority ?? undefined,
     steps: item?.steps?.length ? item.steps : undefined, reminder: item?.reminder ?? undefined };
   row.body = encodeStandalone(row, item ? value : { v: 1, spaceId: input.spaceId });
@@ -180,10 +180,10 @@ export async function duplicateTasks(scope: TaskScope, expected: LocalNote[], do
     readable(scope, row);
     const d = standaloneOf(row);
     if (d.kind !== 'task' || row.trashed || row.locked) throw new TaskError('access');
-    const { spaceId, groupId, notes, priority, steps, reminder } = d.value;
-    const title = copyTitle(row.title);
-    const copy = draftRow({ id: crypto.randomUUID(), type: 'taskItem', spaceId, groupId, notes, priority,
-      title: title.length <= TITLE_MAX_LENGTH ? title : row.title, tags: row.tags, folderId: row.folderId,
+    const { spaceId, groupId, sectionId, notes, priority, steps, reminder } = d.value;
+    const title = taskCopyTitle(row.title, copyTitle(row.title));
+    const copy = draftRow({ id: crypto.randomUUID(), type: 'taskItem', spaceId, groupId, sectionId, notes, priority,
+      title, tags: row.tags, folderId: row.folderId,
       steps: steps?.map(step => ({ ...step, id: crypto.randomUUID(), checked: false })),
       reminder: reminder && { ...reminder, time: undefined, alertDay: undefined } });
     return { ...copy, pinProtected: row.pinProtected, starred: row.starred, archived: row.archived };
@@ -245,8 +245,14 @@ export async function changeTasks(scope: TaskScope, expected: LocalNote[], reque
       const action = 'actions' in request ? request.actions.get(snapshot.id) : request;
       if (!action || action.kind !== request.kind) throw new TaskError('invalid');
       applied.push(action);
-      const row = await db.notes.get(snapshot.id);
-      if (!row || !sameTaskRevision(row, snapshot)) throw new TaskError('stale');
+      let row = await db.notes.get(snapshot.id);
+      if (!row) throw new TaskError('stale');
+      if (!sameTaskRevision(row, snapshot)) {
+        // The list may already display a repaired title or task state. Only
+        // accept that exact projection of the current stored revision.
+        row = projectRecord(row);
+        if (!sameTaskRevision(row, snapshot)) throw new TaskError('stale');
+      }
       readable(scope, row);
       if (row.type === 'taskGroup' && action.kind === 'trash' && action.memberCount !== await countMembers(row)) {
         throw new TaskError('stale');

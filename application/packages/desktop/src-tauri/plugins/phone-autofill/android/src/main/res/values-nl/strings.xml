@@ -17,6 +17,11 @@
     <string name="pn_af_not_set_up_body">Open PrivacyNotes &gt; Instellingen &gt; Dit apparaat &gt; Automatisch invullen op telefoon om Automatisch invullen op telefoon aan te zetten.</string>
     <string name="pn_af_unencrypted_page">Onversleutelde HTTP-pagina. Zoek om een login of code in te vullen.</string>
     <string name="pn_af_for_this_site">Voor deze site</string>
+    <string name="pn_af_all_matches">Alle resultaten</string>
+    <string name="pn_af_shared_space_label">Gedeeld · {{space}}</string>
+    <string name="pn_af_confirm_shared_save">Opslaan in een gedeelde ruimte?</string>
+    <string name="pn_af_confirm_shared_login">Iedereen in {{space}} kan deze login gebruiken.</string>
+    <string name="pn_af_confirm_shared_changes">Iedereen in {{space}} kan deze login gebruiken. Wijzigingen opslaan?</string>
     <string name="pn_af_all_logins">Alle logins</string>
     <string name="pn_af_search_placeholder">Logins zoeken...</string>
     <string name="pn_af_no_matches">Geen overeenkomende logins</string>
@@ -69,6 +74,9 @@
     <string name="pn_af_passphrase_pro_offline_hint">Voor wachtwoordzinnen heb je PrivacyNotes Pro nodig. Open PrivacyNotes om te upgraden.</string>
     <string name="pn_af_wrong_passcode_remaining_one">Onjuiste toegangscode - nog {{count}} poging</string>
     <string name="pn_af_wrong_pin_remaining_one">Onjuiste PIN - nog {{count}} poging</string>
+    <string name="pn_af_space_label">Ruimte</string>
+    <string name="pn_af_personal_space">Persoonlijk</string>
+    <string name="pn_af_shared_space">Gedeeld</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Annuleren</string>
     <string name="pn_af_done">Klaar</string>
@@ -79,8 +87,8 @@
     <string name="pn_af_password_label">Wachtwoord</string>
     <string name="pn_af_use_pin_instead">PIN gebruiken</string>
     <string name="pn_af_use_passcode_instead">Toegangscode gebruiken</string>
-    <string name="pn_af_enter_pin">Voer je PIN in</string>
-    <string name="pn_af_enter_passcode">Voer je toegangscode in</string>
+    <string name="pn_af_enter_pin">PrivacyNotes-PIN</string>
+    <string name="pn_af_enter_passcode">PrivacyNotes-toegangscode</string>
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-code gekopieerd</string>
     <string name="pn_af_create_passkey_button">Passkey opslaan</string>

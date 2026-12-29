@@ -1,4 +1,19 @@
 {
+  "lunatask": {
+    "invalid": "Välj den ursprungliga .zip-filen från Lunatask med minst ett objekt. Håll ihop CSV-filerna och Markdown-mapparna.",
+    "table": "{{file}} hoppades över eftersom kolumnerna inte stämde överens med Lunatask-exporten.",
+    "untitledTask": "Lunatask-uppgift utan titel",
+    "longTitle": "Långa uppgiftstitlar har kortats av. Hela titeln finns i uppgiftsanteckningarna för varje uppgift.",
+    "skipped_other": "{{count}} ogiltiga eller dubblerade rader hoppades över.",
+    "links_other": "{{count}} Lunatask-länkar behölls eftersom målet saknades eller flera anteckningar hade samma titel.",
+    "text": "Vissa mätvärden visas bara som text i dagboksinlägget.",
+    "people": "Datum för senaste och nästa kontakt finns kvar på kontaktkorten. De skapar inga påminnelser.",
+    "omissions": "Lunatask tar inte med information om vilka objekt som är fästa eller låsta. Skydda känsliga objekt igen efter importen.",
+    "bodies": "En tabell saknar Markdown-filer. Om du väntade dig text i de posterna bör du kontrollera den ursprungliga ZIP-filen före importen.",
+    "orphan": "Markdown-filer utan motsvarande rad hoppades över. Kontrollera att ZIP-filen innehåller de ursprungliga CSV-filerna.",
+    "links_one": "{{count}} Lunatask-länk behölls eftersom målet saknades eller flera anteckningar hade den titeln.",
+    "skipped_one": "{{count}} ogiltig eller dubblerad rad hoppades över."
+  },
   "authenticator": {
     "invalid": "Välj en giltig export från den valda autentiseringsappen.",
     "protected": "Den här filen är krypterad. Exportera en tillfällig kopia utan lösenord och håll den privat.",

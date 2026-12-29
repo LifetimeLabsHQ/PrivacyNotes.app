@@ -21,6 +21,7 @@ export function OptionsMenu({
   label,
   view,
   picker,
+  focusPressed,
   ownClose,
   onClose,
   onEscape,
@@ -34,6 +35,7 @@ export function OptionsMenu({
   /** The open view; focus moves into the menu each time it changes. */
   view: string;
   picker?: string;
+  focusPressed?: boolean;
   ownClose?: boolean;
   onClose: () => void;
   /** Escape: steps back from a second view, or closes. Defaults to close. */
@@ -71,13 +73,18 @@ export function OptionsMenu({
     return () => window.removeEventListener('pointerdown', handler, true);
   }, [isPhone, onClose, anchorRef]);
 
-  // Focus moves into the menu on open and on every view change, so the
-  // arrow keys below have somewhere to start. The container takes it, not
-  // the first row, so a mouse user sees no ring.
+  // A hidden popover ignores focus. Position updates after it becomes
+  // visible must not reset the user's scroll or arrow-key selection.
+  const ready = isPhone || pos !== null;
   useEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0;
-    ref.current?.focus({ preventScroll: true });
-  }, [view, isPhone]);
+    const menu = ref.current;
+    if (!ready || !menu) return;
+    menu.scrollTop = 0;
+    if (menu.contains(document.activeElement)) return;
+    const pressed = focusPressed && menu.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
+    if (pressed) pressed.focus();
+    else menu.focus({ preventScroll: true });
+  }, [view, isPhone, ready, focusPressed]);
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
@@ -129,7 +136,7 @@ export function OptionsMenu({
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
         maxHeight: pos?.maxHeight,
-        visibility: pos ? 'visible' : 'hidden',
+        visibility: ready ? 'visible' : 'hidden',
       }}
     >
       {footer ? (

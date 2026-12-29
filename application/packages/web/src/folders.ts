@@ -234,30 +234,32 @@ interface FolderGroupNode {
   parentId: string | null;
   /** 0-based nesting depth within the displayed tree. */
   depth: number;
-  /** DFS pre-order position matching sidebar sibling order. */
+  /** Item order within the tree, with siblings in sidebar order. */
   rank: number;
 }
 
 export interface FolderGroupTree {
   nodes: ReadonlyMap<string, FolderGroupNode>;
-  /** Open branch root when a folder is selected with Subfolders on, else null. */
+  /** Selected folder, even when its subfolders are filtered out. */
   openBranchId: string | null;
+  grid: boolean;
 }
 
 export const EMPTY_FOLDER_GROUP_TREE: FolderGroupTree = {
   nodes: new Map(),
   openBranchId: null,
+  grid: false,
 };
 
 /**
- * DFS pre-order tree descriptor for Group by Folder, following the sidebar's
- * sibling sort so parent folders always precede their subfolders and every
- * list pane can indent headers and fold branches consistently.
+ * Lists put direct items after child branches. Grid tiles need their own
+ * path immediately above them, so each grid group starts with its tiles.
  */
 export function buildFolderGroupTree(
   folders: FolderDef[],
   openBranchId: string | null = null,
   sortSiblings?: (list: FolderDef[]) => FolderDef[],
+  grid = false,
 ): FolderGroupTree {
   if (folders.length === 0) return EMPTY_FOLDER_GROUP_TREE;
   const byId = new Map(folders.map((f) => [f.id, f]));
@@ -272,21 +274,23 @@ export function buildFolderGroupTree(
   const visit = (folder: FolderDef, parentId: string | null, depth: number) => {
     if (visited.has(folder.id)) return;
     visited.add(folder.id);
-    nodes.set(folder.id, {
+    const node = {
       id: folder.id,
       name: folder.name,
       pathLabel: labels.get(folder.id) ?? folder.name,
       parentId,
       depth,
-      rank: rank++,
-    });
+      rank: grid ? rank++ : 0,
+    };
+    nodes.set(folder.id, node);
     const kids = orderList(childrenOf(folders, folder.id));
     for (const child of kids) visit(child, folder.id, depth + 1);
+    if (!grid) node.rank = rank++;
   };
 
   if (root) {
     visit(root, null, 0);
-    return { nodes, openBranchId: root.id };
+    return { nodes, grid, openBranchId: root.id };
   }
   // Start with true roots in stored order, plus any folders whose parentId is missing.
   const trueRoots = childrenOf(folders, null);
@@ -294,7 +298,7 @@ export function buildFolderGroupTree(
     .filter((f) => f.parentId !== null && !byId.has(f.parentId))
     .sort((a, b) => a.order - b.order);
   for (const r of orderList([...trueRoots, ...orphans])) visit(r, null, 0);
-  return { nodes, openBranchId: null };
+  return { nodes, grid, openBranchId: null };
 }
 
 /** Can a new subfolder be created under `parentId`? (null = root, always ok) */

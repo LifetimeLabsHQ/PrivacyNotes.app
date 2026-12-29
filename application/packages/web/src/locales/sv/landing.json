@@ -369,7 +369,7 @@
   },
   "mdEditor": {
     "title": "En gratis Markdown-redigerare. Dina filer lämnar aldrig din disk.",
-    "body": "Peka ut en mapp med .md- och .txt-filer - undermappar dyker upp automatiskt, ändringar sparas direkt, och inget konverteras. Samma redigerare som för dina anteckningar: live-förhandsgranskning, uppgifter, taggar och tabeller.",
+    "body": "Peka ut en mapp med .md- och .txt-filer - undermappar dyker upp automatiskt, ändringar sparas direkt, och inget konverteras. Samma redigerare som för dina anteckningar: förhandsvisning i realtid, uppgifter, taggar och tabeller.",
     "platforms": "I skrivbordsappen eller i vilken Chromium-webbläsare som helst.",
     "sampleTitle": "Projektidéer för helgen",
     "sampleTask1": "Koppla in trädgårdssensorn",
@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Standardkortkommandon i Firefox",
     "extensionChromiumShortcuts": "I Chrome, Edge och andra Chromium-webbläsare har Fyll i den här webbplatsens inloggning ett standardkortkommando. För att öppna PrivacyNotes eller spara sidan som bokmärke med en tangent tilldelar du de kommandona i webbläsarens inställningar för tilläggskortkommandon.",
     "extensionAria": "Lägg till tillägget i {{name}}",
-    "extensionNote": "Fungerar i alla Chromium- eller Firefox-baserade webbläsare. Endast på datorer."
+    "extensionNote": "Saknas din webbläsare? De flesta fungerar med Chrome Web Store. Du kan också prova Firefox Add-ons. Endast på datorer."
   },
   "ctaRepeat": {
     "getStarted": "Kom igång"

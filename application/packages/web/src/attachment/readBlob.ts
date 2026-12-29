@@ -5,7 +5,7 @@
 
 export const BLOB_READ_CHUNK_BYTES = 8 * 1024 * 1024;
 
-type AbortLike = { throwIfAborted(): void };
+type AbortLike = Pick<AbortSignal, 'throwIfAborted'>;
 
 /** Read `[start, end)` from `blob` in bounded chunks. */
 export async function readBlobRange(
@@ -42,13 +42,13 @@ export async function readBlobRange(
     signal?.throwIfAborted();
     const want = Math.min(BLOB_READ_CHUNK_BYTES, length - offset);
     const chunk = new Uint8Array(await blob.slice(from + offset, from + offset + want).arrayBuffer());
+    signal?.throwIfAborted();
     if (chunk.byteLength === 0) break;
     const copy = chunk.byteLength > want ? chunk.subarray(0, want) : chunk;
     out.set(copy, written);
     written += copy.byteLength;
     if (chunk.byteLength < want) break;
   }
-  signal?.throwIfAborted();
   return written === length ? out : out.slice(0, written);
 }
 

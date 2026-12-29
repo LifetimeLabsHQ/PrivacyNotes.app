@@ -369,6 +369,64 @@ function browse(root: HTMLElement) {
   addEventListener('hashchange', () => reveal());
 }
 
+function wireTemplatesCatalog(root: HTMLElement) {
+  root.addEventListener('click', async event => {
+    const target = event.target as Element;
+    const spoiler = target.closest<HTMLElement>('.pn-spoiler');
+    if (spoiler) {
+      spoiler.dataset.revealed = spoiler.dataset.revealed === '1' ? '0' : '1';
+      return;
+    }
+    const modeBtn = target.closest<HTMLButtonElement>('[data-tpl-mode]');
+    if (modeBtn) {
+      const sheet = document.getElementById(modeBtn.dataset.sheet!);
+      const raw = document.getElementById(modeBtn.dataset.raw!);
+      if (!sheet || !raw) return;
+      const isRaw = modeBtn.dataset.tplMode === 'raw';
+      sheet.hidden = isRaw;
+      raw.hidden = !isRaw;
+      const group = modeBtn.parentElement;
+      if (group) {
+        for (const btn of group.querySelectorAll<HTMLButtonElement>('[data-tpl-mode]')) {
+          btn.setAttribute('aria-pressed', String(btn === modeBtn));
+        }
+      }
+      return;
+    }
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy-md]');
+    if (copyBtn) {
+      const raw = document.getElementById(copyBtn.dataset.copyMd!);
+      if (!raw?.textContent) return;
+      try {
+        await navigator.clipboard.writeText(raw.textContent);
+        const label = copyBtn.querySelector('span');
+        if (label) {
+          const prev = copyBtn.dataset.prevLabel ?? (label.textContent ?? '');
+          copyBtn.dataset.prevLabel = prev;
+          label.textContent = document.body.dataset.copied || 'Copied';
+          const restore = () => {
+            label.textContent = prev;
+            copyBtn.removeEventListener('blur', restore);
+            copyBtn.removeEventListener('mouseleave', restore);
+          };
+          copyBtn.addEventListener('blur', restore, { once: true });
+          copyBtn.addEventListener('mouseleave', restore, { once: true });
+        }
+      } catch { /* Clipboard unavailable in restricted contexts. */ }
+      return;
+    }
+    const dlBtn = target.closest<HTMLButtonElement>('[data-download-md]');
+    if (dlBtn) {
+      const raw = document.getElementById(dlBtn.dataset.downloadMd!);
+      if (!raw?.textContent) return;
+      const a = document.createElement('a');
+      a.href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(raw.textContent);
+      a.download = dlBtn.dataset.filename || 'template.md';
+      a.click();
+    }
+  });
+}
+
 declare global {
   interface Window {
     pnSearch: typeof import('../src/textMatch.ts');
@@ -376,4 +434,7 @@ declare global {
 }
 wireExamples();
 const catalog = document.querySelector<HTMLElement>('[data-catalog]');
-if (catalog) browse(catalog);
+if (catalog) {
+  browse(catalog);
+  if (catalog.hasAttribute('data-templates-catalog')) wireTemplatesCatalog(catalog);
+}

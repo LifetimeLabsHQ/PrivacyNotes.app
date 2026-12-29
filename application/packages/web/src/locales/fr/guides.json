@@ -842,6 +842,58 @@
         "Ouvre [Canevas](/fr/help/canvas) dans la barre latérale. Chaque dessin prend le nom du fichier comme titre et conserve son sous-dossier de l'archive .zip."
       ]
     },
+    "lunatask": {
+      "app": "Lunatask",
+      "title": "Exporte tes données Lunatask",
+      "metaTitle": "Comment exporter tes données Lunatask - PrivacyNotes",
+      "lead": "Ouvre Settings > Export dans l’application de bureau Lunatask pour transférer tes données vers PrivacyNotes. Tu peux choisir les parties de ton compte à inclure.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/lunatask-export.webp",
+            "alt": "Écran Settings de Lunatask avec les six types de données sélectionnés et le bouton Export data.",
+            "width": 1576,
+            "height": 880
+          },
+          "h": "Choisis les données à exporter",
+          "steps": [
+            "Si tu veux conserver ta Quick Note, transforme-la d’abord en note ordinaire.",
+            "Dans Lunatask sur ton ordinateur, clique sur la roue dentée et sélectionne Export.",
+            "Pour tout exporter, laisse les six options activées. Les entrées de journal, le suivi des habitudes et le suivi de l’humeur ont chacun leur propre interrupteur.",
+            "Clique sur Export data. Saisis ton mot de passe principal Lunatask dans Lunatask, puis clique sur Export.",
+            "Enregistre le .zip et garde-le intact. Les fichiers CSV contiennent les noms et les dates. Les fichiers Markdown correspondants contiennent le texte."
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/lunatask-preview.webp",
+            "alt": "PrivacyNotes affiche le nombre de notes, de tâches, de contacts et d’entrées de journal que contient un ZIP Lunatask.",
+            "width": 1576,
+            "height": 1028
+          },
+          "h": "Vérifie l’aperçu",
+          "p": [
+            "Dans PrivacyNotes, choisis Lunatask sous Notes et sélectionne le ZIP. Vérifie les totaux avant l’import. Les personnes apparaissent dans tes contacts. Les données de suivi des habitudes et de l’humeur sont intégrées aux entrées de journal et ne sont donc pas comptées à part.",
+            "Choisis un dossier de destination si tu veux tout regrouper. Chaque carnet devient un dossier. Les notes gardent leurs étiquettes et leur date de création. Si tu as attribué une date à une note, elle apparaît au-dessus du texte. Les liens entre les notes deviennent des liens de note quand la note de destination porte un titre unique."
+          ]
+        },
+        {
+          "h": "Où retrouver tes tâches et tes contacts",
+          "p": [
+            "Ouvre Tâches pour retrouver les tâches terminées et celles en cours ou à faire, leurs étapes et les dates prévues. Les domaines et les objectifs deviennent des étiquettes. Les notes de chaque tâche conservent des détails comme le statut, la priorité et la progression. Compare les répétitions et les durées estimées avec celles de Lunatask.",
+            "Ouvre Contacts pour retrouver les anniversaires, les adresses e-mail et les autres coordonnées. La section Lunatask de chaque fiche indique les détails de la relation et les dates du dernier et du prochain contact. Configure toi-même les rappels dont tu as besoin. L’export que nous avons testé ne contenait ni les notes sur les personnes ni les souvenirs partagés."
+          ]
+        },
+        {
+          "h": "Vérifie ton journal et protège tes données",
+          "p": [
+            "Les entrées d’une même journée restent séparées. La première contient le bilan du jour. Si une journée ne contient que des données de suivi, une entrée est créée pour ce jour-là. Le nombre de fois où tu as pratiqué chaque habitude reste dans le texte. Si ce nombre est supérieur à zéro, l’habitude est cochée. Si tu as déjà personnalisé ton bilan du jour, tu peux choisir les habitudes à afficher dans Paramètres > Suivis.",
+            "Compare les données de quelques jours passés avant de supprimer quoi que ce soit. Certaines humeurs enregistrées dans notre compte gratuit manquaient dans l’export. PrivacyNotes ne peut importer que les données de suivi présentes dans le ZIP.",
+            "Verrouille et épingle à nouveau les éléments concernés, puis vérifie les images liées. Le ZIP contient des données personnelles lisibles par toute personne ayant accès au fichier. Garde-le en lieu sûr et supprime-le une fois l’import vérifié."
+          ]
+        }
+      ]
+    },
     "markdown": {
       "app": "Markdown",
       "title": "Importer des fichiers Markdown",

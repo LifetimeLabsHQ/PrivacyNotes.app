@@ -131,7 +131,7 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   audio: { Icon: Microphone, label: 'formatBar.items.audio' },
   customize: { Icon: Gear, label: 'toolbar.customize' },
   // The Markdown view with its preview beside it (sourcePreviewButtons.tsx).
-  splitView: { Icon: SquareSplitHorizontal, label: 'notes:editor.splitView' },
+  splitView: { Icon: SquareSplitHorizontal, label: 'shell:markdown.chipPreview' },
   markdownView: { Icon: ArticleMedium, label: 'formatBar.items.markdownView' },
   copyAsPlain: { Icon: ClipboardText, label: 'bodyMenu.copyAsPlain' },
   copyAsMarkdown: { Icon: FileMd, label: 'bodyMenu.copyAsMarkdown' },

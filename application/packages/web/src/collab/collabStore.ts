@@ -53,6 +53,8 @@ interface SealedSpaceRow {
 }
 
 export interface StoredPendingOfflineState {
+  snapshot?: { baseSnapshotId: string | null; throughSeq: number; keyVersion: number };
+  clean?: boolean;
   delta: Uint8Array;
   pendingCount: number;
   lastKnownRevision: number;
@@ -315,6 +317,10 @@ async function upgradeCollabStore(tx: Transaction, gen: number): Promise<void> {
   }
   requireSession(gen);
   await tx.table('keys').delete('wrap');
+}
+
+export async function storedCollabDeviceId(): Promise<string | undefined> {
+  return (await withStore(async db => (await db.device.get('self'))?.deviceId)) ?? undefined;
 }
 
 export async function loadOrCreateCollabDevice(): Promise<CollabDeviceIdentity> {

@@ -51,6 +51,8 @@ import { attachmentSearch } from './search/attachmentSearch';
 
 // The persona picture's drawing code loads only when a persona row shows.
 const PersonaAvatar = lazy(() => import('./PersonaAvatar').then((m) => ({ default: m.PersonaAvatar })));
+// The rolling 2FA row loads only when the Vault's 2FA codes filter is active.
+const VaultTotpRow = lazy(() => import('./vaultItem/VaultTotpRow').then((m) => ({ default: m.VaultTotpRow })));
 
 
 export interface NoteRowProps {
@@ -68,7 +70,7 @@ export interface NoteRowProps {
   /** Context menu handler - omit for simplified rows (e.g. task view). */
   onContextMenu?: (e: React.MouseEvent) => void;
   /** Long-press touch handlers - omit for simplified rows. */
-  onTouchStart?: () => void;
+  onTouchStart?: React.TouchEventHandler<HTMLElement>;
   onTouchEnd?: () => void;
   onTouchMove?: () => void;
   onTouchCancel?: () => void;
@@ -116,6 +118,8 @@ export interface NoteRowProps {
    * list reuses these components for files, which are not notes.
    */
   itemDrag?: boolean;
+  /** Render a live rolling 2FA code bar when the Vault's `2FA codes` filter is active. */
+  showTotp?: boolean;
   /** In selection mode, what a selected item drags: the selected items the
    *  list shows. Read only at dragstart. */
   dragSelection?: () => ItemDragPayload;
@@ -346,6 +350,11 @@ export default React.memo(function NoteRow(props: NoteRowProps) {
       onToggleSelect={props.onToggleSelect}
       trailing={props.trailing}
       badge={props.valueBadge ? <ValueBadge text={props.valueBadge} tone={props.valueTone ?? 'neutral'} icon={props.valueIcon} name={props.valueName} /> : undefined}
+      extra={props.showTotp ? (
+        <Suspense fallback={null}>
+          <VaultTotpRow note={props.note} locked={props.isNoteLocked} selectionMode={Boolean(props.selectionMode)} />
+        </Suspense>
+      ) : undefined}
       swipeActions={swipeActions}
     />
   );

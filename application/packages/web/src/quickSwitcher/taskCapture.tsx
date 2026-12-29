@@ -33,7 +33,7 @@ function requestFor(row: Target, readings: TaskReading[], tasks: Tasks): Capture
 
 // The query stays mounted until the durable write completes. Both the
 // keyboard and the floating desktop box may send Enter more than once.
-export function useNinjaTasks(quick: QuickSwitcherProps['quickAdd'], query: string, onClose: () => void, labels: Labels) {
+export function useNinjaTasks(quick: QuickSwitcherProps['quickAdd'], query: string, onClose: () => void, labels: Labels, isolated = false) {
   const { t } = useTranslation('shell');
   const busy = useRef(false);
   const prompt = useRef<HTMLDivElement>(null);
@@ -94,7 +94,7 @@ export function useNinjaTasks(quick: QuickSwitcherProps['quickAdd'], query: stri
         } else {
           const entries = request.entries.map(entry => ({ ...entry, shortTitle: names[entry.id]?.trim() }));
           await tasks.add({ ...request, entries }, false);
-          if (row.kind === 'create' && row.learn) notePick('+task');
+          if (!isolated && row.kind === 'create' && row.learn) notePick('+task');
         }
         last.current = null;
         close.current?.();

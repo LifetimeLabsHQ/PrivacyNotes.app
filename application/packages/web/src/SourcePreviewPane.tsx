@@ -240,10 +240,8 @@ export function SourcePreviewPane({
     return () => window.clearTimeout(timer);
   }, [editor, text, remember]);
 
-  // The divider is on the grid cell, which runs the whole row down to the
-  // footer; the sticky column inside it is only as tall as the pane.
   return (
-    <div className={`min-w-0 border-divider ${first ? 'order-first border-e pe-6' : 'border-s ps-6'}`}>
+    <div className={first ? 'min-w-0 order-first' : 'min-w-0'}>
     <div
       ref={columnRef}
       onPointerDownCapture={drawBeforeEdit}

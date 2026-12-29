@@ -25,7 +25,7 @@ import { isBlobDamaged } from './blobDamaged';
 import { canSaveMedia, loadPictureUrl, readPictureUrl, saveMedia } from './mediaUrls';
 import { saveFailureText } from './saveFile';
 import { Button } from './ui/Button';
-import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, isRichDocRef, isTextRef, type MediaRef } from './mediaRefs';
+import { FILE_REF_PREFIX, isSharedMediaRef, isDocumentRef, isMailRef, isPdfRef, isRichDocRef, isTextRef, type MediaRef } from './mediaRefs';
 import { clampPan, clampViewerZoom, fittedBase, toTransform, wheelZoomFactor, zoomAround, type Size, type ZoomView } from './viewerZoom';
 
 const PdfPages = lazyPart(() => import('./PdfPages').then((m) => m.PdfPages));
@@ -96,7 +96,7 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
 
   const item = items[index]!;
-  const source = item.localFile ?? item.src.slice(FILE_REF_PREFIX.length);
+  const source = item.localFile ?? (isSharedMediaRef(item.src) ? item.src : item.src.slice(FILE_REF_PREFIX.length));
   const count = items.length;
   const pdf = isPdfRef(item);
   const mail = isMailRef(item);
@@ -238,8 +238,8 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
 
   const loadPdf = useCallback(async () => {
     if (item.localFile) return new Uint8Array(await item.localFile.arrayBuffer());
-    if (session?.aborted || !item.src.startsWith(FILE_REF_PREFIX)) return null;
-    const att = await loadAttachmentData(item.src.slice(FILE_REF_PREFIX.length));
+    if (session?.aborted || (!item.src.startsWith(FILE_REF_PREFIX) && !isSharedMediaRef(item.src))) return null;
+    const att = await loadAttachmentData(isSharedMediaRef(item.src) ? item.src : item.src.slice(FILE_REF_PREFIX.length));
     // pdf.js takes ownership of the bytes it is given, so it gets a copy.
     return att && !session?.aborted ? new Uint8Array(att.data) : null;
   }, [item.src, item.localFile, session]);
@@ -298,7 +298,7 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
       },
       { label: t('image.downloadAria'), icon: iconDownload(), onSelect: () => { void save(); } },
       // Text in pictures: the viewer has no place in the note, so Copy only.
-      ...(pluginsShown()
+      ...(!isSharedMediaRef(item.src) && pluginsShown()
         ? [{
             label: t('copyText'),
             icon: <TextT size={14} />,

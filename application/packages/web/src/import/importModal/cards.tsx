@@ -66,7 +66,7 @@ export function SourcePanel({ id, label, desc, children }: { id: string; label: 
  *  in brackets ("HTML archive (.zip)"), which the settings search keeps and
  *  the card shows on its second line. A title without one keeps it whole. */
 export function splitFileType(title: string): { name: string; type: string } {
-  const m = /^(.*?)\s*[(\uff08](\.[a-z]+)[)\uff09]$/.exec(title);
+  const m = /^(.*?)\s*[(\uff08](\.[a-z]+(?:,\s*\.[a-z]+)*)[)\uff09]$/.exec(title);
   return m?.[1] && m[2] ? { name: m[1], type: m[2] } : { name: title, type: '' };
 }
 

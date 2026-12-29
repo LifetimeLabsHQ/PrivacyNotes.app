@@ -20,10 +20,11 @@ import {
   type FolderDef,
 } from '../folders';
 import { dropFolderLooks, validateItemStyles } from '../itemStyles';
-import { carrySpaces, firstRootIn, folderSpaces, storedFolderSpaces, setRootSpace, storedRootSpace, type SpaceId } from '../spaces';
+import { carrySpaces, firstRootIn, folderSpaces, storedFolderSpaces, setRootSpace, storedRootSpace, type SpaceId, type SpaceView } from '../spaces';
 import { liveItemIds } from '../itemDrag';
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { keepsOpenItem } from './closedPane';
+import { clearViewFiltersForFolder } from './listPlace';
 import { bulkMoveToFolder } from '../notesRepo';
 import { loadLocalSettings, type UserSettings } from '../userSettings';
 import type { FolderEdit } from '../tasks/taskFolders';
@@ -182,7 +183,7 @@ export function useFolderActions({
       incoming: FolderDef[],
       originalIds?: ReadonlyMap<string, string>,
       rootParent: string | null = null,
-      space?: SpaceId,
+      space?: SpaceView,
       restoreStyles?: unknown,
     ): { idMap: Map<string, string>; created: string[] } => {
       if (incoming.length === 0) return { idMap: new Map(), created: [] };
@@ -195,14 +196,17 @@ export function useFolderActions({
       let created: string[] = [];
       const saved = mutateFolders((prev) => {
         const saved = restoreStyles === undefined ? undefined : validateItemStyles(restoreStyles);
+        // All spaces can match any root. Backups instead match each root in its saved space.
+        const into = space === 'all' ? undefined : space;
         const merged = reconcileImportedFolders(prev.folders, incoming, originalIds, rootParent,
-          saved && ((id, source) => source === 'saved'
-            ? storedRootSpace(saved, originalIds?.get(id) ?? id)
-            : storedRootSpace(prev.itemStyles, id)));
+          saved || into ? (id, source) => {
+            if (source === 'current') return storedRootSpace(prev.itemStyles, id);
+            return saved ? storedRootSpace(saved, originalIds?.get(id) ?? id) : into!;
+          } : undefined);
         idMap = merged.idMap;
         created = merged.created;
         return { ...prev, folders: validateFolders(merged.folders) };
-      }, space);
+      }, space === 'all' ? 'personal' : space);
       if (saved === false) throw new Error(t('shell:markdown.saveFailed'));
       return { idMap, created };
     },
@@ -231,15 +235,13 @@ export function useFolderActions({
     [mutateFolders, liveIds]
   );
 
-  // A failed import takes back the folders it made, never one the vault had
-  // (removeImportedFolders in folders.ts). Against the tree the updater is
-  // handed, so a pull that landed during the import is kept. The failed
-  // write filed no note, so a note in one of them is one the person put
-  // there meanwhile, and that folder stays.
+  // The import can outlive its render. Keep notes filed while the write was pending.
+  const latestNotes = useRef(notes);
+  latestNotes.current = notes;
   function undoImportedFolders(ids: readonly string[]) {
     if (ids.length === 0) return;
     const created = new Set(ids);
-    const inUse = new Set(notes.flatMap((n) => (n.folderId && created.has(n.folderId) ? [n.folderId] : [])));
+    const inUse = new Set(latestNotes.current.flatMap((n) => (n.folderId && created.has(n.folderId) ? [n.folderId] : [])));
     mutateFolders((prev) => {
       const next = removeImportedFolders({ folders: prev.folders, deleted: prev.foldersDeleted }, created, inUse);
       if (next.removed.size === 0) return prev;
@@ -265,12 +267,7 @@ export function useFolderActions({
   async function selectFolderNow(id: string | null) {
     const previousId = selectedId;
     setSelectedFolder(id);
-    // The current view and any active tag are kept: folder + tag + view
-    // compose as one combined filter (the folder narrows whatever pillar
-    // and tag are active). Views that cannot take a vault folder filter
-    // (Trash, Home, Calendar and disk-backed Markdown) bounce to All items,
-    // the same landing handleSelectTag uses. handleSelectView clears both
-    // filters in the other direction.
+    // A folder pick needs a list that can show the filtered items.
     const nextView: View = viewForFilterPick(view, id !== null);
     if (nextView !== view) setView(nextView);
     setDrawerOpen(false);
@@ -407,6 +404,7 @@ export function useFolderActions({
     const guarded = hasTasks(id);
     const saved = guarded ? await changeBranch(id, treeEdit(remove)) : mutateFolders(remove);
     if (saved === false) return;
+    clearViewFiltersForFolder(removed);
     const reparentSelection = () => setSelectedFolder((current) => current && removed.has(current) ? reparentTo : current);
     // The rail can clear missing folders as soon as the new tree renders.
     reparentSelection();

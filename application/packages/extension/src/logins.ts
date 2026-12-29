@@ -4,6 +4,8 @@
  * disconnect this browser); P lives in session storage (trusted pages only) until a lock or browser close.
  */
 import { browser } from 'wxt/browser';
+import type { AutofillSpace } from '@notes/shared/extension';
+import { readLiveSpaces } from './liveSpaces';
 import { sameConnection, SESSION_KEY, withAccountStore } from './accountStore';
 import { base64ToBytes, bytesToBase64, bytesToHex, decryptJsonAad } from '@notes/shared';
 import { browserHalfId, hashHex, isAppBoundLogin, joinLoginsKey, loginsCopyAad, padInboxJson, parseCopyEntry, parseOrganizerEntry, type CopyEntry, type InboxKeyHalf, type OrganizerFolder } from '@notes/shared/extension';
@@ -12,7 +14,7 @@ import { APP_URL } from './config';
 import { forgetLocal, readConnection, writeConnectionInside, sealRow, settlePending, type Connection } from './connection';
 import { clearBiometricAutoSkip, forgetBiometric } from './biometric';
 import { copySecret } from './clipboard';
-import { isVaultOnlyView, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, POPUP_VIEW_KEY, readPopupView } from './draft';
+import { entryDraftHash, isVaultOnlyView, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, POPUP_VIEW_KEY, readPopupView } from './draft';
 import { permitsLoginTransport } from './fill/choose';
 import { keyLogins, loginsOf } from './match';
 import { readPrefs } from './prefs';
@@ -121,15 +123,24 @@ export async function unlockId(): Promise<string | null> {
   return hashHex(new TextEncoder().encode(JSON.stringify([owner.account, owner.tokenId, owner.token, state.ticket, state.tag])));
 }
 
-/** Background only. A new unlock of the same vault invalidates earlier actions. */
-export async function watchUnlock(): Promise<(() => Promise<boolean>) | null> {
+/** A new unlock of the same vault invalidates earlier actions. */
+export async function unlockSnapshot() {
   const [owner, state] = await Promise.all([readConnection(), session()]);
   if (!owner?.logins || !state?.ticket || !state.tag) return null;
   const { ticket, tag } = state;
-  return async () => {
-    const [current, active] = await Promise.all([readConnection(), session()]);
-    return !!current?.logins && sameConnection(current, owner) && active?.ticket === ticket && active.tag === tag;
+  // Short-lived Space actions can also check P without keeping it in long-lived site warnings.
+  const current = async (p?: string) => {
+    const [connection, active] = await Promise.all([readConnection(), session()]);
+    return !!connection?.logins && sameConnection(connection, owner) && active?.ticket === ticket && active.tag === tag &&
+      (p === undefined || active.p === p) &&
+      connection.kext === owner.kext && connection.signSeed === owner.signSeed && connection.kemPublic === owner.kemPublic &&
+      connection.inboxPublic === owner.inboxPublic;
   };
+  return { connection: owner, state, current };
+}
+
+export async function watchUnlock(): Promise<(() => Promise<boolean>) | null> {
+  return (await unlockSnapshot())?.current ?? null;
 }
 
 export function lockLogins(ticket?: string, expected?: Connection): Promise<void> {
@@ -397,6 +408,7 @@ async function pullNow(connection: Connection, state: Unlocked): Promise<PullRes
 export interface OrganizerData {
   folders: OrganizerFolder[];
   tags: string[];
+  spaces?: AutofillSpace[];
   aliasEmail?: string;
   aliasDomain?: string;
 }
@@ -419,6 +431,7 @@ async function readDecryptedVault() {
       const raw = decryptJsonAad<unknown>(base64ToBytes(row.ciphertext), base64ToBytes(row.nonce), p, loginsCopyAad(connection.account, id));
       const entry = parseCopyEntry(raw);
       if (entry) {
+        if (entry.item.startsWith('shared:')) continue;
         entries.push(entry);
         if (row.at) changedAt.set(entry.item, Date.parse(row.at));
         continue;
@@ -428,6 +441,7 @@ async function readDecryptedVault() {
         organizer = {
           folders: org.folders,
           tags: org.tags,
+          ...(org.spaces ? { spaces: org.spaces } : {}),
           ...(org.aliasEmail ? { aliasEmail: org.aliasEmail } : {}),
           ...(org.aliasDomain ? { aliasDomain: org.aliasDomain } : {}),
         };
@@ -453,14 +467,19 @@ export async function readReadyFollowUps(): Promise<ReadyPendingFollowUp[]> {
  *  that does not open or is not a kind this build knows is left out, never
  *  shown half. The single organizer row (folders + unlocked tags) is returned
  *  separately so Vault views never treat it as a vault item. */
-export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[]; pendingStates?: Record<string, PendingSyncState> } | null> {
+export async function allEntries(scope: 'private' | 'privateAutofill' | 'autofill' = 'private'): Promise<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[]; pendingStates?: Record<string, PendingSyncState> } | null> {
   // Reading a large copy must not block Lock. Recheck before reconciling it.
   const { connection, state, p, entries, organizer, changedAt, syncedAt } = await readDecryptedVault();
-  if (!connection || !state || !p || !entries) return state ? { entries: [], organizer: null, pro: state.pro } : null;
-  return withPendingStore(async ({ readPending, writePending }) => {
+  if (!connection || !state) return state ? { entries: [], organizer: null, pro: state.pro } : null;
+  const [live, prefs] = await Promise.all([
+    scope === 'autofill' && connection.logins ? readLiveSpaces().catch(() => null) : null,
+    scope === 'private' ? null : readPrefs(),
+  ]);
+  const copy = await withPendingStore(async ({ readPending, writePending }) => {
     const active = await session();
-    if (!active || active.ticket !== state.ticket || active.tag !== state.tag || !sameConnection(await readConnection(), connection)) return null;
-    if (!passkeysReleased()) return { entries, organizer, pro: state.pro };
+    if (!active || active.ticket !== state.ticket || active.tag !== state.tag || active.p !== state.p ||
+        !sameConnection(await readConnection(), connection)) return null;
+    if (!entries || !p || !passkeysReleased()) return { entries: entries ?? [], organizer, pro: state.pro };
     // What this browser sent and the copy does not show yet (passkeys.md section 6).
     const pending = await readPending(p, state.tag, connection.account);
     if (!pending.length) return { entries, organizer, pro: state.pro };
@@ -476,6 +495,21 @@ export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: O
     }
     return { entries: laid.entries, organizer, pro: state.pro, notSaved: notSavedEdits(laid.kept, entries), pendingStates: laid.states };
   });
+  if (!copy || !prefs) return copy;
+  // Live rows must never be reconciled against a private pending edit (extensionSpaces.test.ts).
+  if (live?.spaces.length) {
+    copy.organizer = { ...(organizer ?? { folders: [], tags: [] }), spaces: [...(organizer?.spaces ?? []), ...live.spaces] };
+    copy.entries.push(...live.items);
+  }
+  if (prefs.excludedSpaceIds.length) {
+    copy.entries = copy.entries.filter(e => e.kind !== 'login' || !prefs.excludedSpaceIds.includes(e.spaceId ?? 'personal'));
+  }
+  return copy;
+}
+
+export async function stillShared(entry: CopyEntry): Promise<boolean> {
+  const current = (await allEntries('autofill').catch(() => null))?.entries.find(e => e.item === entry.item);
+  return !!current && entryDraftHash(current) === entryDraftHash(entry);
 }
 
 /** The person read the not-saved notice: the edit leaves the pending store. */
@@ -521,7 +555,7 @@ const SHORTCUT_KEY = 'shortcutStep';
 export async function copyLoginShortcut(openFallback?: (url: string) => void): Promise<void> {
   const tab = await activeTab();
   const url = tab?.url;
-  const found = url && (await isUnlocked()) ? await allEntries() : null;
+  const found = url && (await isUnlocked()) ? await allEntries('privateAutofill') : null;
   const site = found && url ? keyLogins(loginsOf(found.entries), url) : [];
   const matches = url ? site.filter((login) => permitsLoginTransport(login, url)) : [];
   if (site.length && !matches.length) {

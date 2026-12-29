@@ -103,6 +103,8 @@
     "picturesFailed_few": "Uloženo. {{count}} obrázky se nepodařilo uložit"
   },
   "logins": {
+    "shareExtras": "Sdílet se budou i případné poznámky a tajné klíče pro dvoufaktorové ověření (2FA).",
+    "folderSpace": "Prostor určuje složka.",
     "unlockPin": "Zadej svůj PIN",
     "unlockPasscode": "Zadej svůj přístupový kód",
     "useBiometric": "Použít biometrické odemknutí",
@@ -240,6 +242,10 @@
     "clearsIn": "Vymaže se za {{seconds}} s",
     "copyFailed": "Nepodařilo se zkopírovat",
     "loginSaved": "Přihlašovací údaje uloženy",
+    "sent": "Odesláno",
+    "spaceSent": "Odesláno. Čeká se na synchronizaci",
+    "spaceSync": "Do 14 dnů otevři prostor v aplikaci, ve které proběhlo schválení tohoto prohlížeče.",
+    "spaceFailed": "Doručení se nepodařilo potvrdit. Zkontroluj připojení a přístup ke Sdílenému prostoru.",
     "cardSaved": "Karta uložena",
     "identitySaved": "Identita uložena",
     "sshSaved": "SSH klíč uložen",
@@ -277,6 +283,8 @@
     "fillAnyway": "Přesto vyplnit"
   },
   "settings": {
+    "autofillSpaces": "Automatické vyplňování v tomto prohlížeči",
+    "sharedSpacesHelp": "Na počítači nebo na webu schval tento prohlížeč v Nastavení prostoru. Sdílené přihlašovací údaje vyžadují připojení k internetu. Aby se dokončilo ukládání čekajících změn, otevři prostor do 14 dnů ve stejné aplikaci.",
     "codesHelp": "Kódy pod přihlašovacími údaji.",
     "bar": "Odpočítávací pruh",
     "disconnect": "Odpojit rozšíření",

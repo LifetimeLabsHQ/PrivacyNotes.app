@@ -369,7 +369,7 @@
   },
   "mdEditor": {
     "title": "Een gratis Markdown-editor. Je bestanden verlaten je schijf nooit.",
-    "body": "Wijs hem een map met .md- en .txt-bestanden aan - submappen verschijnen automatisch, wijzigingen worden direct opgeslagen, en er wordt niets omgezet. Dezelfde editor als voor je notities: live-voorbeeld, taken, tags en tabellen.",
+    "body": "Wijs hem een map met .md- en .txt-bestanden aan - submappen verschijnen automatisch, wijzigingen worden direct opgeslagen, en er wordt niets omgezet. Dezelfde editor als voor je notities: livevoorbeeld, taken, tags en tabellen.",
     "platforms": "In de desktop-app of in elke Chromium-browser.",
     "sampleTitle": "Ideeën voor het weekend",
     "sampleTask1": "Tuinsensor aansluiten",
@@ -606,7 +606,7 @@
     "extensionFirefoxDefaults": "Standaardsneltoetsen in Firefox",
     "extensionChromiumShortcuts": "In Chrome, Edge en andere Chromium-browsers heeft 'De login van deze site invullen' een standaardsneltoets. Om PrivacyNotes met een toets te openen of de pagina als bladwijzer op te slaan, wijs je die opdrachten toe in de instellingen voor extensiesneltoetsen van je browser.",
     "extensionAria": "De extensie toevoegen aan {{name}}",
-    "extensionNote": "Werkt in elke op Chromium of Firefox gebaseerde browser. Alleen op computers."
+    "extensionNote": "Staat je browser er niet bij? De meeste browsers werken met de Chrome Web Store. Je kunt ook de extensiewinkel van Firefox proberen. Alleen op computers."
   },
   "ctaRepeat": {
     "getStarted": "Aan de slag"

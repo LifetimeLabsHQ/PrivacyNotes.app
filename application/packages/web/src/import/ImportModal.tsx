@@ -38,7 +38,7 @@ export function ImportModal({
   onClose, onImported, onOpenImportResult, section = 'transfer', initialTab, initialRestoreFile, initialImport,
   notes, isNoteLocked, gateExport,
   onExportAllMdZip, onExportAllHtmlZip, onExportAllDocxZip, onExportAllJson, onExportEncrypted,
-  onExportVault, onExportVaultCxf, onCxpExport, onExportBookmarks, onExportContacts,
+  onExportVault, onExportVaultZip, onExportVaultCxf, onCxpExport, onExportBookmarks, onExportContacts,
   onExportCalendar, onExportDrawings, onExportNotesMdZip,
   onImportEncrypted, onExportEncryptedZip, onExportSettingsBackup, onRestoreSettingsBackup, onResetSettings,
   decryptFullBackup, onBlobsRestored, onImportFolders, onImportSettings, onImportTagColors,
@@ -244,6 +244,7 @@ export function ImportModal({
               onExportDrawings={onExportDrawings}
               onExportNotesMdZip={onExportNotesMdZip}
               onExportVault={onExportVault}
+              onExportVaultZip={onExportVaultZip}
               onExportVaultCxf={onExportVaultCxf}
               onCxpExport={onCxpExport}
             />

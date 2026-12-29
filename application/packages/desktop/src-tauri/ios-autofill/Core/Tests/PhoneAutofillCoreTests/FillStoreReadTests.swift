@@ -3,6 +3,122 @@ import XCTest
 @testable import PhoneAutofillCore
 
 final class FillStoreReadTests: XCTestCase {
+  func testRejectsMismatchedLoginSpaces() throws {
+    let account = String(repeating: "ab", count: 32)
+    let key = try FillCrypto.randomBytes(32)
+    let shared = "shared:\(UUID().uuidString)"
+    let id = UUID().uuidString
+    let personal = #"{"id":"personal","name":"Home","shared":false}"#
+    let team = #"{"id":"\#(shared)","name":"Team","shared":true}"#
+    func open(_ spaces: String, _ item: String, _ space: String?) throws -> FillCopyPayload {
+      let json = """
+      {"v":1,"account":"\(account)","updatedAt":1,"spaces":[\(spaces)],
+      "items":[{"v":2,"kind":"login","item":"\(item)","name":"Demo","pinned":false,
+      "username":"u","password":"pw","totp":"","urls":[]\(space.map { ",\"spaceId\":\"\($0)\"" } ?? "")}]}
+      """
+      let bytes = try FillCrypto.sealFillCopyRaw(paddedPlaintext: FillCrypto.padJsonBytes(Data(json.utf8)),
+                                                 account: account, fillKey: key)
+      return try FillCrypto.openFillCopy(bytes, fillKey: key, account: account)
+    }
+    let both = "\(personal),\(team)"
+    XCTAssertThrowsError(try open(both, "\(shared):\(id)", nil))
+    XCTAssertThrowsError(try open(both, id, shared))
+    XCTAssertThrowsError(try open(both, "\(shared):bad", shared))
+    XCTAssertThrowsError(try open(personal, "\(shared):\(id)", shared))
+    XCTAssertThrowsError(try open(both, id, "unknown"))
+    XCTAssertThrowsError(try open("\(both),\(team)", id, nil))
+    XCTAssertThrowsError(try open(both.replacingOccurrences(of: "true", with: "false"), id, nil))
+    let copy = try open(both, "\(shared):\(id)", shared)
+    XCTAssertEqual(copy.spaces?.last?.name, "Team")
+    XCTAssertEqual(copy.items.first?.spaceId, shared)
+    XCTAssertEqual(try open(team, id, nil).items.first?.effectiveSpaceId, "personal")
+  }
+
+  func testLoginDestinationsAndSharedProof() throws {
+    let key = Data(repeating: 7, count: 32)
+    let account = String(repeating: "ab", count: 32)
+    let row = "11111111-1111-4111-8111-111111111111"
+    let team = FillSpace(id: "shared:22222222-2222-4222-8222-222222222222", name: "Team", shared: true)
+    let work = FillSpace(id: "work", name: "Work", shared: false)
+    let login: [String: Any] = ["v": 1, "id": row, "name": "Demo", "password": "test"]
+    func routed(_ destination: FillSpace?, _ fillKey: Data?) throws -> [String: Any] {
+      var payload = login
+      try FillCrypto.routeNewLogin(&payload, to: destination, fillKey: fillKey, account: account, rowId: row)
+      return payload
+    }
+    XCTAssertNil(try routed(FillLoginDraft().destination, nil)["spaceId"])
+    XCTAssertEqual(try routed(work, key)["spaceId"] as? String, "work")
+    XCTAssertNil(try routed(work, key)["phoneProof"])
+    XCTAssertThrowsError(try routed(team, nil))
+    XCTAssertThrowsError(try routed(FillSpace(id: team.id, name: team.name, shared: false), key))
+    let shared = try routed(team, key)
+    XCTAssertEqual(shared["spaceId"] as? String, team.id)
+    // The web verifier uses the row ID for both IDs until the new item exists.
+    XCTAssertEqual(shared["phoneProof"] as? String, "2ET3jvPskSq3nyrSLUj3PDMNB4YvCvyVq9c0GS_rNPY")
+  }
+
+  func testPickerAndEditsKeepSameLoginInDifferentSpacesSeparate() throws {
+    let team = FillSpace(id: "shared:\(UUID().uuidString)", name: "Team", shared: true)
+    let personal = FillSpace(id: "personal", name: "Home", shared: false)
+    let id = UUID().uuidString
+    func login(_ item: String, _ space: String?) -> FillLoginEntry {
+      FillLoginEntry(item: item, name: "Site", pinned: false, username: "user", password: "pw",
+                     totp: "", urls: ["https://example.com"], spaceId: space)
+    }
+    let mine = login(id, nil)
+    let shared = login("\(team.id):\(id)", team.id)
+    let entries = [mine, shared]
+    XCTAssertEqual(SiteMatcher.pickerPartition(entries, matching: "example.com").matches, entries)
+    let filtered = SiteMatcher.pickerPartition(entries, matching: "example.com", spaceId: team.id)
+    XCTAssertEqual(filtered.matches, [shared])
+    XCTAssertTrue(filtered.other.isEmpty)
+    XCTAssertNil(FillLoginEntry.defaultUpdateTarget(entries, username: "user"))
+    XCTAssertNil(FillLoginEntry.defaultUpdateTarget([shared], username: "user"))
+    XCTAssertEqual(FillLoginEntry.defaultUpdateTarget([mine], username: "user"), id)
+
+    let passkey = FillSitePasskey(credentialId: "id", rpId: "example.com", userHandle: "a", userName: "user",
+                                  displayName: "user", key: "", prfSecret: "", created: "")
+    XCTAssertFalse(mine.replacing(passkeys: [passkey]).allowsDestination(team))
+    var edit = FillLoginDraft(shared)
+    edit.password = "changed"
+    let update = try edit.edit(shared, rowId: id, sequence: 1)
+    XCTAssertEqual(update.payload["sourceSpaceId"] as? String, team.id)
+    XCTAssertNil(update.payload["spaceId"])
+    XCTAssertEqual(update.entry.spaceId, team.id)
+    edit = FillLoginDraft(shared)
+    edit.destination = FillSpace(id: "shared:\(UUID().uuidString)", name: "Other", shared: true)
+    XCTAssertThrowsError(try edit.edit(shared, rowId: id, sequence: 2))
+    edit.destination = personal
+    let moved = try edit.edit(shared, rowId: id, sequence: 2)
+    XCTAssertEqual(moved.payload["item"] as? String, shared.item)
+    XCTAssertEqual(moved.payload["sourceSpaceId"] as? String, team.id)
+    XCTAssertEqual(moved.payload["spaceId"] as? String, "personal")
+    XCTAssertFalse(moved.entry.canEditLogin)
+    XCTAssertTrue(moved.entry.involvesSharedSpace)
+    edit = FillLoginDraft(mine)
+    edit.destination = team
+    let sent = try edit.edit(mine, rowId: id, sequence: 3)
+    XCTAssertNil(sent.payload["sourceSpaceId"])
+    XCTAssertEqual(sent.payload["spaceId"] as? String, team.id)
+    XCTAssertFalse(sent.entry.canEditLogin)
+
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    let key = try FillCrypto.randomBytes(32)
+    let account = String(repeating: "ab", count: 32)
+    let copy = FillCopyPayload(account: account, updatedAt: 1, items: entries, spaces: [personal, team])
+    let duplicate = FillCopyPayload(account: account, updatedAt: 1, items: [mine, mine])
+    XCTAssertThrowsError(try FillCrypto.openFillCopy(FillCrypto.sealFillCopy(duplicate, fillKey: key),
+                                                     fillKey: key, account: account))
+    try store.writeAtomic(FillCrypto.sealFillCopy(copy, fillKey: key), to: store.copyURL)
+    try store.upsertPendingLogin(moved.entry, fillKey: key, account: account)
+    try store.upsertPendingLogin(sent.entry, fillKey: key, account: account)
+    let merged = try store.loadUnlockedLogins(fillKey: key, account: account)
+    XCTAssertEqual(merged, [sent.entry, moved.entry])
+    XCTAssertTrue(merged.allSatisfy(\.involvesSharedSpace))
+  }
+
   func testPickerAppliesEligibilityBeforePreferringExactHosts() {
     let host = "billing.company.example"
     func login(_ id: String, _ site: String, eligible: Bool = true) -> FillLoginEntry {

@@ -139,17 +139,20 @@ export async function saveBlob(blob: Blob, filename: string, signal?: SaveSignal
  *  100 MiB Blob.arrayBuffer() ceiling and single-IPC limits are never hit. */
 async function saveNative(blob: Blob, filename: string, signal?: SaveSignal): Promise<string | null> {
   return saveStreamNative(filename, async (sink) => {
-    if (blob.size === 0) {
-      await sink.write(new Uint8Array(0));
-      return;
-    }
-    for (let offset = 0; offset < blob.size; offset += BLOB_READ_CHUNK_BYTES) {
+    const expected = blob.size;
+    let written = 0;
+    const incomplete = () => new Error(i18n.t('importExport:saveErrors.shortWrite', { written, expected }));
+    if (expected === 0) await sink.write(new Uint8Array(0));
+    for (let offset = 0; offset < expected; offset += BLOB_READ_CHUNK_BYTES) {
       signal?.throwIfAborted();
-      const slice = offset === 0 && blob.size <= BLOB_READ_CHUNK_BYTES
-        ? blob
-        : blob.slice(offset, Math.min(blob.size, offset + BLOB_READ_CHUNK_BYTES));
-      await sink.write(new Uint8Array(await slice.arrayBuffer()));
+      const end = Math.min(expected, offset + BLOB_READ_CHUNK_BYTES);
+      const slice = offset === 0 && end === expected ? blob : blob.slice(offset, end);
+      const chunk = new Uint8Array(await slice.arrayBuffer());
+      if (chunk.byteLength !== end - offset) throw incomplete();
+      await sink.write(chunk);
+      written += chunk.byteLength;
     }
+    if (written !== expected) throw incomplete();
   }, signal);
 }
 
@@ -498,7 +501,7 @@ async function tryOpenOpfsTemp(): Promise<{
   try {
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return null;
     const root = await navigator.storage.getDirectory();
-    const tmpName = `${OPFS_TEMP_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const tmpName = `${OPFS_TEMP_PREFIX}${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     // The lock comes before the file: a sweep never sees this file unheld.
     release = await holdTempLock(tmpName);
     const handle = await root.getFileHandle(tmpName, { create: true });

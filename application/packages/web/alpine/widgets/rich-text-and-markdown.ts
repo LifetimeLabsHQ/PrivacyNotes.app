@@ -20,7 +20,7 @@ export function render(t: Translate, locale: string) {
       </div>
       <div class="ex-note"><b class="ex-badge">${esc(formatted)}</b><div dir="auto"></div></div>
     </div>`,
-    hint: t('notes:editor.splitView'), action: formatted, actionIcon: icon(swapPath),
+    hint: t('shell:markdown.chipPreview'), action: formatted, actionIcon: icon(swapPath),
   });
 }
 
