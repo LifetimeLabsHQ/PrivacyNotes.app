@@ -52,8 +52,9 @@ import { type UpgradeTrigger } from './UpgradeModal';
 import { PinGateModal } from './ProtectedNoteGate';
 import { useLinkedPersonas } from './notesView/useLinkedPersonas';
 import { appLockDue, canLockNow, lockAppNow, reLockGeneration, rememberZen, reopenZen } from './appReLock';
-import { clearLastOpen, rememberNoteAnchor, rememberSelection } from './notesView/listPlace';
+import { clearLastOpen, rememberNoteAnchor } from './notesView/listPlace';
 import { useNoteEditing } from './useNoteEditing';
+import { runAfterDraftLeave } from './editorMergeGuard';
 import { useSyncOrchestrator } from './useSyncOrchestrator';
 import { useNoteFullWidth, useShellAppearance } from './theme';
 import { useSyncedDisplay } from './notesView/useSyncedDisplay';
@@ -79,7 +80,7 @@ import {
   type ContextMenuItem,
 } from './ContextMenu';
 import { isDemoMode, proUnlocked } from './demo';
-import { isSpaceSection, liveSpaceIds, nextSpaceView, writeSpaceSection } from './spaces';
+import { isSpaceSection, nextSpaceView } from './spaces';
 import { ViewModeContext } from './viewMode';
 import { ViewCountsContext } from './ViewMenu';
 import { SHOW_PHRASE_ONCE_KEY } from './authStorage';
@@ -96,7 +97,7 @@ import {
   canSortTasksByStatus,
   sortTasksByStatusInNote,
 } from './tasks';
-import { useIsMobile, useIsPhoneLayout, useIsTouchDevice } from './useIsMobile';
+import { useIsMobile, useIsPhoneLayout, useIsTouchDevice, useMobileTabIndex } from './useIsMobile';
 import { usePhonePanes } from './notesView/usePhonePanes';
 import { isStandaloneType } from './tasks/standaloneType';
 import { FloatingNewMenu, NewButtonDock, NewTabButton } from './NewButton';
@@ -328,7 +329,7 @@ function AuthenticatedView({
   const touchScreen = useIsTouchDevice();
   const updateAvailable = useUpdateAvailable();
   const keyboardOpen = useKeyboardOpen();
-  const mobileTabIndex = isMobile ? -1 : undefined;
+  const mobileTabIndex = useMobileTabIndex();
   // Shell state, overlays, PIN gate lifecycle, toasts, and view filters (notesView/useShellState.ts)
   const shell = useShellState({
     editorRef: { get current() { return editorRef.current; } },
@@ -588,8 +589,9 @@ function AuthenticatedView({
     mutateSettings, bind, openThemeBuilder, resumeThemeBuilder, themeBuilder, openFormatBarSettings, openHotkeys, openSettingsDoor,
   } = useSettingsWrites({ shell, settingsBag, settingsGenRef, auth });
   // Space actions (notesView/useSpacesState.ts)
+  function goToAll() { void handleSelectView('home'); }
   const { createSpaceOpen, setCreateSpaceOpen, spacesContextValue } = useSpaceActions({
-    shell, spacesBag, auth, mutateSettings, userSettings, t, openSettingsDoor,
+    shell, spacesBag, auth, mutateSettings, userSettings, t, openSettingsDoor, goToAll,
   });
   // Own storage (notesView/useOwnStorage.ts)
   const {
@@ -611,6 +613,8 @@ function AuthenticatedView({
     exportSingleHtml,
     exportSingleImage,
     exportSingleDocx,
+    exportSingleXlsx,
+    exportSingleCsv,
     exportDrawing,
     exportCanvas,
     exportDoodle,
@@ -842,7 +846,7 @@ function AuthenticatedView({
     ? activeViewTab : null;
 
   // List scope, auto-select, keep-my-place, and browser-style tab follow (notesView/useSelection.ts)
-  const { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef } = useSelectionEffects({
+  const { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef, rememberClosedPane } = useSelectionEffects({
     shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, activeListViewTab, refresh, runSync,
     discardIfEmpty: (...a) => discardIfEmpty(...a),
   });
@@ -852,7 +856,7 @@ function AuthenticatedView({
     handleSelectNote, handleSelectTag, handleSelectView, selectBookmarkForEdit, selectBookmarkForEditNow,
   } = useSelectionActions({
     otherPane: () => sideNoteId,
-    shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
+    shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, rememberClosedPane, refresh, runSync, setPendingFileScroll,
     setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, setActiveViewTab, handleCreateFolder: (...a) => handleCreateFolder(...a),
   });
   // Saved searches for the sidebar, the search strip, Home and their editor (notesView/useSmartViewsState.tsx).
@@ -906,8 +910,7 @@ function AuthenticatedView({
     onCloseLast: () => {
       setActiveViewTab(null);
       tabFollowRef.current = null;
-      closedScopeRef.current = listScope;
-      if (placeScope !== null) rememberSelection(placeScope, null);
+      rememberClosedPane();
       clearLastOpen();
       setSelectedId(null);
     },
@@ -1256,21 +1259,9 @@ function AuthenticatedView({
   // The open view stays visible even when hidden so app-driven navigation works.
   // Leave it only when the user explicitly hides it.
   // Hiding the open view bounces to home, an app-opened view stays put.
-  function handleToggleHiddenView(field: 'hiddenViews' | 'hiddenInAll', key: View) {
+  function handleToggleHiddenView(field: 'hiddenViews' | 'hiddenInAll', key: View, explain?: (message: string) => void) {
     if (field === 'hiddenViews' && spacesOn && isSpaceSection(key)) {
-      const hiding = !effectiveHiddenViews.includes(key);
-      let changed = false;
-      mutateSettings((prev) => {
-        const targets = filterSpace ? [filterSpace] : liveSpaceIds(prev.spaceSlots);
-        let slots = prev.spaceSlots;
-        for (const id of targets) {
-          slots = writeSpaceSection(slots, id, key, !hiding, prev.hiddenViews);
-        }
-        if (slots === prev.spaceSlots) return prev;
-        changed = true;
-        return { ...prev, spaceSlots: slots };
-      });
-      if (changed && hiding && key === view) void handleSelectView('home');
+      spacesContextValue.setSpaceSection(viewSpace, key, effectiveHiddenViews.includes(key), explain);
       return;
     }
     const hiding = field === 'hiddenViews' && !userSettings.hiddenViews.includes(key);
@@ -1304,7 +1295,7 @@ function AuthenticatedView({
     deselectAll,
     toggleSelected,
     rangeSelect,
-    selectAllVisible, setTaskOrder,
+    selectAllVisible, setTaskOrder, fileSelectionRef,
     handleRowClick,
     beginLongPress,
     cancelLongPress,
@@ -1699,7 +1690,7 @@ function AuthenticatedView({
   } = useLockGateWrappers({
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
     editingBodyRef: { get current() { return editingBodyRef.current; } }, exportSingleMarkdown, exportSingleHtml,
-    exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing, exportCanvas, exportDoodle, exportAllMarkdownZip,
+    exportSingleImage, exportSingleDocx, exportSingleXlsx, exportSingleCsv, printNote, handleBurnShare, exportDrawing, exportCanvas, exportDoodle, exportAllMarkdownZip,
     isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultZip, exportVaultCxf, exportVaultCxp, exportBookmarks,
     exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup, exportEncryptedFullBackup,
   });
@@ -1737,6 +1728,7 @@ function AuthenticatedView({
         toggle: (n) => toggleOnHome('note', n.id),
       },
       isPro: auth.isPro ?? false,
+      isNoteLocked,
       zenUnlocked,
       foldersUnlocked,
       onOpenUpgrade: (trigger: string) => setShowUpgrade({ trigger: trigger as UpgradeTrigger }),
@@ -2098,8 +2090,8 @@ function AuthenticatedView({
     searchInputRef, mobileTabIndex, isNoteLocked, setTaskDraft, auth, navigateToNoteByTitle, handleNew,
     buildPillarTemplateOptions, openRowMenu, buildNoteMenu, selectionMode, selectedIds, selectionAllStarred,
     selectionAllArchived, handleRowClick, toggleSelected, rangeSelect, beginLongPress, cancelLongPress, clearSelection,
-    selectAllVisible, setTaskOrder, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
-    handleBulkExport, requestBulkTrash, fileUses, setPendingFileScroll, gatedNoteIds, copyShortcut, handleFilesUpload,
+    selectAllVisible, setTaskOrder, fileSelectionRef, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
+    handleBulkExport, requestBulkTrash, fileItems, fileUses, setPendingFileScroll, gatedNoteIds, copyShortcut, handleFilesUpload,
     handleFilesDropped, displayStorageUsedBytes, openStorageUsage, ownFilesHere, ownFilesBytes, openOwnStorage, deselectAll,
     handleToggleStar, requestTrash, markdownDir, setMarkdownDir, setMarkdownDirFilter, setMarkdownTagFilter, markdownDirFilter,
     markdownTagFilter, markdownFilterSeed, markdownTags, setMarkdownExplain, markdownRestore, t, handleImportMarkdown,
@@ -2217,6 +2209,8 @@ function AuthenticatedView({
     showTab, closeTab, closeOtherTabs, closeAllTabs, openInTab, ctxMenu, sideRoom, offersSideBySide, openSideBySide, newTabButton, paneLayout,
   }} />;
   const sourcesOnly = displayState.taskBrowser && taskPort.open && !paneOccupied && !listHidden && !sectionGatePane;
+  const showingTaskWorkspace = view === 'tasks' && taskPort.open && !sectionGatePane && !displayState.taskBrowser;
+  const showingTaskDocument = showingTaskWorkspace && !!selected && !isStandaloneType(selected.type);
   const tabsInList = tabsShown && !fullScreenMode && tabStripShown && !paneOccupied && !listHidden && !sourcesOnly &&
     gridMode && view !== 'markdown' && view !== 'trash' && (view === 'dashboard' || !wideScreen);
   const listTabs = tabsInList ? editorTabs : null;
@@ -2358,10 +2352,17 @@ function AuthenticatedView({
               spaces={spacesRail}
               newButtonDock={newButtonDock}
               isPro={proUnlocked(auth.isPro)}
+              zenMode={zenMode}
+              onExitZen={() => setZenMode(false)}
               shellCommands={{
                 toggleSidebar: () => chooseSidebarCollapsed((v) => !v),
                 toggleTheme,
                 openSettings: () => setShowSettings(true),
+                openBrowserSettings: () => runAfterDraftLeave(() => {
+                  sharedSpaces.closeSharedSpace();
+                  shell.setSettingsLanding((n) => n + 1);
+                  helpMenuActions.onExtension();
+                }),
                 openHotkeys,
                 lockApp: lockReady ? handleLockClick : undefined,
                 toggleZen: zenUnlocked ? () => setZenMode((z) => !z) : undefined,
@@ -2381,47 +2382,45 @@ function AuthenticatedView({
               onDeleted={() => sharedSpaces.removeSharedSpaceSummary(activeSharedSpace.spaceId)}
             />
           </Suspense>
-        ) : view === 'tasks' && taskPort.open && !sectionGatePane && !displayState.taskBrowser ? (
+        ) : (<>
+        {showingTaskWorkspace ? (
           <Suspense fallback={<div className="flex-1" aria-busy />}>
             <NewButtonDock.Provider value={newButtonDock}>
               <TaskWorkspaceLazy tabs={editorTabs} newTabButton={headerNewTab} key={filterSpace ?? ''} port={taskPort} owners={taskOwners} selected={selected}
                 onOpenTaskTab={onOpenTaskTab} editorRef={setEditorAreaEl} taskSplit={taskSplit}
+                documentOpen={showingTaskDocument} onCloseDocument={handleCloseEditor}
                 onOpenViewTab={tabsShown ? id => openInTab([id]) : undefined}
                 onOpenTaskSplit={sideRoom && currentViewTabId && !chromeHidden && !notesListCollapsed ? openTaskSplit : undefined}
                 onContextMenu={tabsShown ? openContextMenu : undefined}
-                onOpenSource={row => {
-                  rememberNoteAnchor(row.owner.id, null);
-                  taskPort.inspect(row.owner);
-                  setPendingTask(row);
-                }}
+                onOpenSource={row => { rememberNoteAnchor(row.owner.id, null); taskPort.inspect(row.owner); setPendingTask(row); }}
                 actions={{ handleToggleTask, handleSetTaskPriority, handleSetTaskReminder }} onView={handleSelectView} onDocument={newTaskDocument} onLink={navigateToNoteByTitle}
                 phone={isPhoneLayout} chromeHidden={chromeHidden || notesListCollapsed} input={taskInputRef} search={searchInputRef}
                 folder={activeFolderName} templateOptions={buildPillarTemplateOptions('task')} inScope={inScope} gatedKey={gatedIdsKey}
                 divider={<ListPaneDivider {...{ listHidden, chromeHidden, notesListCollapsed, t, notesListWidth, listResize, listExpandDrag }} gridMode={false} />} />
             </NewButtonDock.Provider>
           </Suspense>
-        ) : (
-        <>
+        ) : (<>
         {renderListPane({
-          listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, sourcesOnly, listPaneRef, listScrimRef,
+          listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, wideScreen, sourcesOnly, listPaneRef, listScrimRef,
           selectionMode, view, openInTab, listPrefs, tabsPane, newButtonDock, swipeActions, displayState,
           chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList, listTabs,
         })}
         {!sourcesOnly && <><ListPaneDivider {...{ listHidden, chromeHidden, notesListCollapsed, t, notesListWidth, listResize, listExpandDrag }} gridMode={gridMode} />
         {renderGridResizeStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, editorDockWidth, editorResize })}
-        {renderGridExpandStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, gridExpandDrag })}
-
+        {renderGridExpandStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, gridExpandDrag })}</>}
+        </>)}
+        {(!showingTaskWorkspace || showingTaskDocument) && !sourcesOnly && (
         <main
           ref={setEditorMainRef}
           data-pane="editor"
           data-pn-has-tabs={!fullScreenMode && tabStripShown ? 'on' : undefined}
-          data-pn-list-hidden={chromeHidden || notesListCollapsed || listHidden || gridMode ? 'on' : undefined}
+          data-pn-list-hidden={chromeHidden || notesListCollapsed || listHidden || (gridMode && !showingTaskDocument) ? 'on' : undefined}
           className={
             // The entry state is the only thing on screen, at every width and
             // in both modes, so it takes the pane whole: no `hidden` below md
             // (there is no list to fall back to) and no docked width in grid
             // mode (there is no grid beside it to dock against).
-            listHidden
+            listHidden || showingTaskDocument
               ? 'pn-editor-pane flex flex-1 flex-col min-w-0 bg-surface-2 relative'
               : gridMode
                 ? `pn-editor-pane ${paneOccupied ? 'flex' : tabsPane ? 'hidden min-[1400px]:flex' : 'hidden'} flex-1 ${chromeHidden || notesListCollapsed ? '' : 'min-[1400px]:flex-none min-[1400px]:w-[var(--pn-editor-render-dock)]'} flex-col min-w-0 bg-surface-2 relative`
@@ -2540,9 +2539,10 @@ function AuthenticatedView({
             {/* An item opened from the Calendar shows a Back row that
                 returns to the same month, view and scroll. A phone has the
                 editor's own back arrow. */}
-            {view === 'calendar' && !isMobile && !fullScreenMode && (
-              <div className="shrink-0 border-b border-divider">
-                <BackRow wide title={t('shell:calendar.back')} onBack={() => { calendar.back(); void handleCloseEditor(); }} />
+            {(view === 'calendar' || showingTaskDocument) && !isPhoneLayout && !fullScreenMode && (
+              <div className="shrink-0 border-b border-divider" data-tasks-documents={showingTaskDocument ? '' : undefined}>
+                <BackRow wide title={t(showingTaskDocument ? 'shell:standalone.backToTasks' : 'shell:calendar.back')}
+                  onBack={() => void handleCloseEditor()} />
               </div>
             )}
             <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
@@ -2573,7 +2573,11 @@ function AuthenticatedView({
                 {isStandaloneType(note.type) ? (
                   <Suspense fallback={<div className="flex-1" aria-busy />}>
                     <TaskRecordPaneLazy port={taskPort} owner={note} newTabButton={focused && headerNewTab}
-                      onClose={() => { taskPort.clear(); if (paired) closeSide(at); else void handleCloseEditor(); }} />
+                      onClose={() => {
+                        taskPort.clear();
+                        if (paired) return closeSide(at);
+                        void handleCloseEditor();
+                      }} />
                   </Suspense>
                 ) : <NoteEditorPane
                   onOpenTrackerSettings={openTrackerSettings}
@@ -2628,6 +2632,8 @@ function AuthenticatedView({
                   exportSingleHtml={gatedExports.exportSingleHtml}
                   exportSingleImage={gatedExports.exportSingleImage}
                   exportSingleDocx={gatedExports.exportSingleDocx}
+                  exportSingleXlsx={gatedExports.exportSingleXlsx}
+                  exportSingleCsv={gatedExports.exportSingleCsv}
                   printNote={gatedExports.printNote}
                   exportDrawing={gatedExports.exportDrawing}
                   exportCanvas={gatedExports.exportCanvas}
@@ -2647,7 +2653,6 @@ function AuthenticatedView({
                   setFolderPicker={setFolderPicker}
                   layout={{
                     gridMode,
-                    isMobile,
                     mobileTabIndex,
                     mobileEditing,
                     footerVisible,
@@ -2775,9 +2780,8 @@ function AuthenticatedView({
             </TrackerFocusLinkContext.Provider>
             </>
           )}
-        </main></>}
-        </>
-        )}
+        </main>)}
+        </>)}
       </div>
 
       {renderFullFooter({
@@ -3040,7 +3044,7 @@ function AuthenticatedView({
       {taskSchedule}{renderCalendarQuestion({ calendarActions, t })}
       {renderBulkTrashEmpty({ bulkTrashPending, t, dismissBulkTrash })}
       {renderBulkTrash({
-        bulkTrashPending, t, setSkipTrashConfirm, executeBulkDeleteForever, skipTrashConfirm, mutateSettings, executeBulkTrash,
+        view, bulkTrashPending, t, setSkipTrashConfirm, executeBulkDeleteForever, skipTrashConfirm, mutateSettings, executeBulkTrash,
         dismissBulkTrash, personaLines,
       })}
       {renderArchiveConfirm({ archivePending, t, skipArchiveConfirm, mutateSettings, setSkipArchiveConfirm, setArchivePending })}

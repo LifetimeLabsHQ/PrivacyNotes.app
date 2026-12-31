@@ -20,7 +20,7 @@ function friendlySignInError(raw: string | undefined, t: ReturnType<typeof useTr
   ) {
     return t('notesChrome:burnView.error.network');
   }
-  if (/^(link-pubkey|register-device)\s+failed:/i.test(msg)) {
+  if (/^(link-pubkey|register-device)\s+failed:/i.test(msg) || msg === 'share_inbox_not_cleared') {
     console.warn('[auth] sign-in failure:', msg);
     return t('signIn.failedUnexpectedly');
   }
@@ -132,11 +132,11 @@ export function SignInStep({
       try {
         const result = await createLocalVault(phrase);
         if (!result.ok) {
-          setError(result.error);
+          setError(friendlySignInError(result.error, t));
           setBusy(false);
         }
       } catch (err) {
-        setError((err as Error).message || t('signIn.failedUnexpectedly'));
+        setError(friendlySignInError((err as Error).message, t));
         setBusy(false);
       }
       return;

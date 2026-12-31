@@ -6,6 +6,7 @@
     "commandSaveNote": "Salvar a página como nota",
     "commandLock": "Bloquear o cofre",
     "commandGenerate": "Gerar uma senha e copiá-la",
+    "commandNinja": "Abrir o acesso rápido do Ninja",
     "commandSaveBookmark": "Salvar a página como marcador",
     "commandSaveTabs": "Salvar abas abertas como marcadores",
     "commandNewNote": "Escrever uma nova nota",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Conectar este navegador",
     "step1": "Abra o PrivacyNotes neste computador ou use.privacynotes.app.",
-    "step2": "Abra Configurações > Apps e plugins > Extensão do navegador e escolha Gerar um código.",
+    "step2": "Abra Configurações > Navegador e escolha Gerar um código.",
     "step3": "Cole o código aqui.",
     "codeLabel": "Código do app",
     "paste": "Colar",
     "connect": "Conectar",
     "badCode": "Este código está incompleto. Copie-o de novo no app.",
-    "usedCode": "Este código já foi usado ou tem mais de 10 minutos. Gere um novo no app. Seus navegadores conectados ficam em Configurações > Apps e plugins > Extensão do navegador.",
+    "usedCode": "Este código já foi usado ou tem mais de 10 minutos. Gere um novo no app. Seus navegadores conectados ficam em Configurações > Navegador.",
     "offline": "Não foi possível acessar o PrivacyNotes. Verifique sua conexão e tente novamente.",
     "connected": "Conectado",
     "connectedClips": "Recortes prontos.",
@@ -68,9 +69,16 @@
     "pick": "Escolher",
     "pickParts": "Escolher trechos",
     "pickHelp": "Escolha os trechos a manter na ordem da página.",
+    "pickHint": "Clique nos trechos que quer manter. Clique dentro de um trecho selecionado para excluir só aquela parte.",
+    "pickCounts": "Palavras: {{words}} · Imagens: {{pictures}}",
+    "pickTooBig": "Seleção grande demais. Remova um trecho para fazer o recorte.",
+    "pickUnavailable": "Não foi possível iniciar o seletor de trechos nesta aba.",
     "capture": "Capturar",
     "screenshot": "Capturar área",
     "cropHelp": "Arraste sobre a parte da imagem que você quer salvar.",
+    "shotDrag": "Arraste sobre a parte que quer manter.",
+    "shotWhole": "Toda a área visível",
+    "shotSaved": "Captura de tela salva.",
     "cropUnavailable": "Não foi possível capturar esta aba. Abra a extensão na página e tente de novo.",
     "pageChanged": "A página mudou. Abra o recorte de novo.",
     "selection": "Seleção",
@@ -234,6 +242,9 @@
     "label": "Recortar ou Cofre",
     "clip": "Recortar"
   },
+  "header": {
+    "popOut": "Abrir em nova janela"
+  },
   "notice": {
     "clearsIn": "Limpa em {{seconds}} s",
     "copyFailed": "Não foi possível copiar",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Será enviado quando você estiver online"
   },
   "fill": {
+    "filled": "Preenchido",
     "notFilled": "Não preenchido",
     "couldNot": "Não foi possível preencher",
     "nothing": "Nenhum campo de login nesta página",
@@ -379,5 +391,10 @@
     "noticeSaved_other": "{{count}} abas salvas",
     "bookmarksNextSync": "Aparece em Marcadores na próxima sincronização",
     "failed": "Não foi possível salvar estas abas. Tente novamente."
+  },
+  "palette": {
+    "placeholder": "Buscar no Cofre ou executar uma ação...",
+    "actionCross": "Bloqueado. Este formulário envia seu login para outro site.",
+    "noAlias": "Primeiro, configure um alias de e-mail no gerador."
   }
 }

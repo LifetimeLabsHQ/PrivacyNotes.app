@@ -92,7 +92,7 @@ export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, 
   return (
     <>
       <div data-setting="journals.titles" className={SETTINGS_ROW}>
-        <div className="min-w-0">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <RowTitle icon={Notebook}>{t('journals.titlesTitle')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('journals.titlesPreview', { title: journalTitle(today, format, suffix, locale, pattern) })}</p>
           <p className={SETTINGS_HELP}>{t('journals.titlesPreviewTimed', { title: dateTimeTitle(today, format, suffix, locale, pattern) })}</p>
@@ -100,9 +100,10 @@ export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, 
         </div>
         {/* Each option is today's date in that shape, so the shapes need no
             names; the line under the title adds the words after it. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
         <Select
           size="sm"
+          className="min-w-0 max-w-full truncate"
           value={customOpen ? CUSTOM : format}
           onChange={(e) => (e.target.value === CUSTOM ? setCustomOpen(true) : pickPreset(e.target.value as JournalTitleFormat))}
           aria-label={t('journals.titlesTitle')}
@@ -166,7 +167,7 @@ export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, 
             />
             {result &&
               ('text' in result ? (
-                <p className="mt-1.5 text-compact text-pn-soft">{t('journals.customPatternPreview', { title: result.text })}</p>
+                <p className="mt-1.5 text-compact text-pn-soft [overflow-wrap:anywhere]">{t('journals.customPatternPreview', { title: result.text })}</p>
               ) : (
                 <p role="alert" className="mt-1.5 text-compact text-danger">{errorText(result)}</p>
               ))}

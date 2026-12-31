@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { lazyModal } from '../chunkLoad';
 import type { LocalNote } from '../db';
 import { folderSearchPaths, type FolderDef } from '../folders';
 import { useToday } from '../ListGroupHeader';
@@ -13,7 +14,7 @@ import type { useShellState, useSettingsState } from './useShellState';
 import type { useNoteLists } from './useNoteLists';
 import type { useListScope } from './useListScope';
 
-const SmartViewModal = lazy(() => import('../search/SmartViewModal'));
+const SmartViewModal = lazyModal(() => import('../search/SmartViewModal').then(m => m.default));
 
 /**
  * Smart Views for the sidebar, the search strip, Home and the editor: one api
@@ -112,9 +113,7 @@ export function useSmartViewsState(args: {
     mutateSettings((prev) => ({ ...prev, smartViews: updater(prev.smartViews) }));
   }, [mutateSettings]);
   const smartViewEditor = editing ? (
-    <Suspense fallback={null}>
-      <SmartViewModal draft={editing} onCommit={commit} onClose={() => setEditing(null)} />
-    </Suspense>
+    <SmartViewModal draft={editing} onCommit={commit} onClose={() => setEditing(null)} />
   ) : null;
 
   return { smartViewsApi, smartViewEditor };

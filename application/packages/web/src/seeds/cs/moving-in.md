@@ -7,7 +7,7 @@ title: Stěhování
 
 Přenést sem můžeš čtyři druhy věcí: poznámky, záznamy v deníku, záložky a hesla.
 
-Otevři **Nastavení > Záloha a úložiště** a zvol **Importovat z jiné aplikace**.
+Otevři **Nastavení > Přenos** a zvol **Import**.
 
 ## Co můžeš přenést
 
@@ -41,7 +41,7 @@ Záznam v deníku obsahuje víc než text. Nad psacím polem sedí sledované ho
 ## Záložky
 
 - [ ] Vyexportuj záložky z prohlížeče jako soubor `.html`
-- [ ] Naimportuj ten soubor: **Nastavení > Záloha a úložiště > Importovat z jiné aplikace > Záložky prohlížeče**
+- [ ] Importuj soubor přes **Nastavení > Přenos > Import > Záložky prohlížeče**
 
 Můžeš taky vložit odkaz do prázdné poznámky. Název a ikona stránky dorazí samy: [privacynotes.app/cs/help/import/browser-bookmarks](https://privacynotes.app/cs/help/import/browser-bookmarks)
 

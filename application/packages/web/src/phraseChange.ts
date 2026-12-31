@@ -622,21 +622,21 @@ export async function sendChange(
     if (definitive(r)) {
       // A POST delivered twice is answered by its second delivery: the first
       // landed the change and ended the session, and the second is refused.
-      // The new key's own `resolve` says which; only a change it does not
-      // find is a refusal.
+      // The new key's own `resolve` says which; only a positive server answer
+      // settles the outcome.
       E().forgetResolveAnswers();
       const check = await E().resolveSigningKey(supabase, prepared.newSigningPubkey, prepared.newSigningPrivateKey);
       requireCurrent(current);
       if (check?.status === 'current' && check.accountId === prepared.accountId) return { status: 'landed', epoch: check.epoch };
-      // Only when resolveSigningKey positively answers 'unknown' is the new key
-      // proven never to have been registered (rotate never landed); on 'retired'
-      // (a later rotation superseded our landed change), 'deleted', or null
-      // (transient failure), queue nothing so a landed pointer is never removed.
-      if (check?.status === 'unknown') await queueAbortedSettingsObj();
+      // Transient resolve failure leaves the handover and prepared key intact
+      // for retry or next-boot confirmation (matching confirmChange).
+      if (check === null) return { status: 'unknown' };
+      if (check.status === 'unknown') await queueAbortedSettingsObj();
       requireCurrent(current);
       if (ownsHandover(prepared.accountId, prepared.newSigningPubkey)) dropHandover();
       discardPreparedChange(prepared);
-      throw new PhraseChangeError(r.code!);
+      const code = check.status === 'retired' || check.status === 'deleted' ? 'phrase_replaced' : r.code!;
+      throw new PhraseChangeError(code);
     }
   }
   // No answer this device can read: ask whether the new key signs now.
@@ -799,10 +799,12 @@ async function writeHandover(prepared: PreparedChange, current: () => boolean): 
   // none here either: the envelope finishes it, and a PIN copy aids a search.
   const pinWrap = prepared.localPinWrap ? await sealedHandoverWrap(prepared.pinWrap) : null;
   requireCurrent(current);
+  // Re-check after async awaits so a concurrent App Lock never leaves a sealed phrase stored.
+  const finalPhrase = E().appLockArmed() ? null : phrase;
   try {
     putHandover({
       v: 1, account: prepared.accountId, toEpoch: prepared.toEpoch, signingPubkey: prepared.newSigningPubkey,
-      phase: 'sent', pinWrap, localPinWrap: prepared.localPinWrap, biometric: prepared.biometric, phrase,
+      phase: 'sent', pinWrap, localPinWrap: prepared.localPinWrap, biometric: prepared.biometric, phrase: finalPhrase,
       sentAt: Date.now(),
     });
   } catch {
@@ -882,6 +884,9 @@ export async function finishPendingPhraseChange(
   const current = () => currentChange(read.account, startedAt) && opts.stillCurrent?.(read.account) !== false
     && ownsHandover(read.account, read.signingPubkey);
   if (!current()) return null;
+  // Capture armed state before commitLocalDoors can remove an outdated wrap
+  // from the replaced phrase, so an armed App Lock never gets a stored phrase.
+  const lockArmedAtStart = E().appLockArmed();
   // A PIN wrap sealed under the device key (writeHandover) opens here, after
   // the owner check. One the key store does not open: with the phrase in the
   // record's envelope the change still finishes, and this device keeps no
@@ -934,11 +939,17 @@ export async function finishPendingPhraseChange(
   // keeps that, so an armed lock knows it offline before any sign-in.
   await bindNewPhrase(phrase, { accountId: rec.account, signingPubkey: rec.signingPubkey, epoch: rec.toEpoch });
   if (!current()) return null;
-  if (opts.writeStoredPhrase && rec.phrase) {
+  if (opts.writeStoredPhrase && rec.phrase && !lockArmedAtStart && !E().appLockArmed()) {
     try {
       E().trustAwareStorage.setItem(E().PHRASE_STORAGE_KEY, rec.phrase);
     } catch {
       return null;
+    }
+    if (E().appLockArmed() || !current()) {
+      if (E().trustAwareStorage.getItem(E().PHRASE_STORAGE_KEY) === rec.phrase) {
+        E().trustAwareStorage.removeItem(E().PHRASE_STORAGE_KEY);
+      }
+      if (!current()) return null;
     }
   }
   if (!current()) return null;

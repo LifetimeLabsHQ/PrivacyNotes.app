@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Automatické vypĺňanie je pozastavené";
 "phraseSuspendedBody" = "Otvor PrivacyNotes, dokonči zmenu obnovovacej frázy a znova zapni automatické vypĺňanie.";
 "notSetUpTitle" = "Nastaviť v PrivacyNotes";
-"notSetUpBody" = "Otvor PrivacyNotes > Nastavenia > Toto zariadenie > Automatické vypĺňanie v telefóne a zapni Automatické vypĺňanie v telefóne.";
+"notSetUpBody" = "V časti PrivacyNotes > Nastavenia > Automatické vypĺňanie v telefóne zapni automatické vypĺňanie.";
 "unencryptedPage" = "Nešifrovaná stránka HTTP. Vyhľadaj prihlasovacie údaje alebo kód na vyplnenie.";
 "forThisSite" = "Pre túto stránku";
 "allMatches" = "Všetky zhody";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Pripni podpisový certifikát aplikácie {{package}} k položke „{{name}}“, aby sa nabudúce spárovala automaticky.";
 "pinAppConfirmButton" = "Vyplniť a prepojiť aplikáciu";
 "configTitle" = "Automatické vypĺňanie PrivacyNotes";
-"configBody" = "Automatické vypĺňanie v telefóne, biometriu a návrhy klávesnice spravuješ v PrivacyNotes > Nastavenia > Toto zariadenie > Automatické vypĺňanie v telefóne.";
+"configBody" = "Automatické vypĺňanie v telefóne, biometriu a návrhy klávesnice spravuješ v časti PrivacyNotes > Nastavenia > Automatické vypĺňanie v telefóne.";
 "biometricPromptReason" = "Odomkni PrivacyNotes na vyplnenie prihlasovacích údajov";
 "cxpExportAccountSub" = "Uložené prihlasovacie údaje a prístupové kľúče";
 "cxpExportTitle" = "Exportovať do {{app}}?";

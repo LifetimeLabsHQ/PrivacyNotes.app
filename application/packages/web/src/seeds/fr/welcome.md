@@ -82,7 +82,7 @@ Appuie sur `/` dans n'importe quelle note pour insérer un bloc. Appuie sur `⌘
 > - :icon[desktop] **Ordinateur** - ouverture à la connexion, exécution dans la zone de notification, et ouverture des fichiers `.md` avec PrivacyNotes.
 
 > [!fold]+ Plugins sur l'appareil
-> Récupère chacun dans Paramètres > Apps et plugins > Gérer les plugins. Il tourne sur ton appareil, sans cloud.
+> Télécharge chaque plugin dans Paramètres > Plugins. Il fonctionne sur ton appareil, sans cloud.
 >
 > - **Liens intelligents** (Pro) - des notes liées par le sens, des suggestions d'étiquettes et de dossier, et un détecteur de doublons pour les notes et les signets.
 > - **Texte dans les images** (Pro) - de l'OCR pour les photos et les PDF scannés, en écritures latine, CJK, cyrillique, arabe, thaï et coréenne.
@@ -105,7 +105,7 @@ Appuie sur `/` dans n'importe quelle note pour insérer un bloc. Appuie sur `⌘
 > - **Typographie** - tes propres polices, la taille du texte, l'interligne et la largeur de l'éditeur.
 > - **Couleurs** - une couleur et une icône pour n'importe quel dossier ou étiquette.
 > - **Raccourcis** - pour écrire, dessiner et le Ninja, avec des raccourcis à une touche et un aide-mémoire à imprimer.
-> - **Langue** - l'app parle la tienne. Choisis-la dans Paramètres > Cet appareil > Langue.
+> - **Langue** - l'app parle la tienne. Choisis-la dans Paramètres > Langue.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Ouvres-en un : [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Tâches
 
-- [ ] Note ta phrase de récupération, dans **Paramètres > Confidentialité et sécurité > Phrase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Note ta phrase de récupération, dans **Paramètres > Sécurité > Phrase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Fais venir tes anciennes notes :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Appuie sur Tab pour créer une sous-tâche
 - [ ] Revue hebdomadaire :p[3] :remind[{{day+7}} 09:00 weekly]

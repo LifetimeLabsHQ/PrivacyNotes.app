@@ -84,7 +84,7 @@
     "appRestart": "Al reiniciar la app"
   },
   "pinInfo": {
-    "body": "Cuando está activo, este elemento te pide el PIN antes de abrirse, salvo que hayas introducido el PIN dentro del tiempo fijado en Ajustes > Privacidad y seguridad > Bloqueo de la app (5 minutos si no lo cambias). Úsalo para tus elementos más sensibles."
+    "body": "Cuando está activo, este elemento te pide el PIN antes de abrirse, salvo que hayas introducido el PIN dentro del tiempo fijado en Ajustes > Seguridad > Bloqueo (5 minutos si no lo cambias). Úsalo para tus elementos más sensibles."
   },
   "removePinDialog": {
     "introWithBio": "Introduce tu PIN actual para confirmar la eliminación. El desbloqueo biométrico sigue activo, pero tu única alternativa será tu frase de recuperación.",
@@ -244,8 +244,8 @@
     "pinLabel": "PIN de PrivacyNotes",
     "passcodeLabel": "Código de acceso de PrivacyNotes",
     "demoCallout": "Inicia sesión en una cuenta real para usar el autorrelleno del teléfono.",
-    "pinPromptEnable": "Introduce el PIN que definiste en PrivacyNotes desde Ajustes > Privacidad y seguridad > PIN.",
-    "passcodePromptEnable": "Introduce el código de acceso que definiste en PrivacyNotes desde Ajustes > Privacidad y seguridad > PIN.",
+    "pinPromptEnable": "Introduce el PIN que definiste en PrivacyNotes desde Ajustes > Seguridad > PIN.",
+    "passcodePromptEnable": "Introduce el código de acceso que definiste en PrivacyNotes desde Ajustes > Seguridad > PIN.",
     "pinPromptRestore": "Introduce tu nuevo PIN para restaurar el acceso alternativo con PIN en el autorrelleno.",
     "passcodePromptRestore": "Introduce tu nuevo código de acceso para restaurar el acceso alternativo con código de acceso en el autorrelleno.",
     "pinPromptBio": "Introduce tu PIN para activar el desbloqueo biométrico en el autorrelleno.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Este dispositivo no pudo guardar tu frase de recuperación, así que no se cambió nada. Inténtalo de nuevo.",
-    "phraseInMemoryOnly": "Este navegador no pudo proteger tu frase de recuperación, así que no está guardada en este dispositivo. Si recargas o cierras esta pestaña, se cerrará tu sesión, así que ten a mano tu frase de recuperación. Para mantener la sesión iniciada aquí, activa el bloqueo de la app en Ajustes > Privacidad y seguridad > Bloqueo de la app.",
+    "phraseInMemoryOnly": "Este navegador no pudo proteger tu frase de recuperación, así que no está guardada en este dispositivo. Si recargas o cierras esta pestaña, se cerrará tu sesión, así que ten a mano tu frase de recuperación. Para mantener la sesión iniciada aquí, activa el bloqueo de la app en Ajustes > Seguridad > Bloqueo.",
     "untrustedSignIn": "No confiaste en este dispositivo, así que tu inicio de sesión no se guarda en él. Si cierras o recargas la app, se cerrará tu sesión, así que ten a mano tu frase de recuperación.",
     "presenceGateRemoved": "El desbloqueo con huella o cara está desactivado: este navegador guardaba su clave junto a tu frase de recuperación. Tu PIN o tu código de acceso siguen desbloqueando la app."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "Es la misma clave que contiene el código QR. Puedes introducirla a mano o usarla para recuperar tus códigos si pierdes tu app de autenticación. Guárdala en un lugar seguro fuera de PrivacyNotes.",
     "savedAcknowledgment": "He guardado la clave de respaldo.",
     "confirmBackup": "Vuelve a escribir la clave de respaldo del paso anterior y luego el código de tu app.",
-    "disconnectsConnections": "Al activar la 2FA se desconectan la extensión del navegador y la línea de comandos. Vuelve a conectar la extensión en Ajustes > Apps y plugins > Extensión del navegador, y la línea de comandos en Ajustes > Apps y plugins > CLI.",
+    "disconnectsConnections": "Al activar la 2FA se desconectan la extensión del navegador y la línea de comandos. Vuelve a conectar la extensión en Ajustes > Navegador. Para la línea de comandos, ve a Ajustes > CLI.",
     "codeLabel": "Código de tu app",
     "cancelSetup": "Cancelar",
     "enabled": "La 2FA está activada",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Resumen",
-    "keyCustody": "Custodia de claves",
-    "accounts": "Cuentas"
+    "keyCustody": "Custodia de claves"
   },
   "demoTeaser": {
     "accounts": "Crea una cuenta para conectar Google, Apple o GitHub a tu bóveda.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Longitud de la frase",
-    "lengthLater": "Puedes cambiar la longitud o la frase más tarde en Ajustes > Privacidad y seguridad > Frase.",
+    "lengthLater": "Puedes cambiar la longitud o la frase más tarde en Ajustes > Seguridad > Frase.",
     "badgeMargin": "Margen extra",
     "rowWrite": "Para anotarla",
     "write12": "Rápida de copiar a mano.",
@@ -627,7 +626,7 @@
     "doneTitle": "Tu cuenta ya usa la frase nueva",
     "doneBackground": "Los datos más antiguos se vuelven a cifrar en segundo plano.",
     "doneConnect": "Vuelve a conectar tus navegadores y la línea de comandos.",
-    "doneDevices": "Revisa Ajustes > Cuenta y sincronización > \"Dispositivos registrados\" por si hay un dispositivo que no conoces.",
+    "doneDevices": "Revisa Ajustes > Cuenta > \"Dispositivos registrados\" por si hay un dispositivo que no conoces.",
     "doneTwoFactor": "La 2FA está desactivada. Actívala, para que alguien que conozca esta frase también necesite tu móvil.",
     "unknownTitle": "No llegó la respuesta",
     "unknownBody": "Puede que el cambio ya esté hecho. Vuelve a comprobarlo antes de cerrar esta ventana.",
@@ -641,10 +640,10 @@
     "failedTwoFactor": "No se aceptó el código de 2FA. Inténtalo de nuevo.",
     "failedKeyRing": "Este dispositivo no tiene las claves de una frase anterior. Haz el cambio en un dispositivo que las tenga.",
     "failedBiometric": "Tu huella o tu cara es el único bloqueo de este dispositivo. Confírmalo para hacer el cambio.",
-    "failedCannotBind": "Tu huella o tu cara es el único bloqueo de este dispositivo, y en este dispositivo no puede proteger la nueva frase. Primero establece un PIN o un código de acceso en Ajustes > Privacidad y seguridad > PIN y luego haz el cambio.",
+    "failedCannotBind": "Este dispositivo solo se desbloquea con tu huella o tu cara, pero aquí el desbloqueo biométrico no puede proteger la nueva frase. Primero establece un PIN o un código de acceso en Ajustes > Seguridad > PIN y luego cambia la frase.",
     "failedUnsynced": "Algunos ajustes de este dispositivo aún no se han sincronizado. Espera un momento y vuelve a intentarlo.",
     "failedStorageMoved": "Tus ajustes de almacenamiento propio cambiaron en otro dispositivo mientras tanto. Inténtalo de nuevo.",
-    "failedStorageUnreadable": "Este dispositivo no puede abrir tus ajustes de almacenamiento propio, así que no puede cambiar la frase. Haz el cambio en un dispositivo que pueda abrirlos o, si ninguno puede, quítalos en Ajustes > Copia de seguridad y almacenamiento > Espacio de almacenamiento > Almacenamiento propio.",
+    "failedStorageUnreadable": "Este dispositivo no puede abrir tus ajustes de almacenamiento propio, así que no puede cambiar la frase. Haz el cambio en un dispositivo que pueda abrirlos o, si ninguno puede, quítalos en Ajustes > Almacenamiento > Almacenamiento propio.",
     "failedOffline": "El servidor no pudo aceptar el cambio ahora. Revisa tu conexión e inténtalo de nuevo.",
     "signInPasskeysReset_other": "Tus {{count}} passkeys de inicio de sesión dejarán de funcionar. Vuelve a añadirlas después del cambio.",
     "signInPasskeysReset_one": "Tu passkey de inicio de sesión dejará de funcionar. Vuelve a añadirla después del cambio."

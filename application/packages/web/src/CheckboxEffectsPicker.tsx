@@ -207,7 +207,7 @@ export function CheckboxEffectsPicker({ enabled, effects, onEffectsChange, reset
 
   if (!enabled) {
     return resetButton ? (
-      <div className="mt-auto sticky bottom-0 z-10 -mx-6 px-6 py-2 bg-surface-2 border-t border-divider flex flex-wrap items-center gap-2">
+      <div className="mt-auto sticky bottom-0 z-10 -mx-4 px-4 sm:-mx-6 sm:px-6 py-2 bg-surface-2 border-t border-divider flex flex-wrap items-center gap-2">
         {resetButton}
       </div>
     ) : null;
@@ -216,6 +216,11 @@ export function CheckboxEffectsPicker({ enabled, effects, onEffectsChange, reset
   return (
     <div className="flex-1 flex flex-col">
       <div className="space-y-3 pb-3">
+        <p className={SETTINGS_HELP}>
+          {t(!isRandom && checkedCount === 0
+            ? 'settings:appearance.checkboxEffects.noneSelected'
+            : 'settings:appearance.checkboxEffects.pickerHint')}
+        </p>
         <ListSearchInput
           value={query}
           onChange={setQuery}
@@ -275,7 +280,7 @@ export function CheckboxEffectsPicker({ enabled, effects, onEffectsChange, reset
         )}
       </div>
 
-      <div className="mt-auto sticky bottom-0 z-10 -mx-6 px-6 py-2 bg-surface-2 border-t border-divider flex flex-wrap items-center gap-2">
+      <div className="mt-auto sticky bottom-0 z-10 -mx-4 px-4 sm:-mx-6 sm:px-6 py-2 bg-surface-2 border-t border-divider flex flex-wrap items-center gap-2">
         {resetButton}
         <Button
           variant={isRandom ? 'primary' : 'secondary'}

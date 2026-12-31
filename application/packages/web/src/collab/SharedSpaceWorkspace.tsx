@@ -12,11 +12,14 @@ import { ConfirmModal } from '../ConfirmModal';
 import type { LocalNote } from '../db';
 import { requestLeaveVaultEdit, runAfterDraftLeave } from '../editorMergeGuard';
 import { FolderPicker } from '../FolderPicker';
-import { ArrowLeft, NEW_GLYPHS, UsersThree, WifiHigh } from '../icons';
+import { ArrowLeft, NEW_GLYPHS, UserPlus, UsersThree, WifiHigh } from '../icons';
+import { loadLocalSettings } from '../userSettings';
 import { buildLinkKeyMap } from '../linkBody';
 import type { NewMenuOption } from '../NewButton';
 import { journalDaysIndex } from '../notesViewUtils';
 import { isTemplateTargetType } from '../templates/templateMeta';
+import { useItemHistory } from '../itemHistory';
+import { FolderDeleteConfirm } from '../notesView/FolderDeleteConfirm';
 import { useCalendarPillar } from '../notesView/useCalendarPillar';
 import type { GeneratorTab } from '../passwordGen';
 import { countSelectedTags, TagPicker } from '../TagPicker';
@@ -49,7 +52,7 @@ import {
 import { SharedSpaceEditorPane } from './SharedSpaceEditorPane';
 import { SharedSpaceListPane, type SharedSpaceDockInput, type SharedSpaceSwitchInput } from './SharedSpaceListPane';
 import {
-  DeviceApprovalGate,
+  OriginalDeviceUpgradeGate,
   SharedSpaceInviteModal,
   SharedSpacePeopleModal,
   type SharedSpaceModalTab,
@@ -60,8 +63,10 @@ import {
   peerColorForDevice,
   readSharedDefaultView,
   readSharedHiddenSections,
+  readSharedMemberNames,
   readSharedSpaceIcon,
   readSharedSpaceName,
+  resolveSharedMemberName,
   toggleSharedHiddenSection,
   writeSharedDefaultView,
   writeSharedSpaceIcon,
@@ -86,6 +91,8 @@ type SharedWorkspaceProps = {
   spaces?: SharedSpaceSwitchInput;
   newButtonDock?: SharedSpaceDockInput;
   isPro?: boolean | null;
+  zenMode?: boolean;
+  onExitZen?: () => void;
   shellCommands?: SharedSpaceShellCommands;
   onOpenDrawer: () => void;
   onOpenGenerator: (mode?: GeneratorTab) => void;
@@ -95,7 +102,7 @@ type SharedWorkspaceProps = {
 };
 
 function SharedSpaceWorkspaceBody({
-  space, spaces, newButtonDock, isPro, shellCommands, onOpenDrawer, onOpenGenerator,
+  space, spaces, newButtonDock, isPro, zenMode = false, onExitZen, shellCommands, onOpenDrawer, onOpenGenerator,
   runtime, saveFailed, skipPersistRef, onReloadRuntime, onExit, onSummaryChange, onDeleted,
 }: SharedWorkspaceProps & {
   runtime: WorkspaceRuntime;
@@ -106,7 +113,7 @@ function SharedSpaceWorkspaceBody({
   const { t } = useTranslation(['collab', 'common', 'editor', 'notes', 'settings', 'security', 'shell']);
   const { t: tShell } = useTranslation('shell');
   const { setActiveNav } = useSharedSpacesContext();
-  const { session, liveMode, selfPubkey, sasWords } = runtime;
+  const { session, liveMode, sasWords } = runtime;
   const status = useSyncExternalStore((cb) => session.subscribe(cb), () => session.getStatus());
 
   const { auth } = useAuth();
@@ -135,30 +142,33 @@ function SharedSpaceWorkspaceBody({
   const [tagPickerIds, setTagPickerIds] = useState<string[] | null>(null);
   const [folderPickerIds, setFolderPickerIds] = useState<string[] | null>(null);
   const [deleteForeverConfirm, setDeleteForeverConfirm] = useState<{ ids: string[]; emptyTrash?: boolean } | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'danger' } | null>(null);
+  const [trashConfirmIds, setTrashConfirmIds] = useState<string[] | null>(null);
+  const [folderDeleteConfirm, setFolderDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'danger'; actionLabel?: string; onAction?: () => void } | null>(null);
   const [activePeers, setActivePeers] = useState<Array<{ clientId: number; deviceId?: string; name: string; color: string }>>([]);
   const filePickerRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const revokedRef = useRef(status.revoked);
   revokedRef.current = status.revoked;
 
-  const flashToast = useCallback((text: string, tone: 'info' | 'danger' = 'info') => {
+  const flashToast = useCallback((text: string, tone: 'info' | 'danger' = 'info', action?: { label: string; onClick: () => void }) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    setToast({ text, tone });
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+    setToast({ text, tone, actionLabel: action?.label, onAction: action ? () => { setToast(null); action.onClick(); } : undefined });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), action ? 4500 : 2600);
   }, []);
   useEffect(() => () => { if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current); }, []);
   useEffect(() => { if (status.revoked) setInviteOpen(false); }, [status.revoked]);
 
+  const memberNames = useMemo(() => { void docTick; return readSharedMemberNames(session.doc); }, [session, docTick]);
   const selfMember = status.members.find((m) => m.deviceId === session.device.deviceId);
   const selfRole: CollabRole = selfMember?.role ?? space.role;
   const selfUser = useMemo(
     () => ({
       deviceId: session.device.deviceId,
-      name: selfMember?.label || t('workspace.you'),
+      name: resolveSharedMemberName(memberNames, [session.device.deviceId], selfMember?.label, t('workspace.you')),
       color: peerColorForDevice(session.device.deviceId),
     }),
-    [selfMember?.label, session.device.deviceId, t],
+    [memberNames, selfMember?.label, session.device.deviceId, t],
   );
 
   const caughtUp = status.connected && !status.pendingOfflineUpdates && !status.audiencePause && !status.lastError && !saveFailed;
@@ -197,11 +207,28 @@ function SharedSpaceWorkspaceBody({
     ),
     [status.revoked, activePeers, memberDeviceIds, session.device.deviceId],
   );
-  const canInvite = !status.revoked && (selfRole === 'owner' || selfRole === 'backup');
+  const canInvite = !status.revoked && selfRole === 'owner';
   const syncState = status.revoked ? 'revoked' : status.offline ? 'offline' : caughtUp ? 'live' : 'reconnecting';
   const openPeople = useCallback(() => setRoomModalTab('members'), []);
   const openSettings = useCallback(() => setRoomModalTab('settings'), []);
   const openInvite = useCallback(() => setInviteOpen(true), []);
+
+  const membersApi = useSharedSpaceMembers({
+    space,
+    runtime,
+    members: status.members,
+    pollActive: inviteOpen || roomModalTab !== null,
+    skipPersistRef,
+    onReloadRuntime,
+    onDeleted,
+    onCloseModals: () => setRoomModalTab(null),
+  });
+  const groupedMemberCount = membersApi.memberDeviceGroups.length > 0
+    ? membersApi.memberDeviceGroups.length
+    : Math.max(1, status.members.length);
+  const waitingJoinCount = canInvite
+    ? membersApi.pendingInvites.filter((i) => i.status === 'accepted' && i.invitee_device_id && i.invitee_box_hex).length
+    : 0;
 
   useEffect(() => {
     if (space.icon && selfRole === 'owner' && !readSharedSpaceIcon(session.doc)) {
@@ -217,22 +244,10 @@ function SharedSpaceWorkspaceBody({
     if (status.revoked && space.browserGrants) patch.browserGrants = undefined;
     if (syncedName && syncedName !== space.name) patch.name = syncedName;
     if (syncedIcon !== null && syncedIcon !== space.icon) patch.icon = syncedIcon;
-    if (status.members.length > 0 && status.members.length !== space.memberCount) patch.memberCount = status.members.length;
+    if (groupedMemberCount > 0 && groupedMemberCount !== space.memberCount) patch.memberCount = groupedMemberCount;
     if (Object.keys(patch).length > 0) onSummaryChange(patch);
     return refreshBrowsers();
-  }, [docTick, refreshBrowsers, syncedIcon, status.revoked, optedIn, space.browserGrants, status.members.length, space.name, space.icon, space.memberCount, session, onSummaryChange]);
-
-  const membersApi = useSharedSpaceMembers({
-    space,
-    runtime,
-    members: status.members,
-    selfRole,
-    pollActive: inviteOpen || roomModalTab !== null,
-    skipPersistRef,
-    onReloadRuntime,
-    onDeleted,
-    onCloseModals: () => setRoomModalTab(null),
-  });
+  }, [docTick, refreshBrowsers, syncedIcon, status.revoked, optedIn, space.browserGrants, groupedMemberCount, space.name, space.icon, space.memberCount, session, onSummaryChange]);
 
   const folders = useMemo(() => { void docTick; return listSharedFolderDefs(session.doc); }, [session, docTick]);
   const folderNameMap = useMemo(() => new Map(folders.map((f) => [f.id, f.name])), [folders]);
@@ -385,6 +400,17 @@ function SharedSpaceWorkspaceBody({
       setMobileOpen(true);
     });
   }, [recordRecent, sharedView, setSelectedId]);
+  const history = useItemHistory(
+    sharedView === 'trash' ? null : (activeNote?.id ?? null),
+    (id, retry) => {
+      const target = notesById.get(id);
+      if (!target || target.trashed === 1) return false;
+      if (requestLeaveVaultEdit(retry, (cid) => cid === activeNote?.id)) return 'pending';
+      ninja.revealSharedNote(id);
+      return true;
+    },
+    (id) => { const target = notesById.get(id); return Boolean(target && target.trashed !== 1); },
+  );
   const closeItem = () => runAfterDraftLeave(() => {
     if (activeNote?.type === 'template') setSelectedId(null);
     setMobileOpen(false);
@@ -422,7 +448,7 @@ function SharedSpaceWorkspaceBody({
 
   const canEditRoom = !status.revoked && session.canEdit();
   useEffect(() => {
-    if (runtime.needsDeviceApproval) { setActiveNav(null); return; }
+    if (runtime.needsOriginalDeviceUpgrade) { setActiveNav(null); return; }
     setActiveNav({
       view: sharedView,
       onSelectView: selectSharedView,
@@ -433,10 +459,9 @@ function SharedSpaceWorkspaceBody({
       hasSelectedTag: tagFilter !== null,
       spaceName: space.name,
       spaceIcon: syncedIcon ?? space.icon,
-      memberCount: status.members.length,
+      memberCount: groupedMemberCount,
       onlinePeers,
       syncState,
-      keyVersion: status.keyVersion,
       canInvite,
       canCreate: canEditRoom,
       mobileEditorOpen: mobileOpen && Boolean(activeNote),
@@ -461,7 +486,7 @@ function SharedSpaceWorkspaceBody({
           })}
           onCreateFolder={(name, parentId) => runAfterDraftLeave(() => { void handleCreateFolder(name, parentId ?? null); })}
           onRenameFolder={handleRenameFolder}
-          onDeleteFolder={handleDeleteFolder}
+          onDeleteFolder={(id) => { const f = folders.find((x) => x.id === id); if (f) setFolderDeleteConfirm({ id: f.id, name: f.name }); }}
           tagCounts={tagCounts}
           selectedTag={tagFilter}
           onSelectTag={(tg) => runAfterDraftLeave(() => {
@@ -478,9 +503,9 @@ function SharedSpaceWorkspaceBody({
       ),
     });
   }, [
-    runtime.needsDeviceApproval, setActiveNav, canEditRoom, sharedView, selectSharedView, allowedViews, fallbackView,
+    runtime.needsOriginalDeviceUpgrade, setActiveNav, canEditRoom, sharedView, selectSharedView, allowedViews, fallbackView,
     viewCounts, trashedNotes.length, folders, folderCounts, folderFilter, tagCounts, tagFilter,
-    status.revoked, status.members.length, status.keyVersion, space.name, space.icon, syncedIcon,
+    status.revoked, groupedMemberCount, space.name, space.icon, syncedIcon,
     onlinePeers, syncState, canInvite, mobileOpen, activeNote, openPeople, openSettings, openInvite,
     openNinja, toggleNinja, closeNinja,
     handleCreateFolder, handleRenameFolder, handleDeleteFolder, handleRenameTag, handleDeleteTag,
@@ -510,19 +535,8 @@ function SharedSpaceWorkspaceBody({
     URL.revokeObjectURL(url);
   };
 
-  if (runtime.needsDeviceApproval) {
-    return (
-      <DeviceApprovalGate
-        spaceName={space.name}
-        approvalError={membersApi.approvalError}
-        approvalPending={Boolean(membersApi.approvalReq)}
-        approvalWords={membersApi.approvalReq?.words ?? null}
-        approvalConfirmed={membersApi.approvalConfirmed}
-        onConfirmWords={membersApi.handleConfirmApprovalWords}
-        onRequestApproval={membersApi.handleRequestDeviceApproval}
-        onExit={onExit}
-      />
-    );
+  if (runtime.needsOriginalDeviceUpgrade) {
+    return <OriginalDeviceUpgradeGate spaceName={space.name} onExit={onExit} />;
   }
 
   const pillarTitle = sharedView === 'home'
@@ -579,7 +593,7 @@ function SharedSpaceWorkspaceBody({
               <>
                 <FeedbackButton action="cancel" onClick={() => session.discardPausedOfflineUpdates()}>{t('editor:formatBar.discard')}</FeedbackButton>
                 <FeedbackButton action="confirm" onClick={() => void session.confirmAudienceAndFlush(status.audiencePause!.newMembers.map(m => m.deviceId))}>
-                  {t('workspace.shareWith', { names: status.audiencePause.newMembers.map((m) => m.label).join(', ') })}
+                  {t('workspace.shareWith', { names: status.audiencePause.newMembers.map((m) => resolveSharedMemberName(memberNames, [m.deviceId], m.label, t('roles.member'))).join(', ') })}
                 </FeedbackButton>
               </>
             }
@@ -608,9 +622,17 @@ function SharedSpaceWorkspaceBody({
           >
             {status.offline ? t('settings:syncStatus.offline') : t('workspace.statusReconnecting')}
           </Banner>
+        ) : waitingJoinCount > 0 ? (
+          <Banner
+            tone="info"
+            action={<FeedbackButton icon={<UsersThree aria-hidden="true" />} onClick={openPeople}>{t('workspace.reviewJoin', { defaultValue: 'Review request' })}</FeedbackButton>}
+          >
+            {t('workspace.waitingToJoin', { count: waitingJoinCount, defaultValue: '{{count}} waiting to join' })}
+          </Banner>
         ) : null}
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
+          {!zenMode && (
           <SharedSpaceListPane
             key={searchReset}
             sharedTasks={sharedTasks}
@@ -633,7 +655,7 @@ function SharedSpaceWorkspaceBody({
             tagFilter={tagFilter}
             readOnly={status.revoked}
             syncState={syncState}
-            memberCount={status.members.length}
+            memberCount={groupedMemberCount}
             canInvite={canInvite}
             mobileOpen={mobileOpen}
             hasActiveNote={Boolean(activeNote) || showCalendarPane}
@@ -675,14 +697,15 @@ function SharedSpaceWorkspaceBody({
             onOpenTagPicker={setTagPickerIds}
             onOpenFolderPicker={setFolderPickerIds}
             onMoveToFolder={actions.handleMoveItemsToFolder}
-            onTrashItems={actions.handleTrashItems}
+            onTrashItems={(ids) => (loadLocalSettings().confirmTrash !== false ? setTrashConfirmIds(ids) : actions.handleTrashItems(ids))}
             onRestoreItems={actions.handleRestoreItems}
             onDeleteForeverItems={(ids) => setDeleteForeverConfirm({ ids })}
             onEmptyTrash={() => setDeleteForeverConfirm({ ids: trashedNotes.map((n) => n.id), emptyTrash: true })}
             onPickFiles={() => filePickerRef.current?.click()}
           />
+          )}
 
-          <main className={`${(mobileOpen && activeNote) || showCalendarPane ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-1 flex-col bg-surface-2`}>
+          <main className={`${zenMode || (mobileOpen && activeNote) || showCalendarPane ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-1 flex-col bg-surface-2`}>
             {showCalendarPane ? (
               <Suspense fallback={<div className="flex-1" aria-busy />}>
                 <CalendarPaneLazy
@@ -720,6 +743,10 @@ function SharedSpaceWorkspaceBody({
                   bookmarkKeys={bookmarkKeys}
                   isTrash={sharedView === 'trash'}
                   readOnly={status.revoked}
+                  zenMode={zenMode}
+                  onExitZen={onExitZen}
+                  history={history}
+                  showHistory={sharedView !== 'calendar'}
                   user={selfUser}
                   onlinePeers={onlinePeers}
                   exportsApi={exportsApi}
@@ -739,7 +766,7 @@ function SharedSpaceWorkspaceBody({
                   onContactSave={actions.handleContactSave}
                   onPreviewChange={actions.handlePreviewChange}
                   onSelectTag={(tg) => runAfterDraftLeave(() => { setTagFilter(tg); setFolderFilter(null); setMobileOpen(false); })}
-                  onTrash={() => actions.handleTrashItems([activeNote.id])}
+                  onTrash={() => (loadLocalSettings().confirmTrash !== false ? setTrashConfirmIds([activeNote.id]) : actions.handleTrashItems([activeNote.id]))}
                   onRestore={() => actions.handleRestoreItems([activeNote.id])}
                   onDeleteForever={() => setDeleteForeverConfirm({ ids: [activeNote.id] })}
                   blobTransport={membersApi.blobTransport}
@@ -756,13 +783,17 @@ function SharedSpaceWorkspaceBody({
                   actions={!status.revoked && sharedView !== 'trash' ? (() => {
                     const primary = newOptions[0];
                     return (
-                      <Button
-                        variant="primary"
-                        icon={primary?.icon ?? <NEW_GLYPHS.note size={16} aria-hidden="true" />}
-                        onClick={() => (primary ? primary.onSelect() : actions.addItem(defaultNewType))}
-                      >
-                        {primary?.label ?? t('notes:newMenu.note')}
-                      </Button>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button variant="primary" icon={primary?.icon ?? <NEW_GLYPHS.note size={16} aria-hidden="true" />}
+                          onClick={() => (primary ? primary.onSelect() : actions.addItem(defaultNewType))}>
+                          {primary?.label ?? t('notes:newMenu.note')}
+                        </Button>
+                        {canInvite && (
+                          <Button variant="secondary" icon={<UserPlus aria-hidden="true" />} onClick={openInvite}>
+                            {t('workspace.inviteSomeone')}
+                          </Button>
+                        )}
+                      </div>
                     );
                   })() : undefined}
                 >
@@ -773,8 +804,7 @@ function SharedSpaceWorkspaceBody({
           </main>
         </div>
 
-        {toast && <Snackbar tone={toast.tone}>{toast.text}</Snackbar>}
-
+        {toast && <Snackbar tone={toast.tone} actionLabel={toast.actionLabel} onAction={toast.onAction}>{toast.text}</Snackbar>}
         {canEditRoom && templatesModal && (
           <Suspense fallback={null}>
             <TemplatesModal {...templates.pickerProps} mode={templatesModal.mode}
@@ -787,114 +817,88 @@ function SharedSpaceWorkspaceBody({
               prompts={fillModal.prompts} onSubmit={templates.onSubmit} onCancel={templates.onCancel} />
           </Suspense>
         )}
-
         {tagPickerIds && (
-          <TagPicker
-            allTags={tagCounts.tags}
-            selectedCount={tagPickerIds.length}
-            selectedTagCounts={tagPickerCounts}
+          <TagPicker allTags={tagCounts.tags} selectedCount={tagPickerIds.length} selectedTagCounts={tagPickerCounts}
             onSelect={(tag) => actions.handleBulkTagChange(tagPickerIds, tag, 'add', () => setTagPickerIds(null))}
             onRemove={(tag) => actions.handleBulkTagChange(tagPickerIds, tag, 'remove', () => setTagPickerIds(null))}
-            onClose={() => setTagPickerIds(null)}
-          />
+            onClose={() => setTagPickerIds(null)} />
         )}
-
         {folderPickerIds && (
-          <FolderPicker
-            folders={folders}
-            mode="note"
-            currentFolderId={folderPickerCurrent}
-            counts={folderCounts.counts}
-            sortField="name"
-            sortDir="asc"
-            onPick={(folderId) => {
-              actions.handleMoveItemsToFolder(folderPickerIds, folderId);
-              setFolderPickerIds(null);
-            }}
-            onReorderFolders={() => {}}
+          <FolderPicker folders={folders} mode="note" currentFolderId={folderPickerCurrent} counts={folderCounts.counts}
+            sortField="name" sortDir="asc" onReorderFolders={() => {}}
+            onPick={(folderId) => { actions.handleMoveItemsToFolder(folderPickerIds, folderId); setFolderPickerIds(null); }}
             onCreateFolder={(name, parentId) => actions.handleCreateFolder(name, parentId, false)}
             onRenameFolder={(id, name) => { actions.handleRenameFolder(id, name); }}
-            onClose={() => setFolderPickerIds(null)}
+            onClose={() => setFolderPickerIds(null)} />
+        )}
+        {folderDeleteConfirm && (
+          <FolderDeleteConfirm
+            folders={folders}
+            id={folderDeleteConfirm.id}
+            name={folderDeleteConfirm.name}
+            onDelete={(withSubfolders) => { handleDeleteFolder(folderDeleteConfirm.id, withSubfolders); setFolderDeleteConfirm(null); }}
+            onClose={() => setFolderDeleteConfirm(null)}
           />
         )}
-
+        {trashConfirmIds && (
+          <ConfirmModal
+            title={t('common:actions.delete')} confirmLabel={t('notes:bulkTrash.confirm')} variant="warning"
+            extra={{ label: t('shell:contextMenu.deleteForever'), onSelect: () => { const ids = trashConfirmIds; setTrashConfirmIds(null); setDeleteForeverConfirm({ ids }); } }}
+            onConfirm={() => { actions.handleTrashItems(trashConfirmIds); setTrashConfirmIds(null); }}
+            onClose={() => setTrashConfirmIds(null)}
+          >
+            {t('notes:bulkTrash.body', { count: trashConfirmIds.length }).replace(/<\/?highlight>/g, '')}
+          </ConfirmModal>
+        )}
         {deleteForeverConfirm && (
           <ConfirmModal
-            title={t('workspace.deleteForeverTitle')}
-            confirmLabel={t('shell:contextMenu.deleteForever')}
-            variant="danger"
+            title={t('workspace.deleteForeverTitle')} confirmLabel={t('shell:contextMenu.deleteForever')} variant="danger"
             onConfirm={() => actions.executeDeleteForever(deleteForeverConfirm.ids, deleteForeverConfirm.emptyTrash)}
             onClose={() => setDeleteForeverConfirm(null)}
           >
             {deleteForeverConfirm.emptyTrash
               ? t('workspace.emptyTrashBody', { count: deleteForeverConfirm.ids.length })
               : deleteForeverConfirm.ids.length === 1
-                ? t('workspace.deleteForeverBody_one', {
-                    title: notesById.get(deleteForeverConfirm.ids[0]!)?.title || t('common:state.untitled'),
-                  })
+                ? t('workspace.deleteForeverBody_one', { title: notesById.get(deleteForeverConfirm.ids[0]!)?.title || t('common:state.untitled') })
                 : t('workspace.deleteForeverBody_other', { count: deleteForeverConfirm.ids.length })}
           </ConfirmModal>
         )}
 
         {inviteOpen && (
           <SharedSpaceInviteModal
-            spaceName={space.name}
-            spaceId={space.spaceId}
-            selfDeviceId={session.device.deviceId}
-            deviceCount={status.members.length}
-            liveMode={liveMode}
-            activeInvite={membersApi.activeInvite}
-            pendingInvites={membersApi.pendingInvites}
-            verifiedInvites={membersApi.verifiedInvites}
-            availableSeatIds={membersApi.availableSeatIds}
-            sasWords={sasWords}
-            partnerAdmitted={membersApi.partnerAdmitted}
-            onCreateInvite={membersApi.handleCreateInvite}
-            onAdmitServerInvite={membersApi.handleAdmitServerInvite}
-            onRevokeInvite={membersApi.handleRevokeInvite}
-            onAdmitDemoPartner={membersApi.handleAdmitDemoPartner}
+            spaceName={space.name} spaceId={space.spaceId} selfDeviceId={session.device.deviceId}
+            memberCount={groupedMemberCount} liveMode={liveMode} activeInvite={membersApi.activeInvite}
+            pendingInvites={membersApi.pendingInvites} verifiedInvites={membersApi.verifiedInvites}
+            availableSeatIds={membersApi.availableSeatIds} sasWords={sasWords} partnerAdmitted={membersApi.partnerAdmitted}
+            onCreateInvite={membersApi.handleCreateInvite} onAdmitServerInvite={membersApi.handleAdmitServerInvite}
+            onRevokeInvite={membersApi.handleRevokeInvite} onAdmitDemoPartner={membersApi.handleAdmitDemoPartner}
             onClose={() => setInviteOpen(false)}
           />
         )}
 
         {roomModalTab !== null && (
           <SharedSpacePeopleModal
-            key={roomModalTab}
-            initialTab={roomModalTab}
-            browserAutofill={browserAutofill}
+            key={roomModalTab} initialTab={roomModalTab} browserAutofill={browserAutofill}
             autofill={autofill && phone ? {
               enabled: optedIn, ready: caughtUp,
               set: checked => onSummaryChange({ autofillDevice: checked ? session.device.deviceId : undefined }),
             } : undefined}
-            spaceName={space.name}
-            spaceIcon={syncedIcon ?? space.icon}
-            selfDevice={session.device}
-            selfPubkey={selfPubkey}
-            selfRole={selfRole}
-            keyVersion={status.keyVersion}
-            members={status.members}
-            deviceApprovals={membersApi.deviceApprovals}
-            verifiedApprovals={membersApi.verifiedApprovals}
-            departedMembers={membersApi.activeDeparted}
-            hiddenSections={hiddenSections}
-            defaultView={defaultView}
+            spaceName={space.name} spaceIcon={syncedIcon ?? space.icon} selfDevice={session.device} selfRole={selfRole}
+            members={status.members} memberDeviceGroups={membersApi.memberDeviceGroups} memberNames={memberNames}
+            pendingInvites={membersApi.pendingInvites} verifiedInvites={membersApi.verifiedInvites}
+            departedMembers={membersApi.activeDeparted} hiddenSections={hiddenSections} defaultView={defaultView}
             onRenameSpace={selfRole === 'owner' && !status.revoked ? (name) => writeSharedSpaceName(session.doc, name) : undefined}
-            onChangeSpaceIcon={selfRole === 'owner' && !status.revoked ? (icon) => {
-              writeSharedSpaceIcon(session.doc, icon);
-              onSummaryChange({ icon });
-            } : undefined}
+            onChangeSpaceIcon={selfRole === 'owner' && !status.revoked ? (icon) => { writeSharedSpaceIcon(session.doc, icon); onSummaryChange({ icon }); } : undefined}
             onToggleSection={selfRole === 'owner' && !status.revoked ? (sec, vis) => { toggleSharedHiddenSection(session.doc, sec, vis); } : undefined}
             onChangeDefaultView={selfRole === 'owner' && !status.revoked ? (next) => { writeSharedDefaultView(session.doc, next); } : undefined}
-            onSetRole={membersApi.handleSetRole}
+            onRenameMember={!status.revoked ? membersApi.handleRenameMember : undefined}
+            onAdmitServerInvite={canInvite ? membersApi.handleAdmitServerInvite : undefined}
+            onRevokeInvite={canInvite ? membersApi.handleRevokeInvite : undefined}
             onRemoveMember={membersApi.handleRemoveMember}
-            onChallengeDevice={membersApi.handleChallengeDeviceApproval}
-            onApproveDevice={membersApi.handleApproveDevice}
-            onDenyDevice={membersApi.handleDenyDevice}
             onInvite={canInvite ? () => { setRoomModalTab(null); setInviteOpen(true); } : undefined}
-            onExport={handleExportSpace}
-            onLeaveSpace={membersApi.handleLeaveSpace}
-            onCloseSpace={membersApi.handleCloseSpace}
-            onClose={() => setRoomModalTab(null)}
+            onManageBrowsers={shellCommands?.openBrowserSettings ? () => { setRoomModalTab(null); shellCommands.openBrowserSettings?.(); } : undefined}
+            onExport={handleExportSpace} onLeaveSpace={membersApi.handleLeaveSpace}
+            onCloseSpace={membersApi.handleCloseSpace} onClose={() => setRoomModalTab(null)}
           />
         )}
 
@@ -937,12 +941,13 @@ export default function SharedSpaceWorkspace({
   isPendingCreate?: boolean;
   onSpaceCreated?: () => void;
 }) {
-  const { space, onExit } = props;
+  const { space, onExit, onSummaryChange } = props;
   const { t } = useTranslation('collab');
   const { runtime, setupError, saveFailed, skipPersistRef, reloadRuntime } = useSharedSpaceRuntime({
     space,
     isPendingCreate,
     onSpaceCreated,
+    onUpdateSummary: onSummaryChange,
   });
 
   if (setupError) {
@@ -953,7 +958,7 @@ export default function SharedSpaceWorkspace({
             {setupError}
           </Callout>
           <Button variant="secondary" icon={<ArrowLeft aria-hidden="true" />} onClick={onExit}>
-            {t('approval.backToMySpaces')}
+            {t('upgrade.backToMySpaces')}
           </Button>
         </div>
       </div>

@@ -107,10 +107,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     handleBurnShare,
     showShareMenu,
     setShowShareMenu,
-    exportSingleMarkdown,
-    exportSingleHtml,
-    exportSingleImage,
-    exportSingleDocx,
+    exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, exportSingleXlsx, exportSingleCsv,
     printNote,
     exportDrawing,
     exportCanvas,
@@ -129,7 +126,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     onPinUnlocked,
     onLockProtected,
     setFolderPicker,
-    layout: { gridMode, isMobile, mobileTabIndex, mobileEditing, footerVisible, keyboardUp, noteJump, barOver },
+    layout: { gridMode, mobileTabIndex, mobileEditing, footerVisible, keyboardUp, noteJump, barOver },
     zen: { zenMode, setZenMode, zenToolbar, setZenToolbar },
     fullScreen,
     headerNav: { quickActionsTier, headerCompact, headerShowCalendar, history },
@@ -247,8 +244,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
       locked: entry.locked,
     };
   }, [embedIndex]);
-  const barShown = !inFullScreen && editorShown && (zenMode ? zenToolbar : toolbarVisible) && view !== 'trash' && !readOnlyText;
-  const barHasHistory = barShown || (barLayout.hidden.includes('undo') && barLayout.hidden.includes('redo'));
+  const canShowToolbar = !inFullScreen && editorShown && view !== 'trash' && !readOnlyText;
+  const barShown = canShowToolbar && (zenMode ? zenToolbar : toolbarVisible);
+  const offerHistory = canShowToolbar && !barShown && !(barLayout.hidden.includes('undo') && barLayout.hidden.includes('redo'));
   const session = useEditorSession(
     selected,
     `${editorRevision}|${selectedEditorMode}|${editorShown}`,
@@ -289,9 +287,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // The tag row and the place (noteEditorPane/useTagRow.ts)
   const {
     locationOpenFor, setLocationOpenFor, photoPlaceOffer, setPhotoPlaceOffer, handlePhotoGps, folderChip, touchHistoryInRow,
-    tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, toolbarSwitch, canToggleTagRow,
+    tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, canToggleTagRow,
   } = useTagRow({
-    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
+    selected, view, traits, folderChipFor, offerHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
   });
   // What the header, the menu and the notice row do (noteEditorPane/usePaneActions.ts)
   const {
@@ -305,7 +303,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   const {
     findPill, bodyControls, setCursorNoteId, connections,
   } = useCornerPills({
-    selectedEditorMode, split, bodyOverflows, t, editorRef, isMobile, selected, isNoteLocked, props, userSettings, mutateSettings,
+    selectedEditorMode, split, bodyOverflows, t, editorRef, mobileTabIndex, selected, isNoteLocked, props, userSettings, mutateSettings,
     session, view, readOnlyText, auth, onOpenOnDeviceAi, onOpenGraph, onRevealNote, idle,
   });
 
@@ -317,8 +315,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   };
 
   // Visual items (drawing, canvas, doodle) always keep their toolbar reachable.
-  const barBelow = !inFullScreen && barPosition === 'bottom' && (isCanvasLike
-    || ((zenMode ? zenToolbar : toolbarVisible) && view !== 'trash' && !readOnlyText));
+  const barBelow = !inFullScreen && barPosition === 'bottom' && (isCanvasLike || barShown);
 
   // The format bar's row at the bottom: outside the scrolling column, so the
   // bar never moves. It clears the home indicator only when last on screen
@@ -383,10 +380,10 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
         handleDuplicate, setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share,
         handleTrackersPatch,
-        showShareMenu, setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote,
+        showShareMenu, setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, exportSingleXlsx, exportSingleCsv, printNote,
         handleBurnShare, exportDrawing, exportCanvas, exportDoodle, theme, onCopyShortcut, onCopyNoteLink, pageNumbers,
         mutateSettings, headerShowCalendar, schedule, openScheduleAt, isCanvasLike, hasPhoneBar, drawingFullScreen, markdownBody,
-        zenToolbar, setZenToolbar, contentWidth, cycleContentWidth, toolbarSwitch, toolbarVisible, isMobile, toggleToolbar,
+        zenToolbar, setZenToolbar, contentWidth, cycleContentWidth, canShowToolbar, toolbarVisible, toggleToolbar,
         setScheduleSub, showNoteOptions, session, spaceMove, translateNote, saveIdentityAsContact, handleToggleStar, unarchive,
         handleToggleArchive, onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays,
         setNoteDate, setNotePriority, setCreatedAt, scheduleSub, noteColor, onPickNoteIcon, readOnlyText,
@@ -486,7 +483,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement,
           setScroller, pinStatusBar, footerVisible, barOver, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts,
           handleTagsChange, handleSelectTag, focusBody, isTemplate, suggestChipsFor, folderChip, locationOpenFor, setLocationOpenFor,
-          handleTrackersPatch, onOpenGraph, auth, traits, touchHistoryInRow, t, isMobile, handleHistory, zenMode, view,
+          handleTrackersPatch, onOpenGraph, auth, traits, touchHistoryInRow, t, mobileTabIndex, handleHistory, zenMode, view,
           photoPlaceOffer, setPhotoPlaceOffer, schedule, mobileEditing, session, openScheduleAt, setShowUpgrade,
           handleTrackersChange, userSettings, mutateSettings, readOnlyText, onOpenTrackerSettings, notes, isNoteLocked,
           selectedEditorMode, states, stateActions, editorRevision, bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar,

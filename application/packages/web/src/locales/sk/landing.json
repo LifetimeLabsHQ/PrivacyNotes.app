@@ -829,7 +829,7 @@
     "dataStorageBody": "Šifrované poznámky, denníky a všetko ostatné uložené v Zürichu vo <flag/> Švajčiarsku. Nové obrázky a súbory z aktuálnej aplikácie uložené v EÚ.",
     "faviconsHeading": "Ikony webov",
     "faviconsBody1": "Ikony webov (favikony) pochádzajú z DuckDuckGo a Google a sťahuje ich za teba náš server. Tvoj prehliadač nekontaktuje ani jeden z nich, takže vidia iba náš server, ako žiada o doménu, a teba nikdy.",
-    "faviconsBody2": "Ikony sa na tvojom zariadení uchovávajú vo vyrovnávacej pamäti 90 dní. Žiadna požiadavka neobsahuje tvoju identitu a ikony môžeš vypnúť v časti Nastavenia > Súkromie a zabezpečenie."
+    "faviconsBody2": "Ikony sa na tvojom zariadení uchovávajú vo vyrovnávacej pamäti 90 dní. Žiadna požiadavka neobsahuje údaje o tvojej totožnosti. Ikony môžeš vypnúť v časti Nastavenia > Zabezpečenie > Súkromie."
   },
   "feedback": {
     "title": "Poslať spätnú väzbu",

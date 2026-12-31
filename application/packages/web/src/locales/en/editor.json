@@ -171,6 +171,8 @@
     "deleteRow": "Delete row",
     "deleteColumn": "Delete column",
     "deleteTable": "Delete table",
+    "openSheet": "Open as spreadsheet",
+    "sheetButton": "Sheet",
     "insertFormula": "Insert formula",
     "formulaNoMatch": "No formula matches",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "The constant tau",
       "PHI": "The golden ratio"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Spreadsheet controls",
+    "clearFill": "Clear cell color",
+    "selectedCell": "Selected cell",
+    "formulaBarLabel": "Formula bar",
+    "formulaBarPlaceholder": "Value or =SUM(B2:B7)",
+    "dimensions": "{{rows}} rows x {{cols}} columns",
+    "addRow": "Add row",
+    "warnSoft": "Large sheet ({{rows}} rows) can make this note slower to edit in document view.",
+    "warnHigh": "Very large sheet ({{rows}} rows, {{share}}% of the 1 MB sync limit). Consider splitting into a second note.",
+    "warnLimit": "Over the 1 MB sync limit. This note stays on this device until you trim or split it."
   },
   "find": {
     "previous": "Previous match",

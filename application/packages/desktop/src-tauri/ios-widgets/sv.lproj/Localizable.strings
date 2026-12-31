@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Öppna PrivacyNotes för att synka objekten i kön";
 "blindDropTooLong" = "Korta ner rubriken eller texten och försök igen.";
 "tasksTitle" = "Dagens uppgifter";
-"pinnedNoteEmptyWidget" = "Välj en anteckning under Inställningar > Den här enheten > System";
+"pinnedNoteEmptyWidget" = "Välj en anteckning under Inställningar > System";
 "stateLocked" = "Valvet är låst";
 "stateLockedSub" = "Lås upp för att se dina widgetar";
-"stateEnable" = "Aktivera under Inställningar > Den här enheten > System";
+"stateEnable" = "Aktivera under Inställningar > System";
 "stateSignIn" = "Logga in i PrivacyNotes";
 "mood1" = "Uselt";
 "mood3" = "Tungt";

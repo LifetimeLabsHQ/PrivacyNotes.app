@@ -73,7 +73,7 @@ function renderOption(
   RowIcon: ComponentType<IconProps> | ReactNode | undefined,
   title: ReactNode,
   detail: ReactNode,
-  opts: { example?: boolean; meta?: string; keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both' } = {},
+  opts: { example?: boolean; meta?: string; keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both'; wrapDetail?: boolean } = {},
 ) {
   const { at, action, setAction, hover, open, t, tShell } = ctx;
   const selected = i === at;
@@ -107,7 +107,7 @@ function renderOption(
             {/* An item's own words take their own direction, as the list's title
                 does: an Arabic title right-aligned under an English interface. */}
             <div dir={opts.ownText ? 'auto' : undefined} className={`sm:truncate max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] text-body leading-5 ${accent ? 'font-medium text-accent' : 'text-pn'} ${strong ? 'font-semibold' : ''}`}>{title}</div>
-            {detail && <div dir={opts.ownText === 'both' ? 'auto' : undefined} className={`truncate text-small leading-4 text-pn-muted ${compact ? 'sm:ms-auto sm:max-w-[45%] sm:shrink-0' : ''}`}>{detail}</div>}
+            {detail && <div dir={opts.ownText === 'both' ? 'auto' : undefined} className={`${opts.wrapDetail ? 'whitespace-normal [overflow-wrap:anywhere]' : 'truncate'} text-small leading-4 text-pn-muted ${compact ? 'sm:ms-auto sm:max-w-[45%] sm:shrink-0' : ''}`}>{detail}</div>}
           </div>
         </>
       )}
@@ -192,7 +192,7 @@ function renderOption(
 
 function quoteButtons({ tShell, setQuery }: RowRenderContext, parts: AppendTaskPreviews['parts'], append: boolean) {
   return (
-    <span className={`${append ? 'ms-0.5' : 'ms-1.5'} inline-flex flex-wrap gap-1 align-middle`}>
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 align-middle">
       {parts.map((part, k) => (
         <button
           key={k}
@@ -204,7 +204,7 @@ function quoteButtons({ tShell, setQuery }: RowRenderContext, parts: AppendTaskP
             const quote = (text: string) => quotePart(text, part.text);
             setQuery((cur) => append ? transformBeforeAppend(cur, quote) : quote(cur));
           }}
-          className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
+          className="min-w-0 max-w-full rounded bg-accent/15 px-1 text-start text-meta text-accent-strong hover:bg-accent/25 [overflow-wrap:anywhere]"
         >
           {part.text}
         </button>
@@ -242,13 +242,13 @@ function renderAppendTaskDetail(ctx: RowRenderContext, lines: string[], selected
   const { items, today, parts, plainHint } = appendTaskPreviews;
   return (
     <>
-      <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 whitespace-normal">
+      <span className="flex flex-wrap items-center gap-x-1 gap-y-1">
         {items.map((item, k) => {
           const p = item.preview;
           const title = p ? p.parsed.title.trim() : item.plain;
           const repeatText = p?.reminder?.repeat ? formatTaskRepeatLabel(p.reminder.repeat, t) : '';
           return (
-            <span key={k} className="inline-flex flex-wrap items-center gap-1">
+            <span key={k} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1">
               {k > 0 && <span aria-hidden="true">{LINES_JOIN.trim()}</span>}
               <span>{title}</span>
               {p?.priority && (
@@ -430,10 +430,11 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     const label = row.asTasks
       ? tShell('quickAdd.addTasks', { count: row.lines.length, title })
       : tShell('quickAdd.addLine', { title });
+    const richDetail = !(row.n.type === 'taskGroup' && row.readings) && row.asTasks && !!ctx.appendTaskPreviews?.hasAny;
     const detail = row.n.type === 'taskGroup' && row.readings
       ? row.readings.map(r => formatTaskReading(r, tShell)).join(LINES_JOIN)
       : row.asTasks ? renderAppendTaskDetail(ctx, row.lines, i === at) : row.lines.join(LINES_JOIN);
-    return option(i, `append:${row.n.id}`, ArrowElbowDownRight, label, detail, { tone: toneOf(row.n.type), strong: true });
+    return option(i, `append:${row.n.id}`, ArrowElbowDownRight, label, detail, { tone: toneOf(row.n.type), strong: true, wrapDetail: richDetail });
   }
   if (row.kind === 'appendHint') {
     return option(
@@ -452,13 +453,14 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     return option(i, `append-blocked:${row.n.id}`, ArrowElbowDownRight, tShell('quickAdd.cannotAdd', { title: titleOf(row.n) }), tShell(`quickAdd.blocked.${row.why}`));
   }
   if (row.kind === 'appendNew') {
+    const richDetail = !row.readings && !!ctx.appendTaskPreviews?.hasAny;
     return option(
       i,
       'append-new',
       typeGlyph('task').Icon,
       tShell('quickAdd.newListWith', { count: row.lines.length, title: row.title }),
       row.readings ? row.readings.map(r => formatTaskReading(r, tShell)).join(LINES_JOIN) : renderAppendTaskDetail(ctx, row.lines, i === at),
-      { tone: toneOf('task'), strong: true },
+      { tone: toneOf('task'), strong: true, wrapDetail: richDetail },
     );
   }
   if (row.kind === 'make') {
@@ -630,22 +632,29 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     const label = parsed.title ? tShell('quickAdd.createNamed', { type: name, title: parsed.title }) : name;
     const sentence = row.reading ?
       [tShell('standalone.inbox'), formatTaskReading(row.reading, tShell, false)].filter(Boolean).join(' · ') : sentenceOf(parsed, type, tShell);
+    const hasQuotes = parsed.parts.length > 0 && row.lead;
     const plainHint = row.lead ? plainWordsHint(parsed) : null;
+    const wrapDetail = hasQuotes || !!plainHint;
+    const detail = !sentence && !wrapDetail ? null : wrapDetail ? (
+      <>
+        {(sentence || hasQuotes) && (
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {sentence && <span className="min-w-0">{sentence}</span>}
+            {/* What the words were read as. A click keeps that text in the
+                title instead, by putting it in quotes. */}
+            {hasQuotes && quoteButtons(ctx, parsed.parts, false)}
+          </span>
+        )}
+        {plainHint && plainHintButton(ctx, plainHint, (cur) => replaceShorthandWithPlain(cur, parsed))}
+      </>
+    ) : sentence;
     return option(
       i,
       `create-${type}`,
       <Icon />,
       label,
-      <>
-        <span>
-          {sentence}
-          {/* What the words were read as. A click keeps that text in the
-              title instead, by putting it in quotes. */}
-          {parsed.parts.length > 0 && row.lead && quoteButtons(ctx, parsed.parts, false)}
-        </span>
-        {plainHint && plainHintButton(ctx, plainHint, (cur) => replaceShorthandWithPlain(cur, parsed))}
-      </>,
-      { tone: toneOf(type), strong: true },
+      detail,
+      { tone: toneOf(type), strong: true, wrapDetail },
     );
   }
   if (row.kind === 'helpHit') {

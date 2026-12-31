@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Obre PrivacyNotes per sincronitzar els elements en cua";
 "blindDropTooLong" = "Escurça el títol o el text i torna-ho a provar.";
 "tasksTitle" = "Tasques d'avui";
-"pinnedNoteEmptyWidget" = "Tria una nota a Configuració > Aquest dispositiu > Sistema";
+"pinnedNoteEmptyWidget" = "Tria una nota a Configuració > Sistema";
 "stateLocked" = "Caixa forta bloquejada";
 "stateLockedSub" = "Desbloqueja la Caixa forta per veure els ginys";
-"stateEnable" = "Activa-ho a Configuració > Aquest dispositiu > Sistema";
+"stateEnable" = "Activa-ho a Configuració > Sistema";
 "stateSignIn" = "Inicia la sessió a PrivacyNotes";
 "mood1" = "Fatal";
 "mood3" = "Malament";

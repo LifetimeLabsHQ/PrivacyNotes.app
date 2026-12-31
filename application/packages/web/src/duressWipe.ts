@@ -4,7 +4,8 @@ import type { SupabaseClient } from '@notes/shared';
 import { credentialKey, isDemoMode } from './demo';
 import { runLockWipes } from './lockWipe';
 import { dropPendingTotpAsync } from './lockReload';
-import { clearDuressPin, clearPinCache } from './pin';
+import { clearDuressPin, clearPinCache, duressCredentialStamp, pinCredentialStamp } from './pin';
+import { pinWrapStamp } from './biometric';
 import { clearSupabaseAuthKeys, ownsLocalData } from './authStorage';
 import { isLocalOnly, isLocalTruthOnly, isNeverSyncedPausedVault } from './localOnly';
 import { clearLocalDataKey } from './localKey';
@@ -52,8 +53,17 @@ type DuressAuthed = {
   fpPepper?: Uint8Array | null;
 };
 
+export type DuressWipeContext = {
+  expectedOwner?: string | null;
+  expectedWrapStamp?: string;
+  expectedCredentialStamp?: string;
+  expectedDuressStamp?: string;
+};
+
 type DuressSessionHandle = {
   authed: DuressAuthed | null;
+  /** Account owner captured when the live session or cold LockScreen mounted. */
+  owner?: string | null;
   supabase: SupabaseClient | null;
   /** Synchronously drops auth state and unmounts the live vault UI. */
   onWiped?: () => void;
@@ -228,7 +238,7 @@ function defaultReload(hasInPlaceFallback: boolean): void {
  * so the wipe never fails offline or after a deploy on a missing chunk.
  * Spec: docs/public/THREAT_MODEL.md (Duress PIN)
  */
-export function executeDuressWipe(opts?: {
+export function executeDuressWipe(opts?: DuressWipeContext & {
   authed?: DuressAuthed | null;
   supabase?: SupabaseClient | null;
   reload?: () => void;
@@ -244,7 +254,7 @@ export function executeDuressWipe(opts?: {
   return run;
 }
 
-async function runDuressWipe(opts?: {
+async function runDuressWipe(opts?: DuressWipeContext & {
   authed?: DuressAuthed | null;
   supabase?: SupabaseClient | null;
   reload?: () => void;
@@ -290,14 +300,26 @@ async function runDuressWipe(opts?: {
     return false;
   }
 
+  if (opts?.expectedWrapStamp !== undefined && pinWrapStamp() !== opts.expectedWrapStamp) {
+    return false;
+  }
+  if (opts?.expectedCredentialStamp !== undefined && pinCredentialStamp() !== opts.expectedCredentialStamp) {
+    return false;
+  }
+  if (opts?.expectedDuressStamp !== undefined && duressCredentialStamp() !== opts.expectedDuressStamp) {
+    return false;
+  }
+
   const localOnlyVault = isLocalOnly();
   const authed = opts?.authed ?? liveHandle.authed;
   const supabase = opts?.supabase ?? liveHandle.supabase;
   const platform = detectPlatform();
+  const expectedOwner = opts?.expectedOwner ?? authed?.pubkey ?? liveHandle.owner ?? null;
 
   // Stale-tab guard: if another account took ownership of this device's local
-  // storage in another tab, only tear down this tab's in-memory state and reload.
-  if (authed?.pubkey && !ownsLocalData(authed.pubkey)) {
+  // storage in another tab (including on a cold LockScreen where authed is
+  // null), only tear down this tab's in-memory state and reload.
+  if (expectedOwner && !ownsLocalData(expectedOwner, authed?.pubkey != null)) {
     try {
       suspendSync();
       endLiveSignIn();
@@ -305,9 +327,9 @@ async function runDuressWipe(opts?: {
       clearTabVimPrefs();
       wipeVim('');
       liveHandle = { authed: null, supabase: null };
-      try { authed.encryptionKey?.fill(0); } catch { /* best effort */ }
-      try { authed.signingPrivateKey?.fill(0); } catch { /* best effort */ }
-      try { authed.fpPepper?.fill(0); } catch { /* best effort */ }
+      try { authed?.encryptionKey?.fill(0); } catch { /* best effort */ }
+      try { authed?.signingPrivateKey?.fill(0); } catch { /* best effort */ }
+      try { authed?.fpPepper?.fill(0); } catch { /* best effort */ }
       try { dropSessionSeal(); } catch { /* best effort */ }
       try { onWiped?.(); } catch { /* best effort */ }
       await dropPendingTotpAsync('signedOut');

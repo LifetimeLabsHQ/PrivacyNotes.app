@@ -2726,5 +2726,123 @@
       "bytes": 19994,
       "sha256": "1fe70c9ea52e0505beae0f3c910beca082244d065ecae3dc97ec12742937f32d"
     }
+  },
+  "1.0.90-2fa-search": {
+    "code-results": {
+      "w": 576,
+      "h": 1172,
+      "bytes": 27382,
+      "sha256": "22d14dcea74549710a17cc86d1f36a85485b7392f1a847660e773c0d773ccb9e"
+    }
+  },
+  "1.0.90-editor": {
+    "live-preview": {
+      "w": 1936,
+      "h": 1212,
+      "bytes": 75756,
+      "sha256": "f028d1ab9abe1718c55abde1c5507aac05d0f1c9763d365de36911927015f946"
+    }
+  },
+  "1.0.90-evernote": {
+    "reading-club": {
+      "w": 1516,
+      "h": 874,
+      "bytes": 32880,
+      "sha256": "0ddc6afff3427c7291b756c717339b94f9cc9de9f27f677a2c4adecd27b44690"
+    }
+  },
+  "1.0.90-settings": {
+    "browser": {
+      "w": 2000,
+      "h": 1567,
+      "bytes": 228528,
+      "sha256": "cb71fbd723fa80f1a7d9377ad3ad3c4bc57441dd381c7e53ee7364ab6db98a05"
+    },
+    "manage-templates": {
+      "w": 1776,
+      "h": 692,
+      "bytes": 74986,
+      "sha256": "178b658a12d5036b3ba3abfbc92d95fdd3cb1fe8cd1a153ad8d74cdf70243568"
+    },
+    "new-menu": {
+      "w": 844,
+      "h": 1056,
+      "bytes": 28368,
+      "sha256": "b2b07b9684b154a7b63caaf7ede738a8f419d13c5c4517e6b8ef2f425f306afd"
+    },
+    "template-colors": {
+      "w": 1536,
+      "h": 1076,
+      "bytes": 60442,
+      "sha256": "2aece354ea312f67c9dfac434fe073b69bacf508eabafb21cc584f55f43f223d"
+    },
+    "themes": {
+      "w": 2000,
+      "h": 1405,
+      "bytes": 150578,
+      "sha256": "21df8cebba34a0193458765b4fc1dd998c0c3f6e13ae131715f916571d36d4b4"
+    }
+  },
+  "1.0.90-shared-spaces": {
+    "members": {
+      "w": 1024,
+      "h": 754,
+      "bytes": 21652,
+      "sha256": "e08a3853ffa52fa911a5f8e3ab69cb38b51ac28721d370d1fee9a29869108429"
+    },
+    "paste-link": {
+      "w": 1024,
+      "h": 770,
+      "bytes": 31682,
+      "sha256": "3fa739ef6165b089e4923791718382f8672f1a5ccefac9a1fd93d0e6794a657e"
+    }
+  },
+  "1.0.90-spaces": {
+    "private-spaces": {
+      "w": 2000,
+      "h": 1721,
+      "bytes": 187736,
+      "sha256": "2919d4a3a51ec55f4ba3346af3e5fd13048d22f98a88998b27b7bb44e9945578"
+    },
+    "shared-seats": {
+      "w": 2000,
+      "h": 1295,
+      "bytes": 153614,
+      "sha256": "2769177e0dbb5bbd7ff8e7ba4555e18e6e9a65503ca1b3ce374fccf02734d533"
+    }
+  },
+  "1.0.90-spreadsheets": {
+    "export-table": {
+      "w": 640,
+      "h": 1126,
+      "bytes": 33938,
+      "sha256": "24c7fe5e674ccb695d26da13c55cd9395ff011d520731c3d00d01ca3eea21c82"
+    },
+    "formula-picker": {
+      "w": 1936,
+      "h": 1278,
+      "bytes": 58974,
+      "sha256": "76730efd54398ed0d006ea6e4f958a399e0324ec761a6033b7e8fe0950f7cb2a"
+    },
+    "note-table": {
+      "w": 1656,
+      "h": 984,
+      "bytes": 44362,
+      "sha256": "b0db353507ad9fddc49dfd918f70133c9df1a4a469edb20700862168ea4ada9f"
+    },
+    "weekend-budget": {
+      "w": 1700,
+      "h": 1040,
+      "bytes": 42208,
+      "sha256": "f23201c611bc61eb7af124fc31a2095d8770128a30747aaee6afe1d179bc903f"
+    }
+  },
+  "1.0.90-tasks": {
+    "moving-day": {
+      "w": 2000,
+      "h": 782,
+      "bytes": 62000,
+      "sha256": "09ce95ba55cd1f94ec525c5e89981adc459f68588c42a6fcedac89cc09e4e7f6"
+    }
   }
 }

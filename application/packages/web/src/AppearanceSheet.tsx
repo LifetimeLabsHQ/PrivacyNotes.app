@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './ui';
+import { lazyPart } from './chunkLoad';
+import { collabEnabled } from './collab/collabConfig';
 import { appSizeSupported, DEFAULT_APP_ZOOM, applyAppZoom } from './appZoom';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useIsSmallScreen } from './useIsMobile';
@@ -7,10 +9,9 @@ import { useTranslation } from 'react-i18next';
 import { useEscapeToClose } from './useEscapeToClose';
 import type { FormatBarBoardProps } from './FormatBarBoard';
 import { useTheme, resetStyleAxes, resetThemeAxes, previewThemeSpace, hasSpaceThemeOverride } from './theme';
-import { isLocalTruthOnly } from './localOnly';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { proUnlocked } from './demo';
-import { ListBullets, DotsThreeOutlineVertical, Eye, Brain, Stack } from './icons';
+import { ListBullets, DotsThreeOutlineVertical, Eye, Brain, Stack, UsersThree } from './icons';
 import { activeSeasonalPromo, seasonalEffectForChoice, useSeasonalEffectEnabled } from './seasonalThemes';
 import { useSpaces } from './SpacesContext';
 import { useSharedSpacesContext } from './collab/SharedSpacesContext';
@@ -38,7 +39,7 @@ import { editorBehaviorRows } from './appearanceSheet/editorBehaviorRows';
 import { tasksCheckboxesRows } from './appearanceSheet/tasksCheckboxesRows';
 import { listsGeneralRows } from './appearanceSheet/listsGeneralRows';
 import { listsSidebarRows } from './appearanceSheet/listsSidebarRows';
-import { listsSpacesRows, hideSpaceConfirm, spaceIconPicker } from './appearanceSheet/listsSpacesRows';
+import { listsSpacesRows, sharedSpacesListRows, hideSpaceConfirm, spaceIconPicker } from './appearanceSheet/listsSpacesRows';
 import { formatBarPane } from './appearanceSheet/formatBarPane';
 import { quickPopover } from './appearanceSheet/quickPopover';
 // These two stay last, as in the file before the split: the build names the
@@ -46,6 +47,8 @@ import { quickPopover } from './appearanceSheet/quickPopover';
 // (`toolbarSettingsTab` in packages/web/bundle-baseline.json).
 import { usePaneTab } from './settingsPaneTab';
 import { clearToolbarTab, readToolbarTab } from './toolbarSettingsTab';
+
+const SharedSeatsSectionLazy = lazyPart(() => import('./i18n').then((i) => i.ensureCollabLoaded()).then(() => import('./collab/SharedSeatsSection')).then((m) => m.default));
 
 type Props = {
   isPro: boolean;
@@ -89,6 +92,8 @@ type Props = {
   onOpenAll?: (pane: AppearancePane, row?: string) => void;
   /** Opens Settings > Plugins (the Smart connections link row). */
   onOpenPlugins?: () => void;
+  /** Opens Settings > Spaces from Lists > Sidebar. */
+  onOpenSpaces?: () => void;
   onOpenQuickTasks?: () => void;
   /** The color themes a person made, from the settings blob. */
   customThemes: CustomThemes;
@@ -105,7 +110,7 @@ type Props = {
 
 export type { AppearancePane };
 
-export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, onOpenQuickTasks, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
+export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, onOpenSpaces, onOpenQuickTasks, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
   const isPhone = useIsSmallScreen();
   const sharedSpaces = useSharedSpacesContext();
   const activeSharedSpace = sharedSpaces.activeSpace;
@@ -138,10 +143,15 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // a subset of the first two.
 
   const [startMenuOpen, setStartMenuOpen] = useState(false);
-  // Lists has three tabs: General, Sidebar and All, and Spaces.
-  const [listsTab, setListsTab] = usePaneTab<'general' | 'sidebar' | 'spaces'>(
+  // Lists has two tabs: General, and Sidebar and All.
+  const [listsTab, setListsTab] = usePaneTab<'general' | 'sidebar'>(
     'lists',
-    initialTab === 'sidebar' || initialTab === 'spaces' ? initialTab : 'general',
+    initialTab === 'sidebar' ? 'sidebar' : 'general',
+  );
+  // Spaces has two tabs: Private, and Shared & seats.
+  const [spacesTab, setSpacesTab] = usePaneTab<'private' | 'shared'>(
+    'spaces',
+    initialTab === 'shared' ? 'shared' : 'private',
   );
   const [editorTab, setEditorTab] = usePaneTab<'display' | 'behavior'>(
     'editor',
@@ -190,7 +200,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   const popPos = usePopoverPosition(!!trigger, triggerRef, panelRef, { gap: 8, align: 'end', shrink: true });
   const anchor = { panelRef, trigger, centred, popPos };
   const themeApi = useTheme();
-  const { theme, lightTheme, darkTheme, themeSpace, setFavicons, setCopyFormat, setPasteFormat, setLinkModifier, setOpenReadOnly } = themeApi;
+  const { theme, lightTheme, darkTheme, themeSpace, setCopyFormat, setPasteFormat, setLinkModifier, setOpenReadOnly } = themeApi;
   const spacesApi = useSpaces();
   const { spaceSlots, isOn, renameSpace } = spacesApi;
   const spacesOn = spaces && proUnlocked(isPro);
@@ -320,8 +330,6 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
 
   function resetLists() {
     const d = defaultSettings();
-    // A local-only vault's default is off, as createLocalVault sets it.
-    setFavicons(!isLocalTruthOnly());
     onStartViewChange(d.startView);
     onViewModeChange(d.viewMode);
     setOpenItemsInTabs(true);
@@ -372,11 +380,11 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
       hiddenInAll,
       archivedInAll,
       spacesOn,
-      onOpenSpacesTab: () => setListsTab('spaces'),
+      onOpenSpacesTab: onOpenSpaces,
       onToggleHidden,
       onViewOrderChange,
     });
-    const spacesRows = listsSpacesRows({
+    const privateSpacesRows = listsSpacesRows({
       t,
       tShell,
       isPro,
@@ -385,31 +393,57 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
       settings,
       spaceEdit,
       guard,
-      sharedSpaces: sharedSpaces.enabled
-        ? {
-            spaces: sharedSpaces.spaces,
-            onOpenSpace: (spaceId) => {
-              sharedSpaces.openSharedSpace(spaceId);
-              onClose();
-            },
-          }
-        : undefined,
+      hasSharedSpaces: sharedSpaces.enabled,
     });
+    const canManageShared = sharedSpaces.enabled && proUnlocked(isPro);
+    const sharedTabRows = (
+      <div data-setting="spaces.seats" className="py-4 space-y-5">
+        {canManageShared && sharedSpacesListRows({
+          tShell,
+          spaces: sharedSpaces.spaces,
+          onOpenSpace: (spaceId) => {
+            sharedSpaces.openSharedSpace(spaceId);
+            onClose();
+          },
+          onNewSpace: () => spacesApi.openCreateSpace('shared'),
+          onJoinSpace: () => {
+            onClose();
+            sharedSpaces.openJoinSharedSpace();
+          },
+        })}
+        {collabEnabled() && (
+          <Suspense fallback={null}>
+            <SharedSeatsSectionLazy
+              isPro={proUnlocked(isPro)}
+              topBorder={canManageShared}
+              onOpenUpgrade={() => {
+                onClose();
+                onOpenUpgrade('spaces');
+              }}
+            />
+          </Suspense>
+        )}
+      </div>
+    );
 
     if (pane === 'formatBar') return formatBarPane({ t, isPro, formatBar, barTab, setBarTab });
     const rows = pane === 'design' ? themeRows
       : pane === 'editor' ? (editorTab === 'behavior' ? behaviorRows : displayRows)
       : pane === 'tasks' ? checkboxesRows
-      : listsTab === 'sidebar' ? sidebarRows
-      : listsTab === 'spaces' ? spacesRows : generalRows;
+      : pane === 'spaces' ? (collabEnabled() && spacesTab === 'shared' ? sharedTabRows : privateSpacesRows)
+      : listsTab === 'sidebar' ? sidebarRows : generalRows;
     const tab = <T extends string>(id: T, current: T, pick: (id: T) => void, label: string, icon: ReactNode) =>
       ({ id, label, icon, on: current === id, pick: () => pick(id) });
     const tabs = pane === 'lists'
       ? { label: t('notes:settings.listsLabel'), items: [
           tab('general', listsTab, setListsTab, t('appearance.listsTabGeneral'), <ListBullets aria-hidden="true" />),
           tab('sidebar', listsTab, setListsTab, t('appearance.listsTabSidebar'), <DotsThreeOutlineVertical aria-hidden="true" />),
-          tab('spaces', listsTab, setListsTab, t('appearance.spacesTitle'), <Stack aria-hidden="true" />),
         ] }
+      : pane === 'spaces' && collabEnabled()
+        ? { label: t('appearance.spacesTitle'), items: [
+            tab('private', spacesTab, setSpacesTab, tShell('spaces.privateSpaces'), <Stack aria-hidden="true" />),
+            tab('shared', spacesTab, setSpacesTab, t('appearance.spacesTabShared'), <UsersThree aria-hidden="true" />),
+          ] }
       : pane === 'editor'
         ? { label: t('notes:settings.editorLabel'), items: [
             tab('behavior', editorTab, setEditorTab, t('appearance.editorTabBehavior'), <Brain aria-hidden="true" />),
@@ -421,7 +455,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
       : pane === 'tasks' ? resetCheckboxes
       : resetLists;
     const isTasks = pane === 'tasks';
-    const hideBottomReset = pane === 'tasks' || (pane === 'lists' && listsTab === 'spaces');
+    const hideBottomReset = pane === 'tasks' || pane === 'spaces';
     return (
       <div className="flex-1 min-h-0 flex flex-col text-pn">
         {tabs && (

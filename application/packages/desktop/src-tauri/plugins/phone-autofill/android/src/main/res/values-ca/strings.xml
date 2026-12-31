@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Emplenament automàtic en pausa</string>
     <string name="pn_af_phrase_suspended_body">Obre PrivacyNotes per acabar el canvi de frase de recuperació i tornar a activar l\'emplenament automàtic.</string>
     <string name="pn_af_not_set_up_title">Configura-ho a PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Obre PrivacyNotes &gt; Configuració &gt; Aquest dispositiu &gt; Emplenament automàtic al telèfon per activar l\'Emplenament automàtic al telèfon.</string>
+    <string name="pn_af_not_set_up_body">Obre PrivacyNotes &gt; Configuració &gt; Emplenament automàtic al telèfon per activar l\'Emplenament automàtic al telèfon.</string>
     <string name="pn_af_unencrypted_page">Pàgina HTTP sense xifrar. Cerca per emplenar un inici de sessió o un codi.</string>
     <string name="pn_af_for_this_site">Per a aquest lloc</string>
     <string name="pn_af_all_matches">Totes les coincidències</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Fixa el certificat de signatura de {{package}} a \"{{name}}\" perquè coincideixi automàticament la propera vegada.</string>
     <string name="pn_af_pin_app_confirm_button">Emplena i vincula l\'app</string>
     <string name="pn_af_config_title">Emplenament automàtic de PrivacyNotes</string>
-    <string name="pn_af_config_body">Gestiona l\'Emplenament automàtic al telèfon, la biometria i els suggeriments del teclat dins de PrivacyNotes &gt; Configuració &gt; Aquest dispositiu &gt; Emplenament automàtic al telèfon.</string>
+    <string name="pn_af_config_body">Gestiona l\'Emplenament automàtic al telèfon, la biometria i els suggeriments del teclat dins de PrivacyNotes &gt; Configuració &gt; Emplenament automàtic al telèfon.</string>
     <string name="pn_af_biometric_prompt_reason">Desbloqueja PrivacyNotes per emplenar les teves credencials</string>
     <string name="pn_af_cxp_export_account_sub">Inicis de sessió i claus d\'accés desats</string>
     <string name="pn_af_cxp_export_title">Vols exportar a {{app}}?</string>

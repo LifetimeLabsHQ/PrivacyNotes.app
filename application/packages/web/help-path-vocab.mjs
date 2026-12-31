@@ -52,16 +52,13 @@ export function parseExemptions(src) {
   return { renderTranslated };
 }
 
-// Read only the destinations the menu actually exposes. A topic can
-// replace a pane with the same id (Backup), so read topics last.
+// Read only the destinations the Settings menu actually exposes.
 export function parseCategoryKeys(panes, overview) {
   const labels = new Map();
-  for (const [src, ns] of [[panes, 'notes'], [overview, 'settings']]) {
-    for (const [, id, namespace, key] of src.matchAll(/id: '(\w+)',\s*label: t\('(?:(\w+):)?([\w.]+)'/g)) {
-      labels.set(id, [namespace ?? ns, key]);
-    }
+  for (const [, id, namespace, key] of panes.matchAll(/id: '(\w+)',\s*label: t\('(?:(\w+):)?([\w.]+)'/g)) {
+    labels.set(id, [namespace ?? 'notes', key]);
   }
-  const groups = overview.match(/const menuGroups = (\[[\s\S]*?\]) as const/)?.[1];
+  const groups = overview.match(/(?:export )?const menuGroups = (\[[\s\S]*?\]) as const/)?.[1];
   if (!groups) throw new Error('Cannot read Settings menu groups');
   return [...groups.matchAll(/'(\w+)'/g)].map(([, id]) => {
     if (!labels.has(id)) throw new Error(`Missing Settings menu label for ${id}`);

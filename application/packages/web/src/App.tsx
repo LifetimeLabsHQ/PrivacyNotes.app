@@ -42,10 +42,11 @@ import { isDemoMode } from './demo';
 import { hasLocalOnlyVault, hasUnsyncedLocalVault, isLocalOnly, isUnsyncedLocalVault } from './localOnly';
 import { reopenDb } from './db';
 import { detectPlatform, isOpenLinkModifier } from './devices';
-import { isApexHost, isBetaHost, usesOfficialServer } from './hosts';
+import { appRootPath, isApexHost, isBetaHost, usesOfficialServer } from './hosts';
 import { isTouchPointer } from './useIsMobile';
 import { readLinkModifier } from './theme';
 import { isComputerBrowser, peekPendingShortcut } from './noteShortcut';
+import { peekPendingCollabLink } from './collab/joinLink';
 import { handleNativeAnchorClick } from './openExternal';
 import { installSoftKeyboardDismiss } from './softKeyboard';
 import { localeFromPath } from './localeRoutes';
@@ -129,6 +130,7 @@ if (hasStoredPhrase() || isDemoMode()) {
 
 // Loaded only when a shortcut waits for sign-in in a computer browser.
 const ShortcutSignInCard = lazy(() => import('./ShortcutOffer').then((m) => ({ default: m.ShortcutSignInCard })));
+const CollabInviteSignInCard = lazy(() => import('./ShortcutOffer').then((m) => ({ default: m.CollabInviteSignInCard })));
 const CxpSignInNotice = lazy(() => import('./CxpSignInNotice').then((m) => ({ default: m.CxpSignInNotice })));
 
 export default function App() {
@@ -145,6 +147,7 @@ export default function App() {
             : null;
     setLiveDuressHandle({
       authed,
+      owner: authed?.pubkey ?? currentOwner(),
       supabase,
       onWiped: () => {
         unlockPhraseRef.current = null;
@@ -187,7 +190,7 @@ export default function App() {
         auth.status === 'device_limit_reached')
     ) {
       setLanguage(marketingSlug);
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', appRootPath());
       setMarketingSlug(null);
     }
   }, [marketingSlug, auth.status]);
@@ -195,7 +198,8 @@ export default function App() {
   useEffect(() => {
     if (
       (auth.status === 'authenticated' || auth.status === 'device_limit_reached') &&
-      (import.meta.env.DEV || isBetaHost()) &&
+      import.meta.env.DEV &&
+      !isBetaHost() &&
       window.location.pathname.replace(/\/+$/, '') === '/app'
     ) {
       window.history.replaceState(null, '', '/');
@@ -671,6 +675,8 @@ export default function App() {
   // shows on a later sign-in screen.
   const [shortcutCardOpen, setShortcutCardOpen] = useState(isComputerBrowser);
   const shortcutCard = shortcutCardOpen ? peekPendingShortcut() : null;
+  const [collabInviteCardOpen, setCollabInviteCardOpen] = useState(() => !IS_DESKTOP);
+  const collabInviteCard = !shortcutCard && collabInviteCardOpen ? peekPendingCollabLink() : null;
 
   // Retired apex only: the MoveScreen's stuck-state escape hatch. One
   // legacy boot of NotesView so a sync error or conflict can be fixed
@@ -705,7 +711,7 @@ export default function App() {
       <Onboarding
         fallback={suspenseFallback}
         onAuthedEnterApp={() => {
-          window.history.replaceState(null, '', '/');
+          window.history.replaceState(null, '', appRootPath());
           setMarketingSlug(null);
         }}
       />
@@ -726,7 +732,7 @@ export default function App() {
         onPinVerified={auth.status === 'authenticated' || auth.status === 'phrase_replaced' || auth.status === 'device_limit_reached' ? () => { markAppUnlocked(); setLocked(false); } : undefined}
         onWrapUpgraded={applyPinWrapUpgrade}
         onPendingPhraseChange={finishPhraseChangeWithPin}
-        onDuress={() => executeDuressWipe()}
+        onDuress={(ctx) => executeDuressWipe(ctx)}
         signInState={unlockSignIn}
         onCancelSignIn={() => {
           unlockPhraseRef.current = null;
@@ -757,6 +763,11 @@ export default function App() {
         {shortcutCard && !qrLinkOpened && (
           <Suspense fallback={null}>
             <ShortcutSignInCard target={shortcutCard} onSignIn={() => setShortcutCardOpen(false)} />
+          </Suspense>
+        )}
+        {collabInviteCard && !qrLinkOpened && (
+          <Suspense fallback={null}>
+            <CollabInviteSignInCard link={collabInviteCard} onSignIn={() => setCollabInviteCardOpen(false)} />
           </Suspense>
         )}
         {qrLinkOpened && <QrLinkNotice onClose={() => setQrLinkOpened(false)} />}

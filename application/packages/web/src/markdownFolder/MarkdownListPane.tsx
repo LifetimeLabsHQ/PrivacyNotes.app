@@ -638,7 +638,6 @@ export function MarkdownListPane({
                 onChange={onListPrefsChange}
                 onClose={() => setShowListPrefs(false)}
                 anchorRef={listPrefsButtonRef}
-                className="absolute end-0 top-full mt-1 z-20"
                 showSizeToggle
               />
             )}
@@ -653,6 +652,7 @@ export function MarkdownListPane({
       {selectionMode && selected.size > 0 && (
         <SelectionCountStrip
           selectedCount={selected.size}
+          visibleSelectedCount={matches.filter((m) => selected.has(m.entry.relPath)).length}
           totalCount={matches.length}
           label={t('markdown.selectedCount', { selected: selected.size, total: matches.length })}
           onSelectAll={() => setSelected(new Set(matches.map((m) => m.entry.relPath)))}

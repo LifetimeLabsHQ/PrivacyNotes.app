@@ -9,12 +9,9 @@ import {
   Cube,
   Desktop,
   DeviceMobile,
-  Devices,
   GithubLogo,
   LockSimple,
   Package,
-  Plug,
-  PuzzlePiece,
   WindowsLogo,
 } from './icons';
 import { APP_STORE_URL, PLAY_STORE_URL } from './hosts';
@@ -43,7 +40,6 @@ import { helpPath } from './localeRoutes';
 import { NinjaIcon } from './NinjaIcon';
 import { handleNinjaHelpClick } from './ninjaHelpOpener';
 import { siteHref } from './siteLinks';
-import { usePaneTab } from './settingsPaneTab';
 import {
   ROW_TITLE,
   SectionEyebrow,
@@ -52,17 +48,13 @@ import {
   SETTINGS_CARD_REST,
   SETTINGS_GROUP,
   SETTINGS_HELP,
-  SettingsTabStrip,
-  settingsTabClass,
 } from './settingsUI';
-import { Badge, Button, Callout, SettingsTabLabel, TerminalBlock } from './ui';
+import { Badge, Button, Callout, TerminalBlock } from './ui';
 import { useAvailableUpdate } from './updateAvailable';
 import { SCOOP_SWITCH_CMD, openDesktopDownloads } from './DesktopUpdater';
 import { useCopyToClipboard } from './clipboard';
 import { isTouchOnly } from './touchOnly';
 import { VERSION } from './version';
-
-type DownloadsTab = 'extension' | 'plugins' | 'apps';
 
 function directUrlForOs(os: DownloadOs | null, linuxArch: LinuxArch | null): string {
   if (os === 'macOS') return MAC_DMG_URL;
@@ -89,7 +81,8 @@ function ShaLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-function AppsDownloadTab() {
+/** Settings > Apps: desktop and mobile app downloads and package managers. */
+export function DownloadsPane() {
   const { t } = useTranslation(['settings', 'landing', 'common', 'auth']);
   const versions = usePlatformVersions(true);
   const currentOs = detectCurrentOs();
@@ -455,60 +448,6 @@ function AppsDownloadTab() {
           {t('landing:downloads.githubLink')}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/**
- * Settings > Downloads: Browser extension, Plugins, and Apps on three tabs of
- * one pane so every download (extension, on-device plugins, and desktop/mobile
- * installers) lives straight inside the app.
- */
-export function DownloadsPane({
-  initialTab,
-  extension,
-  plugins,
-}: {
-  initialTab?: string;
-  extension: ReactNode;
-  plugins?: ReactNode;
-}) {
-  const { t } = useTranslation(['shell', 'notes', 'settings']);
-  const [tab, setTab] = usePaneTab<DownloadsTab>(
-    'downloads',
-    initialTab === 'plugins' && plugins
-      ? 'plugins'
-      : initialTab === 'apps'
-        ? 'apps'
-        : initialTab === 'extension'
-          ? 'extension'
-          : isTouchOnly()
-            ? 'apps'
-            : 'extension',
-  );
-  const tabs: { id: DownloadsTab; label: string; shortLabel?: string; icon: ReactNode }[] = [
-    { id: 'extension', label: t('shell:apps.title'), shortLabel: t('shell:apps.railLabel'), icon: <PuzzlePiece aria-hidden="true" /> },
-    ...(plugins ? [{ id: 'plugins' as const, label: t('notes:settings.pluginsLabel'), icon: <Plug aria-hidden="true" /> }] : []),
-    { id: 'apps', label: t('settings:downloads.appsTab'), icon: <Devices aria-hidden="true" /> },
-  ];
-  return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      <SettingsTabStrip role="tablist" aria-label={t('shell:tagsRail.downloads')} className="shrink-0 px-4 sm:px-6">
-        {tabs.map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === tb.id}
-            onClick={() => setTab(tb.id)}
-            className={settingsTabClass(tab === tb.id)}
-          >
-            {tb.icon}
-            <span>{tb.shortLabel ? <SettingsTabLabel full={tb.label} short={tb.shortLabel} /> : tb.label}</span>
-          </button>
-        ))}
-      </SettingsTabStrip>
-      {tab === 'plugins' && plugins ? <div data-setting="downloads.plugins" className="flex flex-col flex-1 min-h-0">{plugins}</div> : tab === 'apps' ? <AppsDownloadTab /> : extension}
     </div>
   );
 }

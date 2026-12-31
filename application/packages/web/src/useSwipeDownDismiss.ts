@@ -24,6 +24,17 @@ export function resolveSwipeDownRelease(
   return offsetPx >= threshold;
 }
 
+/** True when an ancestor inside `boundary` disables browser touch gestures (drawing or canvas surfaces). */
+function hasTouchNoneInside(target: Element | null, boundary: HTMLElement): boolean {
+  let node: Element | null = target;
+  while (node && node !== boundary.parentElement) {
+    if (window.getComputedStyle(node).touchAction === 'none') return true;
+    if (node === boundary) break;
+    node = node.parentElement;
+  }
+  return false;
+}
+
 /** True when any scrollable ancestor inside `boundary` is scrolled down past the top. */
 function isScrolledDownInside(target: Element | null, boundary: HTMLElement, explicitScroll?: HTMLElement | null): boolean {
   if (explicitScroll && explicitScroll.scrollTop > 1) return true;
@@ -163,7 +174,8 @@ export function useSwipeDownDismiss({
       const target = t.target instanceof Element ? t.target : null;
       const onHandle = !!target?.closest(handleSelector);
       if (!onHandle) {
-        if (target?.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-swipe-step]')) return;
+        if (target?.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-swipe-step], [data-no-swipe-dismiss]')) return;
+        if (hasTouchNoneInside(target, panel!)) return;
         if (isScrolledDownInside(target, panel!, scrollRef?.current)) return;
       }
       drag = {

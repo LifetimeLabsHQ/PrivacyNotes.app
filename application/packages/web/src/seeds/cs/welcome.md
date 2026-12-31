@@ -82,7 +82,7 @@ Stiskni `/` v libovolné poznámce a vlož blok. Stiskni `⌘K` a s Ninja se dos
 > - :icon[desktop] **Počítač** - otevření po přihlášení, běh v oznamovací oblasti a otevírání souborů `.md` v PrivacyNotes.
 
 > [!fold]+ Pluginy v zařízení
-> Každý najdeš v Nastavení > Aplikace a pluginy > Spravovat pluginy. Běží na tvém zařízení, bez cloudu.
+> Všechny najdeš v Nastavení > Pluginy. Běží na tvém zařízení bez cloudu.
 >
 > - **Chytrá propojení** (Pro) - související poznámky podle významu, návrhy značek a složek a hledání duplicitních poznámek a záložek.
 > - **Text v obrázcích** (Pro) - OCR pro fotky a naskenovaná PDF, v latince, CJK, cyrilici, arabském, thajském a korejském písmu.
@@ -105,7 +105,7 @@ Stiskni `/` v libovolné poznámce a vlož blok. Stiskni `⌘K` a s Ninja se dos
 > - **Písmo** - vlastní písma, velikost textu, řádkování a šířka editoru.
 > - **Barvy** - barva a ikona pro každou složku nebo značku.
 > - **Klávesové zkratky** - pro psaní, kreslení i Ninja, se zkratkami na jednu klávesu a přehledem k vytištění.
-> - **Jazyk** - aplikace mluví tvým jazykem. Vyber ho v Nastavení > Toto zařízení > Jazyk.
+> - **Jazyk** - aplikace mluví tvým jazykem. Vyber ho v Nastavení > Jazyk.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Otevři si jedno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morni
 
 ## :icon[check-circle] Úkoly
 
-- [ ] Zapiš si obnovovací frázi, v **Nastavení > Soukromí a zabezpečení > Fráze** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Zapiš si obnovovací frázi z **Nastavení > Zabezpečení > Fráze** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Přenes sem staré poznámky :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Stiskni Tab a udělej z toho podúkol
 - [ ] Týdenní přehled :p[3] :remind[{{day+7}} 09:00 weekly]

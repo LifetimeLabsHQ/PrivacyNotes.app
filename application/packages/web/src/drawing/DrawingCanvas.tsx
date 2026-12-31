@@ -93,6 +93,18 @@ export type DrawingCanvasProps = {
  *  and whether the panel is open. */
 type CanvasToolState = { tool: string; locked: boolean; zoom: number; phone: boolean; styled: boolean; styleOpen: boolean; extraThin: boolean };
 
+// Drawings save scene coordinates, not a viewport. Desktop work can sit
+// entirely beyond the edge of a phone at the default origin.
+function fitClippedDrawing(canvas: ExcalidrawImperativeAPI): boolean {
+  const elements = canvas.getSceneElements();
+  if (!elements.length) return false;
+  const { width, height } = canvas.getAppState();
+  const [left, top, right, bottom] = getCommonBounds(elements);
+  if (left >= 0 && top >= 0 && right <= width && bottom <= height) return false;
+  canvas.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.9, maxZoom: 1 });
+  return true;
+}
+
 type DrawingCommands = {
   toggleStyle: () => void;
   resetView: () => void;
@@ -153,6 +165,7 @@ export default function DrawingCanvas({
   // loaded yet ride along into every save.
   const [initial] = useState<DrawingScene | null>(() => codec.parse(body));
   const scene = useRef(initial);
+  const frameOnOpen = useRef(Boolean(initial?.elements.length));
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   // A picture's reference, by its id on the canvas.
   const srcs = useRef(new Map(Object.entries(initial?.files ?? {}).map(([id, f]) => [id, f.src])));
@@ -327,8 +340,11 @@ export default function DrawingCanvas({
         if (styleHidden.current && now?.openPopup) api.current?.updateScene({ appState: { openPopup: null } as never });
         if (now) emitToolState(api.current?.getSceneElements() ?? [], now);
       },
-      // Brings pan and zoom back to the starting viewport.
-      resetView: () => api.current?.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as never }),
+      resetView: () => {
+        const canvas = api.current;
+        if (!canvas || fitClippedDrawing(canvas)) return;
+        canvas.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as never });
+      },
       // Sets stroke width to 0.5 (half of Thin) for the active tool and any
       // unlocked selected shapes.
       setExtraThin: () => {
@@ -481,6 +497,10 @@ export default function DrawingCanvas({
   }, [storePicture, toFile, beginPicture, loadPicture]);
 
   const onChange = useCallback((elements: SceneElements, appState: AppState, files: BinaryFiles) => {
+    if (frameOnOpen.current && api.current && elements.length && !appState.isLoading && appState.width > 0 && appState.height > 0) {
+      frameOnOpen.current = false;
+      fitClippedDrawing(api.current);
+    }
     const owned = canvasOwnsEscape(appState);
     if (owned !== escapeOwned.current) {
       escapeOwned.current = owned;

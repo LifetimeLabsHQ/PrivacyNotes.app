@@ -104,7 +104,7 @@ function resizeStrip(pane: Pane, t: Divider['t'], width: number, resize: Layout[
   const { wrapper, min, max } = strips[pane];
   const keys = pane === 'sidebar' ? keyText('toggleSidebar') : undefined;
   return (
-    <HoverLabel label={t('paneResize.hintCollapse')} keys={keys} position="end" className={wrapper}>
+    <HoverLabel key={`${pane}-resize`} label={t('paneResize.hintCollapse')} keys={keys} position="end" className={wrapper}>
       <button
         type="button"
         role="separator"
@@ -127,7 +127,7 @@ function expandStrip(pane: Pane, t: Divider['t'], drag: Layout['sidebarExpandDra
   const label = pane === 'sidebar' ? t('shell:collapsedSidebar.expandSidebar') : t('notesList.expand');
   const keys = pane === 'sidebar' ? keyText('toggleSidebar') : undefined;
   return (
-    <HoverLabel label={label} keys={keys} position="end" className={strips[pane].wrapper}>
+    <HoverLabel key={`${pane}-expand`} label={label} keys={keys} position="end" className={strips[pane].wrapper}>
       <button type="button" {...drag} aria-label={label} className={stripClass(pane)}>
         <CaretRight size={10} weight="bold" className="shrink-0 opacity-70" />
       </button>

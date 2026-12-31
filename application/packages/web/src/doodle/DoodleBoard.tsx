@@ -72,7 +72,7 @@ export function useDoodleSurface(edit: DoodleEdit, showSidePanel: boolean, areaC
 
   const surface = (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <div ref={areaRef} className={`relative flex-1 overflow-hidden ${areaClass}`}>
+      <div ref={areaRef} data-no-swipe-dismiss="" className={`relative flex-1 overflow-hidden ${areaClass}`}>
         {view && <DoodleBoard edit={edit} view={view} drawable={edit.editable} onView={setView} label={title} />}
       </div>
       {showSidePanel && (

@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FOLDER_NAME_MAX_LENGTH } from './folders';
 import { Check, X } from './icons';
 import { isImeComposing } from './imeComposing';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useRevealOnKeyboard } from './useKeyboardOpen';
 
 /**
  * The inline "name this folder" field. VISIBLE save and cancel buttons: a
@@ -27,15 +29,18 @@ export function FolderNameInput({
   tabIndex?: number;
 }) {
   const { t } = useTranslation('shell');
+  const inputRef = useRef<HTMLInputElement>(null);
   // Register on the shared capture-phase Escape stack so pressing Escape
   // inside a popover or modal cancels only this inline field first.
   useEscapeToClose(onCancel, true);
+  useRevealOnKeyboard(true, inputRef);
   const rail = scale === 'rail';
   const button =
     'shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md border border-divider bg-surface-1 transition';
   return (
     <>
       <input
+        ref={inputRef}
         autoFocus
         dir="auto"
         tabIndex={tabIndex}

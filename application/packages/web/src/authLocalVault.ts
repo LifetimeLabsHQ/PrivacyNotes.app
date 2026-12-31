@@ -23,17 +23,18 @@ import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './user
 import { isDemoMode } from './demo';
 import { dismissMfaPrompt } from './mfaStep';
 import { trustAwareStorage, setTrustedDevice } from './trustStorage';
-import { adoptSessionSeal } from './sessionSeal';
+import { adoptSessionSeal, dropSessionSeal } from './sessionSeal';
 import { beginLocalDataUse, retainLocalDataLock, waitForLocalDataLock } from './localDataLock';
 import { getDeviceId } from './devices';
 import { clearPanelCache } from './accountPanelCache';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { appLockArmed, persistStoredPhrase } from './phraseAtRest';
 import { clearPhoneShareInbox, flushPendingShareInbox, signOutFinishSettled } from './signOutFinish';
-import { adoptLiveSignIn, cancelAccountLookups, signOutMarkLeft, signInStamp, type SignInStamp } from './liveSignIn';
+import { adoptLiveSignIn, cancelAccountLookups, isLivePhrase, signOutMarkLeft, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { clearPinCache } from './pin';
 import {
   OAUTH_FLAG_KEY,
+  PHRASE_STORAGE_KEY,
   PUBKEY_OWNER_KEY,
   clearAccountScopedUiState,
   discardStoredChange,
@@ -158,6 +159,8 @@ export function buildLocalVault(deps: {
         suspendSync();
         clearRegistrationMarker();
         clearSupabaseAuthKeys();
+        trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
+        dropSessionSeal();
         await cancelPhoneReminders();
         if (!(await clearPhoneShareInbox('device'))) throw new Error('share_inbox_not_cleared');
         await import('./phoneFillCopy').then((m) => m.clearPhoneAutofill({ mode: 'all' })).catch(() => {});
@@ -219,8 +222,19 @@ export function buildLocalVault(deps: {
       if (appLockArmed()) {
         logAuthEvent('auth:phrase-persist-skipped-applock');
       } else {
-        logAuthEvent('auth:phrase-persisted', { by: 'local-only-create' });
-        await persistStoredPhrase(trimmed);
+        const saved = await persistStoredPhrase(trimmed, { startedAt: since });
+        if (signedOutSince(since) || !isLivePhrase(trimmed)) {
+          logAuthEvent('auth:signin-overtaken');
+          return { ok: false, error: i18n.t('auth:signIn.failedUnexpectedly') };
+        }
+        if (saved) {
+          logAuthEvent('auth:phrase-persisted', { by: 'local-only-create' });
+        } else {
+          // Wrap/storage failure leaves the vault memory-only (PhraseNotSavedBanner);
+          // ensure no leftover stored phrase from before a switch survives on disk.
+          if (wipePrior) trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
+          logAuthEvent('auth:phrase-persist-failed', { by: 'local-only-create' });
+        }
       }
 
       writeCachedAccountFlags({
@@ -264,7 +278,12 @@ export function buildLocalVault(deps: {
       enter();
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: (err as Error).message || i18n.t('auth:signIn.failedUnexpectedly') };
+      const message = (err as Error).message;
+      if (message === 'share_inbox_not_cleared') {
+        console.warn('[auth] local vault failure:', message);
+        return { ok: false, error: i18n.t('auth:signIn.failedUnexpectedly') };
+      }
+      return { ok: false, error: message || i18n.t('auth:signIn.failedUnexpectedly') };
     } finally {
       authInFlight.current = false;
       authenticatingRef.current = null;

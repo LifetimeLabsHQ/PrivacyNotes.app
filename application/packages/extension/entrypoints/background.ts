@@ -12,9 +12,7 @@ import { browser, type Browser } from 'wxt/browser';
 import { clipboardPictures, clipNoteBody } from '@notes/clipper';
 import { BIP39_WORDS, bip39WordlistLangForLocale, bytesToBase64, generateTotpCode, loadBip39Wordlist, parseTotpInput } from '@notes/shared';
 import { generateFrom } from '@web/passwordGen';
-import { vendorHost } from '@web/customBody';
-import { customPresetBadgeKey } from '@web/customPresets';
-import { isAppBoundLogin, type CopyEntry, type LoginCopyEntry } from '@notes/shared/extension';
+import { isAppBoundLogin, type LoginCopyEntry } from '@notes/shared/extension';
 import { capturePage, type CapturedPage } from '../src/capture';
 import { buildClip, clippable, escapeMarkup, type Built, type ClipMode } from '../src/clipping';
 import { ENROLL_ALARM, expireEnrollment } from '../src/biometric';
@@ -30,9 +28,10 @@ import { startI18n, t } from '../src/i18n';
 import { APP_URL } from '../src/config';
 import { readConnection, redeem } from '../src/connection';
 import { clearConnectDraft } from '../src/draft';
-import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, PENDING_SAVE_KEY, SESSION_KEY, setFollowUpPromoter, shortcutUrl, unlock, watchUnlock } from '../src/logins';
+import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, PENDING_SAVE_KEY, SESSION_KEY, setFollowUpPromoter, unlock, watchUnlock } from '../src/logins';
 import { readLastFill } from '../src/lastFill';
-import { keyLogins, loginsOf, matchLogins, searchEntries } from '../src/match';
+import { keyLogins, loginsOf, matchLogins } from '../src/match';
+import { omniboxEntered, omniboxSuggestions } from '../src/omnibox';
 import { clearAutoFillTab, clearDestination, fillLoginShortcut, handlePopupFill, maybeAutofillOnPageLoad, onCardFillProbe, onFillProbe, onIdentityFillProbe, registerInlineFillHook, registerShortcutPopupOpener, runFill } from '../src/fillRun';
 import { getSiteWarning, onTrustTabChanged } from '../src/lookalike';
 import { permitsLoginTransport } from '../src/fill/choose';
@@ -64,6 +63,9 @@ import { clearFillApprovals, popupSiteWarning, type BackgroundMessage, type Conn
 import { ROUTE_KEY, type PopupRoute } from '../src/route';
 import { readShortcuts, withKeys } from '../src/shortcuts';
 import { clearSiteCounts, onMarkEnd, showLocked, showSiteCount } from '../src/badge';
+import { configureClipStudio, isClipStudioMessage, onClipStudioAlarm, onClipStudioLock, onClipStudioMessage, onClipStudioTabRemoved, onClipStudioTabUpdated, onCropCancel, onCropDone, onPickCancel, onPickDone } from '../src/clipStudio';
+import { closePaletteForFill, configurePalette, isPaletteMessage, onPaletteLock, onPaletteMessage, onPalettePortConnect, onPaletteTabGone, onPaletteTabUpdated, openPalette } from '../src/palette/ports';
+import { openPopupWindow } from '../src/popout';
 import { activeTab } from '../src/tabs';
 import { checkFrameChain } from '../src/passkeyFrameAllow';
 import { injectPasskeyScriptsIntoOpenTabs, passkeyScriptsWanted, syncPasskeyScripts } from '../src/passkeyScripts';
@@ -132,6 +134,7 @@ async function buildMenus(): Promise<void> {
   // The login key fills, so the Fill row carries it.
   menuItem(FILL_MENU, withKeys(t('menu.fillLogin'), keys['copy-login']), ALL_CONTEXTS);
   menuItem(COPY_MENU, t('menu.copyLogin'), ALL_CONTEXTS);
+  menuItem('open-ninja', withKeys(t('settings:ninjaGuide.actions.keys.open'), keys['open-ninja']), ALL_CONTEXTS);
   menuItem('login-add', withKeys(t('menu.addLogin'), keys['add-login']), ALL_CONTEXTS);
   browser.contextMenus.create({ id: 'generate-sep', parentId: MENU_ROOT, type: 'separator', contexts: ALL_CONTEXTS as never }, readMenuError);
   menuItem('login-generate', withKeys(t('auth:loginForm.generatePassword'), keys['generate-password']), ALL_CONTEXTS);
@@ -296,30 +299,6 @@ function openPopupOn(route: Omit<PopupRoute, 'at'>, incognito?: boolean): void {
 
 function openTabPopup(view: PopupRoute['view'], tab?: Browser.tabs.Tab, query?: string): void {
   openPopupOn({ view, url: tab?.url ?? '', tabId: tab?.id, query }, tab?.incognito);
-}
-
-/** Standalone fallback for browsers that refuse the toolbar popup. */
-async function openPopupWindow(extra: string, incognito: boolean, size?: { width?: number; height?: number }): Promise<void> {
-  const width = size?.width ?? 480;
-  const height = size?.height ?? 640;
-  const url = browser.runtime.getURL(`/popup.html?window=1${extra}` as '/');
-  const win = await browser.windows.getLastFocused().catch(() => null);
-  const canPlace = win?.left != null && win.top != null && win.width != null && win.height != null
-    && win.width >= width + 32 && win.height >= height + 96;
-  const left = canPlace ? Math.round(win.left! + win.width! - width - 16) : undefined;
-  const top = canPlace ? Math.round(win.top! + 72) : undefined;
-  const bounds = left != null && top != null && left >= 0 && top >= 0 ? { left, top } : {};
-  const popup = { url, type: 'popup' as const, width, height, incognito };
-  try {
-    await browser.windows.create({ ...popup, ...bounds, focused: true });
-  } catch {
-    try {
-      // Multi-monitor, Wayland, or small screens can reject explicit bounds.
-      await browser.windows.create({ ...popup, focused: true });
-    } catch {
-      await browser.windows.create(popup);
-    }
-  }
 }
 
 /** Prompts whose popup has already connected its port, prompts that have
@@ -594,6 +573,7 @@ function quoteOf(text: string, url: string): string {
 
 async function onMenu(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs.Tab): Promise<void> {
   const id = String(info.menuItemId);
+  if (id === 'open-ninja') return openPalette(tab);
   if (id === 'login-add') return openTabPopup('addLogin', tab);
   if (id === 'login-generate') return openTabPopup('generator', tab);
   if (id === 'selection-new-note') return openTabPopup('note', tab, quoteOf(info.selectionText ?? '', tab?.url ?? ''));
@@ -625,59 +605,7 @@ async function onMenu(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs
   }
 }
 
-// ── The address bar: "pn <words>" ────────────────────────────────────
-
-const UNLOCK_SUGGESTION = 'pn:unlock';
-
-function secondLine(e: CopyEntry): string {
-  switch (e.kind) {
-    case 'login':
-      return e.username || e.urls[0] || '';
-    case 'card':
-      return [e.network, e.number ? `•••• ${e.number.replace(/\D/g, '').slice(-4)}` : ''].filter(Boolean).join(' ');
-    case 'ssh':
-      return [e.host, e.keyType].filter(Boolean).join(' · ');
-    case 'identity':
-      return [e.email || e.company || e.username, e.phone].filter(Boolean).join(' · ');
-    case 'custom':
-      return [t(customPresetBadgeKey(e.preset)), e.website ? vendorHost(e.website) : ''].filter(Boolean).join(' · ');
-    case 'bookmark':
-      return e.url.replace(/^https?:\/\/(www\.)?/, '');
-  }
-}
-
-/** What Enter opens: a bookmark's site, or the item in the app. */
-function destination(e: CopyEntry): string {
-  return e.kind === 'bookmark' ? e.url : shortcutUrl(e.item);
-}
-
-async function omniboxSuggestions(text: string): Promise<Browser.omnibox.SuggestResult[]> {
-  await startI18n();
-  if (!(await isUnlocked())) return [{ content: UNLOCK_SUGGESTION, description: escapeMarkup(t('vault.omniboxUnlock')) }];
-  const found = await allEntries();
-  if (!found) return [{ content: UNLOCK_SUGGESTION, description: escapeMarkup(t('vault.omniboxUnlock')) }];
-  const tab = await activeTab();
-  const seen = new Set<string>();
-  const out: Browser.omnibox.SuggestResult[] = [];
-  for (const e of searchEntries(found.entries.filter((x) => x.kind !== 'custom'), text, 12, tab?.url ?? '')) {
-    const content = destination(e);
-    if (seen.has(content)) continue;
-    seen.add(content);
-    out.push({ content, description: escapeMarkup([e.name, secondLine(e)].filter(Boolean).join(' · ')) });
-    if (out.length === 6) break;
-  }
-  return out;
-}
-
-async function omniboxEntered(text: string, disposition: string): Promise<void> {
-  if (/^https?:\/\//i.test(text) && text !== UNLOCK_SUGGESTION) {
-    if (disposition === 'currentTab') await browser.tabs.update({ url: text });
-    else await browser.tabs.create({ url: text, active: disposition === 'newForegroundTab' });
-    return;
-  }
-  // Words with no pick, or the vault locked: the popup, on the search.
-  openPopupOn({ view: 'search', url: '', query: text === UNLOCK_SUGGESTION ? '' : text });
-}
+  // Address-bar keyword ("pn <words>") lives in src/omnibox.ts.
 
 async function onMessage(msg: BackgroundMessage): Promise<unknown> {
   switch (msg.type) {
@@ -742,6 +670,9 @@ async function onMessage(msg: BackgroundMessage): Promise<unknown> {
       return msg.clearAfter ? copySecret(msg.text) : true;
     case 'getAddLoginPrefill':
       return getAddLoginPrefillForTab(msg.tabId);
+    default:
+      if (isClipStudioMessage(msg)) return onClipStudioMessage(msg);
+      if (isPaletteMessage(msg)) return onPaletteMessage(msg);
   }
 }
 
@@ -751,9 +682,15 @@ export default defineBackground(() => {
   closeStorageToPageScripts();
   installPasskeyDiag(async () => ({ activeRequests: await activePasskeyRequestCount(), conditionalSlots: await conditionalSlotCount() }));
   // Wire inline autofill menu controller & fill suppression hook (decision E18).
+  const quietTab = async (tabId: number) => {
+    await suppressInlineForTab(tabId);
+    await closePaletteForFill(tabId);
+  };
   configureInlineBg({ openPopupOn });
   configureNotifyBg({ openPopupOn });
-  registerInlineFillHook((tabId) => suppressInlineForTab(tabId));
+  configurePalette({ openPopupOn });
+  configureClipStudio({ quietTab });
+  registerInlineFillHook(quietTab);
   registerShortcutPopupOpener((url) => openPopupOn({ view: 'search', url }));
   let inlineWasWanted: boolean | null = null;
   // A setting can change while the browser is registering the previous scripts.
@@ -812,6 +749,10 @@ export default defineBackground(() => {
     }
     const pendingRemoved = changes[PENDING_SAVE_KEY]?.oldValue && !changes[PENDING_SAVE_KEY]?.newValue;
     if (area === 'session' && (SESSION_KEY in changes || pendingRemoved)) {
+      if (changes[SESSION_KEY]?.oldValue && !changes[SESSION_KEY]?.newValue) {
+        onClipStudioLock(changes);
+        onPaletteLock();
+      }
       // Run post-unlock delta pull in the background so closing a toolbar popup
       // or Firefox's 700 ms auto-closing biometric window never aborts the sync.
       if (!changes[SESSION_KEY]?.oldValue && changes[SESSION_KEY]?.newValue) {
@@ -862,6 +803,8 @@ export default defineBackground(() => {
       teardownInlineTabForUrl(id, change.url);
       if (change.status === 'loading') clearNotifyTab(id);
     }
+    onClipStudioTabUpdated(id, change);
+    onPaletteTabUpdated(id, change);
     if (change.status === 'complete' && tab.active && tab.url) {
       void maybeAutofillOnPageLoad(id, tab.url);
     }
@@ -874,9 +817,12 @@ export default defineBackground(() => {
     clearAutoFillTab(id);
     clearInlineTab(id);
     void onNotifyTabRemoved(id);
+    onClipStudioTabRemoved(id);
+    onPaletteTabGone(id);
     if (passkeysReleased()) { void dropTabRequests(id); void dropConditionalForTab(id); }
   });
   browser.runtime.onConnect.addListener((port) => {
+    if (onPalettePortConnect(port, openPopupOn, (tabId) => suppressInlineForTab(tabId))) return;
     if (onNotifyPortConnect(port) || onInlinePortConnect(port) || !passkeysReleased()) return;
     // An own page by its address: a popup window carries `sender.tab` too.
     const own = fromOwnPage(port.sender, browser.runtime.id, browser.runtime.getURL('/'));
@@ -924,8 +870,12 @@ export default defineBackground(() => {
     if ((msg as { type?: string } | null)?.type === 'fillProbe') return void onFillProbe(msg, sender);
     if ((msg as { type?: string } | null)?.type === 'fillIdentityProbe') return void onIdentityFillProbe(msg, sender);
     if ((msg as { type?: string } | null)?.type === 'fillCardProbe') return void onCardFillProbe(msg, sender);
-    // Inline autofill content-script messages (checked against sender.id, tab.url, frameId).
     const msgType = (msg as { type?: unknown } | null)?.type;
+    if (msgType === 'pickDone') return void onPickDone(msg, sender, openPopupOn);
+    if (msgType === 'pickCancel') return void onPickCancel(msg, sender);
+    if (msgType === 'cropDone') return void onCropDone(msg, sender);
+    if (msgType === 'cropCancel') return void onCropCancel(msg, sender);
+    // Inline autofill content-script messages (checked against sender.id, tab.url, frameId).
     if (typeof msgType === 'string' && msgType.startsWith('inline:')) {
       void onInlineFieldMessage(msg as unknown as InlineFieldMessage, sender).then(sendResponse, () => sendResponse(undefined));
       return true;
@@ -966,6 +916,7 @@ export default defineBackground(() => {
     return true;
   });
   browser.alarms.onAlarm.addListener((alarm) => {
+    if (onClipStudioAlarm(alarm.name)) return;
     if (alarm.name === FLUSH_ALARM) void flush();
     else if (alarm.name === ENROLL_ALARM) void expireEnrollment();
     else if (alarm.name === CLEAR_ALARM) void clearIfStill(alarm.scheduledTime);
@@ -975,7 +926,8 @@ export default defineBackground(() => {
   });
   browser.commands.onCommand.addListener((command, tab) => {
     // Before any await: the key press is what lets the popup open.
-    if (command === 'new-note') openTabPopup('note', tab);
+    if (command === 'open-ninja') void openPalette(tab);
+    else if (command === 'new-note') openTabPopup('note', tab);
     else if (command === 'add-login') openTabPopup('addLogin', tab);
     else if (command === 'save-tabs') openTabPopup('saveTabs', tab);
     else if (command === 'copy-login') void fillLoginShortcut();
@@ -992,5 +944,5 @@ export default defineBackground(() => {
   browser.omnibox.onInputChanged.addListener((text, suggest) => {
     void omniboxSuggestions(text).then(suggest, () => suggest([]));
   });
-  browser.omnibox.onInputEntered.addListener((text, disposition) => void omniboxEntered(text, disposition));
+  browser.omnibox.onInputEntered.addListener((text, disposition) => void omniboxEntered(text, disposition, openPopupOn));
 });

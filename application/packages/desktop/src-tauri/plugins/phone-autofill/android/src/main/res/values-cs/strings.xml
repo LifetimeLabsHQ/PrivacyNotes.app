@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Automatické vyplňování je pozastaveno</string>
     <string name="pn_af_phrase_suspended_body">Otevři PrivacyNotes, dokonči změnu obnovovací fráze a automatické vyplňování znovu zapni.</string>
     <string name="pn_af_not_set_up_title">Nastavit v PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Otevři PrivacyNotes &gt; Nastavení &gt; Toto zařízení &gt; Automatické vyplňování v telefonu a zapni Automatické vyplňování v telefonu.</string>
+    <string name="pn_af_not_set_up_body">V PrivacyNotes otevři Nastavení &gt; Automatické vyplňování v telefonu a zapni ho.</string>
     <string name="pn_af_unencrypted_page">Nešifrovaná HTTP stránka. Vyhledej přihlašovací údaje nebo kód pro vyplnění.</string>
     <string name="pn_af_for_this_site">Pro tento web</string>
     <string name="pn_af_all_matches">Všechny shody</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Připne podpisový certifikát aplikace {{package}} k položce „{{name}}“, aby se příště spárovala automaticky.</string>
     <string name="pn_af_pin_app_confirm_button">Vyplnit a propojit aplikaci</string>
     <string name="pn_af_config_title">Automatické vyplňování PrivacyNotes</string>
-    <string name="pn_af_config_body">Spravuj Automatické vyplňování v telefonu, biometriku a návrhy nad klávesnicí v PrivacyNotes &gt; Nastavení &gt; Toto zařízení &gt; Automatické vyplňování v telefonu.</string>
+    <string name="pn_af_config_body">Automatické vyplňování, biometriku a návrhy nad klávesnicí spravuj v PrivacyNotes &gt; Nastavení &gt; Automatické vyplňování v telefonu.</string>
     <string name="pn_af_biometric_prompt_reason">Odemkni PrivacyNotes pro vyplnění přihlašovacích údajů</string>
     <string name="pn_af_cxp_export_account_sub">Uložené přihlašovací údaje a přístupové klíče</string>
     <string name="pn_af_cxp_export_title">Exportovat do {{app}}?</string>

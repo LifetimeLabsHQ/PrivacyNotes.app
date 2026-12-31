@@ -493,7 +493,7 @@ export function IdentityFields({
           <div className="rounded-lg border border-divider bg-surface-1/60 px-3 py-1">
             <Disclosure
               label={<span className="font-medium text-pn">{t('identityForm.sectionContact')}</span>}
-              meta={contactSummary ? <span className="truncate max-w-[16rem] inline-block align-bottom">{contactSummary}</span> : undefined}
+              meta={contactSummary ? <span className="truncate max-w-[min(16rem,100%)] inline-block align-bottom">{contactSummary}</span> : undefined}
               panelClassName="pt-2 pb-2.5 border-t border-divider"
             >
               {contactFields}
@@ -502,7 +502,7 @@ export function IdentityFields({
           <div className="rounded-lg border border-divider bg-surface-1/60 px-3 py-1">
             <Disclosure
               label={<span className="font-medium text-pn">{t('shell:contacts.groupAddress')}</span>}
-              meta={addressSummary ? <span className="truncate max-w-[16rem] inline-block align-bottom">{addressSummary}</span> : undefined}
+              meta={addressSummary ? <span className="truncate max-w-[min(16rem,100%)] inline-block align-bottom">{addressSummary}</span> : undefined}
               panelClassName="pt-2 pb-2.5 border-t border-divider"
             >
               {addressFields}

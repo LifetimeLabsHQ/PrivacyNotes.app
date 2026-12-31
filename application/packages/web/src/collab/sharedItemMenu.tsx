@@ -8,6 +8,7 @@ import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import type { ContextMenuItem } from '../ContextMenu';
+import { hasMarkdownTable } from '../spreadsheet/spreadsheetLayout';
 import {
   EXPORT_GLYPHS,
   Export,
@@ -196,6 +197,12 @@ export function buildSharedItemMenu(deps: SharedItemMenuDeps, note: LocalNote, o
             { label: t('notes:share.formatPicture'), icon: <EXPORT_GLYPHS.notePng aria-hidden="true" />, shortcut: '.png', onSelect: () => void exportsApi.exportSingleImage(note, 'png') },
             { label: t('notes:share.formatPicture'), icon: <EXPORT_GLYPHS.noteJpg aria-hidden="true" />, shortcut: '.jpg', onSelect: () => void exportsApi.exportSingleImage(note, 'jpg') },
             { label: t('notes:share.formatWord'), icon: <EXPORT_GLYPHS.docx aria-hidden="true" />, shortcut: '.docx', onSelect: () => void exportsApi.exportSingleDocx(note) },
+            ...(hasMarkdownTable(note.body ?? '')
+              ? [
+                  { label: t('shell:fileTypes.spreadsheet'), icon: <EXPORT_GLYPHS.xlsx aria-hidden="true" />, shortcut: '.xlsx', onSelect: () => void exportsApi.exportSingleXlsx(note) },
+                  { label: t('notes:share.formatCsv'), icon: <EXPORT_GLYPHS.csv aria-hidden="true" />, shortcut: '.csv', onSelect: () => void exportsApi.exportSingleCsv(note) },
+                ]
+              : []),
             { type: 'separator' },
             { label: t('notes:share.printTitle'), icon: <EXPORT_GLYPHS.print aria-hidden="true" />, onSelect: () => void exportsApi.printNote(note) },
           ],

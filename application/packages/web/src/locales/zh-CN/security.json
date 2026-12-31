@@ -84,7 +84,7 @@
     "appRestart": "App 重启时"
   },
   "pinInfo": {
-    "body": "开启后，此项目在打开前会要求输入你的 PIN 码，除非你在“设置 > 隐私与安全 > 应用锁”中设定的时间内（未更改时默认为 5 分钟）输入过 PIN 码。适合用于最敏感的项目。"
+    "body": "开启后，打开此项目需要输入 PIN 码。如果你在“设置 > 安全 > 锁定”指定的时限内（默认为 5 分钟）输入过 PIN 码，就不用再次输入。适合用于最敏感的项目。"
   },
   "removePinDialog": {
     "introWithBio": "输入当前 PIN 码以确认移除。生物识别解锁仍然有效，但你唯一的备用方式将是恢复助记词。",
@@ -242,8 +242,8 @@
     "pinLabel": "PrivacyNotes PIN 码",
     "passcodeLabel": "PrivacyNotes 解锁密码",
     "demoCallout": "登录真实账户以使用手机自动填充。",
-    "pinPromptEnable": "输入你在 PrivacyNotes 的“设置 > 隐私与安全 > PIN”中设置的 PIN 码。",
-    "passcodePromptEnable": "输入你在 PrivacyNotes 的“设置 > 隐私与安全 > PIN”中设置的解锁密码。",
+    "pinPromptEnable": "输入你在 PrivacyNotes 的“设置 > 安全 > PIN”中设置的 PIN 码。",
+    "passcodePromptEnable": "输入你在 PrivacyNotes 的“设置 > 安全 > PIN”中设置的解锁密码。",
     "pinPromptRestore": "输入新的 PIN 码，恢复自动填充的 PIN 码备用方式。",
     "passcodePromptRestore": "输入新的解锁密码，恢复自动填充的解锁密码备用方式。",
     "pinPromptBio": "输入 PIN 码，为自动填充开启生物识别解锁。",
@@ -313,7 +313,7 @@
   },
   "appLock": {
     "phraseNotSaved": "此设备无法保存你的恢复助记词，因此没有做任何更改。请重试。",
-    "phraseInMemoryOnly": "此浏览器无法保护你的恢复助记词，因此它没有保存在此设备上。重新加载或关闭此标签页会退出登录，所以把恢复助记词放在手边。要在这里保持登录，在“设置 > 隐私与安全 > 应用锁”中开启应用锁。",
+    "phraseInMemoryOnly": "此浏览器无法保护你的恢复助记词，因此未将它保存在此设备上。重新加载或关闭此标签页就会退出登录，请备好恢复助记词。如需在这里保持登录，请在“设置 > 安全 > 锁定”中开启应用锁。",
     "untrustedSignIn": "你没有信任此设备，因此你的登录状态不会保存在上面。关闭或重新加载 App 会退出登录，所以请把恢复助记词放在手边。",
     "presenceGateRemoved": "指纹或面容解锁已关闭：此浏览器把它的密钥和恢复助记词存放在一起。你的 PIN 码或解锁密码仍可解锁 App。"
   },
@@ -544,7 +544,7 @@
     "backupWarning": "此密钥与二维码中的密钥相同。你可以手动输入它，也可以在丢失身份验证器 App 后用它恢复验证码。请将密钥存放在 PrivacyNotes 之外的安全位置。",
     "savedAcknowledgment": "我已保存备用密钥。",
     "confirmBackup": "再次输入上一步中的备用密钥，然后输入 App 中的验证码。",
-    "disconnectsConnections": "开启 2FA 会断开浏览器扩展和命令行的连接。在“设置 > App 与插件 > 浏览器扩展”中重新连接扩展，在“设置 > App 与插件 > CLI”中重新连接命令行。",
+    "disconnectsConnections": "开启 2FA 会断开浏览器扩展和命令行的连接。在“设置 > 浏览器”中重新连接扩展，在“设置 > CLI”中重新连接命令行。",
     "codeLabel": "App 中的验证码",
     "cancelSetup": "取消",
     "enabled": "2FA 已开启",
@@ -563,8 +563,7 @@
   },
   "accountTabs": {
     "overview": "概览",
-    "keyCustody": "密钥保管",
-    "accounts": "账户"
+    "keyCustody": "密钥保管"
   },
   "demoTeaser": {
     "accounts": "创建账户，即可将 Google、Apple 或 GitHub 关联到你的保险库。",
@@ -574,7 +573,7 @@
   },
   "phraseChange": {
     "lengthGroup": "助记词长度",
-    "lengthLater": "你之后可以在“设置 > 隐私与安全 > 助记词”中更改长度或助记词。",
+    "lengthLater": "之后你可以在“设置 > 安全 > 助记词”中更改助记词长度或更换助记词。",
     "badgeMargin": "额外余量",
     "rowWrite": "手抄",
     "write12": "手抄起来很快。",
@@ -617,7 +616,7 @@
     "doneTitle": "你的账户现在使用新的助记词",
     "doneBackground": "较早的数据会在后台重新加密。",
     "doneConnect": "重新连接你的浏览器和命令行。",
-    "doneDevices": "在“设置 > 账户与同步 > 已注册的设备”中检查是否有你不认识的设备。",
+    "doneDevices": "在“设置 > 账户 > 已注册的设备”中检查是否有陌生设备。",
     "doneTwoFactor": "2FA 已关闭。请开启它，这样知道此助记词的人还需要你的手机。",
     "unknownTitle": "没有收到响应",
     "unknownBody": "更换可能已经完成。关闭此窗口之前请再检查一次。",
@@ -631,10 +630,10 @@
     "failedTwoFactor": "2FA 验证码无效。请重试。",
     "failedKeyRing": "此设备没有保存之前某个助记词的密钥。请在保存了这些密钥的设备上进行更换。",
     "failedBiometric": "指纹或面容是此设备唯一的锁。请确认指纹或面容以进行更换。",
-    "failedCannotBind": "指纹或面容是此设备唯一的锁，而在此设备上它无法保护新的助记词。先在“设置 > 隐私与安全 > PIN”中设置 PIN 码或解锁密码，然后再进行更换。",
+    "failedCannotBind": "此设备仅靠指纹或面容锁定，但这种方式在此设备上无法保护新助记词。先在“设置 > 安全 > PIN”中设置 PIN 码或解锁密码，再更换助记词。",
     "failedUnsynced": "此设备上的部分设置尚未同步。请稍等片刻，然后重试。",
     "failedStorageMoved": "另一台设备在此期间更改了你的自有存储设置。再试一次。",
-    "failedStorageUnreadable": "此设备无法打开你的自有存储设置，因此无法更换助记词。在能够打开它们的设备上进行更换；如果所有设备都无法打开，在“设置 > 备份与存储空间 > 存储空间 > 自有存储”中移除它们。",
+    "failedStorageUnreadable": "此设备无法打开你的自有存储设置，因此无法更换助记词。请在能打开这些设置的设备上更换。如果没有这样的设备，请在“设置 > 存储空间 > 自有存储”中移除这些设置。",
     "failedOffline": "服务器暂时无法接受此更改。请检查网络连接后重试。",
     "signInPasskeysReset_other": "你的 {{count}} 个登录通行密钥将失效。更换后请重新添加。"
   },

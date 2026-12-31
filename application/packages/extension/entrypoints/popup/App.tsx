@@ -17,6 +17,7 @@ import { readConnection, type Connection } from '../../src/connection';
 import { knownPro, PRO_HINT_KEY, SESSION_KEY } from '../../src/logins';
 import { CLEAR_CLIPBOARD_DEFAULT, readPrefs, writePrefs, type InlineMenuMode, type LockAfter, type PopupTab, type TypeFilter } from '../../src/prefs';
 import { takeRoute } from '../../src/route';
+import { isPopoutWindow, watchPopoutTab } from '../../src/popout';
 import { activeTab, currentWindowPrivate, listWindowTabs, PAGE_SWAP_SETTLE_MS, siteMovedTo } from '../../src/tabs';
 import { bookmarkOfPage, loginsOf, matchLogins } from '../../src/match';
 import { biometricPossible, biometricReady, takeBiometricRedo } from '../../src/biometric';
@@ -41,9 +42,8 @@ import type { VaultMoreState } from './VaultMoreView';
  *  by its id in the address, never through the one-slot route. */
 const PASSKEY_REQUEST = passkeysReleased() ? new URLSearchParams(location.search).get('passkey') : null;
 
-/** Opened as a small window of its own (`openPopupWindow` in the background),
- *  which stays open while the person moves on in the browser. */
-const AS_WINDOW = new URLSearchParams(location.search).get('window') === '1';
+/** Opened as a standalone window (`?window=1`) that stays open while browsing. */
+const AS_WINDOW = isPopoutWindow();
 
 export function App() {
   const { t } = useTranslation('extension');
@@ -85,41 +85,24 @@ export function App() {
   const [settleUntil, setSettleUntil] = useState(0);
   const followRef = useRef({ url, tabId, notify: notices.notify, t });
   followRef.current = { url, tabId, notify: notices.notify, t };
-  // As a window, the page behind it can change while it stays open: follow
-  // the tab it fills to a new address, and the tab brought to the front in a
-  // browser window, so the list is always for the page a fill would reach.
+  // As a window, follow the tab it fills across navigations, tab switches, and
+  // same-mode browser window focus changes.
   useEffect(() => {
     if (!AS_WINDOW || PASSKEY_REQUEST) return;
-    let ownWindow: number | undefined;
-    let incognito: boolean | undefined;
-    let activation = 0;
-    void browser.windows.getCurrent().then((w) => { ownWindow = w.id; incognito = w.incognito; }).catch(() => undefined);
-    const ownPages = browser.runtime.getURL('/');
-    const show = (id: number, next: string | undefined) => {
-      const now = followRef.current;
-      if (next === undefined || next.startsWith(ownPages) || (id === now.tabId && next === now.url)) return;
-      const site = siteMovedTo(now.url, next);
-      setTabId(id);
-      setUrl(next);
-      setSettleUntil(Date.now() + PAGE_SWAP_SETTLE_MS);
-      if (site) now.notify({ title: now.t('fill.nowShowing', { site }) });
-    };
-    const updated = (id: number, change: { url?: string }) => {
-      if (id === followRef.current.tabId && change.url) show(id, change.url);
-    };
-    const activated = ({ tabId: id, windowId }: { tabId: number; windowId: number }) => {
-      if (windowId === ownWindow) return;
-      const sequence = ++activation;
-      void browser.tabs.get(id).then((tab) => {
-        if (sequence === activation && tab.incognito === incognito) show(id, tab.url ?? '');
-      }).catch(() => undefined);
-    };
-    browser.tabs.onUpdated.addListener(updated);
-    browser.tabs.onActivated.addListener(activated);
-    return () => {
-      browser.tabs.onUpdated.removeListener(updated);
-      browser.tabs.onActivated.removeListener(activated);
-    };
+    return watchPopoutTab({
+      getCurrent: () => followRef.current,
+      onTab: (id, next) => {
+        const now = followRef.current;
+        const site = siteMovedTo(now.url, next);
+        setTabId(id);
+        setUrl(next);
+        setSettleUntil(Date.now() + PAGE_SWAP_SETTLE_MS);
+        if (site) now.notify({ title: now.t('fill.nowShowing', { site }) });
+      },
+      onFocusChange: () => {
+        void listWindowTabs().then((snap) => setOpenTabCount(snap.tabs.length)).catch(() => undefined);
+      },
+    });
   }, []);
   const searchRef = useRef<HTMLInputElement>(null);
   const addBtnRef = useRef<HTMLButtonElement>(null);
@@ -323,7 +306,13 @@ export function App() {
       setNeverSaveDomains(prefs.neverSaveDomains);
       setExcludedDomains(prefs.excludedDomains);
       // A route opens the tab its job needs, once; the remembered tab stays.
-      setTab(r?.view === 'search' || r?.view === 'addLogin' || r?.view === 'editLogin' || r?.view === 'viewItem' ? 'vault' : prefs.tab);
+      setTab(
+        r?.view === 'clip' || r?.view === 'clipPicked'
+          ? 'clip'
+          : r?.view === 'search' || r?.view === 'addLogin' || r?.view === 'editLogin' || r?.view === 'viewItem'
+            ? 'vault'
+            : prefs.tab,
+      );
       const shown = r?.url || active?.url || '';
       setUrl(shown);
       if (!PASSKEY_REQUEST && passkeysReleased() && shown) {
@@ -464,7 +453,7 @@ export function App() {
       void clearPopupDraft();
       return setView({ kind: 'main' });
     }
-    window.close();
+    if (!AS_WINDOW) window.close();
   }, connection != null);
 
   const openMenu: OpenMenu = (e, items) => {

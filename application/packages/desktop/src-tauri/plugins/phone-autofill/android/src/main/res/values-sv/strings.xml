@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Autofyll pausat</string>
     <string name="pn_af_phrase_suspended_body">Öppna PrivacyNotes för att slutföra bytet av återställningsfras och slå på autofyll igen.</string>
     <string name="pn_af_not_set_up_title">Ställ in i PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Öppna PrivacyNotes &gt; Inställningar &gt; Den här enheten &gt; Autofyll på telefonen för att slå på Autofyll på telefonen.</string>
+    <string name="pn_af_not_set_up_body">Öppna PrivacyNotes &gt; Inställningar &gt; Autofyll på telefonen och slå på funktionen.</string>
     <string name="pn_af_unencrypted_page">Okrypterad HTTP-sida. Sök för att fylla i en inloggning eller kod.</string>
     <string name="pn_af_for_this_site">För den här webbplatsen</string>
     <string name="pn_af_all_matches">Alla träffar</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Fäst signeringscertifikatet för {{package}} vid \"{{name}}\" så att det matchar automatiskt nästa gång.</string>
     <string name="pn_af_pin_app_confirm_button">Fyll i och koppla app</string>
     <string name="pn_af_config_title">PrivacyNotes Autofyll</string>
-    <string name="pn_af_config_body">Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes &gt; Inställningar &gt; Den här enheten &gt; Autofyll på telefonen.</string>
+    <string name="pn_af_config_body">Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes &gt; Inställningar &gt; Autofyll på telefonen.</string>
     <string name="pn_af_biometric_prompt_reason">Lås upp PrivacyNotes för att fylla i dina inloggningsuppgifter</string>
     <string name="pn_af_cxp_export_account_sub">Sparade inloggningar och passkeys</string>
     <string name="pn_af_cxp_export_title">Exportera till {{app}}?</string>

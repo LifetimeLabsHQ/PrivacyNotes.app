@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importa a PrivacyNotes",
     "importSteps": [
-      "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+      "Obre PrivacyNotes i ves a Configuració > Transferència > Importa.",
       "Tria **{{app}}** com a origen.",
       "Arrossega-hi el fitxer que acabes d'exportar, o fes clic per cercar-lo.",
       "Mira què anuncia la previsualització i després inicia la importació."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "Tria **AliasVault** i selecciona el fitxer .avux o .csv.",
         "Revisa la previsualització i els avisos, si n'hi ha. Després inicia la importació.",
         "Un cop hagis comprovat els elements, suprimeix el fitxer d'exportació sense xifrar. A la paperera, suprimeix-lo per sempre."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "A **Autenticadors**, tria **Aegis Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
         "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
         "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Aegis Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "A **Autenticadors**, tria **Bitwarden Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
         "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
         "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Bitwarden Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "A **Autenticadors**, tria **Ente Auth**. Selecciona **Importa** i tria el fitxer .txt.",
         "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
         "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Ente Auth. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "A **Autenticadors**, tria **Google Authenticator**. Selecciona **Escaneja codis QR**. Escaneja cada QR d'aquesta transferència i ves avançant al telèfon quan t'ho indiqui. Si comences una altra transferència, tanca l'escàner i torna'l a obrir.",
         "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
         "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Google Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A PrivacyNotes, obre **Configuració > Transferència > Importa**.",
         "A **Autenticadors**, tria **Proton Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
         "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
         "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Proton Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
@@ -290,7 +290,7 @@
       "metaTitle": "Com exportar els testimonis de 2FAS Auth - PrivacyNotes",
       "lead": "Exporta una còpia de seguretat .2fas sense contrasenya. PrivacyNotes crea un inici de sessió separat a la Caixa forta per a cada testimoni basat en el temps. Obre l'inici de sessió per veure'n el codi rotatiu.",
       "importSteps": [
-        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A PrivacyNotes, ves a Configuració > Transferència > Importa.",
         "A **Autenticadors**, tria **2FAS Auth**. Selecciona **Importa** i tria el teu fitxer .2fas.",
         "Comprova a la previsualització si hi ha testimonis omesos. Deixa activat **Etiqueta cada nota amb #2fas** per trobar junts els inicis de sessió importats i confirma la importació.",
         "Obre **Caixa forta** a la barra lateral. Cada testimoni és un inici de sessió separat. Per acotar la llista, canvia el filtre de **Tot** a **Codis 2FA**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A PrivacyNotes, ves a Configuració > Transferència > Importa.",
         "A Llenç, tria Obsidian Canvas i selecciona el fitxer .canvas o el .zip del vault.",
         "Comprova a la vista prèvia si falta cap imatge i confirma la importació.",
         "Obre [Llenç](/ca/help/canvas) a la barra lateral i cerca el dibuix pel nom del fitxer."
@@ -801,8 +801,8 @@
         {
           "h": "Què hi arriba i què no",
           "p": [
-            "Les taules, els blocs de codi, el text ressaltat, el subratllat, el color del text i les fórmules sobreviuen tots. [Les llistes de comprovació es converteixen en llistes de tasques](/ca/help/tasks), els recordatoris de nota es converteixen en una tasca al capdamunt de la nota, els adjunts i les imatges es tornen a xifrar dins del teu emmagatzematge, els retalls web conserven l'URL d'origen i les notes de veu conserven la transcripció. [Els enllaços interns es converteixen en enllaços entre notes](/ca/help/note-links), aparellats pel títol de la nota enllaçada, ja que Evernote no exporta cap identificador de nota.",
-            "Les tasques no hi arriben: l'exportació deixa un marcador «Content not supported» allà on hi havia cada bloc de tasques, sense títols, ni dates de venciment, ni estats de compleció per llegir. Els blocs xifrats continuen xifrats, així que desxifra'ls abans a Evernote. Els tipus de lletra personalitzats, l'alineació del text i la jerarquia d'etiquetes imbricades es descarten."
+            "Les taules, els blocs de codi, el text ressaltat, el subratllat, el color del text i les fórmules sobreviuen tots. [Les llistes de control es converteixen en llistes de tasques](/ca/help/tasks), els recordatoris de nota es converteixen en una tasca al capdamunt de la nota, els adjunts i les imatges es tornen a xifrar dins del teu emmagatzematge, els retalls web conserven l'URL d'origen i les notes de veu conserven la transcripció. [Els enllaços interns es converteixen en enllaços entre notes](/ca/help/note-links), aparellats pel títol de la nota enllaçada, ja que Evernote no exporta cap identificador de nota.",
+            "Si el fitxer .enex inclou tasques d'Evernote, s'importen com a caselles de selecció amb l'estat de compleció, les marques, les dates de venciment, els recordatoris i les repeticions. Si l'app no pot programar alguna regla de repetició o algun recordatori addicional, els conserva com a text i t'avisa. Si l'exportació només conté un marcador de posició sense les dades de la tasca, t'avisem abans d'importar-la. Els blocs xifrats continuen xifrats, així que desxifra'ls abans a Evernote. Els tipus de lletra personalitzats, l'alineació del text i la jerarquia d'etiquetes imbricades es descarten."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A PrivacyNotes, ves a Configuració > Transferència > Importa.",
         "A Llenç, tria Excalidraw i selecciona el dibuix o el .zip.",
         "Comprova a la vista prèvia si s'ha omès cap dibuix o imatge i inicia la importació.",
         "Obre [Llenç](/ca/help/canvas) a la barra lateral. Cada dibuix pren el títol del nom del fitxer i conserva la subcarpeta que tenia al .zip."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Exportar els marcadors de qualsevol navegador - PrivacyNotes",
       "lead": "Tots els navegadors d’escriptori exporten el mateix fitxer d’adreces d’interès (.html), i PrivacyNotes el llegeix amb les teves carpetes i les teves dates intactes. Safari embolcalla aquest fitxer en un .zip, que pots deixar anar sense obrir-lo. Cap navegador de mòbil sap exportar, així que activa la sincronització del teu navegador i exporta des d’un ordinador.",
       "importSteps": [
-        "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "Obre PrivacyNotes i ves a Configuració > Transferència > Importa.",
         "A **Marcadors**, tria **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** o **Vivaldi**. Per a exportacions d'Opera, tria **Chrome**.",
         "Tria el fitxer que has exportat.",
         "Comprova la previsualització i inicia la importació."
@@ -1258,7 +1258,7 @@
         {
           "h": "Tornar-los a treure",
           "p": [
-            "Ves a Configuració > Còpia de seguretat i emmagatzematge > Exporta les teves dades i tria \"Fitxer de marcadors (.html)\". Obtens el mateix fitxer estàndard, amb carpetes i tot, que llegeix qualsevol navegador. Els teus marcadors no queden mai tancats aquí."
+            "Ves a Configuració > Transferència > Exporta i tria \"Fitxer de marcadors (.html)\". Obtens el mateix fitxer estàndard, amb carpetes i tot, que llegeix qualsevol navegador. Els teus marcadors no queden mai tancats aquí."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Exportar les contrasenyes desades al navegador - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox i Safari exporten totes les contrasenyes desades com un fitxer .csv senzill, i PrivacyNotes els llegeix tots, un inici de sessió per fila. Safari embolcalla el seu .csv en un .zip, que pots deixar anar sense obrir-lo.",
       "importSteps": [
-        "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "Obre PrivacyNotes i ves a Configuració > Transferència > Importa.",
         "A **Contrasenyes**, tria **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** o **Vivaldi**. Per a exportacions d'Opera, tria **Chrome**. Tria **Apple Passwords** si has exportat des de l'app Contrasenyes.",
         "Tria el fitxer que has exportat.",
         "Comprova la previsualització i inicia la importació."

@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Otomatik doldurma duraklatıldı</string>
     <string name="pn_af_phrase_suspended_body">Kurtarma ifadesi değişikliğinizi tamamlamak ve otomatik doldurmayı yeniden açmak için PrivacyNotes\'u açın.</string>
     <string name="pn_af_not_set_up_title">PrivacyNotes\'ta kurun</string>
-    <string name="pn_af_not_set_up_body">Telefonda otomatik doldurmayı açmak için PrivacyNotes &gt; Ayarlar &gt; Bu cihaz &gt; Telefonda otomatik doldurma yolunu açın.</string>
+    <string name="pn_af_not_set_up_body">Telefonda otomatik doldurmayı açmak için PrivacyNotes &gt; Ayarlar &gt; Telefonda otomatik doldurma bölümünü açın.</string>
     <string name="pn_af_unencrypted_page">Şifrelenmemiş HTTP sayfası. Bir giriş bilgisi veya kod doldurmak için arayın.</string>
     <string name="pn_af_for_this_site">Bu site için</string>
     <string name="pn_af_all_matches">Tüm eşleşmeler</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Bir dahaki sefere otomatik eşleşmesi için {{package}} uygulamasının imza sertifikasını \"{{name}}\" öğesine sabitleyin.</string>
     <string name="pn_af_pin_app_confirm_button">Doldur ve uygulamayı bağla</string>
     <string name="pn_af_config_title">PrivacyNotes Otomatik Doldurma</string>
-    <string name="pn_af_config_body">Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes &gt; Ayarlar &gt; Bu cihaz &gt; Telefonda otomatik doldurma bölümünden yönetin.</string>
+    <string name="pn_af_config_body">Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes &gt; Ayarlar &gt; Telefonda otomatik doldurma bölümünden yönetin.</string>
     <string name="pn_af_biometric_prompt_reason">Kimlik bilgilerinizi doldurmak için PrivacyNotes kilidini açın</string>
     <string name="pn_af_cxp_export_account_sub">Kayıtlı giriş bilgileri ve geçiş anahtarları</string>
     <string name="pn_af_cxp_export_title">{{app}} uygulamasına dışa aktarılsın mı?</string>

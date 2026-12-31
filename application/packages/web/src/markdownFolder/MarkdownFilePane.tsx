@@ -32,8 +32,8 @@ import { useFormattedFocus } from '../formattedFocus';
 import { windowsSafeFileName } from '../exportNames';
 import { cleanFileName } from '../fileNames';
 import { escapeMarkdownText } from '../markdownEscape';
-import { adaptFile, isTextFile, readOpenedFile, tidyRichSave } from './adapter';
-import { FilePaneBottomSlots, previewText, statusLabel } from './filePaneVim';
+import { adaptFile, isTextFile, readOpenedFile, splitFileText, tidyRichSave } from './adapter';
+import { FilePaneBottomSlots, statusLabel } from './filePaneVim';
 import { beginFolderRead, createNumbered, openFailedText, saveMarkdownCopy, type OpenedFileRef } from './fileAccess';
 import { applyAssets, assetsKey, restoreAssets, useAssets } from './useAssets';
 import { openDraft } from './fileDraft';
@@ -432,6 +432,7 @@ function FileEditor({
     }
     const source = mode === 'source' ? sourceSurfaceIn(contentRef.current) : null;
     if (source) {
+      previewEditor.current?.flushPendingSave();
       // A blank line on each side, unless the caret already has one.
       const value = source.getValue();
       const { from, to } = source.getSelection();
@@ -723,31 +724,36 @@ function FileEditor({
               slot: barSlot,
               preview: sourceControls,
             } : undefined}
-            preview={split ? (text, caretLine, edit, previewRef) => (
-              <Suspense fallback={null}>
-                <SourcePreviewPane
-                  editorRef={(handle) => {
-                    previewEditor.current = handle;
-                    if (typeof previewRef === 'function') return previewRef(handle);
-                    if (previewRef) previewRef.current = handle;
-                  }}
-                  text={applyAssets(previewText(text), assets)}
-                  caretLine={caretLine}
-                  lineNumbers={lineNumbers}
-                  pane={paneEl}
-                  first={previewFirst}
-                  hideEncryptedMedia
-                  onInsertFiles={(files) => void attachFiles(files)}
-                  isPro
-                  // An edit in the preview is the body, as the formatted
-                  // view's is: paths back, the front matter back on top.
-                  onEdit={edit && ((md) => {
-                    const { frontMatterRaw, body } = adaptFile(opened.ref.name, text);
-                    edit(frontMatterRaw + tidyRichSave(restoreAssets(restoreAssets(md, pastedAssets.current), assets), body));
-                  })}
-                />
-              </Suspense>
-            ) : undefined}
+            preview={split ? (text, caretLine, edit, previewRef) => {
+              const { frontMatterRaw, body } = splitFileText(text);
+              return (
+                <Suspense fallback={null}>
+                  <SourcePreviewPane
+                    editorRef={(handle) => {
+                      previewEditor.current = handle;
+                      if (typeof previewRef === 'function') return previewRef(handle);
+                      if (previewRef) previewRef.current = handle;
+                    }}
+                    text={applyAssets(body, assets)}
+                    leadingLines={lineNumbers ? frontMatterRaw.split('\n').length - 1 : 0}
+                    caretLine={caretLine}
+                    lineNumbers={lineNumbers}
+                    pane={paneEl}
+                    first={previewFirst}
+                    hideEncryptedMedia
+                    onInsertFiles={(files) => void attachFiles(files)}
+                    isPro
+                    // An edit in the preview is the body, as the formatted
+                    // view's is: paths back, the front matter back on top.
+                    onEdit={edit && ((md) => {
+                      const next = tidyRichSave(restoreAssets(restoreAssets(md, pastedAssets.current), assets), body);
+                      edit(frontMatterRaw + next);
+                      return applyAssets(next, assets);
+                    })}
+                  />
+                </Suspense>
+              );
+            } : undefined}
           />
         )}
         {!pinFooter && (

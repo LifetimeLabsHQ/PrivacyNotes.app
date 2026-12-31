@@ -12,9 +12,9 @@
     <string name="widget_tasks">Завдання на сьогодні</string>
     <string name="widget_no_tasks">На сьогодні немає завдань</string>
     <string name="widget_pinned_note">Закріплена нотатка</string>
-    <string name="widget_choose_note">Виберіть нотатку в «Налаштування &gt; Цей пристрій &gt; Система»</string>
+    <string name="widget_choose_note">Виберіть нотатку в розділі «Налаштування &gt; Система»</string>
     <string name="widget_sign_in">Увійдіть у PrivacyNotes</string>
-    <string name="widget_enable">Увімкніть у «Налаштування &gt; Цей пристрій &gt; Система»</string>
+    <string name="widget_enable">Увімкніть у розділі «Налаштування &gt; Система»</string>
     <string name="widget_locked">Сейф заблоковано</string>
     <string name="widget_blind_drop">Запис без розблокування</string>
     <string name="widget_title">Заголовок (необов’язково)</string>

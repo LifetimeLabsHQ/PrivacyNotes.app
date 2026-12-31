@@ -29,7 +29,7 @@ Elke optie houdt je notities versleuteld op je apparaat. Ze verschillen in waar 
 
 De onderste twee zijn zero-knowledge: op onze server bestaat geen sleutel tot je notities, dus een gerechtelijk bevel kan ze niet openen. De eerste ruilt dat in voor gemak: je herstelzin staat op onze server onder een sleutel van ons, dus een nieuw apparaat heeft niets meer nodig dan je account. Als onze server ooit gekraakt wordt, kan die sleutel bloot komen te liggen.
 
-Aangemeld met Google, Apple of GitHub? Dan kun je later wisselen tussen de eerste twee, bij **Instellingen > Account & synchronisatie > Sleutelbeheer**. Met een account met alleen een herstelzin blijft de herstelzin altijd bij jou.
+Aangemeld met Google, Apple of GitHub? Dan kun je later wisselen tussen de eerste twee, bij **Instellingen > Account > Sleutelbeheer**. Met een account met alleen een herstelzin blijft de herstelzin altijd bij jou.
 
 > [!warning] Houd zelf een kopie van je herstelzin
 > Je herstelzin opent je notities. Bij eigen beheer kan niemand een kwijtgeraakte herstelzin terughalen. <span style="color: #e03131">Schrijf hem vandaag op papier.</span>

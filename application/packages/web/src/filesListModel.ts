@@ -11,6 +11,8 @@ export type FileType = 'all' | 'image' | 'audio' | 'document' | 'unused';
 
 export interface FileItem {
   uuid: string;
+  /** Reused content has one UUID but can appear more than once in the same note. */
+  occurrence?: number;
   /** 'image' for pn:img/, 'attachment' for pn:file/ */
   kind: 'image' | 'attachment';
   /** Original filename (attachments) or 'Image' (images) */
@@ -52,6 +54,11 @@ export interface FileItem {
   folderId: string | null;
 }
 
+/** Stable identity for one visible occurrence in the Files list. */
+export function fileItemKey(item: Pick<FileItem, 'noteId' | 'uuid' | 'occurrence'>): string {
+  return `${item.noteId}:${item.uuid}:${item.occurrence ?? 0}`;
+}
+
 /** Categorize a FileItem into a filter bucket. */
 export function fileCategory(item: FileItem): 'image' | 'audio' | 'document' {
   if (item.kind === 'image') return 'image';
@@ -70,6 +77,12 @@ export function extractFileItems(notes: LocalNote[]): FileItem[] {
     if (!hasImg && !hasFile) continue;
     const noteTitle = note.title || 'Untitled';
     const isStandaloneFile = note.type === 'file';
+    const seenUuids = new Map<string, number>();
+    const nextOccurrence = (uuid: string) => {
+      const count = seenUuids.get(uuid) ?? 0;
+      seenUuids.set(uuid, count + 1);
+      return count;
+    };
     let m: RegExpExecArray | null;
     let imgIdx = 0;
     if (hasImg) {
@@ -78,10 +91,12 @@ export function extractFileItems(notes: LocalNote[]): FileItem[] {
       IMAGE_REF_RE.lastIndex = 0;
       while ((m = IMAGE_REF_RE.exec(note.body)) !== null) {
         imgIdx++;
+        const uuid = m[1]!;
         const downloadName = names.get(m.index);
         const name = imgIdx === 1 ? `Image, ${noteTitle}` : `Image ${imgIdx}, ${noteTitle}`;
         items.push({
-          uuid: m[1]!,
+          uuid,
+          occurrence: nextOccurrence(uuid),
           kind: 'image',
           name,
           label: name,
@@ -110,6 +125,7 @@ export function extractFileItems(notes: LocalNote[]): FileItem[] {
       const name = unescapeMarkdownText(link.name) || 'Attachment';
       items.push({
         uuid: link.uuid,
+        occurrence: nextOccurrence(link.uuid),
         kind: 'attachment',
         name,
         label: soleFile ? noteTitle : name,

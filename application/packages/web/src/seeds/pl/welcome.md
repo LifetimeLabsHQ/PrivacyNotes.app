@@ -82,7 +82,7 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - :icon[desktop] **Komputer** - otwieraj przy logowaniu, działaj w zasobniku i otwieraj pliki `.md` w PrivacyNotes.
 
 > [!fold]+ Wtyczki na urządzeniu
-> Każdą pobierzesz w Ustawienia > Aplikacje i wtyczki > Zarządzaj wtyczkami. Działa na twoim urządzeniu, bez chmury.
+> Każdą pobierzesz w menu Ustawienia > Wtyczki. Działa na twoim urządzeniu, bez chmury.
 >
 > - **Inteligentne powiązania** (Pro) - powiązane notatki według znaczenia, sugestie tagów i folderów oraz wyszukiwarka zduplikowanych notatek i zakładek.
 > - **Tekst na obrazach** (Pro) - OCR zdjęć i zeskanowanych plików PDF, w pismach łacińskim, CJK, cyrylicy, arabskim, tajskim i koreańskim.
@@ -105,7 +105,7 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - **Pismo** - własne czcionki, rozmiar tekstu, interlinia i szerokość edytora.
 > - **Kolory** - kolor i ikona dla każdego folderu i tagu.
 > - **Skróty klawiszowe** - do pisania, rysowania i Ninja, ze skrótami jednoklawiszowymi i ściągą do wydruku.
-> - **Język** - aplikacja mówi twoim językiem. Wybierz go w Ustawienia > To urządzenie > Język.
+> - **Język** - aplikacja mówi twoim językiem. Wybierz go w menu Ustawienia > Język.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Otwórz jedno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Zadania
 
-- [ ] Zapisz swoją frazę odzyskiwania, w **Ustawienia > Prywatność i bezpieczeństwo > Fraza** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Zapisz swoją frazę odzyskiwania z menu **Ustawienia > Bezpieczeństwo > Fraza** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Przenieś tu swoje stare notatki :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Naciśnij Tab, aby zrobić podzadanie
 - [ ] Przegląd tygodnia :p[3] :remind[{{day+7}} 09:00 weekly]

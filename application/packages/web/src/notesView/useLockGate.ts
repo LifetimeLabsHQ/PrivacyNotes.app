@@ -140,6 +140,8 @@ export function useLockGateWrappers(args: {
   exportSingleHtml: (n: LocalNote, titleOnly?: boolean) => Promise<void>;
   exportSingleImage: (n: LocalNote, format: NoteImageExportFormat, titleOnly?: boolean) => Promise<void>;
   exportSingleDocx: (n: LocalNote, titleOnly?: boolean) => Promise<void>;
+  exportSingleXlsx: (n: LocalNote) => Promise<void>;
+  exportSingleCsv: (n: LocalNote) => Promise<void>;
   printNote: (n: LocalNote, titleOnly?: boolean) => Promise<void>;
   handleBurnShare: (n: LocalNote) => void;
   exportDrawing: (n: LocalNote, format: DrawingExportFormat, options?: DrawingExportOptions) => Promise<void>;
@@ -164,7 +166,7 @@ export function useLockGateWrappers(args: {
 }) {
   const {
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
-    editingBodyRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing,
+    editingBodyRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, exportSingleXlsx, exportSingleCsv, printNote, handleBurnShare, exportDrawing,
     exportCanvas, exportDoodle, exportAllMarkdownZip, isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultZip,
     exportVaultCxf, exportVaultCxp, exportBookmarks, exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup,
     exportEncryptedFullBackup,
@@ -206,6 +208,8 @@ export function useLockGateWrappers(args: {
     exportSingleHtml: (n: LocalNote, ...opts: [titleOnly?: boolean]) => behindGate(n, () => exportSingleHtml(withFreshestBody(n), ...opts)),
     exportSingleImage: (n: LocalNote, ...opts: [format: 'png' | 'jpg', titleOnly?: boolean]) => behindGate(n, () => exportSingleImage(withFreshestBody(n), ...opts)),
     exportSingleDocx: (n: LocalNote, ...opts: [titleOnly?: boolean]) => behindGate(n, () => exportSingleDocx(withFreshestBody(n), ...opts)),
+    exportSingleXlsx: (n: LocalNote) => behindGate(n, () => exportSingleXlsx(withFreshestBody(n))),
+    exportSingleCsv: (n: LocalNote) => behindGate(n, () => exportSingleCsv(withFreshestBody(n))),
     printNote: (n: LocalNote, ...opts: [titleOnly?: boolean]) => behindGate(n, () => printNote(withFreshestBody(n), ...opts)),
     handleBurnShare: (n: LocalNote) => behindGate(n, () => handleBurnShare(withFreshestBody(n))),
     exportDrawing: (n: LocalNote, ...opts: [format: 'excalidraw' | 'png' | 'svg', options?: { background?: boolean; darkMode?: boolean }]) => behindGate(n, () => exportDrawing(withFreshestBody(n), ...opts)),

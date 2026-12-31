@@ -13,7 +13,7 @@ import type { activeSeasonalPromo, seasonalEffectForChoice } from '../seasonalTh
 import type { usePopoverPosition } from '../usePopoverPosition';
 import type { startViewRows } from '../viewRows';
 
-export type AppearancePane = 'design' | 'editor' | 'tasks' | 'formatBar' | 'lists';
+export type AppearancePane = 'design' | 'editor' | 'tasks' | 'formatBar' | 'lists' | 'spaces';
 
 /** The sheet's translator (`settings` first) and the sidebar's own strings. */
 export type SheetT = TFunction<['settings', 'trackers']>;

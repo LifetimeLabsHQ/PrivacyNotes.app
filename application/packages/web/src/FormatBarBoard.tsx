@@ -5,6 +5,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, DotsThree, Paperclip,
 import { RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_TRACK, settingsSegClass } from './settingsUI';
 import { useEscapeToClose } from './useEscapeToClose';
 import { DRAG_SOURCE, DragGrip, DragPreview, DropLine, usePointerReorder } from './ui';
+import { moveMenuFocus } from './ui/misc';
 import { HoverLabel } from './HoverLabel';
 import { useIsTouchDevice } from './useIsMobile';
 import { usePopoverPosition } from './usePopoverPosition';
@@ -191,17 +192,7 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
       closeMenu();
       return;
     }
-    const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-    if (!items.length) return;
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const to = e.key === 'ArrowDown' ? (at + 1) % items.length
-      : e.key === 'ArrowUp' ? (at - 1 + items.length) % items.length
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? items.length - 1
-      : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    items[to]!.focus();
+    moveMenuFocus(e);
   }
 
   // Drag, under a pointer: the shared reorder engine (ui/reorder.tsx). A
@@ -545,7 +536,7 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
           >
             <div className="flex items-baseline gap-2 px-1 pb-1.5">
               <h3 className={`shrink-0 ${SETTINGS_EYEBROW}`}>{t('formatBar.hidden')}</h3>
-              <p className="min-w-0 truncate text-small text-pn-muted">{hiddenNote}</p>
+              <p className="min-w-0 break-words text-small text-pn-muted">{hiddenNote}</p>
             </div>
             <ul className={`flex flex-wrap items-center min-h-[2.625rem] [@media(hover:none)]:min-h-[3.125rem] rounded-lg border border-dashed px-1.5 py-1 transition-colors ${
               target?.part === 'hidden' ? 'border-accent bg-accent/10' : 'border-divider'

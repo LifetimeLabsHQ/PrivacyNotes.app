@@ -2,14 +2,6 @@ import type { ReactNode } from 'react';
 import { VimrcBarButton } from '../vim/VimrcBarButton';
 import type { SaveState } from './types';
 
-/** The split view's preview text: the front matter hidden, as in the
- *  formatted view, its lines kept blank so the preview's lines still pair
- *  with the text's. */
-export function previewText(raw: string): string {
-  const fence = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(raw);
-  return fence ? '\n'.repeat(fence[0].split('\n').length - 1) + raw.slice(fence[0].length) : raw;
-}
-
 export function statusLabel(state: SaveState, t: (k: string) => string): string {
   if (state.kind === 'dirty') return t('markdown.unsaved');
   if (state.kind === 'saving') return t('markdown.saving');

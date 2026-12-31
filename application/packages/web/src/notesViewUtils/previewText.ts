@@ -10,7 +10,7 @@ import { withoutDoodleData } from '../doodle/doodleFence';
 
 /** Drop the HTML tags the editor writes (highlight, color, underline, a
  *  break in a table). A `<` that opens no tag is text, as markdown reads it. */
-function stripHtml(line: string): string {
+export function stripHtml(line: string): string {
   return line.replace(/<!--[\s\S]*?-->|<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>/g, '');
 }
 

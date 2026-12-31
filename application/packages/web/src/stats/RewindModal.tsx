@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowCounterClockwise, ArrowLeft, ArrowRight, Pause, Play } from '../icons';
 import { formatDay } from '../intlFormat';
@@ -7,6 +7,7 @@ import { SettingsSegmented } from '../settingsUI';
 import { Button, CloseButton, IconButton } from '../ui';
 import { keepTabInside, useWindowFocus } from '../ui/Modal';
 import { useEscapeToClose } from '../useEscapeToClose';
+import { prefersReducedMotion } from '../usePhoneNoteTransition';
 import type { RangeId } from '../wellnessTypes';
 import { useLedger } from './overviewParts';
 import { RewindPoster } from './RewindPoster';
@@ -44,6 +45,31 @@ export function RewindModal({
   const touch = useRef<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const clearCurtain = useCallback((tick?: number) => {
+    setCurtain((prev) => (prev && (tick === undefined || prev.tick === tick) ? null : prev));
+  }, []);
+
+  const bindCurtain = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const tick = Number(el.dataset.curtainTick);
+    let active = true;
+    const finish = () => { if (active) clearCurtain(tick); };
+    el.addEventListener('animationcancel', finish);
+    const cs = window.getComputedStyle(el);
+    const durMs = parseFloat(cs.animationDuration || '0') * (cs.animationDuration.endsWith('ms') ? 1 : 1000);
+    if (cs.display === 'none' || cs.animationName === 'none' || !Number.isFinite(durMs) || durMs <= 0) {
+      finish();
+    } else if (typeof el.getAnimations === 'function') {
+      const anims = el.getAnimations();
+      if (anims.length === 0) finish();
+      else void Promise.allSettled(anims.map((a) => a.finished)).then(finish);
+    }
+    return () => {
+      active = false;
+      el.removeEventListener('animationcancel', finish);
+    };
+  }, [clearCurtain]);
+
   useEscapeToClose(() => { if (previewId) setPreviewId(null); else onClose(); }, true);
   useWindowFocus(rootRef, true);
 
@@ -66,6 +92,11 @@ export function RewindModal({
   const storyScenes = scenes[0] === 'cover' ? scenes.slice(1) : scenes;
   const storyIndex = scenes[0] === 'cover' ? at - 1 : at;
   const runKey = `${range}-${scene}-${visit}`;
+  // Start and other scene controls can unmount while they own the keyboard.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) rootRef.current?.focus({ preventScroll: true });
+  }, [runKey]);
+
   const previewNote = useMemo(
     () => (previewId ? notes.find((n) => n.id === previewId && !isNoteLocked(n)) ?? null : null),
     [previewId, notes, isNoteLocked],
@@ -75,7 +106,11 @@ export function RewindModal({
     const next = scenes[targetIndex];
     if (!next || next === scene) return;
     setPreviewId(null);
-    setCurtain((prev) => ({ bg: SCENE_BG[scene], dir: targetIndex > at ? 'next' : 'prev', tick: (prev?.tick ?? 0) + 1 }));
+    if (prefersReducedMotion()) {
+      clearCurtain();
+    } else {
+      setCurtain((prev) => ({ bg: SCENE_BG[scene], dir: targetIndex > at ? 'next' : 'prev', tick: (prev?.tick ?? 0) + 1 }));
+    }
     setCurrent(next);
     setVisit((v) => v + 1);
   }
@@ -168,7 +203,15 @@ export function RewindModal({
       }}
     >
       {curtain && (
-        <div key={curtain.tick} aria-hidden="true" className={`rw-curtain rw-curtain-${curtain.dir}`} style={{ backgroundColor: curtain.bg }} onAnimationEnd={() => setCurtain(null)} />
+        <div
+          ref={bindCurtain}
+          key={curtain.tick}
+          data-curtain-tick={curtain.tick}
+          aria-hidden="true"
+          className={`rw-curtain rw-curtain-${curtain.dir}`}
+          style={{ backgroundColor: curtain.bg }}
+          onAnimationEnd={() => clearCurtain(curtain.tick)}
+        />
       )}
       {!isCover && storyScenes.length > 1 && (
         <div className="rw-top-rail" key={`${range}-${scene}-${playing ? 'p' : 'm'}`} aria-hidden="true">
@@ -183,8 +226,8 @@ export function RewindModal({
         {!isCover && storyScenes.length > 1 && <span className="rw-corner-count" dir="ltr">{storyIndex + 1} / {storyScenes.length}</span>}
         <div className="rw-close-slot"><CloseButton onClick={onClose} /></div>
       </div>
-      <main className={scene === 'city' ? 'rw-main rw-main-city' : 'rw-main'} onClick={handleStageClick}>
-        <div key={runKey} className="rw-scene" aria-live="polite" aria-atomic="true">{renderScene()}</div>
+      <main key={runKey} className={scene === 'city' ? 'rw-main rw-main-city' : 'rw-main'} onClick={handleStageClick}>
+        <div className="rw-scene" aria-live="polite" aria-atomic="true">{renderScene()}</div>
       </main>
       {!isCover && scenes.length > 1 && (
         <footer className="rw-controls">

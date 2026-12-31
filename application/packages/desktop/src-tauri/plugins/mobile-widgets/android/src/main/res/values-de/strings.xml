@@ -12,9 +12,9 @@
     <string name="widget_tasks">Heutige Aufgaben</string>
     <string name="widget_no_tasks">Heute keine fälligen Aufgaben</string>
     <string name="widget_pinned_note">Angepinnte Notiz</string>
-    <string name="widget_choose_note">Wähle unter Einstellungen &gt; Dieses Gerät &gt; System eine Notiz aus</string>
+    <string name="widget_choose_note">Wähle unter Einstellungen &gt; System eine Notiz aus</string>
     <string name="widget_sign_in">Melde dich bei PrivacyNotes an</string>
-    <string name="widget_enable">Unter Einstellungen &gt; Dieses Gerät &gt; System aktivieren</string>
+    <string name="widget_enable">Unter Einstellungen &gt; System aktivieren</string>
     <string name="widget_locked">Tresor gesperrt</string>
     <string name="widget_blind_drop">Notieren ohne Entsperren</string>
     <string name="widget_title">Titel (optional)</string>

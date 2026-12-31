@@ -1,6 +1,6 @@
 # Threat Model
 
-Last updated: 2026-12-28 (Shared Space browser autofill)
+Last updated: 2026-12-30 (Vault-bound Shared Spaces)
 
 For reviewers: who PrivacyNotes trusts for what, which cryptography protects what, and every weakness we know of, one line each. The client code is the evidence, starting at [`crypto/crypto.ts`](crypto/crypto.ts). [SECURITY.md](SECURITY.md) says what each protection does for you; [VERIFY.md](VERIFY.md) says how to check it.
 
@@ -61,7 +61,7 @@ None reads note content.
 
 ### Key derivation
 
-Each account key is HKDF-SHA256 of the seed under its own label (the README lists them), with no salt: the seed carries the phrase's entropy. Random, not derived: the extension's logins key (split between a browser and the server), each burn note's key (only in its link), each phone's autofill key.
+Each account key is HKDF-SHA256 of the seed under its own label (the README lists them), with no salt: the seed carries the phrase's entropy. Shared Spaces derive deterministic Ed25519 signing (`privacynotes-collab-sign-v1`), X25519 wrapping (`privacynotes-collab-box-v1`), and synced state (`privacynotes-collab-state-v1`) keys from the account's encryption key via HKDF-SHA256; each Shared Space's content key is a random 32-byte key wrapped to each member's X25519 key. Random, not derived: the extension's logins key (split between a browser and the server), each burn note's key (only in its link), each phone's autofill key.
 
 ## Known limitations
 
@@ -124,6 +124,13 @@ One line per weakness; parties above list what each sees.
 ### Burn notes (one-time shares)
 
 - **The link is the key:** whoever opens it first reads it; unopened, it waits as ciphertext for at most 7 days.
+
+### Shared Spaces
+
+- **Vault-bound membership:** your recovery phrase derives your Shared Space keys and opens your synced Shared Space state, so whoever holds your phrase (including our server for a custodial member) can open every Shared Space you belong to.
+- **A member's custodial mode reaches the Space:** if any member uses custodial mode, the server's ability to decrypt that member's phrase reaches every Shared Space that member belongs to.
+- **Pending invite window:** an accepted invite waits for manual approval; once verification words are revealed, admission expires after 15 minutes, and before reveal an unapproved invite remains open until canceled or its 7-day expiry.
+- **Removal cannot recall prior copies:** removing a member closes their live connection and rotates the Space key for future updates, while copies already saved on their devices stay there.
 
 ### Devices and fingerprint hashes
 

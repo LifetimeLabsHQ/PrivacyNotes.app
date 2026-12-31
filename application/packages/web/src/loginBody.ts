@@ -127,6 +127,12 @@ function loginChecks(note: VaultNote) {
 /** The note types the Vault lists. */
 const VAULT_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 
+/** Whether a login note carries a valid TOTP secret or `otpauth://` URI. */
+export function loginHasTotp(note: Pick<VaultNote, 'type' | 'body'>): boolean {
+  if (note.type !== 'login' || !note.body.includes('"totp"') || note.body.includes('"totp":""')) return false;
+  return Boolean(parseTotpInput(parseLoginBody(note.body).totp));
+}
+
 /**
  * Whether a vault item passes the kind filter. `passkey` is a login that
  * holds one, so every place that compares the filter with a note asks here
@@ -140,10 +146,7 @@ export function matchesVaultFilter(filter: VaultFilter, note: VaultNote, gated =
   if (filter === 'software-license') return !gated && isSoftwareLicenseNote(note);
   if (filter === 'oauth') return !gated && note.type === 'login' && !!loginProviderOf(note.trackers?.login);
   if (filter === 'files') return !gated && hasVaultFiles(note.type) && note.body.includes('pn:file/') && vaultFiles(note.body).length > 0;
-  if (filter === 'totp') {
-    if (gated || note.type !== 'login' || !note.body.includes('"totp"') || note.body.includes('"totp":""')) return false;
-    return Boolean(parseTotpInput(parseLoginBody(note.body).totp));
-  }
+  if (filter === 'totp') return !gated && loginHasTotp(note);
   // Rated ahead by `rateVaultLogins`; a gated login is never rated.
   if (filter === 'weak') return !gated && note.type === 'login' && isWeakLogin(note);
   if (filter === 'leaked') return !gated && note.type === 'login' && isLeakedLogin(note);

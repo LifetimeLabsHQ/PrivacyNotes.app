@@ -32,8 +32,8 @@ fn totp(url: &Url) -> bool {
 
 fn shortcut(url: &Url) -> bool {
     match url.scheme() {
-        "privacynotes" => url.host_str() == Some("note"),
-        "https" | "http" => url.path() == "/note",
+        "privacynotes" => matches!(url.host_str(), Some("note" | "join")),
+        "https" | "http" => matches!(url.path().trim_end_matches('/'), "/note" | "/join"),
         _ => false,
     }
 }
@@ -210,6 +210,10 @@ mod tests {
         assert_eq!(links.ordinary(vec![next, other.clone()]), vec![other.clone()]);
         links.opened(Instant::now(), current());
         assert_eq!(links.ordinary(current()), current());
+        assert!(shortcut(&Url::parse("https://use.privacynotes.app/join#join-space=1").unwrap()));
+        assert!(shortcut(&Url::parse("https://use.privacynotes.app/join/#join-space=1").unwrap()));
+        assert!(shortcut(&Url::parse("privacynotes://join#join-space=1").unwrap()));
+        assert!(!shortcut(&Url::parse("https://use.privacynotes.app/auth/callback").unwrap()));
     }
 
     #[test]

@@ -35,6 +35,20 @@ export interface BlobTicket {
 
 class RoomAccessEnded extends Error {}
 
+export class CollabEdgeError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly data: Record<string, unknown>;
+
+  constructor(status: number, code: string, data: Record<string, unknown>) {
+    super(code);
+    this.name = 'CollabEdgeError';
+    this.status = status;
+    this.code = code;
+    this.data = data;
+  }
+}
+
 export class WebSocketRelayTransport implements CollabRelayTransport {
   private readonly spaceId: string;
   private readonly getTicket: (reconcile?: boolean) => Promise<RoomTicket>;
@@ -165,9 +179,11 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
       const url = `${this.origin}/ws/${encodeURIComponent(this.spaceId)}?device=${encodeURIComponent(t.deviceId)}&role=${role}&exp=${t.exp}&mac=${encodeURIComponent(t.mac)}`;
       const ws = new WebSocket(url);
       this.ws = ws;
+      let opened = false;
 
       ws.addEventListener('open', () => {
         if (this.closed || this.ws !== ws) return;
+        opened = true;
         if (isServerWriteBlocked()) {
           this.reconnect('write-blocked');
           return;
@@ -227,6 +243,8 @@ export class WebSocketRelayTransport implements CollabRelayTransport {
           return;
         }
         if (!this.closed) {
+          // A pre-open close after a valid ticket usually means a dropped unrevoke on CollabRoom.
+          if (!opened) this.needsReconcile = true;
           this.listener?.({ type: 'disconnected' });
           this.scheduleRecovery();
         }
@@ -343,12 +361,16 @@ export async function callSharedSpacesEdge<T>(params: {
     },
     body: JSON.stringify(params.body),
   });
-  const data = (await res.json()) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
     if (params.body.action === 'room-ticket' && res.status === 403 && (data.error === 'forbidden' || data.error === 'revoked')) {
       throw new RoomAccessEnded('revoked');
     }
-    throw new Error(data.error ?? `shared-spaces HTTP ${res.status}`);
+    throw new CollabEdgeError(
+      res.status,
+      typeof data.error === 'string' && data.error ? data.error : `http_${res.status}`,
+      data as Record<string, unknown>,
+    );
   }
   return data;
 }

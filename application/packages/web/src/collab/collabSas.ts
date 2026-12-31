@@ -12,6 +12,7 @@ import {
   collabVerificationWords,
   generateCollabSasNonce,
   type CollabDeviceIdentity,
+  type VaultCollabPendingInvite,
 } from '@notes/shared/collab';
 import type {
   ServerDeviceApprovalRow,
@@ -25,6 +26,7 @@ import {
   type StoredApprovalApproverSas,
   type StoredApprovalRequesterSas,
   type StoredInviteSas,
+  type StoredJoinWaitSas,
 } from './collabStore';
 import type { ParsedJoinLink } from './joinLink';
 
@@ -94,16 +96,79 @@ export async function persistCreatedInviteSas(params: {
   });
 }
 
+export async function persistJoinWaitSas(params: {
+  inviteId: string;
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviterCommit: string;
+  inviteeNonce: string;
+  includesSeat: boolean;
+  words?: [string, string, string, string];
+  expiresAt?: number;
+}): Promise<void> {
+  await saveCollabSas({
+    kind: 'join-wait',
+    inviteId: params.inviteId,
+    spaceId: params.spaceId,
+    inviterDeviceId: params.inviterDeviceId,
+    inviterBoxHex: params.inviterBoxHex,
+    inviterCommit: params.inviterCommit,
+    inviteeNonce: params.inviteeNonce,
+    ...(params.words ? { words: params.words } : {}),
+    includesSeat: params.includesSeat,
+    expiresAt: params.expiresAt ?? Date.now() + 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+export async function saveJoinWaitWords(
+  waiting: WaitingInviteJoin,
+  words: [string, string, string, string],
+): Promise<void> {
+  const existing = await loadCollabSas<StoredJoinWaitSas>('join-wait', waiting.inviteId);
+  await persistJoinWaitSas({
+    inviteId: waiting.inviteId,
+    spaceId: waiting.spaceId,
+    inviterDeviceId: waiting.inviterDeviceId,
+    inviterBoxHex: waiting.inviterBoxHex,
+    inviterCommit: waiting.inviterCommit,
+    inviteeNonce: waiting.inviteeNonce,
+    includesSeat: waiting.includesSeat,
+    words,
+    expiresAt: existing?.expiresAt,
+  });
+}
+
 export async function processAcceptedInviteSas(params: {
   spaceId: string;
   selfDevice: CollabDeviceIdentity;
   invite: ServerSharedInviteRow;
+  fallbackPending?: VaultCollabPendingInvite | null;
+  onPurgeSyncedInvite?: (inviteId: string) => Promise<void>;
   onReveal: (inviterNonce: string) => Promise<void>;
 }): Promise<VerifiedInviteSas> {
-  const { spaceId, selfDevice, invite, onReveal } = params;
+  const { spaceId, selfDevice, invite, fallbackPending, onPurgeSyncedInvite, onReveal } = params;
   if (invite.inviter_device_id !== selfDevice.deviceId) return { status: 'other-device' };
 
-  const stored = await loadCollabSas<StoredInviteSas>('invite', invite.id);
+  let stored = await loadCollabSas<StoredInviteSas>('invite', invite.id);
+  if (
+    !stored &&
+    fallbackPending &&
+    fallbackPending.spaceId === spaceId &&
+    fallbackPending.inviterDeviceId === selfDevice.deviceId &&
+    fallbackPending.inviterBoxHex === selfDevice.boxPublicHex
+  ) {
+    stored = {
+      kind: 'invite',
+      inviteId: invite.id,
+      spaceId,
+      inviterDeviceId: fallbackPending.inviterDeviceId,
+      inviterBoxHex: fallbackPending.inviterBoxHex,
+      inviterNonce: fallbackPending.inviterNonce,
+      inviterCommit: fallbackPending.inviterCommit,
+      expiresAt: fallbackPending.expiresAt,
+    };
+  }
   if (
     !stored ||
     stored.spaceId !== spaceId ||
@@ -123,9 +188,10 @@ export async function processAcceptedInviteSas(params: {
 
   let locked = stored.lockedInvitee;
   if (!locked) {
-    // Lock peer keys and challenge locally BEFORE revealing our secret nonce.
+    // Lock peer keys and challenge locally BEFORE purging synced state and revealing our nonce.
     locked = { inviteeDeviceId, inviteeBoxHex, inviteeNonce };
     await saveCollabSas({ ...stored, lockedInvitee: locked });
+    await onPurgeSyncedInvite?.(invite.id);
     await onReveal(stored.inviterNonce);
   } else {
     if (
@@ -136,6 +202,7 @@ export async function processAcceptedInviteSas(params: {
       return { status: 'tampered' };
     }
     if (!invite.inviter_nonce_reveal) {
+      await onPurgeSyncedInvite?.(invite.id);
       await onReveal(stored.inviterNonce);
     } else if (invite.inviter_nonce_reveal !== stored.inviterNonce) {
       return { status: 'tampered' };

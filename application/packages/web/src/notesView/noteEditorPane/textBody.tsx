@@ -60,7 +60,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     'scrollPage' | 'setScroller' | 'split' | 'noteSpellOff' | 'toggleEditorMode' | 'sourceControls' | 'lineNumbers' | 'paneEl' |
     'previewFirst' | 'canSwitchEditorMode' | 'formattedControls' | 'showFormattedFocused' | 'formattedReady'
   >
-  & Pick<NoteEditorPaneProps['layout'], 'footerVisible' | 'barOver' | 'isMobile' | 'mobileEditing' | 'noteJump'>
+  & Pick<NoteEditorPaneProps['layout'], 'footerVisible' | 'barOver' | 'mobileTabIndex' | 'mobileEditing' | 'noteJump'>
   & Pick<ReturnType<typeof useTagRow>,
     'tagRowShown' | 'tagRowRef' | 'folderChip' | 'locationOpenFor' | 'setLocationOpenFor' | 'touchHistoryInRow' | 'photoPlaceOffer' |
     'setPhotoPlaceOffer' | 'handlePhotoGps'
@@ -106,7 +106,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement, setScroller,
     pinStatusBar, footerVisible, barOver, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts, handleTagsChange,
     handleSelectTag, focusBody, isTemplate, suggestChipsFor, folderChip, locationOpenFor, setLocationOpenFor, handleTrackersPatch,
-    onOpenGraph, auth, traits, touchHistoryInRow, t, isMobile, handleHistory, zenMode, view, photoPlaceOffer, setPhotoPlaceOffer,
+    onOpenGraph, auth, traits, touchHistoryInRow, t, mobileTabIndex, handleHistory, zenMode, view, photoPlaceOffer, setPhotoPlaceOffer,
     schedule, mobileEditing, session, openScheduleAt, setShowUpgrade, handleTrackersChange, userSettings, mutateSettings,
     readOnlyText, onOpenTrackerSettings, notes, isNoteLocked, selectedEditorMode, states, stateActions, editorRevision,
     bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar, toolbarVisible, toggleEditorMode, barPosition, barSlot, props,
@@ -220,7 +220,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
               <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
                 <button
                   type="button"
-                  tabIndex={isMobile ? -1 : undefined}
+                  tabIndex={mobileTabIndex}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleHistory('undo', paneEl)}
                   aria-label={t('editor.undo')}
@@ -232,7 +232,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
               <HoverLabel label={t('editor.redo')} keys={keyText('redo')} position="below-end">
                 <button
                   type="button"
-                  tabIndex={isMobile ? -1 : undefined}
+                  tabIndex={mobileTabIndex}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleHistory('redo', paneEl)}
                   aria-label={t('editor.redo')}
@@ -356,7 +356,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
               onShowFormatted: toggleEditorMode,
               atBottom: barPosition === 'bottom',
               slot: barSlot,
-              mobileTabIndex: isMobile ? -1 : undefined,
+              mobileTabIndex,
               preview: props.onCloseSide ? undefined : sourceControls,
             } : undefined}
             preview={split ? (text, caretLine, edit, previewRef) => <Suspense fallback={null}><SourcePreviewPane text={text} caretLine={caretLine} lineNumbers={lineNumbers} pane={paneEl} first={previewFirst} findPill={findPill} connections={isTemplate ? undefined : connections} onEdit={edit} editorRef={previewRef} mergeGuardId={selected.id} isPro={auth.isPro ?? false} onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })} noteFont={readNoteFont(selected.trackers)} headingSizes={readHeadingSizes(selected.trackers)} /></Suspense> : undefined}

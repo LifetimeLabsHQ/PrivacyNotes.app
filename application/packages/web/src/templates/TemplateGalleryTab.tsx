@@ -204,6 +204,7 @@ export function TemplateGalleryTab({
   docked,
   wide,
   embedded,
+  isPro,
   atFreeCap,
   onUseGalleryTemplate,
   onSaveGalleryTemplate,
@@ -212,6 +213,7 @@ export function TemplateGalleryTab({
   docked: boolean;
   wide: boolean;
   embedded: boolean;
+  isPro: boolean;
   atFreeCap: boolean;
   onUseGalleryTemplate: (tpl: GalleryTemplate) => void;
   onSaveGalleryTemplate?: (tpl: GalleryTemplate) => void;
@@ -271,7 +273,7 @@ export function TemplateGalleryTab({
               ariaLabel={t('templates.searchPlaceholder')}
             />
           </div>
-          <p className="text-small text-pn-muted">{t('templates.galleryHint')}</p>
+          {!isPro && <p className="text-small text-pn-muted">{t('templates.galleryHint')}</p>}
         </div>
         <div className="mt-2.5">
           <KindChips

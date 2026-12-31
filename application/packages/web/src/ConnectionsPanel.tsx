@@ -274,7 +274,7 @@ export function ConnectionsPanel({
   pinnedTitle: string | null;
   onTogglePin: () => void;
   isPro: boolean;
-  onOpenFullGraph: (focusNoteId: string) => void;
+  onOpenFullGraph?: (focusNoteId: string) => void;
   /** Turns the Link suggestions setting off (Settings > Editor turns it back on). */
   onHideSuggestions: () => void;
   /** How a suggestion becomes a link; absent when the open note is read-only. */
@@ -380,10 +380,10 @@ export function ConnectionsPanel({
               pinned={pinned}
               pinnedTitle={pinnedTitle}
               onTogglePin={onTogglePin}
-              onOpenFullGraph={() => {
+              onOpenFullGraph={onOpenFullGraph ? () => {
                 if (isPhone) onClose();
                 onOpenFullGraph(centerNote.id);
-              }}
+              } : undefined}
               onSelectNeighbor={(id) => {
                 if (isSyntheticGraphId(id)) return;
                 const target = byId.get(id);

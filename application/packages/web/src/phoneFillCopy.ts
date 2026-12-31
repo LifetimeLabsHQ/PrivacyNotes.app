@@ -223,7 +223,7 @@ async function collectFillLogins(entries: readonly CopyEntry[]): Promise<LoginCo
   return logins;
 }
 
-async function collectFillBundle(isPro: boolean): Promise<FillCopyBundle> {
+async function collectFillBundle(isPro: boolean, account?: string, phrase?: string): Promise<FillCopyBundle> {
   const { vaultCopy } = await import('./extensionSync');
   const settings = loadLocalSettings();
   const spaces = privateAutofillSpaces(settings, isPro);
@@ -234,7 +234,7 @@ async function collectFillBundle(isPro: boolean): Promise<FillCopyBundle> {
     const { readSharedSpaceList } = await import('./collab/sharedSpacesIndex');
     if (readSharedSpaceList().some(s => s.autofillDevice)) {
       const { sharedAutofillCopy } = await import('./collab/autofill');
-      const shared = await sharedAutofillCopy();
+      const shared = await sharedAutofillCopy(account, phrase);
       if (shared.spaces.length && !spaces.length) {
         spaces.push(...privateAutofillSpaces({ ...settings, spaces: true }, true).slice(0, 1));
       }
@@ -373,7 +373,7 @@ async function enablePhoneAutofillTracked(
     assertFillGeneration(gen);
     const appWrapJson = await buildAppWrapInJs(account, fillKey, localDataKey, currentKeyEpoch(), true);
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
-    const bundle = await collectFillBundle(opts.isPro);
+    const bundle = await collectFillBundle(opts.isPro, account, opts.phrase);
     const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
     return await publishFillCopy(account, bundle, fillKey, async (copy) => {
       assertFillGeneration(gen);
@@ -506,7 +506,7 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
 
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
     const quickTypeEnabled = opts.quickTypeEnabled ?? cachedQuickTypePref ?? status.quickTypeEnabled ?? true;
-    const bundle = await collectFillBundle(opts.isPro);
+    const bundle = await collectFillBundle(opts.isPro, account, opts.phrase);
     const hash = await computeFillSnapshotHash(
       bundle,
       opts.isPro,
@@ -684,7 +684,7 @@ async function resumePhoneAutofillTracked(
               args: { account, fillKeyB64: bytesToBase64(fillKey), enabled: true },
             }).catch(() => {});
           }
-          const bundle = await collectFillBundle(opts.isPro);
+          const bundle = await collectFillBundle(opts.isPro, account, opts.phrase);
           const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
           const refreshed = await publishFillCopy(account, bundle, fillKey, async (copy) => {
             assertFillGeneration(gen);

@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Automatisch invullen gepauzeerd";
 "phraseSuspendedBody" = "Open PrivacyNotes om het wijzigen van je herstelzin af te ronden en automatisch invullen weer aan te zetten.";
 "notSetUpTitle" = "Instellen in PrivacyNotes";
-"notSetUpBody" = "Open PrivacyNotes > Instellingen > Dit apparaat > Automatisch invullen op telefoon om Automatisch invullen op telefoon aan te zetten.";
+"notSetUpBody" = "Ga naar PrivacyNotes > Instellingen > Automatisch invullen op telefoon om deze functie aan te zetten.";
 "unencryptedPage" = "Onversleutelde HTTP-pagina. Zoek om een login of code in te vullen.";
 "forThisSite" = "Voor deze site";
 "allMatches" = "Alle resultaten";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Koppel het ondertekeningscertificaat van {{package}} aan \"{{name}}\" zodat het de volgende keer automatisch overeenkomt.";
 "pinAppConfirmButton" = "Invullen & app koppelen";
 "configTitle" = "PrivacyNotes Automatisch invullen";
-"configBody" = "Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes > Instellingen > Dit apparaat > Automatisch invullen op telefoon.";
+"configBody" = "Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes > Instellingen > Automatisch invullen op telefoon.";
 "biometricPromptReason" = "Ontgrendel PrivacyNotes om je gegevens in te vullen";
 "cxpExportAccountSub" = "Opgeslagen logins en passkeys";
 "cxpExportTitle" = "Exporteren naar {{app}}?";

@@ -5,6 +5,8 @@
  */
 
 import * as Y from 'yjs';
+import { HEX32_KEY } from '@notes/shared';
+import { clipGraphemes } from '../clipText';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS } from '../schedule';
 import { parseSharedMediaRef } from '../mediaRefs';
 import { isUuid } from '../uuid';
@@ -89,6 +91,13 @@ export function sanitizeSharedFolderId(doc: Y.Doc, folderId: string | null | und
 }
 
 const PRIVATE_MEDIA_REF = /pn:(?:img|file)\/[\w-]*/gi;
+const MEMBER_NAME_MAX = 40;
+
+function sanitizeSharedMemberName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const clean = clipGraphemes(value.replace(PRIVATE_MEDIA_REF, '').trim(), MEMBER_NAME_MAX).trim();
+  return clean || null;
+}
 
 export function cleanSharedMediaEntry(entry: SharedMediaEntry | undefined): SharedMediaEntry | null {
   if (!entry) return null;
@@ -314,6 +323,7 @@ function sanitizeSharedSpaceMetaValue(key: string, value: unknown): string | nul
 export function sanitizeSharedDocInPlace(doc: Y.Doc, origin: unknown): boolean {
   let violated = false;
   const spaceMeta = doc.getMap<string>('spaceMeta');
+  const memberNames = doc.getMap<string>('memberNames');
   const items = doc.getMap<SharedItemMeta>('items');
   const bodies = doc.getMap<string>('bodies');
   const fields = doc.getMap<unknown>('fields');
@@ -324,6 +334,15 @@ export function sanitizeSharedDocInPlace(doc: Y.Doc, origin: unknown): boolean {
     if (clean === null || clean !== value) {
       violated = true;
       spaceMetaFixes.push([key, clean]);
+    }
+  });
+
+  const memberNameFixes: Array<[string, string | null]> = [];
+  memberNames.forEach((value, key) => {
+    const clean = HEX32_KEY.test(key) ? sanitizeSharedMemberName(value) : null;
+    if (clean === null || clean !== value) {
+      violated = true;
+      memberNameFixes.push([key, clean]);
     }
   });
 
@@ -397,6 +416,10 @@ export function sanitizeSharedDocInPlace(doc: Y.Doc, origin: unknown): boolean {
       if (v === null) spaceMeta.delete(k);
       else spaceMeta.set(k, v);
     }
+    for (const [k, v] of memberNameFixes) {
+      if (v === null) memberNames.delete(k);
+      else memberNames.set(k, v);
+    }
     for (const [k, v] of folderFixes) folders.set(k, v);
     for (const [k, v] of metaFixes) items.set(k, v);
     for (const [k, v] of bodyFixes) bodies.set(k, v);
@@ -454,6 +477,14 @@ export function encodeCleanSharedDocUpdate(doc: Y.Doc): Uint8Array {
       srcMeta.forEach((v, k) => {
         const value = sanitizeSharedSpaceMetaValue(k, v);
         if (value !== null) dstMeta.set(k, value);
+      });
+
+      const srcNames = doc.getMap<string>('memberNames');
+      const dstNames = clean.getMap<string>('memberNames');
+      srcNames.forEach((v, k) => {
+        if (!HEX32_KEY.test(k)) return;
+        const cleanName = sanitizeSharedMemberName(v);
+        if (cleanName) dstNames.set(k, cleanName);
       });
 
       const srcFolders = doc.getMap<SharedFolder>('folders');

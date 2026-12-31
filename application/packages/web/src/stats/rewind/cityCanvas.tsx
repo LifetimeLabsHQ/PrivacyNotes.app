@@ -255,7 +255,7 @@ export function RewindCityCanvas({
       onTouchStart={(e) => e.stopPropagation()}
       onPointerDown={(e) => pickAt(e)}
       onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons > 0) pickAt(e); }}
-      onPointerLeave={() => { if (hovered !== null) { setHovered(null); onSelectDay?.(null); } }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse' && hovered !== null) { setHovered(null); onSelectDay?.(null); } }}
     >
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
       {activeTower && labelOpacity > 0.01 ? (

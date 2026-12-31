@@ -15,7 +15,7 @@ import type { SourcePreviewControls } from './sourcePreviewButtons';
 import { EditorPanes } from './notesView/paneDividers';
 import { sourceEdit, type SourceAction } from './markdownSourceFormat';
 import { sourceFoldSummary } from './markdownSourceFolds';
-import { dismissSoftKeyboard } from './softKeyboard';
+import { dismissSoftKeyboard, shouldFocusEditorOnAction } from './softKeyboard';
 import { EditorSlotPill } from './EditorSlotPill';
 import { useCopyToClipboard } from './clipboard';
 import { Check, Copy } from './icons';
@@ -192,6 +192,8 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     insertText: (inserted: string, cursorOffset?: number | null) => {
       const s = surfaceRef.current;
       if (!s || readOnly) return false;
+      if (!s.isRectangular?.()) s.focus();
+      previewRef.current?.flushPendingSave();
       if (s.isRectangular?.()) {
         s.insertText(inserted, cursorOffset);
         return true;
@@ -205,15 +207,14 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
       const pos = cursorOffset !== null && cursorOffset !== undefined
         ? Math.min(next.length, start + cursorOffset)
         : start + inserted.length;
-      s.focus();
       s.setSelection(pos);
       return true;
     },
     setCursor: (offset: number) => {
       const s = surfaceRef.current;
       if (!s) return false;
-      const pos = Math.max(0, Math.min(offset, s.getValue().length));
       s.focus();
+      const pos = Math.max(0, Math.min(offset, s.getValue().length));
       s.setSelection(pos);
       return true;
     },
@@ -486,6 +487,20 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     change(markdown);
   }
 
+  // Focusing the source can commit a preview field (for example, inline math).
+  // Flush it before calculating offsets, including on touch and in Vim mode.
+  function sourceForEdit() {
+    const s = surfaceRef.current;
+    if (previewRef.current) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest('[data-pn-source-preview]')) {
+        if (s && shouldFocusEditorOnAction(s.root)) s.focus(); else active.blur();
+      }
+      previewRef.current.flushPendingSave();
+    }
+    return s;
+  }
+
   /** Writes `insert` over [from, to) as one undo step, and gives focus back
    *  to whatever held it. */
   function writeRange(from: number, to: number, insert: string) {
@@ -499,14 +514,36 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   /** The date, the date and time, or the time at the caret, as one undo step
    *  of the text's own history, which the tag row's undo drives. */
   function insertDate(style: 'date' | 'dateTime' | 'time') {
-    surfaceRef.current?.insertText(formatInstant(new Date(), style));
+    sourceForEdit()?.insertText(formatInstant(new Date(), style));
   }
 
-  /** A toolbar press: one replacement as one undo step, then the selection
-   *  the action leaves. */
+  function focusedPreview() {
+    const rich = previewRef.current?.getEditor?.();
+    return rich && !rich.isDestroyed && rich.view.hasFocus() ? rich : null;
+  }
+
+  // The source may still hold a different selection. A mark belongs to
+  // the highlighted words in the focused preview, just like its shortcut.
+  function markPreviewSelection(action: SourceAction) {
+    const rich = focusedPreview();
+    if (!rich || rich.state.selection.empty) return false;
+    switch (action) {
+      case 'bold': rich.commands.toggleBold(); break;
+      case 'italic': rich.commands.toggleItalic(); break;
+      case 'strike': rich.commands.toggleStrike(); break;
+      case 'highlight': rich.commands.toggleHighlight(); break;
+      case 'inlinecode': rich.commands.toggleCode(); break;
+      case 'spoiler': rich.commands.toggleSpoiler(); break;
+      default: return false;
+    }
+    previewRef.current?.flushPendingSave();
+    return true;
+  }
+
   function format(action: SourceAction) {
-    const s = surfaceRef.current;
-    if (!s || readOnly) return;
+    if (readOnly || markPreviewSelection(action)) return;
+    const s = sourceForEdit();
+    if (!s) return;
     const sel = s.getSelection();
     const edit = sourceEdit(action, s.getValue(), sel.from, sel.to);
     s.replaceRange(edit.from, edit.to, edit.insert, { from: edit.selFrom, to: edit.selTo });
@@ -517,22 +554,20 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   const findBarRef = useRef<HTMLDivElement>(null);
   const showBar = !!toolbar && !readOnly;
   const barAtTop = showBar && !toolbar.atBottom;
-  useEffect(() => {
+  const syncVarHeight = (el: HTMLElement | null, name: string) => {
     const root = rootRef.current;
-    const el = sourceBarRef.current;
     if (!root) return;
-    if (!barAtTop || !el) {
-      root.style.setProperty('--pn-editor-toolbar-h', '0px');
-      return;
-    }
-    const apply = () => root.style.setProperty('--pn-editor-toolbar-h', `${el.offsetHeight}px`);
+    if (!el) { root.style.setProperty(name, '0px'); return; }
+    const apply = () => root.style.setProperty(name, `${el.offsetHeight}px`);
     apply();
+    if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(apply);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [barAtTop]);
-
+  };
+  useEffect(() => syncVarHeight(barAtTop ? sourceBarRef.current : null, '--pn-editor-toolbar-h'), [barAtTop]);
   const [bar, setBar] = useState<'none' | 'find' | 'replace'>('none');
+  useLayoutEffect(() => syncVarHeight(bar !== 'none' ? findBarRef.current : null, '--pn-source-find-h'), [bar]);
   const barRef = useRef(bar);
   barRef.current = bar;
   const [barFocusTick, setBarFocusTick] = useState(0);
@@ -557,9 +592,13 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
   seedFindRef.current = seedFind;
 
   const openBar = (next: 'find' | 'replace') => {
+    previewRef.current?.flushPendingSave();
     const s = surfaceRef.current;
     const { from, to } = s?.getSelection() ?? { from: 0, to: 0 };
-    const sel = s ? s.getValue().slice(from, to).trim() : '';
+    const rich = focusedPreview();
+    const sel = rich
+      ? rich.state.doc.textBetween(rich.state.selection.from, rich.state.selection.to, '\n').trim()
+      : s?.getValue().slice(from, to).trim() ?? '';
     if (barRef.current === 'none') setBarSeed(sel && sel.length <= 80 && !sel.includes('\n') ? sel : '');
     seededRef.current = false;
     setBar(next);
@@ -701,7 +740,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     const off = [
       registerEditorCommand('insertDate', () => insertDate('date')),
       registerEditorCommand('insertDateTime', () => insertDate('dateTime')),
-      registerEditorTextInserter((text) => surfaceRef.current?.insertText(text), captureSelection),
+      registerEditorTextInserter((text) => sourceForEdit()?.insertText(text), captureSelection),
     ];
     return () => off.forEach((f) => f());
   }, [captureSelection, readOnly, idle]);
@@ -721,8 +760,14 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     return () => root.removeEventListener('keydown', onKeyDown);
   }, [readOnly]);
 
-  /** The text's own undo history, as the tag row's pair drives it. */
   const history = (action: 'undo' | 'redo') => {
+    const rich = focusedPreview();
+    if (rich) {
+      rich.commands[action]();
+      previewRef.current?.flushPendingSave();
+      return;
+    }
+    previewRef.current?.flushPendingSave();
     if (action === 'undo') surfaceRef.current?.undo();
     else surfaceRef.current?.redo();
   };
@@ -734,7 +779,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
       onAction={format}
       onInsertDate={insertDate}
       onInsertLorem={() => {
-        void import('./loremIpsum').then((m) => surfaceRef.current?.insertText(m.generateLorem({ unit: 'paragraphs', count: 1 })));
+        void import('./loremIpsum').then((m) => sourceForEdit()?.insertText(m.generateLorem({ unit: 'paragraphs', count: 1 })));
       }}
       onHistory={history}
       folds={folds}
@@ -751,8 +796,8 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
     />
   ) : null;
 
-  // Text grid keeps top margin below the copy pill / sticky find bar so line 1
-  // never moves when pills toggle; the preview can sit on either side of the text.
+  // Reserve the copy pill's space when Find is closed. The sticky search
+  // bar takes its own height so its second row never covers the first hit.
   const field = (
     <>
       {/* The whole note as Markdown, for a chat or an email (#744). It has
@@ -765,7 +810,10 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
         >
           <EditorSlotPill
             label={copied ? t('auth:createPhrase.copied') : t('bodyMenu.copyAsMarkdown')}
-            onClick={() => copyText(surfaceRef.current?.getValue() ?? text, 'note')}
+            onClick={() => {
+              previewRef.current?.flushPendingSave();
+              copyText(surfaceRef.current?.getValue() ?? text, 'note');
+            }}
             tabIndex={toolbar?.mobileTabIndex}
           >
             {copied ? <Check /> : <Copy />}
@@ -775,7 +823,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
       {search && bar !== 'none' && (
         <div
           ref={findBarRef}
-          className="sticky z-[5] flex h-0 items-start justify-end overflow-visible pointer-events-none"
+          className="sticky z-[5] flex min-h-11 shrink-0 items-start justify-end pb-1 pointer-events-none"
           style={{ top: 'calc(var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px))' }}
           onInput={() => { seededRef.current = false; }}
         >
@@ -786,12 +834,15 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
             focusTick={barFocusTick}
             initialQuery={barSeed}
             onHits={onHits}
+            readText={() => sourceForEdit()?.getValue() ?? ''}
             onReplaceOne={(m, replacement) => writeRange(m.from, m.to, replacement)}
             onReplaceAll={(matches, replacement) => {
+              const current = surfaceRef.current?.getValue();
+              if (current === undefined) return;
               const first = matches[0]!.from;
               const last = matches[matches.length - 1]!.to;
-              const next = replaceAllText(text, matches, replacement);
-              writeRange(first, last, next.slice(first, next.length - (text.length - last)));
+              const next = replaceAllText(current, matches, replacement);
+              writeRange(first, last, next.slice(first, next.length - (current.length - last)));
             }}
             onSwap={readOnly ? undefined : () => (bar === 'find' ? toggleReplace() : openBar('find'))}
             swapPro={!search?.isPro}
@@ -800,7 +851,7 @@ export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readO
         </div>
       )}
       <div
-        className="relative mt-11 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]"
+        className={`relative grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]${marking ? '' : ' mt-11'}`}
         style={numbered && !vimShown ? { paddingInlineStart: lineGutter(text.split('\n').length, 12) } : undefined}
       >
         {!vimShown && (

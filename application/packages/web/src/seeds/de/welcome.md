@@ -82,7 +82,7 @@ Drück in einer Notiz `/`, um einen Block einzufügen. Drück `⌘K`, um mit Nin
 > - :icon[desktop] **Desktop** - beim Anmelden öffnen, im Infobereich weiterlaufen und `.md`-Dateien mit PrivacyNotes öffnen.
 
 > [!fold]+ Plugins auf dem Gerät
-> Hol dir jedes unter Einstellungen > Apps & Plugins > Plugins verwalten. Es läuft auf deinem Gerät, ohne Cloud.
+> Hol dir jedes unter Einstellungen > Plugins. Es läuft auf deinem Gerät, ohne Cloud.
 >
 > - **Intelligente Verknüpfungen** (Pro) - verwandte Notizen nach Bedeutung, Vorschläge für Tags und Ordner und eine Suche nach doppelten Notizen und Lesezeichen.
 > - **Text in Bildern** (Pro) - Texterkennung (OCR) für Fotos und gescannte PDFs, in lateinischer, CJK-, kyrillischer, arabischer, thailändischer und koreanischer Schrift.
@@ -105,7 +105,7 @@ Drück in einer Notiz `/`, um einen Block einzufügen. Drück `⌘K`, um mit Nin
 > - **Schrift** - deine eigenen Schriften, Textgröße, Zeilenabstand und Editorbreite.
 > - **Farben** - eine Farbe und ein Symbol für jeden Ordner und jedes Tag.
 > - **Tastenkürzel** - fürs Schreiben, Zeichnen und Ninja, mit Ein-Tasten-Kürzeln und einer Übersicht zum Ausdrucken.
-> - **Sprache** - die App spricht deine. Wähle sie unter Einstellungen > Dieses Gerät > Sprache.
+> - **Sprache** - die App spricht deine. Wähle sie unter Einstellungen > Sprache.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Mindmaps, Boards, Flussdiagramme, Zeichnungen und Kritzeleien. In jedem Tarif ko
 
 ## :icon[check-circle] Aufgaben
 
-- [ ] Schreib deine Wiederherstellungsphrase auf, unter **Einstellungen > Datenschutz & Sicherheit > Phrase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Schreib deine Wiederherstellungsphrase aus **Einstellungen > Sicherheit > Phrase** auf :p[1] :remind[{{day+1}} 09:00]
 - [ ] Hol deine alten Notizen herüber :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Drück Tab, um eine Unteraufgabe zu machen
 - [ ] Wochenrückblick :p[3] :remind[{{day+7}} 09:00 weekly]

@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Fingerprint, Key, Lock, Shield, Globe } from './icons';
+import { Bell, CaretRight, Fingerprint, Globe, Key, Lock, MapPin, Shield } from './icons';
+import { canReadPosition } from './currentPosition';
 import { useAuth } from './auth';
 import { isDemoMode } from './demo';
 import { useUnsyncedLocalVault } from './localOnly';
 import { DemoAccountTeaser } from './DemoAccountTeaser';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
 import { LeakChecks, WebsiteIcons } from './PrivacySettings';
-import { SettingsTabStrip, settingsTabClass } from './settingsUI';
+import { SETTINGS_GROUP, SectionEyebrow, SettingsTabStrip, settingsTabClass } from './settingsUI';
+import { TOUCH_ROW } from './touchTarget';
 import { Modal, SettingsTabLabel } from './ui';
 import { passkeysReleased } from './passkeysRelease';
 import { BiometricTab } from './security/BiometricTab';
@@ -28,6 +30,12 @@ type Props = {
   onOpenCustody?: () => void;
   /** Opens Settings > ID & Sync from a local-only notice. */
   onOpenSync?: () => void;
+  /** Opens Settings > Storage > Images on the photo location row. */
+  onOpenPhotoLocation?: () => void;
+  /** Opens Settings > Editor > Behavior on automatic location. */
+  onOpenAutoLocation?: () => void;
+  /** Opens Settings > Calendar on reminder titles. */
+  onOpenReminderTitles?: () => void;
   /** Which tab to open on. Defaults to 'pin'. */
   defaultTab?: Tab;
   /** Why the PIN tab was opened, when something else opened it. */
@@ -66,6 +74,9 @@ export function SecurityModal({
   onClose,
   onOpenCustody,
   onOpenSync,
+  onOpenPhotoLocation,
+  onOpenAutoLocation,
+  onOpenReminderTitles,
   defaultTab = 'pin',
   reason,
   pinTimeoutMinutes,
@@ -142,9 +153,56 @@ export function SecurityModal({
   const body = (
     <>
     {tab === 'vault' && (
-      <div className="divide-y divide-divider">
-        <WebsiteIcons />
-        <LeakChecks bind={bind} />
+      <div className="space-y-4">
+        <div className="divide-y divide-divider">
+          <WebsiteIcons />
+          <LeakChecks bind={bind} />
+        </div>
+        {embedded && (onOpenPhotoLocation || (onOpenAutoLocation && canReadPosition()) || onOpenReminderTitles) && (
+          <section className="space-y-2">
+            <SectionEyebrow>{t('settings:overview.personalInfo')}</SectionEyebrow>
+            <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden`}>
+              {onOpenPhotoLocation && (
+                <button
+                  type="button"
+                  onClick={onOpenPhotoLocation}
+                  className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-body text-pn transition hover:text-accent ${TOUCH_ROW}`}
+                >
+                  <MapPin className="shrink-0 text-accent" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 font-medium">{t('settings:images.photoLocationTitle')}</span>
+                  <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+                </button>
+              )}
+              {onOpenAutoLocation && canReadPosition() && (
+                <button
+                  type="button"
+                  onClick={onOpenAutoLocation}
+                  className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-body text-pn transition hover:text-accent ${TOUCH_ROW}`}
+                >
+                  <MapPin className="shrink-0 text-accent" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 font-medium">{t('settings:appearance.autoLocationTitle')}</span>
+                  <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+                </button>
+              )}
+              {onOpenReminderTitles && (
+                <button
+                  type="button"
+                  onClick={onOpenReminderTitles}
+                  className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-body text-pn transition hover:text-accent ${TOUCH_ROW}`}
+                >
+                  <Bell className="shrink-0 text-accent" aria-hidden="true" />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
+                    <span className="font-medium">{t('settings:calendar.reminderTitles')}</span>
+                    <span className="text-help text-pn-soft">
+                      {t(bind('calendar').value.reminderTitles ? 'settings:appearance.spellCheckOn' : 'settings:appearance.spellCheckOff')}
+                    </span>
+                  </span>
+                  <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </section>
+        )}
       </div>
     )}
     {tab === 'twoFactor' && (

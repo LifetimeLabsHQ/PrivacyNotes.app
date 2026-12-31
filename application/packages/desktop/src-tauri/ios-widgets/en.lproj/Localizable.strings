@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Open PrivacyNotes to sync queued items";
 "blindDropTooLong" = "Shorten the title or text and try again.";
 "tasksTitle" = "Today’s tasks";
-"pinnedNoteEmptyWidget" = "Choose a note in Settings > This device > System";
+"pinnedNoteEmptyWidget" = "Choose a note in Settings > System";
 "stateLocked" = "Vault locked";
 "stateLockedSub" = "Unlock to see your widgets";
-"stateEnable" = "Enable in Settings > This device > System";
+"stateEnable" = "Enable in Settings > System";
 "stateSignIn" = "Sign in to PrivacyNotes";
 "mood1" = "Awful";
 "mood3" = "Rough";

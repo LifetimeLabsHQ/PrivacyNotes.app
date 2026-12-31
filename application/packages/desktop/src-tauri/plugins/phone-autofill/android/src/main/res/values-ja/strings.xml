@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">自動入力は一時停止中です</string>
     <string name="pn_af_phrase_suspended_body">PrivacyNotes を開いてリカバリーフレーズの変更を完了し、自動入力を再びオンにしてください。</string>
     <string name="pn_af_not_set_up_title">PrivacyNotes で設定してください</string>
-    <string name="pn_af_not_set_up_body">スマートフォンの自動入力をオンにするには、PrivacyNotes &gt; 設定 &gt; このデバイス &gt; スマートフォンの自動入力 を開いてください。</string>
+    <string name="pn_af_not_set_up_body">スマートフォンの自動入力をオンにするには、PrivacyNotes &gt; 設定 &gt; スマートフォンの自動入力 を開いてください。</string>
     <string name="pn_af_unencrypted_page">暗号化されていない HTTP ページです。検索してログイン情報またはコードを自動入力してください。</string>
     <string name="pn_af_for_this_site">このサイト用</string>
     <string name="pn_af_all_matches">すべての候補</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">次回から自動で一致するよう、{{package}} の署名証明書を「{{name}}」に紐づけます。</string>
     <string name="pn_af_pin_app_confirm_button">自動入力してアプリを紐づけ</string>
     <string name="pn_af_config_title">PrivacyNotes 自動入力</string>
-    <string name="pn_af_config_body">スマートフォンの自動入力、生体認証、キーボードの候補は、PrivacyNotes &gt; 設定 &gt; このデバイス &gt; スマートフォンの自動入力 で管理できます。</string>
+    <string name="pn_af_config_body">スマートフォンの自動入力、生体認証、キーボードの候補は、PrivacyNotes &gt; 設定 &gt; スマートフォンの自動入力 で管理できます。</string>
     <string name="pn_af_biometric_prompt_reason">認証情報を自動入力するには PrivacyNotes のロックを解除してください</string>
     <string name="pn_af_cxp_export_account_sub">保存したログイン情報とパスキー</string>
     <string name="pn_af_cxp_export_title">{{app}} に書き出しますか?</string>

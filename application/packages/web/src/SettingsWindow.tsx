@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ensureSettingsSearchLoaded } from './i18n';
 import { useIsPhoneLayout, useIsSmallScreen } from './useIsMobile';
@@ -9,7 +9,7 @@ import { useEdgeSwipe, EDGE_START_PX } from './useEdgeSwipe';
 import { usePhoneNoteTransition } from './usePhoneNoteTransition';
 import { useSwipeDownDismiss } from './useSwipeDownDismiss';
 import { ArrowLeft, Gear, MagnifyingGlass, X } from './icons';
-import { SettingsMenu, useSettingsOverview } from './SettingsOverview';
+import { menuGroups, SettingsMenu, useSettingsSearchControls } from './SettingsOverview';
 import { AccentBar, HeadlineRule } from './settingsUI';
 import { PaneTabMemory } from './settingsPaneTab';
 import type { SettingsShellProps as Props } from './SettingsShell';
@@ -30,7 +30,7 @@ import { keepTabInside, useWindowFocus } from './ui/Modal';
 import { SETTINGS_DOCK_PREFIX } from './ui/dockFront';
 
 type SearchModule = typeof import('./settingsSearch/SettingsSearchResults');
-type Hit = import('./settingsSearch/SettingsSearchResults').WindowHit;
+type Hit = import('./settingsSearch/SettingsSearchResults').SettingHit;
 
 /** A search result that has been opened: its row, and the tab it lives on. */
 type Landing = { id: string; tab?: string; flash: boolean };
@@ -46,10 +46,10 @@ function openLink(href: string) {
   a.remove();
 }
 
-/** One navigation stack in the window, dock and phone. The originating topic
+/** One navigation stack in the window, dock and phone. The originating menu
  * or search stays mounted while a pane is open, retaining its scroll position.
  */
-export function SettingsWindow({ categories, initialCategory, initialSetting, bind, overview, footer, onClose, solo = false }: Props) {
+export function SettingsWindow({ categories, initialCategory, initialSetting, bind, footer, onClose, solo = false }: Props) {
   const { t } = useTranslation('settings');
   const onEscapeRef = useRef<() => void>(onClose);
   const {
@@ -73,18 +73,13 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
   });
   const phone = useIsPhoneLayout();
   const sidebar = !phone && !docked;
-  const fallbackCategory = categories.find((c) => !c.href)?.id ?? 'stats';
-  const startCategory = initialCategory && categories.some((c) => c.id === initialCategory && !c.href)
-    ? initialCategory
-    : fallbackCategory;
-  const [sidebarPane, setSidebarPane] = useState(startCategory);
-  const [activeId, setActiveId] = useState<string | null>(
-    initialCategory && categories.some((c) => c.id === initialCategory && !c.href)
-      ? initialCategory
-      : (sidebar ? sidebarPane : null),
-  );
-  const [topicId, setTopicId] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState<string | undefined>();
+  const hasPane = (id: string) => categories.some((c) => c.id === id && !c.href);
+  const fallbackCategory = menuGroups.flat().find(hasPane)
+    ?? categories.find((c) => !c.href)?.id
+    ?? null;
+  const target = initialCategory && hasPane(initialCategory) ? initialCategory : null;
+  const [sidebarPane, setSidebarPane] = useState(target ?? fallbackCategory);
+  const [activeId, setActiveId] = useState(target ?? (phone ? null : sidebarPane));
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState<SearchModule | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -116,10 +111,9 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
     if (next) loadSearch();
     if (sidebar) {
       history.current = [];
-      setActiveId(!next.trim() && !topicId ? sidebarPane : null);
+      setActiveId(!next.trim() ? sidebarPane : null);
     }
     setQuery(next);
-    setHighlight(undefined);
     setActiveIndex(0);
     setLanding(null);
   }
@@ -145,37 +139,24 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
     if (tab || settingId) setPaneKey((k) => k + 1);
   }
 
-  const topicSearches = useRef<{ topicId: string | null; query: string; index: number }[]>([]);
-  const homeScroll = useRef(0);
-  const returnTo = useRef<string | null>(null);
-  function openTopic(id: string, setting?: string) {
-    homeScroll.current = settingsNavRef.current?.scrollTop ?? 0;
-    setTopicId(id);
-    setHighlight(setting);
-  }
-
-  const { controls, topics } = useSettingsOverview(categories, bind, openTopic, openCategory, overview);
+  const controls = useSettingsSearchControls(bind);
   // Clearing a search or expanding the compact menu restores this window's selection.
-  const resolvedSidebarPane = categories.some((c) => c.id === sidebarPane && !c.href) ? sidebarPane : fallbackCategory;
-  const pane = activeId && categories.some((c) => c.id === activeId && !c.href)
+  const resolvedSidebarPane = sidebarPane && hasPane(sidebarPane) ? sidebarPane : fallbackCategory;
+  const pane = activeId && hasPane(activeId)
     ? activeId
-    : (sidebar && !searching && !topicId ? resolvedSidebarPane : null);
+    : (sidebar && !searching ? resolvedSidebarPane : null);
   const active = categories.find(c => c.id === pane && !c.href) ?? null;
-  const owner = topics.find(item => active && item.panes.includes(active.id));
-  const topic = topics.find(item => item.id === topicId);
 
-  function selectMenu(id: string, grouped: boolean) {
-    if (!grouped) setSidebarPane(id);
-    if (!sidebar) return grouped ? openTopic(id) : openCategory(id);
+  function selectMenu(id: string) {
+    setSidebarPane(id);
+    if (!sidebar) return openCategory(id);
     history.current = [];
-    topicSearches.current = [];
     clearSearch();
-    setTopicId(grouped ? id : null);
-    setActiveId(grouped ? null : id);
+    setActiveId(id);
     setPaneTabs(new Map());
   }
 
-  const matches = useMemo(() => {
+  const hits = useMemo(() => {
     if (!search || !query.trim()) return null;
     const allowedSections = new Set(categories.map((c) => c.id));
     return search.runSettingsSearch(query, new Map(categories.map(c => [c.id, c.label])), small, {
@@ -183,18 +164,10 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
       trackersVisible: allowedSections.has('trackers'),
     });
   }, [search, query, categories, small]);
-  const hits = search && matches ? search.withTopics(query, topics, matches) : null;
 
   const selectedIndex = Math.min(activeIndex, Math.max(0, (hits?.length ?? 0) - 1));
 
   function pick(hit: Hit) {
-    if ('topic' in hit) {
-      topicSearches.current.push({ topicId: topic?.id ?? null, query, index: selectedIndex });
-      clearSearch();
-      setActiveId(null);
-      setTopicId(hit.topic.id);
-      return;
-    }
     const category = categories.find((c) => c.id === hit.entry.section);
     if (!category) return;
     if (category.href) {
@@ -269,24 +242,6 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
     target?.focus({ preventScroll: true });
   }, [activePaneId, phone, docked]);
 
-  useLayoutEffect(() => {
-    const nav = settingsNavRef.current;
-    if (!topicId && nav && returnTo.current) {
-      nav.scrollTop = homeScroll.current;
-      nav.querySelector<HTMLButtonElement>(`[data-topic="${returnTo.current}"]`)?.focus({ preventScroll: true });
-      returnTo.current = null;
-    }
-  }, [topicId]);
-
-  useEffect(() => {
-    if (!highlight || !settingsNavRef.current) return;
-    if (!search) {
-      loadSearch();
-      return;
-    }
-    return search.jumpToSetting(settingsNavRef.current, highlight);
-  }, [highlight, search, loadSearch]);
-
   const phoneStackEnabled = !sidebar && isMobile && !docked;
   const closeSectionImmediate = useCallback(() => {
     const previous = history.current.pop();
@@ -320,29 +275,15 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
       if (phoneStackEnabled && !history.current.length) closeSettingsSection();
       else closeSectionImmediate();
     } else if (query) clearSearch();
-    else if (topic) {
-      const prior = topicSearches.current.pop();
-      if (prior) {
-        setTopicId(prior.topicId);
-        setQuery(prior.query);
-        setActiveIndex(prior.index);
-        return;
-      }
-      if (sidebar) return onClose();
-      setTopicId(null);
-      setHighlight(undefined);
-      returnTo.current = topic.id;
-    } else onClose();
+    else onClose();
   }
 
-  const topLevelPane = active && !history.current.length && !topicId && !query;
+  const topLevelPane = active && !history.current.length && !query;
   onEscapeRef.current = (solo || sidebar) && topLevelPane ? onClose : back;
 
   function allSettings() {
     history.current = [];
-    topicSearches.current = [];
     setActiveId(null);
-    setTopicId(null);
     clearSearch();
   }
   const homeButton = (
@@ -547,28 +488,23 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
       : ' pn-mac-narrow-head';
   const Content = sidebar ? 'div' : 'nav';
   const menu = (current?: string) => (
-    <SettingsMenu topics={topics} categories={categories} sidebar={sidebar} current={current} footer={footer}
-      onSelect={item => selectMenu(item.id, 'panes' in item)} />
+    <SettingsMenu categories={categories} sidebar={sidebar} current={current} footer={footer} onSelect={selectMenu} />
   );
-  // Keep the topic title and its rows aligned, including in full screen.
+  // Keep search results and compact menu aligned, including in full screen.
   const topicColumn = 'mx-auto w-full max-w-4xl';
   const content = searching ? (
     <div className={`flex-1 min-h-0 flex flex-col ${topicColumn}`}>{results}</div>
   ) : (
-    <Content key={topic?.id ?? 'home'} ref={el => { settingsNavRef.current = el; }} className={`flex-1 overflow-y-auto text-body [overflow-wrap:anywhere] ${topic ? '' : 'pn-scrollbar-none'}`}>
-      <div className={`${topicColumn} px-4 sm:px-5 ${topic ? 'py-4' : 'py-2'}`}>
-        {topic ? <div className={`space-y-4 ${['device', 'account', 'apps'].includes(topic.id) ? '[&_[data-destination]]:py-3.5 space-y-5' : ''}`}>{topic.groups}</div> : menu()}
-        {!sidebar && footer && topic?.id === 'account' && (
-          <div className="border-t border-divider mt-3 pt-3">{footer}</div>
-        )}
+    <Content ref={el => { settingsNavRef.current = el; }} className="flex-1 overflow-y-auto text-body [overflow-wrap:anywhere] pn-scrollbar-none">
+      <div className={`${topicColumn} px-4 sm:px-5 py-2`}>
+        {menu()}
       </div>
     </Content>
   );
 
   if (sidebar) {
-    const current = searching && !active ? undefined
-      : active && (!owner || searching || !topicId) ? owner?.id ?? active.id : topic?.id;
-    const showBack = active ? !topLevelPane : searching || topicSearches.current.length > 0;
+    const current = searching && !active ? undefined : active?.id;
+    const showBack = active ? !topLevelPane : searching;
     return backdrop(
       <div ref={settingsPanelRef} className={`flex flex-col w-full bg-surface-2 text-pn ${wide
         ? `h-full max-h-full ${SAFE_INSET_PAD}`
@@ -579,7 +515,8 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
           <div className="flex flex-[1_0_11rem] max-w-xs">{field}</div>
           <div className="ms-auto flex shrink-0 items-center gap-1">{sizeButtons}{closeButton}</div>
         </div>
-        <div className="flex flex-1 min-h-0">
+        {/* Keep the active pane mounted when the header moves inside the list. */}
+        <div key="panes" className="flex flex-1 min-h-0">
           {menu(current)}
           <section className="relative flex-1 min-h-0 min-w-0 flex flex-col">
             <div className={`flex items-center gap-2.5 px-5 pt-4 pb-1 ${active ? '' : topicColumn}`}>
@@ -589,12 +526,12 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
                 </button>
               ) : <AccentBar />}
               <h3 className="min-w-0 text-title font-semibold hyphens-auto [overflow-wrap:anywhere]">
-                {active?.title ?? active?.label ?? (searching ? t('common:actions.search') : topic?.label)}
+                {active?.title ?? active?.label ?? t('common:actions.search')}
               </h3>
               <HeadlineRule />
             </div>
             <div inert={active ? true : undefined} className={`flex flex-1 min-h-0 flex-col ${active ? 'invisible absolute inset-0 pointer-events-none' : ''}`}>
-              {(topic || searching) && content}
+              {searching && content}
             </div>
             {active && paneBody}
           </section>
@@ -605,7 +542,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
 
   return backdrop(
     <div className={panelClass} {...dockProps}>
-      <div ref={settingsStackRef} className="pn-shell-panes relative flex-1 min-h-0 flex overflow-hidden">
+      <div key="panes" ref={settingsStackRef} className="pn-shell-panes relative flex-1 min-h-0 flex overflow-hidden">
         <div
           ref={settingsListRef}
           onFocusCapture={(e) => { listFocus.current = e.target; }}
@@ -621,9 +558,9 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
           )}
           <div {...MAC_DRAG_PROPS} data-sheet-handle="" className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-3 border-b border-divider @xl/settings:flex-nowrap @xl/settings:ps-5${stackedMacHead}`}>
             <div className="flex items-center gap-2 min-w-0 flex-1 @xl/settings:flex-initial">
-              {(topic || searching) && <button type="button" onClick={back} aria-label={t('common:actions.back')} className="shrink-0 p-1 -ms-1 text-pn-muted hover:text-pn"><ArrowLeft size={20} /></button>}
+              {searching && <button type="button" onClick={back} aria-label={t('common:actions.back')} className="shrink-0 p-1 -ms-1 text-pn-muted hover:text-pn"><ArrowLeft size={20} /></button>}
               <h2 className="min-w-0 text-title @sm/settings:text-heading font-semibold leading-tight text-balance hyphens-auto [overflow-wrap:anywhere]">
-                {searching ? t('shell:contextMenu.settings') : topic?.label ?? t('shell:contextMenu.settings')}
+                {t('shell:contextMenu.settings')}
               </h2>
             </div>
             <div className="order-last flex w-full @xl/settings:order-none @xl/settings:ms-auto @xl/settings:w-auto @xl/settings:max-w-72 @xl/settings:flex-[1_0_11rem]">{field}</div>
@@ -646,7 +583,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, bi
               </button>
               <h3 className="min-w-0 [overflow-wrap:anywhere] text-title font-semibold leading-tight text-balance hyphens-auto">{active.title ?? active.label}</h3>
               <button type="button" onClick={focusSearch} aria-label={t('overview.search')} className="ms-auto shrink-0 p-1.5 text-pn-muted hover:text-pn"><MagnifyingGlass size={18} /></button>
-              <div className="flex shrink-0 items-center gap-1">{(topic || searching || history.current.length > 0) && homeButton}{sizeButtons}{closeButton}</div>
+              <div className="flex shrink-0 items-center gap-1">{(searching || history.current.length > 0) && homeButton}{sizeButtons}{closeButton}</div>
             </div>
             {paneBody}
           </section>

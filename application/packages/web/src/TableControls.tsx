@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowUp as ArrowUpIcon,
   ArrowDown as ArrowDownIcon,
   ArrowLeft as ArrowLeftIcon,
   ArrowRight as ArrowRightIcon,
+  FileCsv as FileCsvIcon,
+  FileXls as FileXlsIcon,
   PaintBucket as PaintBucketIcon,
+  Table as SheetIcon,
   Trash as TrashIcon,
 } from './icons';
 import { type Editor as TipTapEditor } from '@tiptap/react';
@@ -18,6 +21,9 @@ import { toolbarChain, useToolbarPopover } from './editorToolbarParts';
 import { CellFillPanel } from './editorToolbarPopovers';
 import { shouldFocusEditorOnAction, suppressSoftKeyboard } from './softKeyboard';
 import { visibleBottom } from './usePopoverPosition';
+import { lazyPart } from './chunkLoad';
+
+const TableSheetModalLazy = lazyPart(() => import('./spreadsheet/TableSheetModal').then((m) => m.TableSheetModal));
 
 // ------------------------------------------------------------------
 // Table Controls (floating toolbar below the active table, pinned to
@@ -31,6 +37,40 @@ function activeTablePos(editor: TipTapEditor): number {
     if ($anchor.node(depth).type.name === 'table') return $anchor.before(depth);
   }
   return -1;
+}
+
+/** Index of the table the caret sits in, else 0 when the doc holds any table, else -1. */
+export function activeOrFirstTableIndex(editor: TipTapEditor): number {
+  const pos = activeTablePos(editor);
+  if (pos >= 0) return tableIndexAtPos(editor, pos);
+  let has = false;
+  editor.state.doc.descendants((node) => {
+    if (has) return false;
+    if (node.type.name === 'table') {
+      has = true;
+      return false;
+    }
+    return !node.inlineContent;
+  });
+  return has ? 0 : -1;
+}
+/** 0-based index of the table at `targetPos` in the document, or -1 if absent. */
+function tableIndexAtPos(editor: TipTapEditor, targetPos: number): number {
+  let idx = 0;
+  let found = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (found >= 0) return false;
+    if (node.type.name === 'table') {
+      if (pos === targetPos) {
+        found = idx;
+        return false;
+      }
+      idx++;
+      return false;
+    }
+    return !node.inlineContent;
+  });
+  return found;
 }
 
 /** Document position of the cell the caret sits in, or -1 when it is outside one. */
@@ -170,17 +210,47 @@ export function editorViewportInfo(
   return { box: { left, top, right, bottom }, scrollEl };
 }
 
-export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { editor: TipTapEditor; isPro?: boolean; formulasUnlocked: boolean; onUpgrade?: () => void }) {
+export function TableControls({
+  editor,
+  noteTitle,
+  isPro,
+  formulasUnlocked,
+  onUpgrade,
+  sheetTableIndex,
+  onSheetTableIndexChange,
+}: {
+  editor: TipTapEditor;
+  noteTitle?: string;
+  isPro?: boolean;
+  formulasUnlocked: boolean;
+  onUpgrade?: () => void;
+  sheetTableIndex?: number | null;
+  onSheetTableIndexChange?: (index: number | null) => void;
+}) {
   const showPro = !(isPro ?? formulasUnlocked);
   const { t } = useTranslation('editor');
   const toolbarRef = useRef<HTMLDivElement>(null);
   const equalRef = useRef<HTMLSpanElement>(null);
+  const [localSheetIndex, setLocalSheetIndex] = useState<number | null>(null);
+  const openSheetIndex = sheetTableIndex !== undefined ? sheetTableIndex : localSheetIndex;
+  const setSheetIndex = onSheetTableIndexChange ?? setLocalSheetIndex;
   const proGate = useProGate(formulasUnlocked, onUpgrade);
   // The cell color panel. It closes with the bar, so a caret that
   // leaves the table by keyboard does not leave it floating.
   const fill = useToolbarPopover('wrap', { preferAbove: toolbarRef.current?.dataset.pinned === 'true' });
-  const closeFill = useRef(fill.setOpen);
-  closeFill.current = fill.setOpen;
+  const fillOpenRef = useRef(fill.open);
+  fillOpenRef.current = fill.open;
+  const scheduleRef = useRef<() => void>(() => {});
+  const setFillOpen = (open: boolean) => {
+    fillOpenRef.current = open;
+    fill.setOpen(open);
+    scheduleRef.current();
+  };
+  const closeFill = useRef<(open: boolean) => void>((open) => fill.setOpen(open));
+  closeFill.current = (open) => {
+    fillOpenRef.current = open;
+    fill.setOpen(open);
+  };
 
   /**
    * Types `=` into the cell and lets the suggestion plugin take over, so the
@@ -196,6 +266,27 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     const end = $anchor.end();
     editor.chain().focus().insertContentAt({ from: start, to: end }, '=').run();
   });
+
+  const exportActiveTable = async (format: 'xlsx' | 'csv') => {
+    const pos = activeTablePos(editor);
+    if (pos < 0) return;
+    const tableNode = editor.state.doc.nodeAt(pos);
+    if (!tableNode) return;
+    const [{ readTableToSheet, sheetToFills, sheetToGrid }, ex] = await Promise.all([
+      import('./spreadsheet/tableSheetModel'),
+      import('./export'),
+    ]);
+    const model = readTableToSheet(tableNode);
+    const grid = sheetToGrid(model);
+    if (format === 'csv') {
+      await ex.exportTableCsv(grid, noteTitle);
+    } else {
+      await ex.exportTableXlsx(
+        [{ name: noteTitle || t('shell:fileTypes.spreadsheet'), rows: grid, hasHeader: model.hasHeader, fills: sheetToFills(model) }],
+        noteTitle,
+      );
+    }
+  };
 
   /**
    * Visibility and position come from the editor, never a React render, which a
@@ -214,6 +305,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       inTable = false;
       pendingNudge = false;
       toolbar.style.display = 'none';
+      toolbar.style.minWidth = '';
       toolbar.style.maxWidth = '';
       delete toolbar.dataset.pinned;
       closeFill.current(false);
@@ -222,6 +314,9 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     const place = (nudgeActiveCell = false) => {
       frame = 0;
       if (editor.isDestroyed || !(editor.view as { docView?: unknown }).docView) return hide();
+      // Keep the floating bar hidden until the user focuses the table or interacts with the bar.
+      const engaged = editor.isFocused || fillOpenRef.current || toolbar.contains(document.activeElement);
+      if (!engaged) return hide();
 
       const tablePos = activeTablePos(editor);
       if (tablePos < 0) return hide();
@@ -244,6 +339,8 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       if (equalRef.current) equalRef.current.style.display = table && tableWidths(table) ? 'contents' : 'none';
 
       toolbar.style.display = '';
+      const spanWidth = Math.floor(Math.min(tableRect.width, availWidth > 0 ? availWidth : tableRect.width));
+      toolbar.style.minWidth = spanWidth > 0 ? `${spanWidth}px` : '';
       toolbar.style.maxWidth = availWidth > 0 ? `${availWidth}px` : '';
       const scroll = toolbar.scrollWidth > toolbar.clientWidth;
       toolbar.toggleAttribute('data-scroll', scroll);
@@ -317,6 +414,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
 
     // One measurement per frame, however many transactions land in it.
     const schedule = () => { if (!frame) frame = requestAnimationFrame(runScheduled); };
+    scheduleRef.current = schedule;
 
     const onTransaction = ({ transaction }: { transaction: { selectionSet: boolean; docChanged: boolean } }) => {
       if (transaction.selectionSet || transaction.docChanged) pendingNudge = true;
@@ -330,6 +428,9 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
 
     place(false);
     editor.on('transaction', onTransaction);
+    editor.on('focus', schedule);
+    editor.on('blur', schedule);
+    toolbar.addEventListener('focusout', schedule);
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', schedule);
     const vv = window.visualViewport;
@@ -348,8 +449,12 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     observe();
     editor.on('mount', observe);
     return () => {
+      scheduleRef.current = () => {};
       editor.off('transaction', onTransaction);
+      editor.off('focus', schedule);
+      editor.off('blur', schedule);
       editor.off('mount', observe);
+      toolbar.removeEventListener('focusout', schedule);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', schedule);
       vv?.removeEventListener('resize', schedule);
@@ -374,13 +479,32 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
   });
 
   return (
+    <>
     <div
       ref={toolbarRef}
-      className="pn-table-toolbar"
+      className="pn-table-toolbar pn-table-toolbar-split"
       contentEditable={false}
       suppressContentEditableWarning
       style={{ position: 'absolute', zIndex: 9, display: 'none' }}
     >
+      <div className="pn-table-toolbar-pill">
+      {/* Open table in dockable spreadsheet view */}
+      <HoverLabel label={t('table.openSheet')} position="below">
+        <button
+          type="button"
+          aria-label={t('table.openSheet')}
+          className="pn-table-toolbar-btn pn-table-toolbar-sheet"
+          {...tableAction(() => {
+            const pos = activeTablePos(editor);
+            const idx = pos >= 0 ? tableIndexAtPos(editor, pos) : -1;
+            if (idx >= 0) setSheetIndex(idx);
+          })}
+        >
+          <SheetIcon aria-hidden="true" />
+          <span>{t('table.sheetButton')}</span>
+        </button>
+      </HoverLabel>
+      <div className="pn-table-toolbar-divider" />
       {/* + Row above */}
       <HoverLabel label={t('table.addRowAbove')} position="below">
         <button type="button" aria-label={t('table.addRowAbove')} className="pn-table-toolbar-btn" {...tableAction(() => toolbarChain(editor).addRowBefore().run())}>
@@ -433,14 +557,14 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
             aria-label={t('table.cellColor')}
             aria-expanded={fill.open}
             className="pn-table-toolbar-btn"
-            {...tableAction(() => fill.setOpen(!fill.open))}
+            {...tableAction(() => setFillOpen(!fill.open))}
           >
             <PaintBucketIcon aria-hidden="true" />
           </button>
         </HoverLabel>
       </div>
       {fill.open && (
-        <CellFillPanel popoverRef={fill.popoverRef} pos={fill.pos} onClose={() => fill.setOpen(false)} editor={editor} current={caretCellFill(editor)} />
+        <CellFillPanel popoverRef={fill.popoverRef} pos={fill.pos} onClose={() => setFillOpen(false)} editor={editor} current={caretCellFill(editor)} />
       )}
       {/* Header row on/off. New tables carry one, and it is what lets a table
           be written as a pipe table rather than as raw HTML, so turning it off
@@ -478,6 +602,46 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
           <TrashIcon aria-hidden="true" />
         </button>
       </HoverLabel>
+      </div>
+      {/* Export this table directly, spaced apart from destructive table controls. */}
+      <div className="pn-table-toolbar-pill">
+        <HoverLabel label={t('shell:fileTypes.spreadsheet')} position="below">
+          <button
+            type="button"
+            aria-label={`${t('shell:fileTypes.spreadsheet')} (.xlsx)`}
+            className="pn-table-toolbar-btn pn-table-toolbar-export"
+            {...tableAction(() => void exportActiveTable('xlsx'))}
+          >
+            <FileXlsIcon aria-hidden="true" />
+            <span>.xlsx</span>
+          </button>
+        </HoverLabel>
+        <HoverLabel label={t('notes:share.formatCsv')} position="below">
+          <button
+            type="button"
+            aria-label={`${t('notes:share.formatCsv')} (.csv)`}
+            className="pn-table-toolbar-btn pn-table-toolbar-export"
+            {...tableAction(() => void exportActiveTable('csv'))}
+          >
+            <FileCsvIcon aria-hidden="true" />
+            <span>.csv</span>
+          </button>
+        </HoverLabel>
+      </div>
     </div>
+    {openSheetIndex !== null && (
+      <Suspense fallback={null}>
+        <TableSheetModalLazy
+          editor={editor}
+          tableIndex={openSheetIndex}
+          noteTitle={noteTitle}
+          isPro={isPro}
+          formulasUnlocked={formulasUnlocked}
+          onUpgrade={onUpgrade}
+          onClose={() => setSheetIndex(null)}
+        />
+      </Suspense>
+    )}
+    </>
   );
 }

@@ -129,7 +129,7 @@
     "diarium": "Diarium에서 Export를 선택하고 Attachments를 켠 채 JSON을 고른 다음 로컬 저장소에 저장하세요. .zip을 놓거나, 첨부 파일 없이 .json을 놓으세요. 항목은 평점(기분으로), 태그, 사람, 트래커, 장소, 첨부 파일을 그대로 유지해요.",
     "googleJournal": "Pixel의 Journal에서 Settings > Back up your journal을 켜세요. 그런 다음 Google Takeout에서 Journal을 선택하고 받은 .zip을 놓으세요. 항목은 날짜, 제목, 텍스트, 사진, 동영상을 그대로 유지해요.",
     "excalidraw": "excalidraw.com에서 저장한 드로잉이에요. .excalidraw 파일 하나, 또는 여러 개를 zip으로 묶어도 돼요. Obsidian의 Excalidraw 플러그인으로 만든 .excalidraw.md 파일도 가져올 수 있어요. 드로잉 안의 이미지도 함께 가져와요.",
-    "evernote": ".enex 파일 하나만 넣어도 되고, 여러 개를 zip으로 묶어도 돼요. 서식, 태그, 첨부 파일, 노트 링크, 노트북을 유지해요. Evernote는 작업을 .enex에 넣지 않아요.",
+    "evernote": ".enex 파일 하나만 넣어도 되고, 여러 개를 zip으로 묶어도 돼요. 서식, 태그, 할 일, 첨부 파일, 노트 링크, 노트북을 유지해요.",
     "samsungNotes": "Word(.docx) 또는 텍스트(.txt)로 내보내세요. 여러 파일은 zip으로 묶으면 한 번에 가져올 수 있어요.",
     "simplenote": "Simplenote에서 내보내세요(Settings -> Tools -> Export Notes). .zip을 여기에 놓으세요.",
     "standardNotes": "Standard Notes의 복호화된 .zip 또는 .txt 백업(Account settings > Backups > Data backups > Decrypted).",
@@ -233,7 +233,7 @@
   },
   "restoreGate": {
     "wait": "복원은 이 기기가 온라인이 되고 동기화를 마칠 때까지 기다려요. 백업을 계정에 이미 있는 노트와 대조해서 노트가 두 번 추가되지 않도록 하기 위해서예요.",
-    "paused": "복원은 동기화가 끝날 때까지 기다려요. 백업을 계정에 이미 있는 노트와 대조하기 위해서예요. 이 기기는 동기화가 일시중지되어 있으니 설정 > 계정 및 동기화 > 동기화 옵션에서 \"동기화 일시중지\"를 끄세요.",
+    "paused": "복원은 동기화가 끝날 때까지 기다려요. 백업을 계정에 이미 있는 노트와 대조하기 위해서예요. 이 기기는 동기화가 일시중지되어 있으니 설정 > ID & Sync에서 \"동기화 일시중지\"를 끄세요.",
     "belowFloor": "복원은 동기화가 끝날 때까지 기다려요. 백업을 계정에 이미 있는 노트와 대조하기 위해서예요. 이 버전의 앱은 너무 오래되어 동기화할 수 없으니 먼저 앱을 업데이트하세요."
   },
   "encryptedBackupLabel": "암호화 백업",

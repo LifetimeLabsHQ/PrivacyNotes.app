@@ -154,11 +154,11 @@ export function useSettingsDoors(args: {
     setShowSettings(true);
   }, []);
   // The "Also find notes by meaning" line in the Connections panel: the
-  // Smart connections card in Settings > Downloads > Plugins, flashed.
+  // Smart connections card in Settings > Plugins, flashed.
   const openOnDeviceAiSettings = useCallback(() => {
     setShowAppearance(false);
-    setSettingsCategory('downloads');
-    setSettingsRow({ id: 'plugins.smartConnections', tab: 'plugins' });
+    setSettingsCategory('plugins');
+    setSettingsRow({ id: 'plugins.smartConnections' });
     setShowSettings(true);
   }, []);
   const openGraphWorkspace = useCallback(

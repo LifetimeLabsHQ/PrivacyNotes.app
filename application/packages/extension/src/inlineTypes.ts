@@ -153,6 +153,7 @@ export interface InlineNotifyCandidate {
 export interface InlineNotifyLabels {
   cancel: string;
   saveTitle: string;
+  loginLabel?: string;
   chooseLogin: string;
   updateTitle: string;
   unlockTitle: string;
@@ -352,11 +353,43 @@ export const ALLOWED_NOTIFY_COMMANDS: ReadonlySet<string> = new Set([
   'notifyClose',
   'notifyResize',
 ]);
+export const ALLOWED_PALETTE_COMMANDS: ReadonlySet<string> = new Set([
+  'query',
+  'choose',
+  'back',
+  'act',
+  'tool',
+  'close',
+]);
+export const PALETTE_ACTIONS: ReadonlySet<string> = new Set([
+  'fill',
+  'copyUsername',
+  'copyPassword',
+  'copyCode',
+  'copyNumber',
+  'copyPublicKey',
+  'open',
+  'openSite',
+  'generatePassword',
+  'regeneratePassword',
+  'generateAlias',
+  'fillGenerated',
+  'copyGenerated',
+  'quickNote',
+  'clip',
+  'unlock',
+]);
+export const VISIBILITY_GUARDED_PALETTE_COMMANDS: ReadonlySet<string> = new Set([
+  'choose',
+  'act',
+  'tool',
+]);
 /** Commands the sandboxed inner iframes are allowed to send through `inline-shell`. */
 export const ALLOWED_INNER_TO_BG: ReadonlySet<string> = new Set([
   ...ALLOWED_BUTTON_COMMANDS,
   ...ALLOWED_LIST_COMMANDS,
   ...ALLOWED_NOTIFY_COMMANDS,
+  ...ALLOWED_PALETTE_COMMANDS,
 ]);
 /** Sensitive actions that require the overlay frame to be unobscured before forwarding. */
 export const VISIBILITY_GUARDED_COMMANDS: ReadonlySet<string> = new Set([
@@ -509,8 +542,16 @@ export type NotifyHostCommand =
 export const INLINE_PORT_BUTTON = 'pn-inline-button';
 export const INLINE_PORT_LIST = 'pn-inline-list';
 export const INLINE_PORT_NOTIFY = 'pn-inline-notify';
+export const PALETTE_PORT = 'pn-palette-shell';
+export const PALETTE_NONCE_BYTES = 32;
+export const PALETTE_QUERY_MAX = 200;
 export const MAX_SUB_FRAME_DEPTH = 8;
 export const MAX_INLINE_LOGINS = 50;
+
+/** Strict fixed-length lowercase hex check for nonces and opaque tokens. */
+export function isHexOf(value: unknown, bytes: number): value is string {
+  return typeof value === 'string' && value.length === bytes * 2 && /^[0-9a-f]+$/.test(value);
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -572,5 +613,32 @@ export function buildBrandSvg(locked: boolean, size?: number): SVGElement {
   }
   root.appendChild(g);
   svg.appendChild(root);
+  return svg;
+}
+
+/** Official PrivacyNotes Ninja SVG mark (matches web `NinjaIcon.tsx`, with
+ *  live attentive gaze classes `.nj-eyes`, `.nj-face`, `.nj-band`, `.nj-slit`). */
+export function buildNinjaSvg(size = 24): SVGElement {
+  const svg = svgEl('svg', {
+    width: String(size),
+    height: String(size),
+    viewBox: '0 0 24 24',
+    class: 'pn-ninja pn-ninja-real',
+    'aria-hidden': 'true',
+  });
+  svg.appendChild(svgEl('path', { class: 'nj-band', d: 'M4.5 9.1C2.9 7.3 1.2 7.5.4 9.0c1.3-.4 2.4 0 3.7 1.0z' }));
+  svg.appendChild(svgEl('path', { class: 'nj-band-deep', d: 'M4.3 10.0C2.6 10.3 1.4 11.5 1.4 13.2c1.0-1.1 2.0-1.6 3.0-1.8z' }));
+  svg.appendChild(svgEl('circle', { class: 'nj-face', cx: '12.5', cy: '13', r: '9', 'stroke-width': '1' }));
+  svg.appendChild(svgEl('path', { class: 'nj-band', d: 'M4.4 8.55Q12.4 7.35 20.1 7.75c.75.7 1.25 1.65 1.35 2.65Q12.55 9.95 3.45 11.1c.15-1.0.48-1.85.95-2.55Z' }));
+  svg.appendChild(svgEl('circle', { class: 'nj-band', cx: '4.05', cy: '9.75', r: '1.05' }));
+  svg.appendChild(svgEl('rect', { class: 'nj-slit', x: '6.3', y: '11.6', width: '12.4', height: '4.65', rx: '2.32' }));
+  const eyes = svgEl('g', { class: 'nj-eyes' });
+  eyes.appendChild(svgEl('ellipse', { class: 'nj-eye', cx: '10.15', cy: '13.92', rx: '1.32', ry: '1.46' }));
+  eyes.appendChild(svgEl('ellipse', { class: 'nj-eye', cx: '14.85', cy: '13.92', rx: '1.32', ry: '1.46' }));
+  if (size >= 24) {
+    eyes.appendChild(svgEl('circle', { class: 'nj-glint', cx: '10.6', cy: '13.38', r: '.44' }));
+    eyes.appendChild(svgEl('circle', { class: 'nj-glint', cx: '15.3', cy: '13.38', r: '.44' }));
+  }
+  svg.appendChild(eyes);
   return svg;
 }

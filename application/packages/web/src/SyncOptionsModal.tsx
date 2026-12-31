@@ -1,8 +1,6 @@
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
-import { lazyPart } from './chunkLoad';
-import { collabEnabled } from './collab/collabConfig';
 import {
   listDevices,
   registerDevice,
@@ -20,7 +18,7 @@ import {
 } from './devices';
 import { groupDeviceSlots } from './deviceSlots';
 import { readPanelCache, writePanelCache } from './accountPanelCache';
-import { ArrowsClockwise, CreditCard, Database, Devices, Hourglass, SignIn, Trash, User, Vault, HardDrives } from './icons';
+import { ArrowsClockwise, CreditCard, Database, Devices, Hourglass, SignIn, SignOut, Trash, User, Vault, HardDrives } from './icons';
 import type { DeviceLabels } from './deviceLabels';
 import { matchesStore, startStorageUpgrade, openNativeSubscriptionManagement, restoreNativePurchases, type RestoreOutcome } from './billing';
 import { useStorePrices } from './storePrices';
@@ -28,6 +26,7 @@ import { SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI'
 import { Button, ButtonRow, Callout, FeedbackButton, Modal } from './ui';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageSize, storageArmingNow } from './ownStorageUse';
 import { formatFileSize } from './attachmentValidation';
+import { DangerZone } from './DangerZone';
 import { SyncPanel } from './SyncPanel';
 import { DmsPanel } from './DmsPanel';
 import { HelpChip } from './HelpChip';
@@ -43,8 +42,6 @@ import { PlanSummary } from './syncOptions/PlanSummary';
 import { StoragePanel } from './syncOptions/StoragePanel';
 import { DevicesSection } from './syncOptions/DevicesSection';
 import { RevokeConfirm, type RevokeTarget } from './syncOptions/DeviceRows';
-
-const SharedSeatsSectionLazy = lazyPart(() => import('./i18n').then((i) => i.ensureCollabLoaded()).then(() => import('./collab/SharedSeatsSection')).then((m) => m.default));
 
 type Props = {
   onClose: () => void;
@@ -587,14 +584,14 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
 
         {tab === 'plan' && (accountPagesAvailable || demoAccountPages) && <SettingsTabStrip className={embedded ? 'shrink-0 px-4 sm:px-6' : '-mx-6 px-4 sm:px-6'}>
           {([
-            { section: 'overview', label: 'overview', Icon: Devices },
-            { section: 'connectedAccounts', label: 'accounts', Icon: SignIn },
-            { section: 'keyCustody', label: 'keyCustody', Icon: Vault },
+            { section: 'overview', label: t('security:accountTabs.overview'), Icon: Devices },
+            { section: 'connectedAccounts', label: t('auth:loginForm.oauth'), Icon: SignIn },
+            { section: 'keyCustody', label: t('security:accountTabs.keyCustody'), Icon: Vault },
           ] as const).map(({ section, label, Icon }) => <button key={section}
             type="button" aria-pressed={accountSection === section} onClick={() => setAccountSection(section)}
             className={settingsTabClass(accountSection === section)}>
             <Icon className="shrink-0 text-accent" aria-hidden="true" />
-            <span className="min-w-0">{t(`security:accountTabs.${label}`)}</span>
+            <span className="min-w-0">{label}</span>
           </button>)}
         </SettingsTabStrip>}
 
@@ -699,12 +696,9 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
             expandedSlots={expandedSlots}
             isPro={isPro}
             localOnly={localOnly}
-            onClose={onClose}
             onOpenSync={onOpenSync}
             onOpenUpgrade={onOpenUpgrade}
             onRenameDevice={onRenameDevice}
-            onSignOut={onSignOut}
-            ownFiles={ownFiles}
             setConfirm={setConfirm}
             setExpandedSlots={setExpandedSlots}
             setShowAllDevices={setShowAllDevices}
@@ -714,16 +708,24 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
           />
         )}
 
-        {tab === 'plan' && accountSection === 'overview' && collabEnabled() && (
-          <Suspense fallback={null}>
-            <SharedSeatsSectionLazy
-              isPro={Boolean(isPro) || isDemoMode()}
-              onOpenUpgrade={() => {
-                onClose();
-                onOpenUpgrade?.();
-              }}
-            />
-          </Suspense>
+        {/* ── Plan tab: account actions & danger zone (always at the bottom) ── */}
+        {tab === 'plan' && accountSection === 'overview' && authed && (
+          <div className="space-y-3 border-t border-divider pt-4">
+            {onSignOut && !isDemoMode() && (
+              <Button
+                icon={<SignOut className="text-accent" aria-hidden="true" />}
+                data-setting="plan.signOut"
+                onClick={() => {
+                  onClose();
+                  onSignOut();
+                }}
+                className="w-full"
+              >
+                {t('account.signOut')}
+              </Button>
+            )}
+            <DangerZone ownFiles={ownFiles} onDeleteStarted={() => { /* page reloads after wipe */ }} />
+          </div>
         )}
 
         {/* ── Sync tab ── */}

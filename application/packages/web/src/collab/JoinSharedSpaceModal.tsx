@@ -1,43 +1,55 @@
 /**
- * Unified modal for joining a Shared Space (`#join-space=...`) or claiming a
- * standalone reusable Pro seat (`#seat=...`), via pasted link, deep link, or
- * in-app QR scan. Pins the SAS-verified inviter device ID before opening a Space.
+ * Join Shared Space (`#join-space=...`) or claim reusable Pro seat (`#seat=...`).
  */
 
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { collabVerificationWords, generateCollabSasNonce } from '@notes/shared/collab';
+import {
+  collabVerificationWords,
+  deriveVaultCollabIdentity,
+  generateCollabSasNonce,
+  type CollabDeviceIdentity,
+  type VaultCollabAnchor,
+} from '@notes/shared/collab';
 import { useAuth } from '../auth';
+import { clipGraphemes } from '../clipText';
 import { isDemoMode, proUnlocked } from '../demo';
-import { Check, QrCode, Shield, Sparkle, UserPlus } from '../icons';
+import { Check, Copy, QrCode, Shield, Sparkle, UserPlus, X } from '../icons';
 import { Badge, Button, Callout, Modal, ModalFooter, SectionEyebrow, TextField } from '../ui';
+import { isUuid } from '../uuid';
 import { collabServerClient, type CollabEdgeConfig } from './collabClient';
 import { collabEnabled } from './collabConfig';
+import { friendlyCollabError } from './collabErrors';
 import {
+  persistJoinWaitSas,
+  saveJoinWaitWords,
   verifyInviteAcceptResponse,
   verifyInviteReveal,
   type WaitingInviteJoin,
 } from './collabSas';
-import { loadOrCreateCollabDevice, saveSpaceTrustAnchor } from './collabStore';
+import {
+  deleteCollabSas,
+  loadLatestCollabSasForSpace,
+  loadOrCreateCollabDevice,
+  saveSpaceTrustAnchor,
+  type StoredJoinWaitSas,
+} from './collabStore';
+import {
+  mergeVaultAnchors,
+  mutateSyncedVaultState,
+  openSyncedVaultState,
+  zeroCollabIdentity,
+} from './collabVaultState';
 import {
   formatCollabLinkUrl,
   parseCollabLinkInput,
   type ParsedCollabLink,
 } from './joinLink';
+import { SHARED_MEMBER_NAME_MAX } from './sharedSpaceModel';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
+import { CollabEdgeError } from './wsRelay';
 
 const QrScannerModalLazy = lazy(() => import('../QrScannerModal').then((m) => ({ default: m.QrScannerModal })));
-
-function friendlyCollabError(err: unknown, t: TFunction<'collab'>): string {
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  if (msg.includes('already_pro')) return t('errors.alreadyPro');
-  if (msg.includes('already_has_seat')) return t('errors.alreadyHasSeat');
-  if (msg.includes('cannot_claim_own_seat')) return t('errors.cannotClaimOwnSeat');
-  if (msg.includes('seat_link_invalid')) return t('errors.seatLinkInvalid');
-  if (msg.includes('invite_invalid')) return t('errors.inviteInvalid');
-  return msg || t('errors.actionFailed');
-}
 
 export default function JoinSharedSpaceModal({
   initialLink,
@@ -55,15 +67,18 @@ export default function JoinSharedSpaceModal({
   const { t } = useTranslation(['collab', 'settings', 'common', 'shell']);
   const { auth, supabase } = useAuth();
   const [linkText, setLinkText] = useState(() => (initialLink ? formatCollabLinkUrl(initialLink) : ''));
-  const [label, setLabel] = useState(() => t('defaults.myDevice'));
+  const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [alreadyMemberSpaceId, setAlreadyMemberSpaceId] = useState<string | null>(null);
   const [needsPro, setNeedsPro] = useState(false);
   const [seatClaimed, setSeatClaimed] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [waiting, setWaiting] = useState<WaitingInviteJoin | null>(null);
 
   const isPro = proUnlocked(auth.status === 'authenticated' && Boolean(auth.isPro));
+  const authPubkey = auth.status === 'authenticated' ? auth.pubkey : null;
+  const authSyncKey = auth.status === 'authenticated' ? auth.encryptionKey : undefined;
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   const liveMode =
@@ -85,23 +100,77 @@ export default function JoinSharedSpaceModal({
     },
   }), [supabaseUrl, anonKey, supabase, t]);
 
+  const deriveSelfDevice = useCallback(async (): Promise<{ device: CollabDeviceIdentity; ephemeral: boolean }> => {
+    if (authSyncKey && authSyncKey.length === 32 && authSyncKey.some((b) => b !== 0)) {
+      const copy = new Uint8Array(authSyncKey);
+      try {
+        return { device: await deriveVaultCollabIdentity(copy), ephemeral: true };
+      } finally {
+        copy.fill(0);
+      }
+    }
+    return { device: await loadOrCreateCollabDevice(), ephemeral: false };
+  }, [authSyncKey]);
+
   const finishJoin = useEffectEvent((space: SharedSpaceSummary, granted: boolean) => {
     if (granted) onProGranted?.();
     onJoined(space);
     onClose();
   });
 
+  const initDoneRef = useRef(false);
+
+  // Pre-fill display name, resume persisted join-wait, and poll server while waiting for approval.
   useEffect(() => {
-    if (!waiting || !liveMode) return;
     let stopped = false;
+    if (!initDoneRef.current) {
+      initDoneRef.current = true;
+      void (async () => {
+        if (liveMode && authPubkey && authSyncKey && authSyncKey.length === 32 && authSyncKey.some((b) => b !== 0)) {
+          const keyCopy = new Uint8Array(authSyncKey);
+          try {
+            const snap = await collabServerClient.list(edgeCfg());
+            if (!stopped && snap.vaultState) {
+              const opened = await openSyncedVaultState(snap.vaultState, keyCopy, authPubkey);
+              if (!stopped && opened?.state.defaultDisplayName) {
+                setLabel((prev) => prev || opened.state.defaultDisplayName!);
+              }
+            }
+          } catch {
+            /* ignore prefill error */
+          } finally {
+            keyCopy.fill(0);
+          }
+        }
+        if (!stopped && initialLink?.kind === 'space') {
+          const saved = await loadLatestCollabSasForSpace<StoredJoinWaitSas>('join-wait', initialLink.spaceId).catch(() => null);
+          if (!stopped && saved) {
+            setWaiting({
+              inviteId: saved.inviteId,
+              spaceId: saved.spaceId,
+              inviterDeviceId: saved.inviterDeviceId,
+              inviterBoxHex: saved.inviterBoxHex,
+              inviterCommit: saved.inviterCommit,
+              inviteeNonce: saved.inviteeNonce,
+              words: saved.words ?? null,
+              includesSeat: saved.includesSeat,
+            });
+          }
+        }
+      })();
+    }
+    if (!waiting || !liveMode) return () => { stopped = true; };
     let polling = false;
     const poll = async () => {
       if (polling) return;
       polling = true;
+      let dev: { device: CollabDeviceIdentity; ephemeral: boolean } | null = null;
       try {
-        const snap = await collabServerClient.list(edgeCfg());
+        const cfg = edgeCfg();
+        const snap = await collabServerClient.list(cfg);
         if (stopped) return;
-        const device = await loadOrCreateCollabDevice();
+        dev = await deriveSelfDevice();
+        const { device } = dev;
         if (!waiting.words) {
           const joinRow = snap.pendingJoins?.find(
             (j) => j.id === waiting.inviteId && j.space_id === waiting.spaceId,
@@ -109,14 +178,18 @@ export default function JoinSharedSpaceModal({
           const check = verifyInviteReveal({ waiting, selfDevice: device, joinRow });
           if (check.status === 'tampered') {
             window.clearInterval(timer);
+            await deleteCollabSas('join-wait', waiting.inviteId).catch(() => {});
             setWaiting(null);
             setError(t('errors.inviteVerificationFailed'));
             return;
           }
           if (check.status === 'ready') {
-            setWaiting((prev) => (prev && prev.inviteId === waiting.inviteId ? { ...prev, words: check.words } : prev));
+            // Persist verified words BEFORE rendering them so reopening still recovers the anchor.
+            await saveJoinWaitWords(waiting, check.words);
+            if (!stopped) {
+              setWaiting((prev) => (prev && prev.inviteId === waiting.inviteId ? { ...prev, words: check.words } : prev));
+            }
           }
-          // Never accept server membership before commit-reveal verification completes.
           return;
         }
         const found = snap.memberships.find(
@@ -125,17 +198,47 @@ export default function JoinSharedSpaceModal({
         if (found && !stopped) {
           if (found.wrapped_key.senderDeviceId !== waiting.inviterDeviceId) {
             window.clearInterval(timer);
+            await deleteCollabSas('join-wait', waiting.inviteId).catch(() => {});
             setWaiting(null);
             setError(t('errors.inviteVerificationFailed'));
             return;
           }
-          await saveSpaceTrustAnchor({
-            spaceId: waiting.spaceId,
+          const pinned: VaultCollabAnchor = {
             pinnedApprovers: [waiting.inviterDeviceId],
             wrapSender: { deviceId: waiting.inviterDeviceId, keyVersion: found.key_version },
             minRevision: 1,
             minKeyVersion: 1,
-          });
+          };
+          await saveSpaceTrustAnchor({ spaceId: waiting.spaceId, ...pinned });
+          if (authPubkey && authSyncKey && authSyncKey.length === 32 && authSyncKey.some((b) => b !== 0)) {
+            const keyCopy = new Uint8Array(authSyncKey);
+            try {
+              const trimmedName = label.trim();
+              await mutateSyncedVaultState({
+                edgeCfg: cfg,
+                syncKey: keyCopy,
+                pubkey: authPubkey,
+                initialRow: snap.vaultState ?? null,
+                mutate: (cur) => ({
+                  next: {
+                    ...cur,
+                    ...(!cur.defaultDisplayName && trimmedName ? { defaultDisplayName: trimmedName } : {}),
+                    anchors: {
+                      ...cur.anchors,
+                      [waiting.spaceId]: cur.anchors[waiting.spaceId]
+                        ? mergeVaultAnchors(cur.anchors[waiting.spaceId]!, pinned)
+                        : pinned,
+                    },
+                  },
+                }),
+              });
+            } catch {
+              /* local db.trust already holds the anchor */
+            } finally {
+              keyCopy.fill(0);
+            }
+          }
+          await deleteCollabSas('join-wait', waiting.inviteId).catch(() => {});
           if (stopped) return;
           window.clearInterval(timer);
           finishJoin({
@@ -150,6 +253,7 @@ export default function JoinSharedSpaceModal({
       } catch {
         /* retry on next tick */
       } finally {
+        if (dev?.ephemeral) zeroCollabIdentity(dev.device);
         polling = false;
       }
     };
@@ -159,11 +263,12 @@ export default function JoinSharedSpaceModal({
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [waiting, liveMode, edgeCfg, t]);
+  }, [waiting, liveMode, initialLink, edgeCfg, deriveSelfDevice, authPubkey, authSyncKey, label, t]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
+    setAlreadyMemberSpaceId(null);
     setNeedsPro(false);
     const parsed = parseCollabLinkInput(linkText);
     if (!parsed) {
@@ -172,6 +277,7 @@ export default function JoinSharedSpaceModal({
     }
 
     setBusy(true);
+    let dev: { device: CollabDeviceIdentity; ephemeral: boolean } | null = null;
     try {
       if (parsed.kind === 'seat') {
         if (liveMode) {
@@ -185,17 +291,20 @@ export default function JoinSharedSpaceModal({
         return;
       }
 
-      const device = await loadOrCreateCollabDevice();
+      dev = await deriveSelfDevice();
+      const { device } = dev;
       if (liveMode) {
         const cfg = edgeCfg();
-        await collabServerClient.registerDevice(cfg, device, label.trim() || 'Web');
+        const displayName = label.trim() || t('defaults.collaborator');
+        await collabServerClient.registerDevice(cfg, device, 'Vault');
         const inviteeNonce = generateCollabSasNonce();
         const res = await collabServerClient.acceptInvite(cfg, {
           inviteToken: parsed.inviteToken,
           deviceId: device.deviceId,
           boxPublicHex: device.boxPublicHex,
           inviteeNonce,
-          label: label.trim() || t('defaults.collaborator'),
+          label: displayName,
+          isVaultIdentity: true,
         });
         if (!res.inviterDeviceId || !res.inviterBoxHex) {
           throw new Error(t('errors.inviterKeyMissing'));
@@ -203,7 +312,7 @@ export default function JoinSharedSpaceModal({
         if (!verifyInviteAcceptResponse({ parsed, response: res })) {
           throw new Error(t('errors.inviteVerificationFailed'));
         }
-        setWaiting({
+        const nextWaiting: WaitingInviteJoin = {
           inviteId: res.inviteId,
           spaceId: res.spaceId,
           inviterDeviceId: res.inviterDeviceId,
@@ -212,7 +321,17 @@ export default function JoinSharedSpaceModal({
           inviteeNonce,
           words: null,
           includesSeat: Boolean(res.includesSeat),
+        };
+        await persistJoinWaitSas({
+          inviteId: nextWaiting.inviteId,
+          spaceId: nextWaiting.spaceId,
+          inviterDeviceId: nextWaiting.inviterDeviceId,
+          inviterBoxHex: nextWaiting.inviterBoxHex,
+          inviterCommit: nextWaiting.inviterCommit,
+          inviteeNonce: nextWaiting.inviteeNonce,
+          includesSeat: nextWaiting.includesSeat,
         });
+        setWaiting(nextWaiting);
       } else {
         const inviteeNonce = generateCollabSasNonce();
         const words = collabVerificationWords({
@@ -236,14 +355,38 @@ export default function JoinSharedSpaceModal({
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('pro_required')) {
+      if (err instanceof CollabEdgeError && err.code === 'already_member') {
+        const existingId = typeof err.data.spaceId === 'string' && isUuid(err.data.spaceId)
+          ? err.data.spaceId
+          : parsed.kind === 'space' ? parsed.spaceId : null;
+        if (existingId) {
+          setAlreadyMemberSpaceId(existingId);
+        } else {
+          setError(friendlyCollabError(err, t));
+        }
+      } else if (err instanceof CollabEdgeError && err.code === 'pro_required') {
+        setNeedsPro(true);
+      } else if (err instanceof Error && err.message.includes('pro_required')) {
         setNeedsPro(true);
       } else {
         setError(friendlyCollabError(err, t));
       }
     } finally {
+      if (dev?.ephemeral) zeroCollabIdentity(dev.device);
       setBusy(false);
+    }
+  };
+
+  const handlePasteLink = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return;
+      setLinkText(text);
+      setError(null);
+      setAlreadyMemberSpaceId(null);
+      setNeedsPro(false);
+    } catch {
+      /* clipboard permission blocked - the user can still paste into the field */
     }
   };
 
@@ -262,6 +405,32 @@ export default function JoinSharedSpaceModal({
             </Callout>
             <ModalFooter>
               <Button action="done" onClick={onClose} />
+            </ModalFooter>
+          </>
+        ) : alreadyMemberSpaceId ? (
+          <>
+            <Callout tone="info" title={t('join.alreadyMemberTitle')}>
+              {t('errors.alreadyMember')}
+            </Callout>
+            <ModalFooter>
+              <Button action="cancel" onClick={onClose} />
+              <Button
+                action="open"
+                variant="primary"
+                onClick={() => {
+                  onJoined({
+                    spaceId: alreadyMemberSpaceId,
+                    name: t('shell:spaces.sharedDefaultName'),
+                    icon: null,
+                    role: 'member',
+                    memberCount: 2,
+                    createdAt: Date.now(),
+                  });
+                  onClose();
+                }}
+              >
+                {t('join.openSpace')}
+              </Button>
             </ModalFooter>
           </>
         ) : needsPro ? (
@@ -288,7 +457,7 @@ export default function JoinSharedSpaceModal({
           </>
         ) : waiting ? (
           <>
-            <Callout tone="info" title={t('join.waitingTitle')}>
+            <Callout tone="info" title={!waiting.words ? t('join.waitingOwnerTitle') : t('join.compareWordsTitle')}>
               {!waiting.words
                 ? t('join.waitingForWords')
                 : waiting.includesSeat
@@ -339,9 +508,12 @@ export default function JoinSharedSpaceModal({
                 {t('join.demoComplete')}
               </Button>
             )}
-            <ModalFooter>
-              <Button action="cancel" onClick={onClose} />
-            </ModalFooter>
+            <div className="space-y-2">
+              <Button variant="secondary" icon={<X aria-hidden="true" />} className="w-full" onClick={onClose}>
+                {t('common:actions.close')}
+              </Button>
+              <p className="text-center text-meta text-pn-muted">{t('join.closeKeepsWaiting')}</p>
+            </div>
           </>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -357,18 +529,31 @@ export default function JoinSharedSpaceModal({
             )}
             {error && <Callout tone="danger">{error}</Callout>}
             <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-small font-medium text-pn-muted">
-                  {isSeatMode ? t('join.linkLabelSeat') : t('join.linkLabelSpace')}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-small font-medium text-pn">
+                  {isSeatMode ? t('join.linkLabelSeat') : t('join.linkLabelSpace')}{' '}
+                  <span className="text-danger" aria-hidden="true">*</span>
                 </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  icon={<QrCode aria-hidden="true" />}
-                  onClick={() => setScannerOpen(true)}
-                >
-                  {t('join.scanQr')}
-                </Button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      icon={<Copy aria-hidden="true" />}
+                      onClick={() => void handlePasteLink()}
+                    >
+                      {t('join.pasteLink')}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    icon={<QrCode aria-hidden="true" />}
+                    onClick={() => setScannerOpen(true)}
+                  >
+                    {t('join.scanQr')}
+                  </Button>
+                </div>
               </div>
               <TextField
                 autoFocus
@@ -379,26 +564,32 @@ export default function JoinSharedSpaceModal({
               />
             </div>
             <div className="space-y-1">
-              <span className="text-small font-medium text-pn-muted">
+              <span className="text-small font-medium text-pn">
                 {isSeatMode ? t('join.nameLabelSeat') : t('join.nameLabelSpace')}
+                {!isSeatMode && <> <span className="text-danger" aria-hidden="true">*</span></>}
               </span>
               <TextField
+                required={!isSeatMode}
                 aria-label={t('common:personaForm.displayName')}
-                placeholder={t('defaults.myDevice')}
+                placeholder={t('defaults.yourName')}
                 value={label}
-                onChange={(e) => setLabel(e.target.value)}
+                onChange={(e) => setLabel(clipGraphemes(e.target.value, SHARED_MEMBER_NAME_MAX))}
               />
+              {!isSeatMode && (
+                <p className="text-meta text-pn-muted">{t('join.nameRequiredHelp')}</p>
+              )}
             </div>
             <ModalFooter>
               <Button action="cancel" onClick={onClose} />
-              <Button
-                type="submit"
-                variant="primary"
-                icon={isSeatMode ? <Check aria-hidden="true" /> : <Shield aria-hidden="true" />}
-                disabled={busy || !linkText.trim()}
-              >
-                {isSeatMode ? t('join.submitSeat') : t('join.submitSpace')}
-              </Button>
+              {isSeatMode ? (
+                <Button type="submit" variant="primary" icon={<Check aria-hidden="true" />} disabled={busy || !linkText.trim()}>
+                  {t('join.submitSeat')}
+                </Button>
+              ) : (
+                <Button type="submit" action="next" variant="primary" disabled={busy || !linkText.trim() || !label.trim()}>
+                  {t('auth:continue')}
+                </Button>
+              )}
             </ModalFooter>
           </form>
         )}
@@ -411,6 +602,7 @@ export default function JoinSharedSpaceModal({
             onScanned={(scanned) => {
               setLinkText(scanned);
               setError(null);
+              setAlreadyMemberSpaceId(null);
               setNeedsPro(false);
               setScannerOpen(false);
             }}

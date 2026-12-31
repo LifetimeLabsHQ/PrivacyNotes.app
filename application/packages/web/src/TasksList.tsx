@@ -3,7 +3,7 @@ import { Badge, IconButton, EmptyState, KindChips, SETTINGS_EYEBROW, Switch, Tas
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { itemGridClass, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { itemGridClass, useContextTarget, useItemList, useListDraftRef, useShortList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
 import { nativeTask, selectTaskNotes, type TaskItem } from './tasks';
 import { noteLinkDisplayText } from './noteLinks';
@@ -116,7 +116,7 @@ export function TaskNewDropdown({ onNew, onNewKanban, onNewMatrix, templateOptio
           { key: 'taskDocument', label: tr('standalone.newDocument'), icon: <NEW_GLYPHS.task />, onSelect: onDocument },
         ] : []),
         { key: 'kanban', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => onNewKanban() },
-        ...(onNewMatrix ? [{ key: 'matrix', label: t('editor:callout.types.matrix'), icon: <NEW_GLYPHS.matrix />, onSelect: () => onNewMatrix() }] : []),
+        ...(onNewMatrix ? [{ key: 'matrix', label: t('newMenu.matrix'), icon: <NEW_GLYPHS.matrix />, onSelect: () => onNewMatrix() }] : []),
         ...(templateOptions ?? []).map((opt, idx) =>
           idx === 0 ? { ...opt, sectionBefore: t('templates.title') } : opt,
         ),
@@ -768,33 +768,10 @@ export default function TasksList({
     </>
   );
 
-  return (
+  const short = useShortList();
+  const attachTaskInput = useListDraftRef(taskInputRef);
+  const filters = (
     <>
-      {/* Row 1 -- title + count + New button (replaced by SelectionToolbar when selecting) */}
-      {selectionMode && selectedIds.size > 0 ? (
-        <SelectionToolbar
-          mode="normal"
-          allStarred={selectionAllStarred}
-          allArchived={selectionAllArchived}
-          onClear={onClearSelection}
-          onFavorite={onBulkFavorite}
-          onArchive={onBulkArchive}
-          onTag={onBulkTag}
-          onMoveToFolder={onBulkMoveToFolder}
-          foldersUnlocked={foldersUnlocked}
-          onExport={onBulkExport}
-          onDelete={onBulkTrash}
-          onRestore={() => {}}
-          onDeleteForever={() => {}}
-          moreItems={selectionMore}
-        />
-      ) : (
-      <div {...MAC_DRAG_PROPS} data-tasks-legacy="" className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
-        <TaskListHeader {...{ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, onNewMatrix, templateOptions }}
-          onList={sourceBrowser?.onList} onDocument={sourceBrowser?.onDocument} />
-      </div>
-      )}
-
       {sourceBrowser && (
         <div className="flex shrink-0 items-center gap-2 px-3 pt-2" data-tasks-documents="">
           <IconButton label={tr('standalone.backToTasks')} onClick={sourceBrowser.onBack}><ArrowLeft /></IconButton>
@@ -810,49 +787,13 @@ export default function TasksList({
         onClearFolder={onClearFolder}
         onClearTag={onClearTag}
       />
-
-      {/* Row 3 -- sort/view prefs + search */}
-      <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
-        <div className="flex items-stretch gap-2">
-          <ListSearchInput
-            inputRef={searchInputRef}
-            value={search}
-            onChange={setSearch}
-            placeholder={tr('tasksList.searchPlaceholder')}
-          />
-          <HoverLabel label={tr('tasksList.sortOptions')} position="above-end">
-          <button
-            ref={listPrefsButtonRef}
-            type="button"
-            onClick={() => setShowListPrefs((v) => !v)}
-            aria-label={tr('tasksList.sortOptions')}
-            aria-expanded={showListPrefs}
-            className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
-              showListPrefs
-                ? 'bg-accent/10 border-accent text-accent-strong'
-                : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
-            }`}
-          >
-            <FunnelSimple />
-          </button>
-          </HoverLabel>
-        </div>
-        {showListPrefs && (
-          <ListPrefsPopover
-            store={listPrefsStore}
-            onChange={onListPrefsChange}
-            onClose={() => setShowListPrefs(false)}
-            anchorRef={listPrefsButtonRef}
-            className="absolute end-3 top-full mt-1"
-            pillar="tasks"
-            calendarRows
-            groupOptions={groupOptionsForView('tasks')}
-          />
-        )}
-      </div>
+    </>
+  );
+  const tools = (
+    <>
       <SearchCountStrip search={search} count={searchResultCount} />
       {!sourceBrowser && <>
-      {/* Row 4 -- Quick-add */}
+      {/* Quick add */}
       <div className="shrink-0 px-3 py-2 border-b border-divider">
         {/* Form submit catches Android IME keyboards whose Done/Enter key fires
             keydown with isComposing/keyCode 229 (or IME_ACTION_DONE without
@@ -871,7 +812,7 @@ export default function TasksList({
         >
           <Plus className="text-pn-muted shrink-0" />
           <input
-            ref={taskInputRef}
+            ref={attachTaskInput}
             tabIndex={mobileTabIndex}
             value={taskDraft}
             onChange={(e) => onSetTaskDraft(e.target.value)}
@@ -990,6 +931,75 @@ export default function TasksList({
       )}
 
       </>}
+    </>
+  );
+
+  return (
+    <>
+      {/* Row 1 -- title + count + New button (replaced by SelectionToolbar when selecting) */}
+      {selectionMode && selectedIds.size > 0 ? (
+        <SelectionToolbar
+          mode="normal"
+          allStarred={selectionAllStarred}
+          allArchived={selectionAllArchived}
+          onClear={onClearSelection}
+          onFavorite={onBulkFavorite}
+          onArchive={onBulkArchive}
+          onTag={onBulkTag}
+          onMoveToFolder={onBulkMoveToFolder}
+          foldersUnlocked={foldersUnlocked}
+          onExport={onBulkExport}
+          onDelete={onBulkTrash}
+          onRestore={() => {}}
+          onDeleteForever={() => {}}
+          moreItems={selectionMore}
+        />
+      ) : (
+      <div {...MAC_DRAG_PROPS} data-tasks-legacy="" className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+        <TaskListHeader {...{ hiddenViews, onSelectView, onOpenDrawer, onNew, onNewKanban, onNewMatrix, templateOptions }}
+          onList={sourceBrowser?.onList} onDocument={sourceBrowser?.onDocument} />
+      </div>
+      )}
+
+      {!short && filters}
+      <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
+        <div className="flex items-stretch gap-2">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            value={search}
+            onChange={setSearch}
+            placeholder={tr('tasksList.searchPlaceholder')}
+          />
+          <HoverLabel label={tr('tasksList.sortOptions')} position="above-end">
+          <button
+            ref={listPrefsButtonRef}
+            type="button"
+            onClick={() => setShowListPrefs((v) => !v)}
+            aria-label={tr('tasksList.sortOptions')}
+            aria-expanded={showListPrefs}
+            className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
+              showListPrefs
+                ? 'bg-accent/10 border-accent text-accent-strong'
+                : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
+            }`}
+          >
+            <FunnelSimple />
+          </button>
+          </HoverLabel>
+        </div>
+        {showListPrefs && (
+          <ListPrefsPopover
+            store={listPrefsStore}
+            onChange={onListPrefsChange}
+            onClose={() => setShowListPrefs(false)}
+            anchorRef={listPrefsButtonRef}
+            pillar="tasks"
+            calendarRows
+            groupOptions={groupOptionsForView('tasks')}
+          />
+        )}
+      </div>
+      {!short && tools}
 
       {/* Content -- the tile grid, or the pane's one list shape */}
       <PullToSyncBar {...pull} />
@@ -999,6 +1009,8 @@ export default function TasksList({
         className="flex-1 overflow-y-auto overscroll-y-contain"
         onMouseDown={suppressShiftTextSelection}
       >
+        {short && filters}
+        {short && tools}
         {viewMode !== 'grid' && calendarCard && <ul>{todayRow}{todayOpen && calendarCard}</ul>}
         {viewMode === 'grid' ? (
           <>

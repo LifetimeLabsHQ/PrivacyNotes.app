@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Line spacing",
     "noteColorsTitle": "Folder and tag colors",
     "noteColorsPickerTitle": "For all folders and tags",
-    "noteColorsDesc": "How a note shows the color of its folder or tag: the whole note, only its icon, or not at all.",
+    "noteColorsDesc": "How a note shows the color of its folder or tag: the whole note, only its icon, or not at all. Colors picked directly on a note or template always fill its background.",
     "noteColorsExampleTitle": "Weekend in Lisbon",
     "noteColorsExampleFolder": "Travel, a green folder",
     "noteColorsAccent": "Icon only",
     "noteColorsOff": "Off",
     "checkboxesTitle": "Checkboxes",
     "taskConfettiTitle": "Special effects when checked",
-    "taskConfettiDesc": "Play an effect when you check a box. Check any below to preview and add to your mix.",
+    "taskConfettiDesc": "Play an effect when you check a box.",
     "checkboxEffects": {
+      "pickerHint": "Check any below to preview and add to your mix.",
+      "noneSelected": "No effects selected. Check any below to play an effect.",
       "random": "Random (All)",
       "searchPlaceholder": "Filter effects...",
       "filterLabel": "Effect categories",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Spaces",
     "spacesDesc": "Split your library into separate spaces and show one at a time.",
+    "spacesTabShared": "Shared & seats",
     "lineSpacingDesc": "Space between lines and paragraphs while you write.",
     "lineSpacingTight": "Tight",
     "resetDefaults": "Reset to defaults",
@@ -1030,7 +1033,7 @@
     "localOnlyAccountIdHint": "Not registered on our servers yet."
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: turn on sync in Settings > Account & sync > Sync options to use this online feature.",
+    "body": "{{feature}}: turn on sync in Settings > ID & Sync to use this online feature.",
     "cta": "Go to ID & Sync",
     "features": {
       "multiDevice": "Multi-device management",

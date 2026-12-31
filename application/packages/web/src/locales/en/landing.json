@@ -824,7 +824,7 @@
     "dataStorageBody": "Encrypted notes, journals and the rest stored in Zurich, <flag/> Switzerland. New pictures and files from the current app stored in the EU.",
     "faviconsHeading": "Website icons",
     "faviconsBody1": "Website icons (favicons) come from DuckDuckGo and Google, fetched by our server on your behalf. Your browser never contacts either one, so they see our server asking for a domain and never see you.",
-    "faviconsBody2": "Icons are cached on your device for 90 days. No request includes your identity, and you can turn icons off in Settings > Privacy & security."
+    "faviconsBody2": "Icons are cached on your device for 90 days. No request includes your identity, and you can turn icons off in Settings > Security > Privacy."
   },
   "feedback": {
     "title": "Send feedback",

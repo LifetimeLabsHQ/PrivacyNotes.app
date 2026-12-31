@@ -11,6 +11,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -27,7 +28,8 @@ import { placeAtCaret } from './usePopoverPosition';
 import { OverflowTip } from './OverflowTip';
 import { typeGlyph } from './NoteRow';
 import { traitsOf } from './noteTypes';
-import { Divider, SuggestionItem, SuggestionPopup } from './ui';
+import { Divider, PickerModal, SuggestionItem, SuggestionPopup } from './ui';
+import { isImeComposing } from './imeComposing';
 
 /* ------------------------------------------------------------------ */
 /* Note titles provider - set from NotesView                          */
@@ -208,7 +210,7 @@ export function wikiLinkHeadings(
 /* ------------------------------------------------------------------ */
 
 interface SuggestionListRef {
-  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
+  onKeyDown: (props: Pick<SuggestionKeyDownProps, 'event'>) => boolean;
 }
 
 /**
@@ -225,10 +227,11 @@ interface SuggestionListProps {
   items: LinkSuggestionEntry[];
   query: string;
   command: (item: { target: string }) => void;
+  embedded?: boolean;
 }
 
 const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
-  ({ items, query, command }, ref) => {
+  ({ items, query, command, embedded }, ref) => {
     const { t } = useTranslation(['editor', 'notes', 'shell']);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const listRef = useRef<HTMLDivElement | null>(null);
@@ -256,7 +259,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
     };
 
     useImperativeHandle(ref, () => ({
-      onKeyDown: ({ event }: SuggestionKeyDownProps) => {
+      onKeyDown: ({ event }) => {
         if (event.key === 'ArrowUp') {
           event.preventDefault();
           setSelectedIndex((i) => (i <= 0 ? lastIndex : i - 1));
@@ -279,13 +282,15 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
       },
     }));
 
+    const Shell = embedded ? 'div' : SuggestionPopup;
+    const popupSize = embedded ? undefined : 'z-50 min-w-[min(22rem,calc(100vw-16px))] w-max max-w-[min(38rem,calc(100vw-16px))]';
     if (items.length === 0 && !showCreate) {
       return (
-        <SuggestionPopup className="z-50 w-64 max-w-[calc(100vw-16px)]">
+        <Shell className={embedded ? undefined : 'z-50 w-64 max-w-[calc(100vw-16px)]'}>
           <div className="px-3 py-2 text-body text-pn-muted">
             {t('noteLinkSuggestion.noMatches')}
           </div>
-        </SuggestionPopup>
+        </Shell>
       );
     }
 
@@ -294,10 +299,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
       const top = Math.min(...items.map((i) => (i.kind === 'heading' ? i.level : 1)));
       const headingsLabel = t('noteLinkSuggestion.headingsIn', { title: 'note' in first ? first.note : '' });
       return (
-        <SuggestionPopup
-          ref={listRef}
-          className="z-50 min-w-[min(22rem,calc(100vw-16px))] w-max max-w-[min(38rem,calc(100vw-16px))]"
-        >
+        <Shell ref={listRef} className={popupSize}>
           <OverflowTip text={headingsLabel} className="block">
             <div className="px-3 pt-1 pb-1 text-small text-pn-muted truncate" dir="auto">
               {headingsLabel}
@@ -320,7 +322,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
               </div>
             ),
           )}
-        </SuggestionPopup>
+        </Shell>
       );
     }
 
@@ -334,10 +336,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
     }
 
     return (
-      <SuggestionPopup
-        ref={listRef}
-        className="z-50 min-w-[min(22rem,calc(100vw-16px))] w-max max-w-[min(38rem,calc(100vw-16px))]"
-      >
+      <Shell ref={listRef} className={popupSize}>
         {items.map((item, index) => {
           const type = item.kind === 'note' ? item.type : undefined;
           const glyph = type ? typeGlyph(type) : null;
@@ -371,11 +370,44 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
             />
           </>
         )}
-      </SuggestionPopup>
+      </Shell>
     );
   }
 );
 SuggestionList.displayName = 'SuggestionList';
+
+function noteLinkItems(editor: Editor, query: string): LinkSuggestionEntry[] {
+  const headings = headingItems(editor, query);
+  if (headings) return headings;
+  const titles = getNoteTitles(editor);
+  const matches = query ? ranked(titles, query, (e) => e.title) : titles;
+  return matches.slice(0, 20).map(({ id, title, type }) => ({ kind: 'note', id, title, type }));
+}
+
+/** Keep the search outside the document so dismissing it never saves over a selection. */
+export function NoteLinkPicker({ editor, onPick, onClose }: {
+  editor: Editor;
+  onPick: (target: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation('editor');
+  const [query, setQuery] = useState('');
+  const list = useRef<SuggestionListRef>(null);
+  const items = useMemo(() => noteLinkItems(editor, query), [editor, query]);
+  return (
+    <PickerModal
+      title={t('formatBar.items.notelink')}
+      onClose={onClose}
+      search={{
+        value: query, onChange: setQuery, immediate: true, autoFocus: true,
+        placeholder: t('slash.filterHint'), ariaLabel: t('toolbar.noteLink'),
+        onKeyDown: (e) => { if (!isImeComposing(e)) list.current?.onKeyDown({ event: e.nativeEvent }); },
+      }}
+    >
+      <SuggestionList embedded ref={list} items={items} query={query} command={({ target }) => onPick(target)} />
+    </PickerModal>
+  );
+}
 
 /** Highlight the matching part of a title, at the matcher's own offsets. */
 function highlightMatch(title: string, query: string) {
@@ -420,14 +452,7 @@ export function wikiLinkSuggestion(editor: Editor): ReturnType<typeof Suggestion
     allowedPrefixes: null,
     allow: ({ state, range }) => allowNoteLinkSuggestion(state, range.from),
 
-    items: ({ query }) => {
-      const headings = headingItems(editor, query);
-      if (headings) return headings;
-      const titles = getNoteTitles(editor);
-      const asItem = (e: NoteTitleEntry): LinkSuggestionEntry => ({ kind: 'note', id: e.id, title: e.title, type: e.type });
-      if (!query) return titles.slice(0, 20).map(asItem);
-      return ranked(titles, query, (e) => e.title).slice(0, 20).map(asItem);
-    },
+    items: ({ query }) => noteLinkItems(editor, query),
 
     command: ({ editor: ed, range, props }) => {
       const nodeType = ed.schema.nodes.wikiLink;

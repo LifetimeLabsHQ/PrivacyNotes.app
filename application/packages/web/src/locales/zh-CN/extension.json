@@ -6,6 +6,7 @@
     "commandSaveNote": "将页面存为笔记",
     "commandLock": "锁定保险库",
     "commandGenerate": "生成密码并复制",
+    "commandNinja": "打开 Ninja 快捷入口",
     "commandSaveBookmark": "将页面存为书签",
     "commandSaveTabs": "将打开的标签页存为书签",
     "commandNewNote": "新建笔记",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "连接此浏览器",
     "step1": "在这台电脑上打开 PrivacyNotes，或打开 use.privacynotes.app。",
-    "step2": "打开“设置 > App 与插件 > 浏览器扩展”，然后选择“生成连接码”。",
+    "step2": "打开“设置 > 浏览器”，然后选择“生成连接码”。",
     "step3": "将连接码粘贴到这里。",
     "codeLabel": "App 连接码",
     "paste": "粘贴",
     "connect": "连接",
     "badCode": "此连接码不完整。从 App 中重新复制。",
-    "usedCode": "此连接码已用过，或生成时间已超过 10 分钟。在 App 中重新生成一个。你可以在“设置 > App 与插件 > 浏览器扩展”中查看已连接的浏览器。",
+    "usedCode": "此连接码已用过，或生成时间已超过 10 分钟。在 App 中重新生成一个。你可以在“设置 > 浏览器”中查看已连接的浏览器。",
     "offline": "无法连接到 PrivacyNotes。检查网络连接后再试一次。",
     "connected": "已连接",
     "connectedClips": "剪藏已就绪。",
@@ -68,9 +69,16 @@
     "pick": "选取",
     "pickParts": "选取部分内容",
     "pickHelp": "选择要保留的部分，顺序与原网页一致。",
+    "pickHint": "点击要保留的部分。再点击其中不需要的内容即可排除。",
+    "pickCounts": "{{words}} 字 · {{pictures}} 张图片",
+    "pickTooBig": "所选内容过大。移除一部分后再剪藏。",
+    "pickUnavailable": "无法在此标签页启动网页选取工具。",
     "capture": "截图",
     "screenshot": "区域截图",
     "cropHelp": "在图片上拖动，框选要保存的区域。",
+    "shotDrag": "拖动框选要保留的区域。",
+    "shotWhole": "全部可见区域",
+    "shotSaved": "截图已保存。",
     "cropUnavailable": "无法截取此标签页的画面。请在该网页上打开扩展后重试。",
     "pageChanged": "网页已更改。请重新打开剪藏界面。",
     "selection": "所选内容",
@@ -230,6 +238,9 @@
     "label": "剪藏或保险库",
     "clip": "剪藏"
   },
+  "header": {
+    "popOut": "在新窗口打开"
+  },
   "notice": {
     "clearsIn": "{{seconds}} 秒后清除",
     "copyFailed": "无法复制",
@@ -249,6 +260,7 @@
     "goesOutOnline": "联网后发送"
   },
   "fill": {
+    "filled": "已填充",
     "notFilled": "未填充",
     "couldNot": "无法填充",
     "nothing": "此页面没有登录字段",
@@ -370,5 +382,10 @@
     "noticeSaved_other": "已保存 {{count}} 个标签页",
     "bookmarksNextSync": "下次同步后将显示在“书签”中",
     "failed": "无法保存这些标签页。再试一次。"
+  },
+  "palette": {
+    "placeholder": "搜索保险库或执行操作…",
+    "actionCross": "已拦截：此表单会将你的登录信息发送到其他网站。",
+    "noAlias": "先在生成器中设置邮箱别名。"
   }
 }

@@ -11,7 +11,7 @@ import type { NoteType, SupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
 import { Columns } from './icons';
 import { Button, Callout, DeleteButton, Modal, ModalFooter, Select, SettingsSegmented } from './ui';
-import { useIsSmallScreen } from './useIsMobile';
+import { useIsSmallScreen, useMediaQuery } from './useIsMobile';
 import { formatInstant } from './intlFormat';
 import { deleteNoteHistory, deleteNoteVersion, listNoteVersions, type NoteVersion } from './noteVersions';
 import { Editor } from './Editor';
@@ -182,6 +182,7 @@ export function NoteHistoryModal({
   const { trackersVisible } = useSpaces();
   const trackersShown = showTrackers ?? trackersVisible;
   const isPhone = useIsSmallScreen();
+  const isShort = useMediaQuery('(max-height: 580px)');
   const localTruth = useLocalTruthOnly();
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
   // A read that failed, kept apart from an empty history: listNoteVersions
@@ -277,7 +278,7 @@ export function NoteHistoryModal({
         header="bar"
         className="max-w-md flex flex-col overflow-hidden"
       >
-        <div className="p-6">
+        <div className="p-6 overflow-y-auto">
           <LocalOnlyNotice feature="noteHistory" onOpenSync={onOpenSync} />
         </div>
       </Modal>
@@ -365,13 +366,43 @@ export function NoteHistoryModal({
     }
   }
 
+  // On small screens the version picker and preview share one scroller
+  // so the Restore and Cancel buttons stay reachable.
+  const phonePicker = isPhone && versions && selected && !loadFailed && !err ? (
+    <div className="border-b border-divider shrink-0">
+      {listHead}
+      <div className="px-4 py-2.5 flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <Select
+            aria-label={t('shell:noteOptionsMenu.noteHistory')}
+            value={selectedId ?? ''}
+            onChange={(e) => {
+              const id = e.target.value;
+              if (id === selectedId) return;
+              setSelectedId(id);
+              setDiff(undefined);
+            }}
+            className="w-full"
+          >
+            {versions.map((v) => (
+              <option key={v.id} value={v.id}>
+                {`${formatInstant(v.createdAt, 'dateTime')} · ${formatBytes(v.bodyBytes)}`}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <DeleteButton key={selected.id} label={t('history.deleteVersion')} onConfirm={() => void deleteOne(selected)} position="below-end" />
+      </div>
+    </div>
+  ) : null;
+
   return (
     <Modal
       onClose={onClose}
       title={t('shell:noteOptionsMenu.noteHistory')}
       subtitle={!localTruth && serverHistory ? t('history.subtitle') : t('history.replacedSubtitle', { days: REPLACED_COPY_DAYS })}
       header="bar"
-      className={`max-w-3xl h-[90vh] sm:h-[80vh] flex flex-col overflow-hidden${compare && canCompare ? ' lg:max-w-6xl' : ''}`}
+      className={`max-w-3xl ${isShort ? 'h-full' : 'h-[90vh] sm:h-[80vh]'} flex flex-col overflow-hidden${compare && canCompare ? ' lg:max-w-6xl' : ''}`}
     >
         {versions && versions.length === 0 && !loadFailed && !err ? (
           <div className="flex-1 flex items-center justify-center p-6 text-center text-compact text-pn-muted leading-relaxed">
@@ -379,37 +410,7 @@ export function NoteHistoryModal({
           </div>
         ) : (
         <div className="flex flex-col sm:flex-row flex-1 min-h-0">
-          {/* Version picker: compact <Select> on phone so the preview pane gets
-              the whole modal height with one scroller; split pane on sm+. */}
-          {isPhone && versions && versions.length > 0 && !loadFailed && !err ? (
-            <div className="border-b border-divider shrink-0">
-              {listHead}
-              <div className="px-4 py-2.5 flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-              <Select
-                aria-label={t('shell:noteOptionsMenu.noteHistory')}
-                value={selectedId ?? ''}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (id === selectedId) return;
-                  setSelectedId(id);
-                  setDiff(undefined);
-                }}
-                className="w-full"
-              >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {`${formatInstant(v.createdAt, 'dateTime')} · ${formatBytes(v.bodyBytes)}`}
-                  </option>
-                ))}
-              </Select>
-              </div>
-              {selected && (
-                <DeleteButton key={selected.id} label={t('history.deleteVersion')} onConfirm={() => void deleteOne(selected)} position="below-end" />
-              )}
-              </div>
-            </div>
-          ) : (
+          {!phonePicker && (
           <div className="max-h-52 sm:max-h-none sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-e border-divider flex flex-col min-h-0">
             {listHead}
             <div className="flex-1 min-h-0 overflow-y-auto">
@@ -472,19 +473,13 @@ export function NoteHistoryModal({
           </div>
           )}
 
-          {/* Right pane: preview.
-              min-h-0 as well as min-w-0, because the parent above stacks
-              this pane on a phone and lays it beside the list only from
-              sm up. A flex item defaults to min-height:auto and so refuses
-              to shrink under its own content: without this the pane grows
-              past the modal, the modal clips it, and the scroller below
-              never gets a bounded height to scroll inside. */}
           <div className="flex-1 min-w-0 min-h-0 flex flex-col">
             {selected ? (
-              <>
+              <div className={isPhone || isShort ? 'flex-1 min-h-0 overflow-y-auto' : 'contents'}>
+                {phonePicker}
                 <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-divider shrink-0">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="text-body text-pn-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                    <div className="min-w-0 text-body text-pn-muted">
                       {formatInstant(selected.createdAt, 'dateTime')}
                       {isReplacedCopyVersion(selected) && <> &middot; {selected.localReason === 'totp' ? t('history.replacedTotp') : t('history.replacedBySync')}</>}
                     </div>
@@ -605,23 +600,25 @@ export function NoteHistoryModal({
                   )}
                 </div>
                 )}
-                <ModalFooter bar>
-                  <Button action="cancel" onClick={onClose} />
-                  <Button
-                    action="restore"
-                    onClick={() => void handleRestore()}
-                    disabled={busy || preview?.blocked}
-                    className="whitespace-nowrap"
-                  >
-                    {busy ? t('history.restoring') : t('shell:contextMenu.restore')}
-                  </Button>
-                </ModalFooter>
-              </>
+              </div>
             ) : versions && versions.length > 0 ? (
               <div className="flex-1 flex items-center justify-center text-compact text-pn-muted">
                 {t('history.selectPrompt')}
               </div>
             ) : null}
+            {selected && (
+              <ModalFooter bar>
+                <Button action="cancel" onClick={onClose} />
+                <Button
+                  action="restore"
+                  onClick={() => void handleRestore()}
+                  disabled={busy || preview?.blocked}
+                  className="whitespace-nowrap"
+                >
+                  {busy ? t('history.restoring') : t('shell:contextMenu.restore')}
+                </Button>
+              </ModalFooter>
+            )}
           </div>
         </div>
         )}

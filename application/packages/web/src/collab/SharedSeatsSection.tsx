@@ -1,5 +1,5 @@
 /**
- * Settings > Account & sync > Shared Spaces & Reusable Organizer Seats (lazy-loaded).
+ * Settings > Spaces > Shared & seats (lazy-loaded).
  * Cross-platform seat checkout (Paddle, BlockBee, StoreKit 2, Play) with explicit confirmation.
  */
 
@@ -11,6 +11,7 @@ import { useAuth } from '../auth';
 import {
   cryptoCheckoutOffered,
   isNativeStoreBuild,
+  PRO_PRODUCT_ID,
   SEAT_PRODUCT_ID,
   startCryptoSeatCheckout,
   startSeatCheckout,
@@ -23,25 +24,29 @@ import { isPaddleConfigured, isSeatPaddleConfigured } from '../paddle';
 import { offerTotal } from '../proOffer';
 import { StorePriceRetry, useStorePrices } from '../storePrices';
 import { useProOffer } from '../useProOffer';
-import { Badge, Button, Callout, CopyButton, DeleteButton, Modal, ModalFooter, SectionEyebrow, Select, TextField } from '../ui';
+import { Badge, Button, Callout, CopyButton, DeleteButton, Disclosure, Modal, ModalFooter, SectionEyebrow, Select, Step, TextField } from '../ui';
 import { collabServerClient, type CollabEdgeConfig, type ServerOrganizerSeatRow } from './collabClient';
 import { collabEnabled, MAX_ORGANIZER_SEATS, MAX_SHARED_SPACES } from './collabConfig';
+import { friendlyCollabError } from './collabErrors';
 import { buildSeatClaimUrl } from './joinLink';
 import { useSharedSpacesContext } from './SharedSpacesContext';
 
 export default function SharedSeatsSection({
   isPro,
   onOpenUpgrade,
+  topBorder = true,
 }: {
   isPro: boolean;
   onOpenUpgrade: () => void;
+  topBorder?: boolean;
 }) {
-  const { t } = useTranslation(['collab', 'billing', 'settings', 'common']);
+  const { t } = useTranslation(['collab', 'billing', 'settings', 'common', 'shell']);
   const { auth, supabase } = useAuth();
   const sharedSpaces = useSharedSpacesContext();
   const demo = isDemoMode();
   const nativeStore = isNativeStoreBuild();
   const quotes = useStorePrices({ disabled: demo, includeSeat: true });
+  const storeProPrice = quotes?.prices[PRO_PRODUCT_ID]?.formatted;
   const storeSeatPrice = quotes?.prices[SEAT_PRODUCT_ID]?.formatted;
   const liveStoreSeatPrice = useRef(storeSeatPrice);
   liveStoreSeatPrice.current = storeSeatPrice;
@@ -191,7 +196,7 @@ export default function SharedSeatsSection({
       );
       setSharingSeatId(seatId);
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : t('seats.errorCreateLink'));
+      setNotice(friendlyCollabError(err, t));
     } finally {
       setSeatBusyId(null);
     }
@@ -211,7 +216,7 @@ export default function SharedSeatsSection({
       );
       if (sharingSeatId === seatId) setSharingSeatId(null);
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : t('seats.errorCancelLink'));
+      setNotice(friendlyCollabError(err, t));
     } finally {
       setSeatBusyId(null);
     }
@@ -221,6 +226,13 @@ export default function SharedSeatsSection({
   const { web: webUnit, crypto: cryptoUnit } = useProOffer(nativeStore, quotes, !liveMode);
   const webTotal = offerTotal(webUnit, effectiveCount);
   const cryptoTotal = offerTotal(cryptoUnit, effectiveCount);
+  // Dynamic prices obey fair global pricing on web and verbatim store quotes on Apple/Play.
+  const ownProPrice = nativeStore ? storeProPrice : webUnit.current;
+  const seatUnitPrice = nativeStore ? storeSeatPrice : webUnit.current;
+  const ownPriceTag = ownProPrice ? t('seats.priceOnce', { price: ownProPrice }) : t('seats.oneTimeLabel');
+  const seatPriceTag = seatUnitPrice ? t('seats.priceOnce', { price: seatUnitPrice }) : t('seats.oneTimeLabel');
+  const assignedCount = seats.filter((s) => Boolean(s.assigned_pubkey)).length;
+  const hasSeats = seats.length > 0;
   const canBuyMore = seats.length + effectiveCount <= MAX_ORGANIZER_SEATS;
   // Desktop and direct-APK open pay.privacynotes.app/checkout in the system browser,
   // where the payment host resolves the seat price ID itself.
@@ -297,13 +309,132 @@ export default function SharedSeatsSection({
     setNotice(t('seats.cryptoOpened'));
   };
 
+  const buyControls = (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider bg-surface-2 p-3">
+      {nativeStore ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-small font-medium text-pn">
+              {t('seats.oneSeatStore', {
+                price: storeSeatPrice
+                  ? storeSeatPrice
+                  : t(quotes?.pending.inapp === false ? 'billing:storePrice.unavailable' : 'billing:storePrice.loading'),
+              })}
+            </span>
+            {!demo && !storeSeatPrice && <StorePriceRetry quotes={quotes} kind="inapp" />}
+          </div>
+          <Button
+            variant={hasSeats ? 'secondary' : 'primary'}
+            icon={<CreditCard aria-hidden="true" />}
+            disabled={!canBuyMore || !nativePriceReady}
+            onClick={() => {
+              setPurchaseError(null);
+              setConfirmBuyOpen(true);
+            }}
+          >
+            {storeSeatPrice ? t('seats.reviewWithPrice', { price: storeSeatPrice }) : t('seats.reviewSeat')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-small font-medium text-pn">
+              {hasSeats ? t('seats.addMoreSeatsLabel') : t('seats.addSeatsLabel')}
+            </span>
+            <Select
+              size="sm"
+              className="max-w-full"
+              aria-label={t('seats.seatCountAria')}
+              value={buyCount}
+              onChange={(e) => setBuyCount(Number(e.target.value))}
+            >
+              {[1, 2, 3, 5].map((n) => (
+                <option key={n} value={n}>
+                  {t('seats.seatOption', { count: n, total: offerTotal(webUnit, n).formatted })}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button
+            variant={hasSeats ? 'secondary' : 'primary'}
+            icon={<CreditCard aria-hidden="true" />}
+            disabled={!canBuyMore}
+            onClick={() => {
+              setPurchaseError(null);
+              setConfirmBuyOpen(true);
+            }}
+          >
+            {hasSeats
+              ? t('seats.reviewWithPrice', { price: webTotal.formatted })
+              : t('seats.reviewTotal', { total: webTotal.formatted })}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
+  const comparisonCards = (compact: boolean) => (
+    <div className="@container">
+      <div className="grid grid-cols-1 @[26rem]:grid-cols-2 gap-2.5">
+        <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <span className="text-small font-semibold text-pn">{t('seats.compareOwnTitle')}</span>
+            <span className="text-meta font-medium text-pn-muted tabular-nums">{ownPriceTag}</span>
+          </div>
+          {compact ? (
+            <p className="text-help text-pn-soft">{t('seats.compareOwnShort')}</p>
+          ) : (
+            <ul className="list-disc space-y-1 ps-4 text-help text-pn-soft">
+              <li>
+                <Trans i18nKey="collab:seats.compareOwnBullet1" components={{ strong: <strong className="font-semibold text-pn" /> }} />
+              </li>
+              <li>{t('seats.compareOwnBullet2')}</li>
+              <li>{t('seats.compareOwnBullet3')}</li>
+            </ul>
+          )}
+        </div>
+        <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <span className="text-small font-semibold text-pn">{t('seats.compareSeatTitle')}</span>
+            <span className="text-meta font-medium text-pn-muted tabular-nums">{seatPriceTag}</span>
+          </div>
+          {compact ? (
+            <p className="text-help text-pn-soft">{t('seats.compareSeatShort')}</p>
+          ) : (
+            <ul className="list-disc space-y-1 ps-4 text-help text-pn-soft">
+              <li>
+                <Trans i18nKey="collab:seats.compareSeatBullet1" components={{ strong: <strong className="font-semibold text-pn" /> }} />
+              </li>
+              <li>{t('seats.compareSeatBullet2')}</li>
+              <li>
+                <Trans i18nKey="collab:seats.compareSeatBullet3" components={{ strong: <strong className="font-semibold text-pn" /> }} />
+              </li>
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-4 border-t border-divider pt-4">
-      <div className="flex items-center justify-between gap-2">
-        <SectionEyebrow icon={UsersThree}>{t('seats.eyebrow')}</SectionEyebrow>
-        <Badge tone={isPro ? 'success' : 'neutral'}>
-          {isPro ? t('seats.upToSpaces', { max: MAX_SHARED_SPACES }) : t('common:pro.feature')}
-        </Badge>
+    <div className={topBorder ? 'space-y-4 border-t border-divider pt-4' : 'space-y-4'}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionEyebrow icon={UsersThree}>
+          {isPro && hasSeats
+            ? (topBorder ? t('seats.eyebrowSeats') : t('seats.eyebrow'))
+            : t('shell:spaces.sharedSpaces')}
+        </SectionEyebrow>
+        {!isPro ? (
+          <Badge tone="neutral">{t('common:pro.feature')}</Badge>
+        ) : hasSeats ? (
+          <Badge tone="info">
+            {t('seats.assignedSummary', { assigned: assignedCount, total: seats.length })}
+          </Badge>
+        ) : (
+          <Badge tone="success">
+            {t('seats.includedSpacesBadge', { max: MAX_SHARED_SPACES })}
+          </Badge>
+        )}
       </div>
 
       {!isPro ? (
@@ -312,258 +443,262 @@ export default function SharedSeatsSection({
           title={t('seats.includedTitle')}
           action={
             <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon={<Sparkle aria-hidden="true" />} onClick={onOpenUpgrade}>
+                {t('seats.upgradeThisAccount')}
+              </Button>
               {sharedSpaces.enabled && (
                 <Button variant="secondary" icon={<QrCode aria-hidden="true" />} onClick={() => sharedSpaces.openJoinSharedSpace()}>
                   {t('seats.scanSeatQr')}
                 </Button>
               )}
-              <Button variant="primary" icon={<Sparkle aria-hidden="true" />} onClick={onOpenUpgrade}>
-                {t('settings:plan.upgradeToPro')}
-              </Button>
             </div>
           }
         >
-          {t('seats.includedBody')}
+          {ownProPrice
+            ? t('seats.includedBodyWithPrice', { price: ownProPrice })
+            : t('seats.includedBodyNoPrice')}
         </Callout>
       ) : (
         <>
-          <p className="text-help text-pn-muted">
-            {nativeStore
-              ? t('seats.introStore')
-              : t('seats.introWeb', { price: webUnit.current })}
+          <p className="text-help text-pn-soft">
+            {hasSeats
+              ? t('seats.activeSummary', { max: MAX_SHARED_SPACES })
+              : t('seats.spacesIncludedPro', { max: MAX_SHARED_SPACES })}
           </p>
 
           {notice && <Callout tone="info">{notice}</Callout>}
           {purchaseError && <Callout tone="danger">{purchaseError}</Callout>}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider bg-surface-0 p-3">
-            {nativeStore ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-small font-medium text-pn">
-                    {t('seats.oneSeatStore', {
-                      price: storeSeatPrice
-                        ? storeSeatPrice
-                        : t(quotes?.pending.inapp === false ? 'billing:storePrice.unavailable' : 'billing:storePrice.loading'),
-                    })}
-                  </span>
-                  {!demo && !storeSeatPrice && <StorePriceRetry quotes={quotes} kind="inapp" />}
-                </div>
-                <Button
-                  variant="secondary"
-                  icon={<CreditCard aria-hidden="true" />}
-                  disabled={!canBuyMore || !nativePriceReady}
-                  onClick={() => {
-                    setPurchaseError(null);
-                    setConfirmBuyOpen(true);
-                  }}
-                >
-                  {storeSeatPrice ? t('seats.reviewWithPrice', { price: storeSeatPrice }) : t('seats.reviewSeat')}
-                </Button>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <span className="text-small font-medium text-pn">{t('seats.addSeatsLabel')}</span>
-                  <Select
-                    size="sm"
-                    aria-label={t('seats.seatCountAria')}
-                    value={buyCount}
-                    onChange={(e) => setBuyCount(Number(e.target.value))}
-                  >
-                    {[1, 2, 3, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {t('seats.seatOption', { count: n, total: offerTotal(webUnit, n).formatted })}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <Button
-                  variant="secondary"
-                  icon={<CreditCard aria-hidden="true" />}
-                  disabled={!canBuyMore}
-                  onClick={() => {
-                    setPurchaseError(null);
-                    setConfirmBuyOpen(true);
-                  }}
-                >
-                  {t('seats.reviewTotal', { total: webTotal.formatted })}
-                </Button>
-              </>
-            )}
-          </div>
+          {!hasSeats ? (
+            <div className="space-y-3 rounded-lg border border-divider bg-track p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SectionEyebrow icon={UserPlus}>{t('seats.eyebrowOptional')}</SectionEyebrow>
+                <Badge tone="neutral">{t('seats.zeroSeatsBadge')}</Badge>
+              </div>
 
-          {seats.length > 0 && (
-            <div className="divide-y divide-divider rounded-lg border border-divider bg-surface-0">
-              {seats.map((seat) => {
-                const activeLink = activeSeatLinks[seat.id];
-                const isSharing = sharingSeatId === seat.id || Boolean(activeLink);
-                return (
-                  <div key={seat.id} className="space-y-2 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-row font-medium text-pn">
-                            {seat.assigned_pubkey
-                              ? seat.assigned_label || t('seats.assignedMember')
-                              : seat.assigned_label || t('seats.unassignedSeat')}
-                          </span>
-                          <Badge tone={seat.assigned_pubkey ? 'info' : seat.has_claim_link ? 'warning' : 'success'}>
-                            {seat.assigned_pubkey
-                              ? t('seats.statusAssigned')
-                              : seat.has_claim_link
-                                ? t('seats.statusLinkReady')
-                                : t('seats.statusAvailable')}
-                          </Badge>
+              <p className="text-help text-pn-soft leading-relaxed">
+                {seatUnitPrice ? (
+                  <Trans
+                    i18nKey="collab:seats.notAccountLeadWithPrice"
+                    values={{ price: seatUnitPrice }}
+                    components={{ strong: <strong className="font-semibold text-pn" /> }}
+                  />
+                ) : (
+                  <Trans
+                    i18nKey="collab:seats.notAccountLeadNoPrice"
+                    components={{ strong: <strong className="font-semibold text-pn" /> }}
+                  />
+                )}
+              </p>
+
+              {comparisonCards(false)}
+
+              <ol className="rounded-lg border border-divider bg-surface-2 p-3.5">
+                <Step n={1} done={false} title={t('seats.step1Title')} hint={t('seats.step1Hint')} />
+                <Step n={2} done={false} title={t('seats.step2Title')} hint={t('seats.step2Hint')} />
+                <Step n={3} done={false} last title={t('seats.step3Title')} hint={t('seats.step3Hint')} />
+              </ol>
+
+              {buyControls}
+
+              <div className="flex items-start gap-2 text-meta text-pn-muted">
+                <Shield className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{t('seats.reclaimFootNote')}</span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="divide-y divide-divider rounded-lg border border-divider bg-surface-2">
+                {seats.map((seat) => {
+                  const activeLink = activeSeatLinks[seat.id];
+                  const isSharing = sharingSeatId === seat.id || Boolean(activeLink);
+                  return (
+                    <div key={seat.id} className="min-w-0 space-y-2 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-row font-medium text-pn">
+                              {seat.assigned_pubkey
+                                ? seat.assigned_label || t('seats.assignedMember')
+                                : seat.assigned_label || t('seats.unassignedSeat')}
+                            </span>
+                            <Badge tone={seat.assigned_pubkey ? 'info' : seat.has_claim_link ? 'warning' : 'success'}>
+                              {seat.assigned_pubkey
+                                ? t('seats.statusAssigned')
+                                : seat.has_claim_link
+                                  ? t('seats.statusLinkReady')
+                                  : t('seats.statusAvailable')}
+                            </Badge>
+                          </div>
+                          {seat.assigned_pubkey ? (
+                            <div className="text-meta text-pn-muted">
+                              <span className="font-mono">acct:{seat.assigned_pubkey.slice(0, 14)}...</span>
+                              {' · '}
+                              <span>{t('seats.assignedDetail')}</span>
+                            </div>
+                          ) : (
+                            <p className="text-meta text-pn-muted">{t('seats.unassignedHint')}</p>
+                          )}
                         </div>
-                        {seat.assigned_pubkey && (
-                          <div className="font-mono text-meta text-pn-muted">
-                            acct:{seat.assigned_pubkey.slice(0, 14)}...
+                        {seat.assigned_pubkey ? (
+                          <DeleteButton
+                            label={t('seats.reclaimSeat')}
+                            confirmLabel={t('seats.reclaimConfirm')}
+                            onConfirm={() => void changeAssignee(seat.id, null)}
+                          />
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              variant="primary"
+                              icon={<QrCode aria-hidden="true" />}
+                              disabled={seatBusyId === seat.id}
+                              onClick={() => {
+                                setAssigningSeatId(null);
+                                if (isSharing && !activeLink) {
+                                  setSharingSeatId(null);
+                                } else {
+                                  setShareLabel(seat.assigned_label || '');
+                                  setSharingSeatId(seat.id);
+                                }
+                              }}
+                            >
+                              {t('seats.shareLinkQr')}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              icon={<UserPlus aria-hidden="true" />}
+                              onClick={() => {
+                                setSharingSeatId(null);
+                                setAssigningSeatId(assigningSeatId === seat.id ? null : seat.id);
+                              }}
+                            >
+                              {t('settings:accountId.heading')}
+                            </Button>
                           </div>
                         )}
                       </div>
-                      {seat.assigned_pubkey ? (
-                        <DeleteButton
-                          label={t('seats.reclaimSeat')}
-                          confirmLabel={t('seats.reclaimConfirm')}
-                          onConfirm={() => void changeAssignee(seat.id, null)}
-                        />
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            variant="primary"
-                            icon={<QrCode aria-hidden="true" />}
-                            disabled={seatBusyId === seat.id}
-                            onClick={() => {
-                              setAssigningSeatId(null);
-                              if (isSharing && !activeLink) {
-                                setSharingSeatId(null);
-                              } else {
-                                setShareLabel(seat.assigned_label || '');
-                                setSharingSeatId(seat.id);
-                              }
-                            }}
-                          >
-                            {t('seats.shareLinkQr')}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            icon={<UserPlus aria-hidden="true" />}
-                            onClick={() => {
-                              setSharingSeatId(null);
-                              setAssigningSeatId(assigningSeatId === seat.id ? null : seat.id);
-                            }}
-                          >
-                            {t('settings:accountId.heading')}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
 
-                    {!seat.assigned_pubkey && isSharing && (
-                      <div className="space-y-2 rounded-md border border-divider bg-surface-1 p-3">
-                        {activeLink ? (
-                          <div className="flex flex-col items-center gap-3 sm:flex-row">
-                            <div className="shrink-0 rounded-lg bg-white p-2">
-                              <QRCodeSVG value={activeLink.url} size={104} level="M" />
-                            </div>
-                            <div className="flex min-w-0 flex-1 flex-col gap-2">
-                              <SectionEyebrow icon={QrCode}>{t('seats.oneUseSeatLink')}</SectionEyebrow>
-                              <div className="truncate rounded-md border border-divider bg-surface-2 px-2.5 py-1.5 font-mono text-meta text-pn">
-                                {activeLink.url}
+                      {!seat.assigned_pubkey && isSharing && (
+                        <div className="min-w-0 space-y-2 rounded-md border border-divider bg-track p-3">
+                          {activeLink ? (
+                            <div className="flex min-w-0 flex-col items-center gap-3 sm:flex-row">
+                              <div className="shrink-0 rounded-lg bg-white p-2">
+                                <QRCodeSVG value={activeLink.url} size={104} level="M" />
                               </div>
+                              <div className="flex w-full min-w-0 flex-1 flex-col gap-2">
+                                <SectionEyebrow icon={QrCode}>{t('seats.oneUseSeatLink')}</SectionEyebrow>
+                                <div
+                                  dir="ltr"
+                                  data-seat-link
+                                  className="w-full min-w-0 truncate rounded-md border border-divider bg-surface-2 px-2.5 py-1.5 font-mono text-meta text-pn"
+                                >
+                                  {activeLink.url}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <CopyButton value={activeLink.url} label={t('seats.copySeatLink')} />
+                                  <Button
+                                    variant="secondary"
+                                    icon={<QrCode aria-hidden="true" />}
+                                    disabled={seatBusyId === seat.id}
+                                    onClick={() => void handleCreateSeatLink(seat.id)}
+                                  >
+                                    {t('seats.newLink')}
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    icon={<X aria-hidden="true" />}
+                                    disabled={seatBusyId === seat.id}
+                                    onClick={() => void handleCancelSeatLink(seat.id)}
+                                  >
+                                    {t('seats.cancelLink')}
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <p className="text-help text-pn-soft">
+                                {t('seats.seatLinkHint')}
+                              </p>
                               <div className="flex flex-wrap items-center gap-2">
-                                <CopyButton value={activeLink.url} label={t('seats.copySeatLink')} />
+                                <div className="min-w-[12rem] flex-1">
+                                  <TextField
+                                    aria-label={t('seats.seatLabelAria')}
+                                    placeholder={t('seats.seatLabelPlaceholder')}
+                                    value={shareLabel}
+                                    onChange={(e) => setShareLabel(e.target.value)}
+                                  />
+                                </div>
                                 <Button
-                                  variant="secondary"
+                                  variant="primary"
                                   icon={<QrCode aria-hidden="true" />}
                                   disabled={seatBusyId === seat.id}
                                   onClick={() => void handleCreateSeatLink(seat.id)}
                                 >
-                                  {t('seats.newLink')}
+                                  {seat.has_claim_link ? t('seats.generateNewLinkQr') : t('seats.createLinkQr')}
                                 </Button>
-                                <Button
-                                  variant="secondary"
-                                  icon={<X aria-hidden="true" />}
-                                  disabled={seatBusyId === seat.id}
-                                  onClick={() => void handleCancelSeatLink(seat.id)}
-                                >
-                                  {t('seats.cancelLink')}
-                                </Button>
+                                {seat.has_claim_link && (
+                                  <Button
+                                    variant="secondary"
+                                    icon={<X aria-hidden="true" />}
+                                    disabled={seatBusyId === seat.id}
+                                    onClick={() => void handleCancelSeatLink(seat.id)}
+                                  >
+                                    {t('seats.cancelActiveLink')}
+                                  </Button>
+                                )}
                               </div>
                             </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            <p className="text-help text-pn-muted">
-                              {t('seats.seatLinkHint')}
-                            </p>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                              <TextField
-                                aria-label={t('seats.seatLabelAria')}
-                                placeholder={t('seats.seatLabelPlaceholder')}
-                                value={shareLabel}
-                                onChange={(e) => setShareLabel(e.target.value)}
-                              />
-                              <Button
-                                variant="primary"
-                                icon={<QrCode aria-hidden="true" />}
-                                disabled={seatBusyId === seat.id}
-                                onClick={() => void handleCreateSeatLink(seat.id)}
-                              >
-                                {seat.has_claim_link ? t('seats.generateNewLinkQr') : t('seats.createLinkQr')}
-                              </Button>
-                              {seat.has_claim_link && (
-                                <Button
-                                  variant="secondary"
-                                  icon={<X aria-hidden="true" />}
-                                  disabled={seatBusyId === seat.id}
-                                  onClick={() => void handleCancelSeatLink(seat.id)}
-                                >
-                                  {t('seats.cancelActiveLink')}
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          )}
+                        </div>
+                      )}
 
-                    {assigningSeatId === seat.id && (
-                      <div className="flex flex-col gap-2 rounded-md border border-divider bg-surface-1 p-2.5 sm:flex-row">
-                        <TextField
-                          aria-label={t('seats.collaboratorLabelAria')}
-                          placeholder={t('seats.collaboratorNamePlaceholder')}
-                          value={assigneeLabel}
-                          onChange={(e) => setAssigneeLabel(e.target.value)}
-                        />
-                        <TextField
-                          aria-label={t('seats.collaboratorPubkeyAria')}
-                          placeholder={t('seats.collaboratorPubkeyPlaceholder')}
-                          value={assigneePubkey}
-                          onChange={(e) => setAssigneePubkey(e.target.value)}
-                        />
-                        <Button variant="primary" icon={<Check aria-hidden="true" />} disabled={!!seatBusyId} onClick={() => void changeAssignee(seat.id, assigneePubkey.trim().toLowerCase())}>
-                          {t('common:actions.save')}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                      {assigningSeatId === seat.id && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-md border border-divider bg-track p-2.5">
+                          <div className="min-w-[10rem] flex-1">
+                            <TextField
+                              aria-label={t('seats.collaboratorLabelAria')}
+                              placeholder={t('seats.collaboratorNamePlaceholder')}
+                              value={assigneeLabel}
+                              onChange={(e) => setAssigneeLabel(e.target.value)}
+                            />
+                          </div>
+                          <div className="min-w-[10rem] flex-1">
+                            <TextField
+                              aria-label={t('seats.collaboratorPubkeyAria')}
+                              placeholder={t('seats.collaboratorPubkeyPlaceholder')}
+                              value={assigneePubkey}
+                              onChange={(e) => setAssigneePubkey(e.target.value)}
+                            />
+                          </div>
+                          <Button variant="primary" icon={<Check aria-hidden="true" />} disabled={!!seatBusyId} onClick={() => void changeAssignee(seat.id, assigneePubkey.trim().toLowerCase())}>
+                            {t('common:actions.save')}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {buyControls}
+
+              <Disclosure label={t('seats.compareDisclosure')}>
+                {comparisonCards(true)}
+              </Disclosure>
+
+              <div className="flex items-start gap-2 text-meta text-pn-muted">
+                <Shield className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{t('seats.reclaimFootNote')}</span>
+              </div>
+            </>
           )}
-
-          <div className="flex items-start gap-2 text-meta text-pn-muted">
-            <Shield className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{t('seats.reclaimFootNote')}</span>
-          </div>
         </>
       )}
 
       {confirmBuyOpen && (
         <Modal
-          title={t('seats.confirmTitle')}
+          title={t('seats.confirmTitle', { count: effectiveCount })}
           onClose={() => !purchasing && setConfirmBuyOpen(false)}
           layer="z-[70]"
           className="max-w-md p-6 space-y-4"
@@ -584,7 +719,7 @@ export default function SharedSeatsSection({
               />
             )}
           </p>
-          <Callout tone="info">
+          <Callout tone="info" title={t('seats.confirmNotAccountTitle')}>
             {t('seats.confirmInfo')}
           </Callout>
           <p className="text-meta text-pn-muted">
@@ -617,7 +752,7 @@ export default function SharedSeatsSection({
                 disabled={purchasing}
                 onClick={handleCryptoConfirm}
               >
-                {t('seats.payCryptoOnce', { label: t('billing:upgrade.payWithCrypto'), total: `$${cryptoTotal.amount}` })}
+                {t('seats.payCryptoOnce', { label: t('billing:upgrade.payWithCrypto'), total: cryptoTotal.formatted })}
               </Button>
             )}
           </div>

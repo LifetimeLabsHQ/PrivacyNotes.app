@@ -824,7 +824,7 @@
     "dataStorageBody": "Notas, diarios y todo lo demás, cifrados y almacenados en Zúrich, <flag/> Suiza. Las imágenes y los archivos nuevos de la app actual se almacenan en la UE.",
     "faviconsHeading": "Iconos de sitios web",
     "faviconsBody1": "Los iconos de sitios web (favicons) vienen de DuckDuckGo y Google, obtenidos por nuestro servidor en tu nombre. Tu navegador nunca contacta con ninguno de los dos, así que ven a nuestro servidor pidiendo un dominio y nunca te ven a ti.",
-    "faviconsBody2": "Los iconos se guardan en caché en tu dispositivo durante 90 días. Ninguna petición incluye tu identidad, y puedes desactivar los iconos en Ajustes > Privacidad y seguridad."
+    "faviconsBody2": "Los iconos se guardan en la caché del dispositivo durante 90 días. Ninguna solicitud incluye tu identidad. Puedes desactivar los iconos en Ajustes > Seguridad > Privacidad."
   },
   "feedback": {
     "title": "Enviar comentarios",

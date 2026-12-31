@@ -6,6 +6,7 @@
     "commandSaveNote": "De pagina als notitie opslaan",
     "commandLock": "De kluis vergrendelen",
     "commandGenerate": "Een wachtwoord genereren en kopiëren",
+    "commandNinja": "Ninja openen voor snelle toegang",
     "commandSaveBookmark": "De pagina als bladwijzer opslaan",
     "commandSaveTabs": "Open tabbladen als bladwijzers opslaan",
     "commandNewNote": "Een nieuwe notitie schrijven",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Deze browser verbinden",
     "step1": "Open PrivacyNotes op deze computer of ga naar use.privacynotes.app.",
-    "step2": "Open Instellingen > Apps & plug-ins > Browserextensie en kies Code maken.",
+    "step2": "Open Instellingen > Browser en kies Code maken.",
     "step3": "Plak de code hier.",
     "codeLabel": "Code uit de app",
     "paste": "Plakken",
     "connect": "Verbinden",
     "badCode": "Deze code is niet volledig. Kopieer hem opnieuw uit de app.",
-    "usedCode": "Deze code is al gebruikt of ouder dan 10 minuten. Maak een nieuwe in de app. Je verbonden browsers staan in Instellingen > Apps & plug-ins > Browserextensie.",
+    "usedCode": "Deze code is al gebruikt of ouder dan 10 minuten. Maak een nieuwe in de app. Je verbonden browsers staan in Instellingen > Browser.",
     "offline": "PrivacyNotes is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
     "connected": "Verbonden",
     "connectedClips": "Clips staan klaar.",
@@ -68,9 +69,16 @@
     "pick": "Kiezen",
     "pickParts": "Delen kiezen",
     "pickHelp": "Kies welke delen je in de volgorde van de pagina wilt bewaren.",
+    "pickHint": "Klik op de delen die je wilt bewaren. Klik binnen een gekozen deel om een stukje weg te laten.",
+    "pickCounts": "{{words}} woorden · {{pictures}} afbeeldingen",
+    "pickTooBig": "Selectie te groot. Verwijder een deel om te clippen.",
+    "pickUnavailable": "Kon de paginakiezer niet starten op dit tabblad.",
     "capture": "Vastleggen",
     "screenshot": "Gebied vastleggen",
     "cropHelp": "Sleep over het deel van de afbeelding dat je wilt opslaan.",
+    "shotDrag": "Sleep over het deel dat je wilt bewaren.",
+    "shotWhole": "Hele zichtbare pagina",
+    "shotSaved": "Schermafbeelding opgeslagen.",
     "cropUnavailable": "Dit tabblad kon niet worden vastgelegd. Open de extensie op de pagina en probeer het opnieuw.",
     "pageChanged": "De pagina is gewijzigd. Open de clip opnieuw.",
     "selection": "Selectie",
@@ -234,6 +242,9 @@
     "label": "Clippen of Kluis",
     "clip": "Clippen"
   },
+  "header": {
+    "popOut": "In nieuw venster openen"
+  },
   "notice": {
     "clearsIn": "Wordt gewist over {{seconds}} s",
     "copyFailed": "Kopiëren mislukt",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Wordt verstuurd zodra je online bent"
   },
   "fill": {
+    "filled": "Ingevuld",
     "notFilled": "Niet ingevuld",
     "couldNot": "Invullen mislukt",
     "nothing": "Geen loginveld op deze pagina",
@@ -379,5 +391,10 @@
     "savedButton_one": "{{count}} tabblad opgeslagen",
     "saveButton_one": "{{count}} tabblad opslaan",
     "collapsed_one": "{{count}} dubbel open tabblad samengevoegd"
+  },
+  "palette": {
+    "placeholder": "Kluis doorzoeken of actie uitvoeren...",
+    "actionCross": "Geblokkeerd. Dit formulier stuurt je login naar een andere site.",
+    "noAlias": "Stel eerst een e-mailalias in via de generator."
   }
 }

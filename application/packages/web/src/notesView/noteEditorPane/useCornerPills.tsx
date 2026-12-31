@@ -24,7 +24,7 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
   >
   & Pick<ReturnType<typeof useTextViews>, 'split'>
   & Pick<NoteEditorPaneProps['paneRefs'], 'editorRef'>
-  & Pick<NoteEditorPaneProps['layout'], 'isMobile'>
+  & Pick<NoteEditorPaneProps['layout'], 'mobileTabIndex'>
   & Pick<NoteEditorPaneProps['noteMenu'], 'onOpenOnDeviceAi'>
   & Pick<ReturnType<typeof useBodyFocus>, 'idle'>
   & {
@@ -34,7 +34,7 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
     readOnlyText: boolean;
   }) {
   const {
-    selectedEditorMode, split, bodyOverflows, t, editorRef, isMobile, selected, isNoteLocked, props, userSettings, mutateSettings,
+    selectedEditorMode, split, bodyOverflows, t, editorRef, mobileTabIndex, selected, isNoteLocked, props, userSettings, mutateSettings,
     session, view, readOnlyText, auth, onOpenOnDeviceAi, onOpenGraph, onRevealNote, idle,
   } = args;
   // Self-hiding corner find pill: appears only when the note overflows
@@ -44,7 +44,7 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
       label={t('common:palette.commands.find')}
       keys={keyText('find')}
       onClick={() => (selectedEditorMode === 'markdown' ? editorCommands.find?.() : editorRef.current?.toggleFind())}
-      tabIndex={isMobile ? -1 : undefined}
+      tabIndex={mobileTabIndex}
     >
       <MagnifyingGlass />
     </EditorSlotPill>
@@ -119,7 +119,7 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
       onOpen={onRevealNote}
       open={open}
       onOpenChange={onOpenChange}
-      tabIndex={isMobile ? -1 : undefined}
+      tabIndex={mobileTabIndex}
       idle={idle}
     />
   );

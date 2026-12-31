@@ -9,12 +9,14 @@ import {
   pendingShortcutClear,
 } from './shortcutCleanup';
 import { parseShortcut } from './noteShortcut';
+import { parseCollabDeepLink } from './collab/joinLink';
 
 /**
  * The one listener of the deep-link plugin: hands each address the OS opens to
  * its handler (`deepLinkOwner`), dropped if that handler is not listening.
  */
-export type DeepLinkOwner = 'totp' | 'shortcut' | 'connection' | 'signIn';
+export type DeepLinkOwner = 'totp' | 'shortcut' | 'collab' | 'connection' | 'signIn';
+const isStampedOwner = (owner: DeepLinkOwner) => owner === 'shortcut' || owner === 'collab';
 /**
  * `launch`: the start address, read once per handler that asks. `open`: delivered
  * to the running app. `resume`: read when the app returns to the front, because
@@ -32,6 +34,7 @@ export type DeepLinkTaker = (url: string, way: DeepLinkWay, delivery?: number) =
 export function deepLinkOwner(url: string): DeepLinkOwner {
   if (/^otpauth(?:-migration)?:\/\//i.test(url.trim())) return 'totp';
   if (parseShortcut(url)) return 'shortcut';
+  if (parseCollabDeepLink(url)) return 'collab';
   try {
     if (new URL(url).searchParams.has('pn_connect')) return 'connection';
   } catch {
@@ -117,12 +120,12 @@ async function readCurrent(way: 'resume' | 'launch', recipients: Entry[]) {
   const urls = Array.isArray(result) ? result : result.urls;
   if (!Array.isArray(result)) numbered = true;
   for (const entry of recipients) {
-    if (entry.owner !== 'shortcut') deliver(urls, way, entry);
+    if (!isStampedOwner(entry.owner)) deliver(urls, way, entry);
   }
   for (const entry of recipients) {
-    if (entry.owner !== 'shortcut') continue;
+    if (!isStampedOwner(entry.owner)) continue;
     if (Array.isArray(result)) {
-      const url = urls.find((item) => deepLinkOwner(item) === 'shortcut');
+      const url = urls.find((item) => deepLinkOwner(item) === entry.owner);
       if (url && await allowLegacyShortcut(url)) deliver([url], way, entry);
     } else deliver(urls, way, entry, result.delivery);
   }
@@ -150,7 +153,7 @@ function wire(): Promise<Plugin> {
       listen<Delivery>('pn-shortcut-open', ({ payload }) => {
         if (!off || !numbered || mine !== generation) return;
         for (const entry of entries) {
-          if (entry.owner === 'shortcut') deliver(payload.urls, 'open', entry, payload.delivery);
+          if (isStampedOwner(entry.owner)) deliver(payload.urls, 'open', entry, payload.delivery);
         }
       }),
     ).then((stop) => {
@@ -160,8 +163,8 @@ function wire(): Promise<Plugin> {
     const unlisten = await plugin.onOpenUrl((urls) => {
       const ordinary = urls.filter((url) => typeof url === 'string' && deepLinkOwner(url) !== 'totp');
       const stamped = numbered && off;
-      if (!stamped && ordinary.some((url) => parseShortcut(url))) freshLegacyShortcut();
-      deliver(stamped ? ordinary.filter((url) => !parseShortcut(url)) : ordinary, 'open');
+      if (!stamped && ordinary.some((url) => isStampedOwner(deepLinkOwner(url)))) freshLegacyShortcut();
+      deliver(stamped ? ordinary.filter((url) => !isStampedOwner(deepLinkOwner(url))) : ordinary, 'open');
       if (ordinary.length !== urls.length) void takeTotp('open', undefined, urls).catch(() => {});
     }).catch((error) => { close(); throw error; });
     if (mine !== generation) {

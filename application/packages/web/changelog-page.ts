@@ -107,7 +107,7 @@ function esc(s: string): string {
  * when a rename leaves an old item's path as prose.
  */
 const PAST_LABELS = {
-  categories: ['Images', 'Account', 'Backup', 'CLI', 'Design', 'Downloads', 'Hotkeys', 'ID & Sync', 'Language', 'Phone autofill', 'Security', 'Storage', 'System', 'Transfer', 'Appearance', 'Journals', 'Date & Language', 'Extension', 'Plugins', 'Date & Time'],
+  categories: ['Images', 'Account', 'Backup', 'CLI', 'Design', 'Downloads', 'Hotkeys', 'ID & Sync', 'Language', 'Phone autofill', 'Security', 'Storage', 'System', 'Transfer', 'Appearance', 'Journals', 'Date & Language', 'Extension', 'Browser extension', 'Plugins', 'Date & Time', 'Privacy & security', 'Account & sync', 'Backup & storage', 'This device', 'Apps & plugins'],
   ui: ['Your Phrase', 'Text and layout'],
 };
 

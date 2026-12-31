@@ -129,7 +129,7 @@
     "diarium": "在 Diarium 中選擇 Export，選取 JSON 並開啟 Attachments，然後儲存到本機儲存空間。把 .zip 拖進來，或拖入不含附件的 .json。項目會保留評分（作為心情）、標籤、人物、追蹤項目、地點與附件。",
     "googleJournal": "在 Pixel 上的 Journal 中，開啟 Settings > Back up your journal。接著在 Google Takeout 中選擇 Journal，再把它寄來的 .zip 拖進來。項目會保留日期、標題、文字、照片與影片。",
     "excalidraw": "從 excalidraw.com 儲存的繪圖：單一 .excalidraw 檔案，或多個壓成一個 zip 都可以。Obsidian 的 Excalidraw 外掛所產生的 .excalidraw.md 繪圖也能匯入。繪圖中的圖片會一起帶過來。",
-    "evernote": "單一 .enex 檔案，或多個壓成一個 zip 都可以。保留格式、標籤、附件、筆記連結與筆記本。Evernote 不會把任務寫進 .enex。",
+    "evernote": "可匯入單一 .enex 檔案，或將多個檔案壓縮成一個 ZIP。保留格式、標籤、任務、附件、筆記連結和筆記本。",
     "samsungNotes": "匯出為 Word（.docx）或文字（.txt）。多個檔案可壓成 zip 批次匯入。",
     "simplenote": "從 Simplenote 匯出（Settings -> Tools -> Export Notes），把 .zip 拖進來。",
     "standardNotes": "Standard Notes 的已解密 .zip 或 .txt 備份（Account settings > Backups > Data backups > Decrypted）。",
@@ -233,7 +233,7 @@
   },
   "restoreGate": {
     "wait": "還原會等到這台裝置連上網路並完成一次同步，這樣你的備份才能與帳號中已有的筆記比對，而不會重複新增。",
-    "paused": "還原會等待同步完成，這樣你的備份才能與帳號中已有的筆記比對。這台裝置的同步已暫停，請到「設定 > 帳號與同步 > 同步選項」關閉「暫停同步」。",
+    "paused": "還原會等待同步完成，這樣你的備份才能與帳號中已有的筆記比對。這台裝置的同步已暫停，請到「設定 > ID & Sync」關閉「暫停同步」。",
     "belowFloor": "還原會等待同步完成，這樣你的備份才能與帳號中已有的筆記比對。這個版本的應用程式太舊，無法同步，請先更新應用程式。"
   },
   "encryptedBackupLabel": "加密備份",

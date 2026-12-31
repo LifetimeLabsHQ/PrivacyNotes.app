@@ -215,7 +215,7 @@ export function useSharedItemActions({
   setTagFilter: Dispatch<SetStateAction<string | null>>;
   setMobileOpen: Dispatch<SetStateAction<boolean>>;
   setCalendarInspecting: Dispatch<SetStateAction<boolean>>;
-  flashToast: (text: string, tone?: 'info' | 'danger') => void;
+  flashToast: (text: string, tone?: 'info' | 'danger', action?: { label: string; onClick: () => void }) => void;
   blobTransport?: SharedBlobTransport;
   onUploadBlob: UploadSharedBlob;
   onDeleteBlob: (blobId: string) => Promise<void>;
@@ -236,10 +236,10 @@ export function useSharedItemActions({
     if (canWrite()) renameSharedFolder(session.doc, id, name);
   }, [session, canWrite]);
 
-  const handleDeleteFolder = useCallback((id: string) => {
+  const handleDeleteFolder = useCallback((id: string, withSubfolders = false) => {
     if (!canWrite()) return;
-    deleteSharedFolder(session.doc, id);
-    setFolderFilter((cur) => (cur === id ? null : cur));
+    deleteSharedFolder(session.doc, id, withSubfolders);
+    setFolderFilter((cur) => (cur && cur !== '__unfiled__' && !session.doc.getMap('folders').has(cur) ? null : cur));
   }, [session, canWrite, setFolderFilter]);
 
   const handleRenameTag = useCallback((oldTag: string, nextTag: string) => {
@@ -254,7 +254,7 @@ export function useSharedItemActions({
     setTagFilter((cur) => (cur === tag ? null : cur));
   }, [session, canWrite, setTagFilter]);
 
-  const addItem = useCallback((type: NoteType, customPreset?: CustomPresetId, initialDay?: string, backfill = false, boardTemplate?: 'kanban' | 'matrix') => {
+  const addItem = useCallback((type: NoteType, customPreset?: CustomPresetId, initialDay?: string, backfill = false, boardTemplate?: 'kanban' | 'matrix' | 'spreadsheet') => {
     if (!canWrite()) return;
     const open = (id: string) => {
       setSearch('');
@@ -449,6 +449,14 @@ export function useSharedItemActions({
     else run();
   }, [session, canWrite, setSelectedId, flashToast, t, spaceName]);
 
+  const handleRestoreItems = useCallback((ids: string[]) => {
+    if (!canWrite() || ids.length === 0) return;
+    session.doc.transact(() => {
+      for (const id of ids) restoreSharedItem(session.doc, id);
+    });
+    flashToast(t('workspace.restored'));
+  }, [session, canWrite, flashToast, t]);
+
   const handleTrashItems = useCallback((ids: string[]) => {
     if (!canWrite() || ids.length === 0) return;
     const activeId = activeNote?.id ?? selectedId;
@@ -463,19 +471,14 @@ export function useSharedItemActions({
         setMobileOpen(false);
         setCalendarInspecting(false);
       }
-      flashToast(t('workspace.movedToTrash'));
+      flashToast(t('workspace.movedToTrash'), 'info', {
+        label: t('notes:undo'),
+        onClick: () => handleRestoreItems(ids),
+      });
     };
     if (hitsActive) runAfterDraftLeave(run);
     else run();
-  }, [session, canWrite, activeNote, selectedId, setSelectedId, setMobileOpen, setCalendarInspecting, flashToast, t]);
-
-  const handleRestoreItems = useCallback((ids: string[]) => {
-    if (!canWrite() || ids.length === 0) return;
-    session.doc.transact(() => {
-      for (const id of ids) restoreSharedItem(session.doc, id);
-    });
-    flashToast(t('workspace.restored'));
-  }, [session, canWrite, flashToast, t]);
+  }, [session, canWrite, activeNote, selectedId, setSelectedId, setMobileOpen, setCalendarInspecting, flashToast, handleRestoreItems, t]);
 
   const executeDeleteForever = useCallback((ids: string[], emptyAll = false) => {
     if (!canWrite()) return;
@@ -654,7 +657,7 @@ export function useSharedItemActions({
   }, [canWrite, notesById, session]);
 
   const handleNewFromList = useCallback(
-    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => {
+    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix' | 'spreadsheet', customPreset?: CustomPresetId) => {
       if (vaultType) { addItem(vaultType, customPreset); return; }
       addItem(overrideView ? defaultSharedNoteTypeForView(overrideView, allowedViews) : defaultNewType, undefined, undefined, false, template);
     },

@@ -18,6 +18,14 @@
 .pn-shell-root {
   overflow: clip;
 }
+/* The banner stack is the first in-flow row, including when it is empty.
+ * Moving it frees space for the panes without making the shell scroll. */
+.pn-shell-root > .pn-mac-banners {
+  margin-top: calc(0px - var(--pn-keyboard-lift, 0px));
+}
+.pn-shell-root > .pn-shell-panes {
+  margin-bottom: calc(0px - var(--pn-keyboard-overhang, 0px));
+}
 
 :root[data-mac-titlebar='on'] {
   --pn-mac-zoom: 1;

@@ -1,5 +1,6 @@
-import { createContext, lazy, Suspense, useContext, useRef, useState } from 'react';
+import { createContext, Suspense, useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyModal, lazyPart } from '../chunkLoad';
 import { intlLocale } from '../languages';
 import type { FuzzyCorrection } from '../searchFuzzy';
 import { meaningSearch } from '../onDeviceAi';
@@ -7,8 +8,8 @@ import { Funnel } from '../icons';
 import { IconButton } from '../ui';
 import { useSmartViews } from './smartViewsContext';
 
-const SearchFilterPopover = lazy(() => import('./SearchFilterPopover'));
-const SearchFilterRow = lazy(() => import('./SearchFilterRow'));
+const SearchFilterPopover = lazyModal(() => import('./SearchFilterPopover').then(m => m.default));
+const SearchFilterRow = lazyPart(() => import('./SearchFilterRow').then(m => m.default));
 
 export function SearchFilterButton({ tabIndex }: { tabIndex?: number }) {
   const { t } = useTranslation('notes');
@@ -31,11 +32,7 @@ export function SearchFilterButton({ tabIndex }: { tabIndex?: number }) {
       >
         <Funnel aria-hidden="true" />
       </IconButton>
-      {open && (
-        <Suspense fallback={null}>
-          <SearchFilterPopover anchorRef={anchor} onClose={() => setOpen(false)} />
-        </Suspense>
-      )}
+      {open && <SearchFilterPopover anchorRef={anchor} onClose={() => setOpen(false)} />}
     </>
   );
 }

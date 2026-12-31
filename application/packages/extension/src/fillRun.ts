@@ -698,14 +698,16 @@ export async function runGeneratedPasswordFill(
   documentId?: string,
   targetId?: string,
   check: () => Promise<boolean> = isUnlocked,
+  allowWhenInlineOff = false,
 ): Promise<FillOutcome> {
   if (!password) return 'nothing';
-  return runFocusedFill(tabId, frameId, { password, ...(targetId !== undefined ? { targetId } : {}) }, pageUrl, frameUrl, documentId, check);
+  return runFocusedFill(tabId, frameId, { password, ...(targetId !== undefined ? { targetId } : {}) }, pageUrl, frameUrl, documentId, check, allowWhenInlineOff);
 }
 
 export async function runFocusedFill(
   tabId: number, frameId: number, payload: Omit<TextFillRequest, 'runId'> | { password: string; targetId?: string },
   pageUrl: string, frameUrl: string, documentId: string | undefined, check: () => Promise<boolean>,
+  allowWhenInlineOff = false,
 ): Promise<FillOutcome> {
   const active = await watchUnlock();
   if (!active) return 'locked';
@@ -734,7 +736,7 @@ export async function runFocusedFill(
     const current = await browser.tabs.get(tabId);
     if (!current.url || !sameOrigin(current.url, tab.url)) return 'pageChanged';
     const prefs = await readPrefs();
-    if (!current.active || prefs.inlineMenu === 'off' || isDomainExcluded(current.url, prefs.excludedDomains) ||
+    if (!current.active || (!allowWhenInlineOff && prefs.inlineMenu === 'off') || isDomainExcluded(current.url, prefs.excludedDomains) ||
         isDomainExcluded(frame.url, prefs.excludedDomains)) return 'pageChanged';
     const target: Target = frame.documentId ? { tabId, documentIds: [frame.documentId] } : { tabId, frameIds: [frameId] };
     const report = await inspectDestination(target, runId, 'password' in payload ? 'generated' : 'text', payload.targetId);

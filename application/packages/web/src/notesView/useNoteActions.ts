@@ -47,7 +47,7 @@ export function useNoteActions(args: {
     handleBulkArchive, handleBulkDuplicate,
   } = args;
   const {
-    setPinUnlockVersion, gateCopy, setSelectedId, selectedId, latestSelectedIdRef, flashToast, sizeToastShown, showSizeToast, setBurnError,
+    setPinUnlockVersion, gateCopy, setSelectedId, selectedId, latestSelectedIdRef, linkTargetRef, flashToast, sizeToastShown, showSizeToast, setBurnError,
     setBurnTarget,
   } = shell;
   const { notes, protectedViews, userSettings } = settingsBag;
@@ -85,6 +85,14 @@ export function useNoteActions(args: {
     scheduleSync();
   }
 
+  async function openCopy(id: string) {
+    await refresh();
+    // The phone can see the new selection before search and the tab strip see the copy.
+    linkTargetRef.current = id;
+    setSelectedId(id);
+    scheduleSync();
+  }
+
   /** Duplicate a note: same body/tags/star, new id, "(copy)" suffix. */
   async function handleDuplicate(id: string) {
     if (!(await flushBeforeLock([id]))) return;
@@ -92,9 +100,7 @@ export function useNoteActions(args: {
     const copy = taskPort ? await taskPort.duplicate([id], () => duplicateNote(id)) : await duplicateNote(id);
     if (!copy) return;
     if (source && isNoteLocked(source)) gateCopy(copy.id);
-    await refresh();
-    setSelectedId(copy.id);
-    scheduleSync();
+    await openCopy(copy.id);
   }
 
   /**
@@ -117,9 +123,7 @@ export function useNoteActions(args: {
           if (isNoteLocked(n)) gateCopy(created.id);
         }
         if (n.archived === 1) await setArchived(created.id, true);
-        await refresh();
-        setSelectedId(created.id);
-        scheduleSync();
+        await openCopy(created.id);
       },
     });
   }

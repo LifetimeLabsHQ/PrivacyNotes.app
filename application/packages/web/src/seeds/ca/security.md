@@ -6,7 +6,7 @@ title: Com estan protegides les teves notes
 > [!info]- Cada nota es xifra al teu dispositiu, abans de desar-se enlloc.
 > &nbsp;
 
-![La taula de notes de la nostra base de dades real. Cada nota és un bloc llarg de text illegible.](/onboarding/database.webp)
+![La taula de notes de la nostra base de dades real. Cada nota és un bloc llarg de text il·legible.](/onboarding/database.webp)
 
 Aquesta és la nostra base de dades de debò a Zuric, no un dibuix. La teva nota va a la columna `ciphertext`, triïs l'opció que triïs a sota. Al seu costat només guardem el que fa funcionar el servei: la teva clau pública, mides, marques de temps i el correu d'un inici de sessió de Google, Apple o GitHub.
 
@@ -29,7 +29,7 @@ Totes les opcions mantenen les teves notes xifrades al teu dispositiu. Es difere
 
 Les dues últimes són de coneixement zero: al nostre servidor no hi ha cap clau de les teves notes, així que una ordre judicial no les pot obrir. La primera ho canvia per comoditat: la teva frase és al nostre servidor sota una clau nostra, així que un dispositiu nou no necessita res més que el teu compte. Si algun dia vulneressin el nostre servidor, aquesta clau podria quedar exposada.
 
-Has iniciat la sessió amb Google, Apple o GitHub? Més endavant pots canviar entre les dues primeres, a **Configuració > Compte i sincronització > Custòdia de la clau**. Amb un compte només amb frase, la frase sempre es queda amb tu.
+Has iniciat la sessió amb Google, Apple o GitHub? Més endavant pots canviar entre les dues primeres, a **Configuració > Compte > Custòdia de la clau**. Amb un compte només amb frase, la frase sempre es queda amb tu.
 
 > [!warning] Guarda la teva pròpia còpia de la frase
 > La teva frase obre les teves notes. Amb autocustòdia, ningú no pot recuperar una frase perduda. <span style="color: #e03131">Escriu-la en paper avui.</span>

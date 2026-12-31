@@ -505,22 +505,45 @@ export function NoteOptionsMenu({
     </div>
   ) : undefined;
 
-  return (
+  const mainWidth = !isTrash && view === 'main' && hasTwoCols ? 'w-[34rem]' : 'w-80';
+  const menu = (content: ReactNode, back?: () => void) => (
     <OptionsMenu
       anchorRef={anchorRef}
       label={t('noteOptionsMenu.noteOptions')}
       view={view}
       onClose={onClose}
-      onEscape={() => (view === 'main' ? onClose() : view === 'createdDate' ? setView('details') : setView('main'))}
-      className={
-        view === 'convert'
-          ? CONVERT_WIDTH
-          : !isTrash && view === 'main' && hasTwoCols
-              ? 'w-[34rem]'
-              : 'w-80'
-      }
+      onEscape={back ?? (() => (view === 'main' ? onClose() : view === 'createdDate' ? setView('details') : setView('main')))}
+      className={view === 'convert' ? CONVERT_WIDTH : mainWidth}
       footer={mainFooter}
     >
+      {content}
+    </OptionsMenu>
+  );
+
+  if (!isTrash && view === 'schedule' && (onSetJournalDate || onSetNoteDate) && schedule) {
+    return (
+      <Suspense fallback={menu(null)}>
+        <ScheduleViewLazy
+          ui={{ BackRow, Group, ActionItem, ToggleItem }}
+          render={menu}
+          note={note}
+          occurrence={schedule.occurrence}
+          journalDays={journalDays}
+          onSetJournalDate={onSetJournalDate}
+          onSetNoteDate={onSetNoteDate}
+          onEdit={schedule.onEdit}
+          alertsUnlocked={unlocked}
+          showPro={!isPro}
+          onUpgrade={() => { onClose(); onOpenUpgrade('alerts'); }}
+          onBack={() => setView('main')}
+          initialSub={schedule.sub}
+        />
+      </Suspense>
+    );
+  }
+
+  return menu(
+    <>
       {/* Find-in-note deliberately does NOT live here: the magnifier sits in
           the editor's corner, on every note long enough to search. Find AND
           REPLACE does live here: it has no pill in the corner (GitHub #265)
@@ -582,23 +605,6 @@ export function NoteOptionsMenu({
             <NoteFontPicker noteFont={noteFont} onSetNoteFont={onSetNoteFont} />
           </div>
         </>
-      ) : view === 'schedule' && (onSetJournalDate || onSetNoteDate) && schedule ? (
-        <Suspense fallback={null}>
-          <ScheduleViewLazy
-            ui={{ BackRow, Group, ActionItem, ToggleItem }}
-            note={note}
-            occurrence={schedule.occurrence}
-            journalDays={journalDays}
-            onSetJournalDate={onSetJournalDate}
-            onSetNoteDate={onSetNoteDate}
-            onEdit={schedule.onEdit}
-            alertsUnlocked={unlocked}
-            showPro={!isPro}
-            onUpgrade={() => { onClose(); onOpenUpgrade('alerts'); }}
-            onBack={() => setView('main')}
-            initialSub={schedule.sub}
-          />
-        </Suspense>
       ) : view === 'convert' && showConvertRow ? (
         <>
           <BackRow title={t('noteOptionsMenu.convertTo')} onBack={() => setView('main')} />
@@ -802,7 +808,7 @@ export function NoteOptionsMenu({
           )}
         </>
       )}
-    </OptionsMenu>
+    </>
   );
 }
 
@@ -879,7 +885,7 @@ function NoteMenuTile({ item }: { item: NoteMenuEntry }) {
       type="button"
       onClick={item.onClick}
       disabled={item.disabled}
-      className={`${SETTINGS_CARD} ${SETTINGS_CARD_REST} bg-track/55 min-h-11 !px-2.5 !py-2 !gap-2 last:odd:col-span-2 outline-none disabled:opacity-45 disabled:cursor-not-allowed`}
+      className={`${SETTINGS_CARD} ${SETTINGS_CARD_REST} bg-track/55 min-h-11 !px-2 !py-2 !gap-1.5 last:odd:col-span-2 outline-none disabled:opacity-45 disabled:cursor-not-allowed`}
     >
       <span className="shrink-0 text-accent">{item.icon}</span>
       <span className="flex-1 min-w-0 leading-snug">
@@ -961,7 +967,7 @@ function StripButton({
       disabled={disabled}
       title={title}
       aria-pressed={pressed}
-      className={`${SETTINGS_CARD} ${pressed ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} bg-track/55 flex-1 min-w-0 min-h-11 !flex-col !items-center !justify-center !gap-1 !px-1.5 !py-2 outline-none disabled:opacity-40 disabled:cursor-not-allowed`}
+      className={`${SETTINGS_CARD} ${pressed ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} bg-track/55 flex-1 min-w-0 min-h-11 !flex-col !items-center !justify-center !gap-1 !px-1 !py-2 outline-none disabled:opacity-40 disabled:cursor-not-allowed`}
     >
       <span className={TONE_TEXT[tone]}>{icon}</span>
       <span className="w-full text-small leading-tight text-center break-words font-medium text-pn">

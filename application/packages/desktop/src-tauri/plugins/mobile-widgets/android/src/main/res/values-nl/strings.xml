@@ -12,9 +12,9 @@
     <string name="widget_tasks">Taken voor vandaag</string>
     <string name="widget_no_tasks">Geen taken voor vandaag</string>
     <string name="widget_pinned_note">Vastgezette notitie</string>
-    <string name="widget_choose_note">Kies een notitie via Instellingen &gt; Dit apparaat &gt; Systeem</string>
+    <string name="widget_choose_note">Kies een notitie via Instellingen &gt; Systeem</string>
     <string name="widget_sign_in">Aanmelden bij PrivacyNotes</string>
-    <string name="widget_enable">Zet aan via Instellingen &gt; Dit apparaat &gt; Systeem</string>
+    <string name="widget_enable">Zet aan via Instellingen &gt; Systeem</string>
     <string name="widget_locked">Kluis vergrendeld</string>
     <string name="widget_blind_drop">Blinde invoer</string>
     <string name="widget_title">Titel (optioneel)</string>

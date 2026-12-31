@@ -5,6 +5,7 @@ import { loadExtensionState } from '../extensionApi';
 import { useSyncPaused } from '../syncPause';
 import { sharedLoginRows } from './autofill';
 import { attachBrowserSpace, disableBrowserCopy, listBrowserGrants, publishBrowserCopy, pairedBrowsers } from './browserAutofill';
+import { storedCollabDeviceId } from './collabStore';
 import type { EncryptedYjsSession } from './encryptedYjsSession';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
 
@@ -36,6 +37,8 @@ export function useBrowserAutofill(
   const last = useRef('');
   const toggling = useRef(false);
   const requested = useRef(false);
+  const updateRef = useRef(update);
+  updateRef.current = update;
 
   const connect = useCallback(() => {
     if (!ctx) return;
@@ -63,26 +66,46 @@ export function useBrowserAutofill(
       ])));
       if (last.current === signature) return;
       last.current = '';
-      const [state, grants] = await Promise.all([loadExtensionState(ctx.supabase, ctx.pubkey), listBrowserGrants(ctx)]);
+      const [state, grants, legacyDeviceId] = await Promise.all([
+        loadExtensionState(ctx.supabase, ctx.pubkey),
+        listBrowserGrants(ctx),
+        storedCollabDeviceId().catch(() => undefined),
+      ]);
       if (cancelled) return;
       const paired = pairedBrowsers(ctx.contentKey);
       const rows: BrowserChoice[] = [];
       for (const ext of state.extensions) {
         if (ext.client !== 'browser' || !ext.logins) continue;
         const grant = grants.find(g => g.tokenId === ext.id);
-        const elsewhere = !!grant && (grant.deviceId !== session.device.deviceId || approved?.[ext.id] !== grant.grantId);
+        const canMigrateLegacy = Boolean(
+          grant &&
+          legacyDeviceId &&
+          grant.deviceId === legacyDeviceId &&
+          grant.deviceId !== session.device.deviceId &&
+          approved?.[ext.id] === grant.grantId,
+        );
+        const elsewhere = !!grant && !canMigrateLegacy && (grant.deviceId !== session.device.deviceId || approved?.[ext.id] !== grant.grantId);
         const tag = ext.key_tag === state.keyTag && paired.has(ext.id) ? ext.key_tag : null;
         if (!tag && !grant) continue;
         rows.push({ id: ext.id, label: ext.label, added: ext.created_at, tag, grant, elsewhere });
       }
       setChoices(rows);
       if (available && any) {
+        let migrated = false;
+        const nextApproved = { ...approved };
         for (const row of rows) {
           if (cancelled) return;
-          if (row.grant && !row.elsewhere && row.tag) {
+          if (!row.grant || row.elsewhere || !row.tag) continue;
+          if (row.grant.deviceId !== session.device.deviceId && legacyDeviceId && row.grant.deviceId === legacyDeviceId) {
+            await disableBrowserCopy(ctx, row.grant);
+            const nextGrant = await publishBrowserCopy(ctx, space.name, row.id, row.tag);
+            nextApproved[row.id] = nextGrant.grantId;
+            migrated = true;
+          } else {
             await publishBrowserCopy(ctx, space.name, row.id, row.tag, row.grant);
           }
         }
+        if (migrated && !cancelled) updateRef.current({ browserGrants: nextApproved });
       }
       if (!cancelled) {
         last.current = signature;

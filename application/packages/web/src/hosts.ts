@@ -116,6 +116,15 @@ export const isBetaHost = hostCheck('betahost', (host) =>
 );
 
 /**
+ * Root path of the notes app on the current origin. On beta Pages `/` serves
+ * the static website so logged-in beta users can still browse it, while the
+ * app itself stays at `/app`.
+ */
+export function appRootPath(): string {
+  return isBetaHost() ? '/app' : '/';
+}
+
+/**
  * True on the dedicated app host (use.privacynotes.app). `?apphost=1` forces
  * it on localhost only: the branches it gates are unreachable in dev
  * otherwise, and it decides where links point, so production must ignore it.

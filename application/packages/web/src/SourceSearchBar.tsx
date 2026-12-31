@@ -7,13 +7,35 @@ import { BAR_BTN, BAR_INPUT, MatchNav, ReplaceToggle, TEXT_BTN } from './MatchNa
 import { NO_TEXT_ASSIST } from './formFields';
 import { bindingKeyText, keyText } from './shortcutMatch';
 import { findTextMatches, type TextMatch } from './markdownSourceSearch';
+import { mapSourceRange } from './sourceSurface/sourceChanges';
 
 const iconCls = 'text-pn-muted shrink-0 ms-0.5 me-0.5';
+
+// A match crossing the replacement boundary can hide the next match,
+// as in replacing aa with ba in aaaa. Search the untouched suffix first.
+function matchesFor(text: string, query: string, sensitive: boolean, after: number | null) {
+  const all = findTextMatches(text, query, sensitive);
+  if (after === null || !all.some(m => m.from < after && after < m.to)) return all;
+  const rest = findTextMatches(text.slice(after), query, sensitive);
+  if (!rest.length) return all;
+  return [...all.filter(m => m.to <= after), ...rest.map(m => ({ from: m.from + after, to: m.to + after }))];
+}
+
+type Active = number | { text: string; after: number };
+
+function boundary(active: Active, text: string) {
+  if (typeof active === 'number') return null;
+  const { after } = active;
+  if (active.text === text) return after;
+  return mapSourceRange(active.text, text, { from: after, to: after }).from;
+}
 
 type Props = {
   mode: 'find' | 'replace';
   /** The source text as it is now. */
   text: string;
+  /** Flush any pending live-preview edit before looking up the write positions. */
+  readText?: () => string;
   /** Bumped by the parent on every open so the search input refocuses + selects;
    *  0 for a bar a list search opened, which leaves the focus where it is. */
   focusTick: number;
@@ -37,37 +59,31 @@ type Props = {
  * raw text instead of the rich editor's document. The parent gates replace on
  * Pro and on an editable note before this mounts.
  */
-export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, onReplaceOne, onReplaceAll, onSwap, swapPro = false, onClose }: Props) {
+export function SourceSearchBar({ mode, text, readText, focusTick, initialQuery, onHits, onReplaceOne, onReplaceAll, onSwap, swapPro = false, onClose }: Props) {
   const { t } = useTranslation('editor');
   const searchRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialQuery);
   const [replacement, setReplacement] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [active, setActive] = useState<number | { after: number }>(0);
+  const [active, setActive] = useState<Active>(0);
   // How many matches the last replace-all rewrote, shown in the count slot
   // until the next search change or step, so a replace-all does not end on a
   // red "0/0".
   const [replaced, setReplaced] = useState<number | null>(null);
 
-  const all = useMemo(
-    () => findTextMatches(text, query, mode === 'replace' && caseSensitive),
-    [text, query, caseSensitive, mode],
-  );
-  // A match crossing the replacement boundary can hide the next match,
-  // as in replacing aa with ba in aaaa. Search the untouched suffix first.
-  const matches = useMemo(() => {
-    if (typeof active === 'number') return all;
-    const { after } = active;
-    if (!all.some((m) => m.from < after && after < m.to)) return all;
-    const rest = findTextMatches(text.slice(after), query, mode === 'replace' && caseSensitive);
-    if (!rest.length) return all;
-    return [...all.filter((m) => m.to <= after), ...rest.map(({ from, to }) => ({ from: from + after, to: to + after }))];
-  }, [active, all, caseSensitive, mode, query, text]);
-  const index = typeof active === 'number' ? active : Math.max(0, matches.findIndex(m => m.from >= active.after));
+  const sensitive = mode === 'replace' && caseSensitive;
+  const after = useMemo(() => boundary(active, text), [active, text]);
+  const matches = useMemo(() => matchesFor(text, query, sensitive, after), [text, query, sensitive, after]);
+  const index = typeof active === 'number' ? active : Math.max(0, matches.findIndex(m => m.from >= after!));
   const current = Math.min(index, matches.length - 1);
 
-  useEffect(() => { onHits(matches, current); }, [matches, current, onHits]);
+  useEffect(() => {
+    onHits(matches, current);
+    if (typeof active !== 'number' && active.text !== text && after !== null) {
+      setActive({ text, after });
+    }
+  }, [matches, current, onHits, active, text, after]);
   useEffect(() => () => onHits([], -1), [onHits]);
 
   useEffect(() => {
@@ -89,17 +105,26 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
   };
 
   const replaceOne = () => {
-    const m = matches[current];
-    if (!m) return;
+    const target = matches[current];
+    if (!target) return;
+    const latest = readText?.() ?? text;
+    // A new match earlier in the note must not steal the highlighted one's click.
+    const m = mapSourceRange(text, latest, target);
+    // A highlighted hit can overlap an earlier match in the new text.
+    if (latest !== text && (m.to - m.from !== query.length ||
+        !findTextMatches(latest.slice(m.from, m.to), query, sensitive).length)) return;
+    const next = latest.slice(0, m.from) + replacement + latest.slice(m.to);
     setReplaced(null);
-    setActive({ after: m.from + replacement.length });
+    setActive({ text: next, after: m.from + replacement.length });
     onReplaceOne(m, replacement);
   };
 
   const replaceEvery = () => {
-    if (matches.length === 0) return;
-    onReplaceAll(matches, replacement);
-    setReplaced(matches.length);
+    const value = readText?.() ?? text;
+    const latest = value === text ? matches : matchesFor(value, query, sensitive, boundary(active, value));
+    if (latest.length === 0) return;
+    onReplaceAll(latest, replacement);
+    setReplaced(latest.length);
   };
 
   // Tab goes from the search to the replacement and Shift+Tab back, the

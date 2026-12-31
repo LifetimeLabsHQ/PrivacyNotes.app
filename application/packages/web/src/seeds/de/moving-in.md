@@ -7,7 +7,7 @@ title: Einzug
 
 Du kannst vier Arten von Dingen mitbringen: Notizen, Tagebucheinträge, Lesezeichen und Passwörter.
 
-Öffne **Einstellungen > Backup & Speicher** und wähle **Aus anderer App importieren**.
+Öffne **Einstellungen > Transfer** und wähle **Import**.
 
 ## Was du mitbringen kannst
 
@@ -41,7 +41,7 @@ Ein Tagebucheintrag enthält mehr als Text. Über dem Schreibfeld sitzen die Tra
 ## Lesezeichen
 
 - [ ] Exportier die Lesezeichen deines Browsers als `.html`-Datei
-- [ ] Importier diese Datei: **Einstellungen > Backup & Speicher > Aus anderer App importieren > Browser-Lesezeichen**
+- [ ] Importier diese Datei: **Einstellungen > Transfer > Import > Browser-Lesezeichen**
 
 Du kannst auch einen Link in eine leere Notiz einfügen. Titel und Website-Symbol kommen von allein: [privacynotes.app/de/help/import/browser-bookmarks](https://privacynotes.app/de/help/import/browser-bookmarks)
 

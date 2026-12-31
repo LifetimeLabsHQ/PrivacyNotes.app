@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { NewButtonDock } from '../NewButton';
+import { ListCoveredContext } from '../viewMode';
 import { tabGestures } from '../listItem';
 import { PullToSyncContext } from '../pullToSync';
 import { SwipeRowActionsContext } from '../swipeRow';
@@ -24,6 +25,7 @@ type ListInputs = Pick<ReturnType<typeof useItemLooks>, 'chipFilter' | 'subfolde
   isPhoneLayout: boolean;
   notesListCollapsed: boolean;
   gridMode: boolean;
+  wideScreen: boolean;
   sourcesOnly: boolean;
   listPaneRef: RefObject<HTMLElement | null>;
   listScrimRef: RefObject<HTMLDivElement | null>;
@@ -44,7 +46,7 @@ type ListInputs = Pick<ReturnType<typeof useItemLooks>, 'chipFilter' | 'subfolde
 
 export function renderListPane(args: ListInputs) {
   const {
-    listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, sourcesOnly, listPaneRef, listScrimRef,
+    listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, wideScreen, sourcesOnly, listPaneRef, listScrimRef,
     selectionMode, view, openInTab, listPrefs, tabsPane, newButtonDock, swipeActions, displayState,
     chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList, listTabs,
   } = args;
@@ -90,7 +92,9 @@ export function renderListPane(args: ListInputs) {
                     <SubfoldersSwitchContext.Provider value={subfoldersSwitch}>
                       <CheckInUnitsContext.Provider value={checkInUnits}>
                         <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
-                          {view === 'tasks' ? tasksList : view === 'files' ? filesList : view === 'markdown' ? markdownPane : view === 'bookmarks' ? bookmarksList : view === 'contacts' ? contactsList : notesList}
+                          <ListCoveredContext.Provider value={paneOccupied && (isPhoneLayout || (gridMode && !wideScreen))}>
+                            {view === 'tasks' ? tasksList : view === 'files' ? filesList : view === 'markdown' ? markdownPane : view === 'bookmarks' ? bookmarksList : view === 'contacts' ? contactsList : notesList}
+                          </ListCoveredContext.Provider>
                         </TrackerFocusLinkContext.Provider>
                       </CheckInUnitsContext.Provider>
                     </SubfoldersSwitchContext.Provider>

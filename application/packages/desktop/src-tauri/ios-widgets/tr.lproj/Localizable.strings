@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Sıradaki öğeleri eşitlemek için PrivacyNotes'u açın";
 "blindDropTooLong" = "Başlığı veya metni kısaltıp tekrar deneyin.";
 "tasksTitle" = "Bugünkü görevler";
-"pinnedNoteEmptyWidget" = "Ayarlar > Bu cihaz > Sistem bölümünden bir not seçin";
+"pinnedNoteEmptyWidget" = "Ayarlar > Sistem bölümünden bir not seçin";
 "stateLocked" = "Kasa kilitli";
 "stateLockedSub" = "Widget'larınızı görmek için kilidi açın";
-"stateEnable" = "Ayarlar > Bu cihaz > Sistem bölümünden etkinleştirin";
+"stateEnable" = "Ayarlar > Sistem bölümünden etkinleştirin";
 "stateSignIn" = "PrivacyNotes'a giriş yapın";
 "mood1" = "Berbat";
 "mood3" = "Zorlu";

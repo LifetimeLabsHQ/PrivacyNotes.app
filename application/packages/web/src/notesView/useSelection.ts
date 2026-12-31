@@ -10,7 +10,7 @@ import { mayWriteUnstamped, signedOutSince, signInStamp } from '../liveSignIn';
 import { LocalSealKeyMissing } from '../localSeal';
 import { getNote, trashIfEmpty, updateNote } from '../notesRepo';
 import { deriveTitleFromContent, hasStructuredBody, isNoteEmpty } from '../notesViewUtils';
-import { firstRootIn, type SpaceId } from '../spaces';
+import { firstRootIn, inSpace, type SpaceId } from '../spaces';
 import { textTermsMatcher } from '../textMatch';
 import type { TrackerFocus } from '../trackerFocusStore';
 import { hasOpenOverlay } from '../useEscapeToClose';
@@ -18,6 +18,7 @@ import { isFilterExclusiveView, viewForFilterPick, type View } from '../views';
 import { closesOnSpaceSwitch, keepsEmptyPane, keepsOpenItem, listScopeKey } from './closedPane';
 import {
   clearLastOpen, readLastOpen, readReopenLastOpen, rememberSelection, rememberedSelection,
+  rememberSpaceSelection, rememberedSpaceSelection,
   rememberViewFilter, rememberedViewFilter, writeLastOpen,
 } from './listPlace';
 import type { useDisplayNotes } from './useDisplayNotes';
@@ -221,10 +222,20 @@ export function useSelectionEffects(args: {
   // The note open at the last quit, offered once the list has loaded. A
   // re-lock hands its own note back through the first selection instead.
   const lastOpenRef = useRef<string | null>(selectedId === null ? readLastOpen() : null);
-  const seenFiltersRef = useRef({ filterSpace, view, selectedFolder, selectedTag });
+  const spaceReturnPendingRef = useRef<SpaceId | null>(null);
+  const seenFiltersRef = useRef({ filterSpace, view, selectedFolder, selectedTag, listScope, selectedId });
   useEffect(() => {
     const previous = seenFiltersRef.current;
-    seenFiltersRef.current = { filterSpace, view, selectedFolder, selectedTag };
+    seenFiltersRef.current = { filterSpace, view, selectedFolder, selectedTag, listScope, selectedId };
+    if (previous.filterSpace !== filterSpace) {
+      if (previous.filterSpace !== null && selectedId !== null) {
+        const openNote = notes.find((n) => n.id === selectedId);
+        if (openNote && openNote.trashed === 0 && inSpace(openNote, previous.filterSpace, spaceOfFolder)) {
+          rememberSpaceSelection(previous.filterSpace, selectedId);
+        }
+      }
+      spaceReturnPendingRef.current = filterSpace;
+    }
     // Chip clears bypass the handlers. Ignore old chips during a switch,
     // except when picking a folder takes an exclusive view to All items.
     const folderChanged = previous.selectedFolder !== selectedFolder;
@@ -241,7 +252,10 @@ export function useSelectionEffects(args: {
       setSelectedId(null);
       return;
     }
-    if (selectedId !== null) closedScopeRef.current = null;
+    if (selectedId !== null) {
+      closedScopeRef.current = null;
+      spaceReturnPendingRef.current = null;
+    }
     // Tasks view owns its own selection rules: clicking a task opens
     // the source note in the editor while keeping the tasks UI in the
     // middle column. displayNotes is empty for Tasks by design, so
@@ -254,6 +268,7 @@ export function useSelectionEffects(args: {
     // list, not that note (#761).
     if (view === 'tasks' || view === 'files' || view === 'calendar' || view === 'dashboard' || view === 'markdown') {
       lastOpenRef.current = null;
+      spaceReturnPendingRef.current = null;
       return;
     }
     const isDesktop =
@@ -275,11 +290,15 @@ export function useSelectionEffects(args: {
         // open in the Bookmarks view so Back on phone returns to Bookmarks (#981).
         (view === 'bookmarks' && scopedActiveNotes.some((n) => n.id === selectedId)) ||
         spaceTabs.tabIds.has(selectedId));
-    // A note-link jump outranks this effect until the list catches up with
-    // it. Any other selection retires the jump, and so does the target
-    // arriving in the list. See `linkTargetRef`.
+    // An explicit jump can beat the index or tab strip. A translation may
+    // never match, so a later search or list change must end the wait too.
     if (linkTargetRef.current !== null) {
-      if (selectedId === linkTargetRef.current && !selectionInList) return;
+      if (selectedId === linkTargetRef.current && !selectionInList) {
+        const opening = previous.selectedId !== selectedId;
+        const target = notes.find(n => n.id === selectedId);
+        const stillHere = target ? view === 'trash' || !target.trashed : opening || !notes.length;
+        if (stillHere && (opening || previous.listScope === listScope)) return;
+      }
       linkTargetRef.current = null;
     }
     // A cold start reopens the note that was open at quit, on a phone too,
@@ -293,6 +312,7 @@ export function useSelectionEffects(args: {
       }
     }
     if (!isDesktop) {
+      spaceReturnPendingRef.current = null;
       if (selectedId && !selectionInList) setSelectedId(null);
       return;
     }
@@ -309,9 +329,33 @@ export function useSelectionEffects(args: {
       return;
     }
     // Grid mode: the grid is the primary surface, so never auto-open a note.
-    if (gridMode) return;
+    if (gridMode) {
+      spaceReturnPendingRef.current = null;
+      return;
+    }
+    if (keepsEmptyPane(closedScopeRef.current, listScope, selectedId)) {
+      spaceReturnPendingRef.current = null;
+      return;
+    }
+    // Returning to a space restores its prior in-scope active tab before
+    // falling back to list auto-selection, so a tab from another pillar
+    // (e.g. a journal open while browsing Notes) is preserved instead of
+    // replaced or joined by an extra tab (#1468).
+    if (spaceReturnPendingRef.current === filterSpace) {
+      spaceReturnPendingRef.current = null;
+      if (selectedId === null && filterSpace !== null) {
+        const prior = rememberedSpaceSelection(filterSpace);
+        if (prior === null) return;
+        if (prior && spaceTabs.tabIds.has(prior)) {
+          const priorNote = notes.find((n) => n.id === prior);
+          if (priorNote && priorNote.trashed === 0 && inSpace(priorNote, filterSpace, spaceOfFolder)) {
+            setSelectedId(prior);
+            return;
+          }
+        }
+      }
+    }
     if (displayNotes.length === 0) return;
-    if (keepsEmptyPane(closedScopeRef.current, listScope, selectedId)) return;
     if (!selectionInList) {
       // Back in a list visited earlier: its item, or the empty pane it was
       // left with. A remembered item that has left the list falls through.
@@ -330,13 +374,21 @@ export function useSelectionEffects(args: {
     }
   }, [notes, displayNotes, browsingFolders, folderGroupTree, templateNotes, selectedId, view, selectedFolder, selectedTag, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes, filterSpace, spaceOfFolder]);
 
-  // What each list had open, read back by the effect above. Only an item the
-  // list holds is kept: a space switch renders the new list before the old
+  // What each list and space had open, read back by the effect above. Only an
+  // item in scope is kept: a space switch renders the new list before the old
   // item has left the selection.
   useEffect(() => {
-    if (placeScope === null || selectedId === null) return;
-    if (displayNotes.some((n) => n.id === selectedId)) rememberSelection(placeScope, selectedId);
-  }, [placeScope, selectedId, displayNotes]);
+    if (selectedId === null) return;
+    if (placeScope !== null && displayNotes.some((n) => n.id === selectedId)) {
+      rememberSelection(placeScope, selectedId);
+    }
+    if (filterSpace !== null) {
+      const openNote = notes.find((n) => n.id === selectedId);
+      if (openNote && openNote.trashed === 0 && inSpace(openNote, filterSpace, spaceOfFolder)) {
+        rememberSpaceSelection(filterSpace, selectedId);
+      }
+    }
+  }, [placeScope, selectedId, displayNotes, filterSpace, notes, spaceOfFolder]);
 
   // "Open items in tabs" works like a browser: the item you open takes the
   // place of the one before it in its tab. Every way of opening an item
@@ -384,7 +436,12 @@ export function useSelectionEffects(args: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, notes, openItemsInTabs, view, activeListViewTab, openTabs.tabIds, spaceTabs.tabIds, openTabs.pinnedIds]);
-  return { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef };
+  function rememberClosedPane() {
+    closedScopeRef.current = listScope;
+    if (placeScope !== null) rememberSelection(placeScope, null);
+    if (filterSpace !== null) rememberSpaceSelection(filterSpace, null);
+  }
+  return { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef, rememberClosedPane };
 }
 
 /**
@@ -400,6 +457,7 @@ export function useSelectionActions(args: {
   editorRef: RefObject<EditorHandle | null>;
   tabsShown: boolean;
   tabFollowRef: RefObject<string | null>;
+  rememberClosedPane: () => void;
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
   setPendingFileScroll: Dispatch<SetStateAction<{ noteId: string; uuid: string; rename?: boolean } | null>>;
@@ -411,7 +469,7 @@ export function useSelectionActions(args: {
   handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId, firstOnly?: boolean) => string | null;
 }) {
   const {
-    shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
+    shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, rememberClosedPane, refresh, runSync, setPendingFileScroll,
     setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, setActiveViewTab, handleCreateFolder, otherPane,
   } = args;
   const {
@@ -467,6 +525,7 @@ export function useSelectionActions(args: {
   // Closing in place must discard empty drafts just like navigating away.
   async function closeEditorNow() {
     const previousId = selectedId;
+    if (tabsShown) rememberClosedPane();
     clearLastOpen();
     setSelectedId(null);
     const discarded = await discardLeftDraft(previousId);
@@ -577,7 +636,11 @@ export function useSelectionActions(args: {
   }
 
   async function handleSelectView(next: View, onSelect?: () => void) {
-    if (!keepsOpenItem(next) && requestLeaveVaultEdit(() => void handleSelectViewNow(next, onSelect))) return;
+    // A view change can come from a notification. A wide list keeps an
+    // embedded editor, but leaves a task dialog even on a wide screen.
+    const closesEditor = !keepsOpenItem(next);
+    if ((closesEditor || (view === 'tasks' && next !== 'tasks')) &&
+        requestLeaveVaultEdit(() => void handleSelectViewNow(next, onSelect), () => closesEditor)) return;
     await handleSelectViewNow(next, onSelect);
   }
 

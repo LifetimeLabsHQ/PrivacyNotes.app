@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Monitor } from './icons';
-import { desktopShortcutUrl, dismissDesktopOffer, type ShortcutTarget } from './noteShortcut';
+import { useCopyToClipboard } from './clipboard';
+import { desktopCollabUrl, formatCollabLinkUrl, type ParsedCollabLink } from './collab/joinLink';
+import { Check, Copy, Monitor, UsersThree } from './icons';
+import { desktopShortcutUrl, dismissDesktopOffer, isComputerBrowser, type ShortcutTarget } from './noteShortcut';
 import { Banner, Button, FeedbackButton, Modal, ModalFooter, SETTINGS_BTN_PRIMARY } from './ui';
 
 /**
@@ -56,6 +58,62 @@ export function ShortcutSignInCard({ target, onSignIn }: { target: ShortcutTarge
         </a>
       </ModalFooter>
       <p className="text-small text-pn-muted">{t('shortcut.cardAfter')}</p>
+    </Modal>
+  );
+}
+
+/** Signed-out web handoff card when a Shared Space or Pro seat invite link waits at boot. */
+export function CollabInviteSignInCard({ link, onSignIn }: { link: ParsedCollabLink; onSignIn: () => void }) {
+  const { t } = useTranslation('shell');
+  const { copy, copied } = useCopyToClipboard();
+  const computer = isComputerBrowser();
+  const fullUrl = formatCollabLinkUrl(link);
+  const isSeat = link.kind === 'seat';
+
+  return (
+    <Modal
+      onClose={onSignIn}
+      title={isSeat ? t('shortcut.collabSeatTitle') : t('shortcut.collabCardTitle')}
+      icon={<UsersThree />}
+      className="max-w-sm p-6 space-y-4"
+    >
+      <p className="text-body text-pn-muted">
+        {isSeat ? t('shortcut.collabSeatBody') : t('shortcut.collabCardBody')}
+      </p>
+      <ModalFooter>
+        <Button action="next" variant="secondary" onClick={onSignIn}>
+          {t('shortcut.cardSignIn')}
+        </Button>
+        {computer ? (
+          <a href={desktopCollabUrl(link)} className={SETTINGS_BTN_PRIMARY}>
+            <Monitor aria-hidden="true" className="shrink-0" />
+            {t('shortcut.cardOpen')}
+          </a>
+        ) : (
+          <Button
+            variant="primary"
+            icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            onClick={() => copy(fullUrl, 'value')}
+          >
+            {copied ? t('copied') : t('shortcut.collabCopyLink')}
+          </Button>
+        )}
+      </ModalFooter>
+      {computer ? (
+        <div className="space-y-2">
+          <Button
+            variant="secondary"
+            icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            onClick={() => copy(fullUrl, 'value')}
+            className="w-full"
+          >
+            {copied ? t('copied') : t('shortcut.collabCopyLink')}
+          </Button>
+          <p className="text-small text-pn-muted">{t('shortcut.collabCardAfter')}</p>
+        </div>
+      ) : (
+        <p className="text-small text-pn-muted">{t('shortcut.collabMobileHint')}</p>
+      )}
     </Modal>
   );
 }

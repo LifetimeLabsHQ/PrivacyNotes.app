@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importera till PrivacyNotes",
     "importSteps": [
-      "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+      "Öppna PrivacyNotes och gå till Inställningar > Överföring > Importera.",
       "Välj **{{app}}** som källa.",
       "Dra in filen du just exporterade, eller klicka för att bläddra.",
       "Se vad förhandsgranskningen säger kommer in och starta sedan importen."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Välj **AliasVault** och sedan din .avux- eller .csv-fil.",
         "Gå igenom förhandsvisningen och eventuella varningar. Starta sedan importen.",
         "När du har kontrollerat dina objekt raderar du den okrypterade exportfilen. Radera den även från papperskorgen."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **Aegis Authenticator**. Välj **Importera** och välj .json-filen.",
         "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
         "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Aegis Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **Bitwarden Authenticator**. Välj **Importera** och välj .json-filen.",
         "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
         "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Bitwarden Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **Ente Auth**. Välj **Importera** och välj .txt-filen.",
         "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
         "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Ente Auth. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **Google Authenticator**. Välj **Skanna QR-koder**. Skanna varje QR-kod i den här överföringen och gå vidare på telefonen när den uppmanar dig. Om du startar en annan överföring stänger du skannern och öppnar den igen.",
         "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
         "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Google Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Öppna **Inställningar > Överföring > Importera** i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **Proton Authenticator**. Välj **Importera** och välj .json-filen.",
         "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
         "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Proton Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
@@ -290,7 +290,7 @@
       "metaTitle": "Så exporterar du dina tokens från 2FAS Auth - PrivacyNotes",
       "lead": "Exportera en .2fas-säkerhetskopia utan lösenord. PrivacyNotes skapar en separat inloggning i Valv för varje tidsbaserad token. Öppna inloggningen för att se dess roterande kod.",
       "importSteps": [
-        "Gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app i PrivacyNotes.",
+        "Gå till Inställningar > Överföring > Importera i PrivacyNotes.",
         "Under **Autentiseringsappar** väljer du **2FAS Auth**. Välj **Importera** och välj din .2fas-fil.",
         "Kontrollera förhandsvisningen efter överhoppade tokens. Låt **Tagga varje anteckning #2fas** vara på för att hitta de importerade inloggningarna samlade, och bekräfta sedan importen.",
         "Öppna **Valv** i sidofältet. Varje token är en separat inloggning. För att smalna av listan ändrar du filtret från **Alla** till **2FA-koder**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Öppna PrivacyNotes och gå till Inställningar > Överföring > Importera.",
         "Under Rityta väljer du Obsidian Canvas och sedan .canvas-filen eller valvets .zip-fil.",
         "Kontrollera i förhandsvisningen om några bilder saknas och bekräfta sedan importen.",
         "Öppna [Rityta](/sv/help/canvas) i sidofältet och leta efter teckningen med samma namn som filen."
@@ -802,7 +802,7 @@
           "h": "Vad som kommer med, och vad som inte gör det",
           "p": [
             "Tabeller, kodblock, överstrykningar, understrykning, textfärg och formler överlever flytten. [Checklistor blir uppgiftslistor](/sv/help/tasks), en påminnelse på en anteckning blir en uppgift högst upp i anteckningen, bilagor och bilder krypteras om och läggs i ditt lagringsutrymme, webbklipp behåller sin käll-URL, och röstanteckningar behåller sin transkribering. [Interna länkar blir anteckningslänkar](/sv/help/note-links), matchade på den länkade anteckningens titel, eftersom Evernote inte exporterar några antecknings-id:n.",
-            "Uppgifter kommer inte med: exporten lämnar en platshållare med texten ”Content not supported” där varje uppgiftsblock satt, utan några titlar, förfallodatum eller status kvar att läsa. Krypterade block förblir krypterade, så dekryptera dem i Evernote först. Egna teckensnitt, textjustering och nästlade tagghierarkier faller bort."
+            "Om .enex-filen innehåller uppgifter från Evernote importeras de som kryssrutor. Det syns vilka uppgifter som är klara. Flaggor, förfallodatum, påminnelser och upprepningar följer också med. Om appen inte kan schemalägga en upprepningsregel eller en extra påminnelse sparas den som text och du får en varning. Om exporten bara innehåller en platshållare utan uppgiftsdata får du en varning före importen. Krypterade block förblir krypterade, så dekryptera dem i Evernote först. Egna teckensnitt, textjustering och nästlade tagghierarkier följer inte med."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Öppna PrivacyNotes och gå till Inställningar > Överföring > Importera.",
         "Under Rityta väljer du Excalidraw och sedan din teckning eller .zip-fil.",
         "Kontrollera i förhandsvisningen om några teckningar eller bilder har hoppats över och starta sedan importen.",
         "Öppna [Rityta](/sv/help/canvas) i sidofältet. Varje teckning får sitt namn från filnamnet och behåller sin undermapp från .zip-filen."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Exportera bokmärken från vilken webbläsare som helst - PrivacyNotes",
       "lead": "Alla webbläsare på dator exporterar samma bokmärkesfil (.html), och PrivacyNotes läser den med dina mappar och datum intakta. Safari lägger filen i en .zip, som du kan släppa utan att öppna. Ingen webbläsare på mobilen kan exportera, så slå på webbläsarens egen synkronisering där och exportera från en dator.",
       "importSteps": [
-        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Öppna PrivacyNotes och gå till Inställningar > Överföring > Importera.",
         "Under **Bokmärken** väljer du **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** eller **Vivaldi**. För Opera-exporter väljer du **Chrome**.",
         "Välj filen du exporterade.",
         "Kontrollera förhandsvisningen och starta sedan importen."
@@ -1258,7 +1258,7 @@
         {
           "h": "Ta ut dem igen",
           "p": [
-            "Gå till Inställningar > Säkerhetskopiering och lagring > Exportera dina data och välj \"Bokmärkesfil (.html)\". Du får samma standardfil, mappar och allt, som varje webbläsare läser. Dina bokmärken sitter aldrig fast här."
+            "Gå till Inställningar > Överföring > Exportera och välj \"Bokmärkesfil (.html)\". Du får samma standardfil, mappar och allt, som varje webbläsare läser. Dina bokmärken sitter aldrig fast här."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Exportera sparade lösenord från webbläsaren - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox och Safari exporterar alla sina sparade lösenord som en vanlig .csv-fil, och PrivacyNotes läser var och en av dem, en inloggning per rad. Safari lägger sin .csv i en .zip, som du kan släppa utan att öppna.",
       "importSteps": [
-        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Öppna PrivacyNotes och gå till Inställningar > Överföring > Importera.",
         "Under **Lösenord** väljer du **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** eller **Vivaldi**. För Opera-exporter väljer du **Chrome**. Välj **Apple Passwords** om du exporterade från appen Lösenord.",
         "Välj filen du exporterade.",
         "Kontrollera förhandsvisningen och starta sedan importen."

@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Interligne",
     "noteColorsTitle": "Couleurs des dossiers et étiquettes",
     "noteColorsPickerTitle": "Pour tous les dossiers et étiquettes",
-    "noteColorsDesc": "Comment une note affiche la couleur de son dossier ou de son étiquette : toute la note, seulement son icône, ou pas du tout.",
+    "noteColorsDesc": "Comment une note affiche la couleur de son dossier ou de son étiquette : toute la note, seulement son icône, ou pas du tout. La couleur choisie directement sur une note ou un modèle couvre toujours tout le fond.",
     "noteColorsExampleTitle": "Week-end à Lisbonne",
     "noteColorsExampleFolder": "Voyages, un dossier vert",
     "noteColorsAccent": "Icône seule",
     "noteColorsOff": "Désactivé",
     "checkboxesTitle": "Cases à cocher",
     "taskConfettiTitle": "Effets spéciaux en cochant",
-    "taskConfettiDesc": "Joue un effet quand tu coches une case. Coche ceux ci-dessous pour les prévisualiser et les ajouter à ta sélection.",
+    "taskConfettiDesc": "Affiche un effet quand tu coches une case.",
     "checkboxEffects": {
+      "pickerHint": "Coche un effet ci-dessous pour le prévisualiser et l'ajouter à ta sélection.",
+      "noneSelected": "Aucun effet sélectionné. Coche un effet ci-dessous pour le voir.",
       "random": "Aléatoire (tous)",
       "searchPlaceholder": "Filtrer les effets...",
       "filterLabel": "Catégories d'effets",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Espaces",
     "spacesDesc": "Sépare ta bibliothèque en espaces distincts et affiche-en un à la fois.",
+    "spacesTabShared": "Partage et licences",
     "lineSpacingDesc": "L'espace entre les lignes et les paragraphes quand tu écris.",
     "lineSpacingTight": "Serré",
     "resetDefaults": "Rétablir les valeurs par défaut",
@@ -1030,7 +1033,7 @@
     "localOnlyAccountIdHint": "Pas encore enregistré sur nos serveurs."
   },
   "localOnlyNotice": {
-    "body": "{{feature}} : active la synchronisation dans Paramètres > Compte et synchro > Options de synchronisation pour utiliser cette fonctionnalité en ligne.",
+    "body": "{{feature}} : active la synchronisation dans Paramètres > ID & Sync pour utiliser cette fonctionnalité en ligne.",
     "cta": "Aller à ID & Sync",
     "features": {
       "multiDevice": "Gestion multi-appareils",

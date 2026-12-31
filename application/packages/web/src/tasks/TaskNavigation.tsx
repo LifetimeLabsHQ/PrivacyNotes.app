@@ -2,9 +2,10 @@ import { TOUCH_ROW } from '../touchTarget';
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { dateLabels } from './taskViews';
 import { useTranslation } from 'react-i18next';
-import { Columns, iconOpenInTab, NEW_GLYPHS, PencilSimple, Archive, CalendarBlank, CalendarDots, CaretDown, CaretRight, Check, CheckCircle, CheckSquare,
+import { ArrowLeft, Columns, iconOpenInTab, NEW_GLYPHS, PencilSimple, Archive, CalendarBlank, CalendarDots, CaretDown, CaretRight, Check, CheckCircle, CheckSquare,
   CheckFat, Flag, FunnelSimple, Kanban, ListChecks, NotePencil, PencilSimpleSlash, Plus, Shield, SortAscending, SortDescending, Tray } from '../icons';
-import { IconButton, ListPaneHeader, ListSearchRow, SETTINGS_EYEBROW, SettingsSegmented } from '../ui';
+import { Button, IconButton, ListPaneHeader, ListSearchRow, SETTINGS_EYEBROW, SettingsSegmented } from '../ui';
+import { useShortList } from '../itemList';
 import { ListSearchInput } from '../ListSearchInput';
 import { ActionItem, Group, OptionsMenu, ToggleItem } from '../OptionsMenu';
 import { deriveDisplayTitle } from '../notesViewUtils';
@@ -24,6 +25,7 @@ type Navigation = {
   index: Index;
   port: TaskPort;
   current: TaskView;
+  openDocumentId?: string | null;
   select: (view: TaskView) => void;
   onOpenTaskTab: (owner: LocalNote) => void;
   onOpenViewTab?: (id: string) => void;
@@ -33,6 +35,7 @@ type Navigation = {
   editGroup?: (group: LocalNote) => void;
   header: ReactNode;
   filterChips: ReactNode;
+  backToTasks?: () => void;
   search: RefObject<HTMLInputElement | null>;
   archive: () => void;
   create: () => void;
@@ -148,9 +151,10 @@ export function TaskFilterButton({ facets, filters, set, defaultIncludeDone = fa
   );
 }
 
-export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenViewTab, onOpenTaskSplit, splitOther, onContextMenu, editGroup,
-  port, header, filterChips, search, archive, create, createBoard, filters, set }: Navigation & Pick<Filtering, 'filters' | 'set'> & Partial<Filtering>) {
+export function TaskNavigation({ current, openDocumentId, index, select, onOpenTaskTab, onOpenViewTab, onOpenTaskSplit, splitOther, onContextMenu, editGroup,
+  port, header, filterChips, search, backToTasks, archive, create, createBoard, filters, set }: Navigation & Pick<Filtering, 'filters' | 'set'> & Partial<Filtering>) {
   const { t } = useTranslation('shell');
+  const short = useShortList();
   const [showLists, setShowLists] = useState(true);
   const [showBoards, setShowBoards] = useState(true);
   const [showSources, setShowSources] = useState(current.startsWith('document/'));
@@ -171,6 +175,7 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenVi
   const sourceGap = reveal.reserved - listGap - boardGap;
   const boardIcon = (id: string) => index.boardKinds.get(id) === 'matrix' ? <NEW_GLYPHS.matrix /> : <Kanban />;
   const boardRow = (board: LocalNote) => {
+    const active = openDocumentId === board.id;
     const count = index.counts.get('board/' + board.id) ?? 0;
     const openTab = () => onOpenTaskTab(board);
     function menu(event: React.MouseEvent) {
@@ -179,17 +184,19 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenVi
     }
     return (
       <button key={board.id} type="button" data-tasks-board={board.id} onClick={() => port.inspect(board)}
+        aria-current={active ? 'page' : undefined}
         {...tabGestures(() => openTab)}
         onContextMenu={onContextMenu ? menu : undefined}
-        className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 border-transparent px-4 py-2.5 text-start text-body text-pn transition hover:bg-pn/5'}>
-        <span aria-hidden="true" className="text-pn-muted">{boardIcon(board.id)}</span>
+        className={TOUCH_ROW + ' flex w-full min-w-0 items-center gap-2.5 border-s-2 px-4 py-2.5 text-start text-body transition ' +
+          (active ? 'border-accent bg-accent/10 text-pn' : 'border-transparent text-pn hover:bg-pn/5')}>
+        <span aria-hidden="true" className={active ? 'text-accent' : 'text-pn-muted'}>{boardIcon(board.id)}</span>
         <span className="flex-1 truncate" dir="auto">{deriveDisplayTitle(board)}</span>
-        {count > 0 && <span data-tasks-board-count={board.id} className="shrink-0 text-small tabular-nums text-pn-muted">{count}</span>}
+        {count > 0 && <span data-tasks-board-count={board.id} className={'shrink-0 text-small tabular-nums ' + (active ? 'text-pn' : 'text-pn-muted')}>{count}</span>}
       </button>
     );
   };
   const row = (view: TaskView, icon: ReactNode, source?: LocalNote) => {
-    const active = view === current;
+    const active = !openDocumentId && view === current;
     const count = index.counts.get(view) ?? 0;
     const id = taskViewTabId(view);
     const openTab = source ? () => onOpenTaskTab(source) : id && onOpenViewTab ? () => onOpenViewTab(id) : undefined;
@@ -230,13 +237,15 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenVi
   return (
     <>
       <ListPaneHeader>{header}</ListPaneHeader>
-      {filterChips}
+      {!short && filterChips}
       <ListSearchRow>
+        {short && backToTasks && <IconButton label={t('standalone.backToTasks')} onClick={backToTasks}><ArrowLeft /></IconButton>}
         <ListSearchInput inputRef={search} value={filters.search ?? ''} onChange={value => set({ ...filters, search: value })}
           placeholder={t('tasksList.searchPlaceholder')} />
       </ListSearchRow>
       <nav data-tasks-lists="" aria-label={t('calendar.kinds.task')} className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2"
         onScroll={e => reveal.onScroll(e.currentTarget, total)}>
+        {short && filterChips}
         {row('today', <CalendarBlank />)}
         {row('scheduled', <CalendarDots />)}
         {row('all', <CheckFat />)}
@@ -281,6 +290,11 @@ export function TaskNavigation({ current, index, select, onOpenTaskTab, onOpenVi
           </button>
         </div>
       </nav>
+      {!short && backToTasks && (
+        <div className="shrink-0 border-t border-divider bg-surface-1 px-4 py-2.5">
+          <Button action="back" className="w-full justify-center" onClick={backToTasks}>{t('standalone.backToTasks')}</Button>
+        </div>
+      )}
     </>
   );
 }

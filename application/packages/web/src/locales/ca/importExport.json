@@ -133,7 +133,7 @@
     "diarium": "A Diarium, tria Export, escull JSON amb Attachments activat i desa-ho a l'emmagatzematge local. Deixa anar el .zip, o un .json sense adjunts. Les entrades conserven la valoració com a estat d'ànim, les etiquetes, les persones, els seguiments, el lloc i els adjunts.",
     "googleJournal": "A Journal, al teu Pixel, activa Settings > Back up your journal. Després tria Journal a Google Takeout i deixa anar el .zip que t'envia. Les entrades conserven el dia, el títol, el text, les fotos i els vídeos.",
     "excalidraw": "Dibuixos desats des d'excalidraw.com: un fitxer .excalidraw, o uns quants dins d'un zip. També funcionen els dibuixos del connector Excalidraw d'Obsidian, com a fitxers .excalidraw.md. Les imatges de dins d'un dibuix també s'importen.",
-    "evernote": "Un sol .enex, o uns quants dins d'un zip. Conserva el format, les etiquetes, els adjunts, els enllaços entre notes i les llibretes. L'Evernote deixa les tasques fora del .enex.",
+    "evernote": "Un fitxer .enex o uns quants dins d'un zip. Conserva el format, les etiquetes, les tasques, els adjunts, els enllaços entre notes i les llibretes.",
     "samsungNotes": "Exporta com a Word (.docx) o text (.txt). Comprimeix diversos fitxers en un .zip per importar-los en bloc.",
     "simplenote": "Exporta des de Simplenote (Settings -> Tools -> Export Notes). Deixa anar el .zip.",
     "standardNotes": "Còpia de seguretat desxifrada .zip o .txt de Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "La restauració espera que aquest dispositiu estigui en línia i hagi completat una sincronització, perquè la teva còpia de seguretat es faci coincidir amb les notes que ja hi ha al teu compte en lloc d'afegir-les dues vegades.",
-    "paused": "La restauració espera la sincronització, perquè la teva còpia de seguretat es faci coincidir amb les notes que ja hi ha al teu compte, i la sincronització està en pausa en aquest dispositiu: desactiva «Posa la sincronització en pausa» a Configuració > Compte i sincronització > Opcions de sincronització.",
+    "paused": "La restauració ha d'esperar que se sincronitzin les notes per poder comparar-les amb les de la còpia de seguretat. La sincronització està en pausa en aquest dispositiu. Desactiva «Posa la sincronització en pausa» a Configuració > ID & Sync.",
     "belowFloor": "La restauració espera la sincronització, perquè la teva còpia de seguretat es faci coincidir amb les notes que ja hi ha al teu compte, i aquesta versió de l'aplicació és massa antiga per sincronitzar: actualitza primer l'aplicació."
   },
   "encryptedBackupLabel": "Còpia de seguretat xifrada",

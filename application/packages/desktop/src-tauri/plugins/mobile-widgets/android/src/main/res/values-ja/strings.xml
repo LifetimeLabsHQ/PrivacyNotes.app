@@ -12,9 +12,9 @@
     <string name="widget_tasks">今日のタスク</string>
     <string name="widget_no_tasks">今日が期限のタスクはありません</string>
     <string name="widget_pinned_note">ピン留めしたノート</string>
-    <string name="widget_choose_note">設定 &gt; このデバイス &gt; システム でノートを選択</string>
+    <string name="widget_choose_note">設定 &gt; システム でノートを選択</string>
     <string name="widget_sign_in">PrivacyNotesにサインイン</string>
-    <string name="widget_enable">設定 &gt; このデバイス &gt; システム でオンにしてください</string>
+    <string name="widget_enable">設定 &gt; システム でオンにしてください</string>
     <string name="widget_locked">保管庫はロック中です</string>
     <string name="widget_blind_drop">ロック中の記録</string>
     <string name="widget_title">タイトル（任意）</string>

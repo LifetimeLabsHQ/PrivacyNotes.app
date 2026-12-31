@@ -65,6 +65,8 @@ export function ListSearchInput({
   onKeyDown,
   ariaLabel,
   compact = false,
+  immediate = false,
+  autoFocus = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -75,6 +77,9 @@ export function ListSearchInput({
   ariaLabel?: string;
   /** Tighter height and `text-body` size for popover pickers (e.g. OAuth provider search). */
   compact?: boolean;
+  /** Keyboard pickers must update the highlighted result before the next Enter. */
+  immediate?: boolean;
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation('common');
   const [draft, setDraft] = useState(value);
@@ -132,6 +137,7 @@ export function ListSearchInput({
     if (commandsHere && !draft && v === COMMAND_PREFIX) return openCommands();
     setDraft(v);
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    if (immediate) return emit(v);
     debounceRef.current = window.setTimeout(() => emit(v), SEARCH_EMIT_DEBOUNCE_MS);
   };
 
@@ -150,6 +156,7 @@ export function ListSearchInput({
       <input
         dir={draft ? 'auto' : undefined}
         ref={inputRef}
+        autoFocus={autoFocus}
         data-search-field=""
         tabIndex={tabIndex}
         value={draft}

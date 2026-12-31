@@ -6,6 +6,7 @@
     "commandSaveNote": "Zapisz stronę jako notatkę",
     "commandLock": "Zablokuj sejf",
     "commandGenerate": "Wygeneruj hasło i skopiuj je",
+    "commandNinja": "Otwórz panel szybkiego dostępu Ninja",
     "commandSaveBookmark": "Zapisz stronę jako zakładkę",
     "commandSaveTabs": "Zapisz otwarte karty jako zakładki",
     "commandNewNote": "Napisz nową notatkę",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Połącz tę przeglądarkę",
     "step1": "Otwórz PrivacyNotes na tym komputerze albo use.privacynotes.app.",
-    "step2": "Otwórz Ustawienia > Aplikacje i wtyczki > Rozszerzenie przeglądarki i wybierz Utwórz kod.",
+    "step2": "Otwórz Ustawienia > Przeglądarka i wybierz „Utwórz kod”.",
     "step3": "Wklej tutaj kod.",
     "codeLabel": "Kod z aplikacji",
     "paste": "Wklej",
     "connect": "Połącz",
     "badCode": "Ten kod jest niepełny. Skopiuj go ponownie z aplikacji.",
-    "usedCode": "Ten kod został już użyty albo ma więcej niż 10 minut. Utwórz nowy w aplikacji. Połączone przeglądarki znajdziesz w sekcji Ustawienia > Aplikacje i wtyczki > Rozszerzenie przeglądarki.",
+    "usedCode": "Ten kod został już użyty lub ma ponad 10 minut. Utwórz nowy w aplikacji. Połączone przeglądarki znajdziesz w menu Ustawienia > Przeglądarka.",
     "offline": "Nie można połączyć się z PrivacyNotes. Sprawdź połączenie i spróbuj ponownie.",
     "connected": "Połączono",
     "connectedClips": "Przechwytywanie gotowe.",
@@ -68,9 +69,16 @@
     "pick": "Wybierz",
     "pickParts": "Wybierz fragmenty",
     "pickHelp": "Wybierz sekcje do zachowania w kolejności ze strony.",
+    "pickHint": "Kliknij fragmenty, które chcesz zachować. Aby pominąć część wybranego fragmentu, kliknij ją.",
+    "pickCounts": "Słowa: {{words}} · Obrazy: {{pictures}}",
+    "pickTooBig": "Zaznaczenie jest za duże. Usuń fragment, aby przechwycić resztę.",
+    "pickUnavailable": "Nie udało się włączyć wybierania fragmentów strony na tej karcie.",
     "capture": "Przechwyć",
     "screenshot": "Przechwyć obszar",
     "cropHelp": "Przeciągnij, aby zaznaczyć fragment obrazu do zapisania.",
+    "shotDrag": "Przeciągnij, aby zaznaczyć fragment do zachowania.",
+    "shotWhole": "Cały widoczny obszar strony",
+    "shotSaved": "Zapisano zrzut ekranu.",
     "cropUnavailable": "Nie udało się przechwycić tej karty. Otwórz rozszerzenie na stronie i spróbuj ponownie.",
     "pageChanged": "Strona się zmieniła. Otwórz przechwycony materiał ponownie.",
     "selection": "Zaznaczenie",
@@ -238,6 +246,9 @@
     "label": "Przechwyć lub Sejf",
     "clip": "Przechwyć"
   },
+  "header": {
+    "popOut": "Otwórz w osobnym oknie"
+  },
   "notice": {
     "clearsIn": "Wyczyszczenie za {{seconds}} s",
     "copyFailed": "Nie udało się skopiować",
@@ -257,6 +268,7 @@
     "goesOutOnline": "Wyśle się po połączeniu z internetem"
   },
   "fill": {
+    "filled": "Wypełniono",
     "notFilled": "Nie wypełniono",
     "couldNot": "Nie udało się wypełnić",
     "nothing": "Brak pola logowania na tej stronie",
@@ -388,5 +400,10 @@
     "savedButton_few": "Zapisano {{count}} karty",
     "saveButton_few": "Zapisz {{count}} karty",
     "collapsed_few": "Zwinięto {{count}} zduplikowane otwarte karty"
+  },
+  "palette": {
+    "placeholder": "Szukaj w Sejfie lub wykonaj akcję...",
+    "actionCross": "Zablokowano wypełnianie. Ten formularz wysyła Twój login do innej witryny.",
+    "noAlias": "Najpierw skonfiguruj alias e-mail w generatorze."
   }
 }

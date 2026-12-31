@@ -348,7 +348,7 @@ export const IMPORTERS: ImporterEntry[] = [
     id: 'evernote',
     label: 'Evernote',
     description:
-      'One .enex on its own, or several zipped together. Keeps formatting, tags, attachments, note links, and notebooks. Evernote leaves tasks out of .enex.',
+      'One .enex on its own, or several zipped together. Keeps formatting, tags, tasks, attachments, note links, and notebooks.',
     accept: '.enex,.zip',
     enabled: true,
     sourceTag: 'evernote',

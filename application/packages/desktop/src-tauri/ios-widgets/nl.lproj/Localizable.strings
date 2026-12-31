@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Open PrivacyNotes om de items in de wachtrij te synchroniseren";
 "blindDropTooLong" = "Kort de titel of tekst in en probeer het opnieuw.";
 "tasksTitle" = "Taken voor vandaag";
-"pinnedNoteEmptyWidget" = "Kies een notitie via Instellingen > Dit apparaat > Systeem";
+"pinnedNoteEmptyWidget" = "Kies een notitie via Instellingen > Systeem";
 "stateLocked" = "Kluis vergrendeld";
 "stateLockedSub" = "Ontgrendel om je widgets te zien";
-"stateEnable" = "Zet aan via Instellingen > Dit apparaat > Systeem";
+"stateEnable" = "Zet aan via Instellingen > Systeem";
 "stateSignIn" = "Aanmelden bij PrivacyNotes";
 "mood1" = "Vreselijk";
 "mood3" = "Moeizaam";

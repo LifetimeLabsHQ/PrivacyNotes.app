@@ -7,7 +7,7 @@ title: Przeprowadzka
 
 Możesz przenieść cztery rodzaje rzeczy: notatki, wpisy w dzienniku, zakładki i hasła.
 
-Otwórz **Ustawienia > Kopia zapasowa i pamięć** i wybierz **Importuj z innej aplikacji**.
+Otwórz **Ustawienia > Przenoszenie** i wybierz **Import**.
 
 ## Co możesz przenieść
 
@@ -41,7 +41,7 @@ Wpis w dzienniku mieści więcej niż tekst. Nad polem pisania siedzą trackery:
 ## Zakładki
 
 - [ ] Wyeksportuj zakładki przeglądarki jako plik `.html`
-- [ ] Zaimportuj ten plik: **Ustawienia > Kopia zapasowa i pamięć > Importuj z innej aplikacji > Zakładki przeglądarki**
+- [ ] Zaimportuj ten plik: **Ustawienia > Przenoszenie > Import > Zakładki przeglądarki**
 
 Możesz też wkleić link do pustej notatki. Tytuł i ikona strony przychodzą same: [privacynotes.app/pl/help/import/browser-bookmarks](https://privacynotes.app/pl/help/import/browser-bookmarks)
 

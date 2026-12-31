@@ -378,15 +378,17 @@
     "lineSpacingTitle": "行距",
     "noteColorsTitle": "資料夾與標籤顏色",
     "noteColorsPickerTitle": "套用至所有資料夾與標籤",
-    "noteColorsDesc": "筆記如何顯示所屬資料夾或標籤的顏色：整則筆記、僅圖示，或不顯示。",
+    "noteColorsDesc": "筆記如何顯示所屬資料夾或標籤的顏色：整則筆記、僅圖示，或不顯示。直接為筆記或範本選取的顏色一律會套用至整個背景。",
     "noteColorsExampleTitle": "里斯本的週末",
     "noteColorsExampleFolder": "旅行，綠色資料夾",
     "noteColorsAccent": "僅圖示",
     "noteColorsOff": "關閉",
     "checkboxesTitle": "核取方塊",
     "taskConfettiTitle": "勾選時的特效",
-    "taskConfettiDesc": "勾選核取方塊時播放特效。勾選下方任一項目即可預覽並加入你的隨機組合。",
+    "taskConfettiDesc": "勾選核取方塊時播放特效。",
     "checkboxEffects": {
+      "pickerHint": "勾選下方任一特效，即可預覽並加入隨機組合。",
+      "noneSelected": "尚未選取特效。勾選下方任一特效即可播放。",
       "random": "隨機（全部）",
       "searchPlaceholder": "篩選特效...",
       "filterLabel": "特效分類",
@@ -650,6 +652,7 @@
     },
     "spacesTitle": "空間",
     "spacesDesc": "把所有內容分成各自獨立的空間，一次只顯示其中一個。",
+    "spacesTabShared": "共用與席次",
     "lineSpacingDesc": "寫作時行與段落之間的間距。",
     "lineSpacingTight": "緊密",
     "resetDefaults": "恢復預設值",
@@ -994,7 +997,7 @@
     "localOnlyAccountIdHint": "尚未在我們的伺服器上註冊。"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}：請到「設定 > 帳號與同步 > 同步選項」開啟同步，以使用這項線上功能。",
+    "body": "{{feature}}：請到「設定 > ID & Sync」開啟同步，以使用這項線上功能。",
     "cta": "前往 ID & Sync",
     "features": {
       "multiDevice": "多裝置管理",

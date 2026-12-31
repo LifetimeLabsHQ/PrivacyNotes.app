@@ -809,34 +809,39 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
     <div className="relative flex-1 min-h-0 flex flex-col">
       <SearchCountStrip search={search} count={searchResultCount} />
       {strip && (
-        <div className="shrink-0 px-4 pt-2 bg-surface-2 border-b border-divider">
-          {separateTools && stripTools}
-          <MonthGrid
-            marked={markedForStrip}
-            selected={stripDay}
-            focus={stripFocus}
-            onFocusChange={setStripFocus}
-            onShowToday={returnToToday}
-            wide
-            weekNumbers={weekNumbers}
-            weeks={weeks}
-            onToggleWeeks={() => setWeeks((w) => (w === 6 ? 1 : 6))}
-            onPick={(day) => { setStripDay(day); goTo(day); }}
-            headerEnd={!separateTools && stripTools}
-          />
+        <div className="flex flex-col flex-[0_1_auto] min-h-0 bg-surface-2 border-b border-divider">
+          <div className="shrink min-h-0 overflow-y-auto overscroll-contain px-4 pt-2">
+            {separateTools && stripTools}
+            <MonthGrid
+              marked={markedForStrip}
+              selected={stripDay}
+              focus={stripFocus}
+              onFocusChange={setStripFocus}
+              onShowToday={returnToToday}
+              wide
+              weekNumbers={weekNumbers}
+              weeks={weeks}
+              onToggleWeeks={() => setWeeks((w) => (w === 6 ? 1 : 6))}
+              onPick={(day) => { setStripDay(day); goTo(day); }}
+              headerEnd={!separateTools && stripTools}
+            />
+          </div>
           <div
             role="presentation"
             data-grab-bar=""
             onPointerDown={onGrab}
-            className={`flex items-center justify-center py-2 touch-none cursor-grab ${TOUCH_ROW}`}
+            className={`shrink-0 flex items-center justify-center px-4 py-2 touch-none cursor-grab ${TOUCH_ROW}`}
           >
             <span className="w-9 h-1 rounded-full bg-pn/20" />
           </div>
         </div>
       )}
       <ReminderPermissionHint />
+      {/* Reserve space for the agenda and scope Today to it so short viewports never overlap the calendar. */}
+      <div className={`relative flex flex-col ${strip ? 'flex-[1_0.75_9rem] min-h-16' : 'flex-1 min-h-0'}`}>
       <div
         ref={scroller}
+        data-agenda-scroller=""
         onScroll={onScroll}
         onMouseDown={suppressShiftTextSelection}
         onWheel={() => { userGestureAt.current = Date.now(); }}
@@ -965,6 +970,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
           {(() => { const w = relativeDayName(0); return `${w.charAt(0).toLocaleUpperCase(intlLocale())}${w.slice(1)}`; })()}
         </Button>
       )}
+      </div>
     </div>
   );
 }

@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Espaçamento de linhas",
     "noteColorsTitle": "Cores de pastas e etiquetas",
     "noteColorsPickerTitle": "Para todas as pastas e etiquetas",
-    "noteColorsDesc": "Como uma nota mostra a cor da sua pasta ou etiqueta: a nota inteira, só o ícone ou nada.",
+    "noteColorsDesc": "Como uma nota mostra a cor da sua pasta ou etiqueta: a nota inteira, só o ícone ou nada. A cor que escolhes diretamente numa nota ou num modelo preenche sempre todo o fundo.",
     "noteColorsExampleTitle": "Fim de semana em Lisboa",
     "noteColorsExampleFolder": "Viagens, uma pasta verde",
     "noteColorsAccent": "Só o ícone",
     "noteColorsOff": "Desligado",
     "checkboxesTitle": "Caixas de verificação",
     "taskConfettiTitle": "Efeitos especiais ao marcar",
-    "taskConfettiDesc": "Reproduz um efeito quando marcas uma caixa. Marca qualquer um abaixo para pré-visualizar e adicionar à tua mistura.",
+    "taskConfettiDesc": "Reproduz um efeito quando marcas uma caixa.",
     "checkboxEffects": {
+      "pickerHint": "Marca um efeito abaixo para o experimentares e adicionares à tua mistura.",
+      "noneSelected": "Nenhum efeito selecionado. Marca um abaixo para o veres em ação.",
       "random": "Aleatório (Todos)",
       "searchPlaceholder": "Filtrar efeitos...",
       "filterLabel": "Categorias de efeitos",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Espaços",
     "spacesDesc": "Divide a tua biblioteca em espaços separados e mostra um de cada vez.",
+    "spacesTabShared": "Partilhados e lugares",
     "lineSpacingDesc": "O espaço entre linhas e parágrafos enquanto escreves.",
     "lineSpacingTight": "Apertado",
     "resetDefaults": "Repor predefinições",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} nota neste dispositivo"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: ativa a sincronização em Definições > Conta e sincronização > Opções de sincronização para usares esta funcionalidade online.",
+    "body": "{{feature}}: ativa a sincronização em Definições > ID & Sync para usares esta funcionalidade online.",
     "cta": "Ir para ID & Sync",
     "features": {
       "multiDevice": "Gestão de vários dispositivos",

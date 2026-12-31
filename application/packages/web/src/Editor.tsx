@@ -34,7 +34,7 @@ import './clipboardSpacing';
 import './NoteLink';
 import { AudioRecordingBanner, type AudioRecordingState } from './AudioRecorder';
 import { LinkSheet } from './LinkSheet';
-import { SLOT_PILL_HEIGHT } from './EditorSlotPill';
+import { EditorSlotPill, SLOT_PILL_HEIGHT } from './EditorSlotPill';
 import './Callout';
 import './ColumnsBlock';
 import { ColumnsControls } from './ColumnsControls';
@@ -45,9 +45,9 @@ import './SlashSuggestion';
 import type { SlashAction, SlashTemplateCandidate } from './SlashSuggestion';
 import { proUnlocked } from './demo';
 import './footnotes';
-import { useIsMobile, useIsPhoneLayout } from './useIsMobile';
+import { useIsMobile, useIsPhoneLayout, useMobileTabIndex } from './useIsMobile';
 import { ContextMenu } from './ContextMenu';
-import { Plus } from './icons';
+import { Plus, Table as TableIcon } from './icons';
 import './editorSpoiler';
 import './editorCodeCopy';
 import './editorInlineTags';
@@ -63,7 +63,7 @@ import { headingScale, noteFontCssStack } from './noteFont';
 import { FindBar } from './FindBar';
 import { ReplaceBar } from './ReplaceBar';
 import { OutlinePanel } from './OutlinePanel';
-import { TableControls } from './TableControls';
+import { TableControls, activeOrFirstTableIndex } from './TableControls';
 import { Toolbar } from './EditorToolbar';
 import { CustomIconContext } from './editorBadge';
 import { useEditorPanels } from './useEditorPanels';
@@ -148,6 +148,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   commandPaletteRef.current = commandPalette;
 
   const isMobile = useIsMobile();
+  const mobileTabIndex = useMobileTabIndex();
   const isPhone = useIsPhoneLayout();
   const { spellcheck: deviceSpellcheck, invisibles, favicons, customFonts } = useTheme();
   const spellcheck = deviceSpellcheck && !noSpellcheck;
@@ -300,7 +301,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     openTaskPriorityRef, typedSymbolsRef, isProRef, hideEncryptedMedia, sharedMedia, noteTitleRef, askForLink,
     editorRef, onRenameFileRef, fileNote, preview, slashActionsRef, onOpenUpgradeRef,
     commandPaletteRef, templateCandidatesRef, onPickSlashTemplateRef, noteId, invisibles, cachedDoc,
-    value, readOnly, isMobile, placeholder, spellcheck, longPress,
+    value, readOnly, mobileTabIndex, placeholder, spellcheck, longPress,
     onUpdate, onFocusChange, collab,
   });
 
@@ -323,20 +324,17 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     (editor.view.dom.style as { overflowAnchor?: string }).overflowAnchor ??= 'none';
   }, [editor]);
 
-  // Force tabindex=-1 on the ProseMirror contenteditable on mobile.
-  // TipTap may override the attribute set via editorProps, so we apply
-  // it directly on the DOM element after mount. This removes the editor
-  // from iOS Safari's form-assistant prev/next chain.
+  // TipTap can override the initial attribute. Keep it in sync on resize too.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const el = editor.view.dom;
-    if (isMobile) {
-      el.setAttribute('tabindex', '-1');
+    if (mobileTabIndex !== undefined) {
+      el.setAttribute('tabindex', String(mobileTabIndex));
     } else {
       // Let TipTap manage its own default (usually 0).
       el.removeAttribute('tabindex');
     }
-  }, [isMobile, editor]);
+  }, [mobileTabIndex, editor]);
 
   const commandScope = collab ? 'shared' : 'private';
   const {
@@ -366,6 +364,8 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
    * above a quote). The zone shows only for those (needsTopLine).
    */
   const [needsTopLine, setNeedsTopLine] = useState(false);
+  const [hasTable, setHasTable] = useState(false);
+  const [sheetTableIndex, setSheetTableIndex] = useState<number | null>(null);
   const [firstBlockDir, setFirstBlockDir] = useState<TextDirection | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -373,6 +373,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       const first = editor.state.doc.firstChild?.type.name;
       // Nothing goes above a cover: a line there would take its place (image/cover.ts).
       setNeedsTopLine(first !== undefined && first !== 'paragraph' && first !== 'heading' && !coverInDoc(editor.state.doc));
+      setHasTable(activeOrFirstTableIndex(editor) >= 0);
       setFirstBlockDir(firstBlockDirection(editor.state.doc));
     };
     check();
@@ -460,7 +461,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       onSetNoteFont={onSetNoteFont}
       headingSizes={headingSizes}
       onSetHeadingSize={onSetHeadingSize}
-      mobileTabIndex={isMobile ? -1 : undefined}
+      mobileTabIndex={mobileTabIndex}
       onOpenLinkPopover={askForLink}
       linkBtnRef={linkBtnRef}
       onAudioStateChange={handleAudioStateChange}
@@ -577,6 +578,20 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
           {/* Measured, so the first lines of the note wrap beside the
               pills instead of under them. */}
           <div ref={setPillsEl} data-pn-pills="" className="flex max-sm:flex-wrap max-w-full items-start justify-end gap-1.5">
+            {!readOnly && hasTable && (
+              <EditorSlotPill
+                label={t('table.openSheet')}
+                showLabel
+                active={sheetTableIndex !== null}
+                tabIndex={mobileTabIndex}
+                onClick={() => {
+                  const idx = activeOrFirstTableIndex(editor);
+                  if (idx >= 0) setSheetTableIndex(idx);
+                }}
+              >
+                <TableIcon className="text-accent" aria-hidden="true" />
+              </EditorSlotPill>
+            )}
             {bodyControls}
             {connections?.(connectionsOpen, setConnectionsOpen)}
             <OutlinePanel
@@ -629,7 +644,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
         <div className="relative h-0">
           <button
             type="button"
-            tabIndex={isMobile ? -1 : undefined}
+            tabIndex={mobileTabIndex}
             onMouseDown={(e) => e.preventDefault()}
             onClick={addLineAtTop}
             // Under a notice line the zone also takes the line's empty lower
@@ -649,7 +664,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       )}
       <EditorContent
         editor={editor}
-        className={preview ? undefined : 'flex flex-1 flex-col min-w-0'}
+        className={preview ? undefined : 'relative flex flex-1 flex-col min-w-0'}
         style={
           numberText !== null || (!preview && !hideChrome && !readOnly)
             ? ({
@@ -675,7 +690,15 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
           gate read here would only be as fresh as the last render of this
           component, which a transaction does not cause. */}
       {editor && !readOnly && (
-        <TableControls editor={editor} isPro={isPro} formulasUnlocked={proUnlocked(isPro)} onUpgrade={() => onOpenUpgradeRef.current?.(null)} />
+        <TableControls
+          editor={editor}
+          noteTitle={noteTitle}
+          isPro={isPro}
+          formulasUnlocked={proUnlocked(isPro)}
+          onUpgrade={() => onOpenUpgradeRef.current?.(null)}
+          sheetTableIndex={sheetTableIndex}
+          onSheetTableIndexChange={setSheetTableIndex}
+        />
       )}
       {editor && !readOnly && (
         <ColumnsControls

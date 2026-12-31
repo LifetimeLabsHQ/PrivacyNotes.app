@@ -13,10 +13,14 @@ import {
   ALLOWED_BUTTON_COMMANDS,
   ALLOWED_LIST_COMMANDS,
   ALLOWED_NOTIFY_COMMANDS,
+  ALLOWED_PALETTE_COMMANDS,
   INLINE_PORT_BUTTON,
   INLINE_PORT_LIST,
   INLINE_PORT_NOTIFY,
+  PALETTE_PORT,
+  PALETTE_QUERY_MAX,
   VISIBILITY_GUARDED_COMMANDS,
+  VISIBILITY_GUARDED_PALETTE_COMMANDS,
 } from '../../src/inlineTypes';
 
 function randomToken(): string {
@@ -28,17 +32,26 @@ function randomToken(): string {
 const rawHash = location.hash.replace(/^#/, '');
 const hashParams = new URLSearchParams(rawHash);
 const rolePart = decodeURIComponent(rawHash.split('&', 1)[0] ?? '');
-const role: 'button' | 'list' | 'notify' | null =
-  rolePart === 'button' || rolePart === 'list' || rolePart === 'notify' ? rolePart : null;
+type ShellRole = 'button' | 'list' | 'notify' | 'palette';
+const role: ShellRole | null =
+  rolePart === 'button' || rolePart === 'list' || rolePart === 'notify' || rolePart === 'palette' ? rolePart : null;
 const nonce = hashParams.get('nonce') ?? '';
 
-const ALLOWED_BY_ROLE: Record<'button' | 'list' | 'notify', ReadonlySet<string>> = {
+const ALLOWED_BY_ROLE: Record<ShellRole, ReadonlySet<string>> = {
   button: ALLOWED_BUTTON_COMMANDS,
   list: ALLOWED_LIST_COMMANDS,
   notify: ALLOWED_NOTIFY_COMMANDS,
+  palette: ALLOWED_PALETTE_COMMANDS,
 };
 
-if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonce))) {
+const nonceValid =
+  role === 'notify'
+    ? nonce.length >= 16
+    : role === 'palette'
+      ? /^[a-f0-9]{64}$/.test(nonce)
+      : /^[a-f0-9]{32}$/.test(nonce);
+
+if (role && nonceValid) {
   const sessionToken = randomToken();
   let portKey = '';
   let innerReady = false;
@@ -51,7 +64,9 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       ? 'inline-button.html'
       : role === 'list'
         ? 'inline-list.html'
-        : 'inline-notify.html';
+        : role === 'notify'
+          ? 'inline-notify.html'
+          : 'inline-palette.html';
   inner.setAttribute('sandbox', 'allow-scripts');
   inner.setAttribute('credentialless', '');
   inner.setAttribute('allow', "clipboard-write 'none'");
@@ -61,7 +76,9 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       ? 'PrivacyNotes autofill'
       : role === 'list'
         ? 'PrivacyNotes suggestions'
-        : 'PrivacyNotes save login';
+        : role === 'notify'
+          ? 'PrivacyNotes save login'
+          : 'PrivacyNotes Ninja';
   document.body.appendChild(inner);
 
   const portName =
@@ -69,15 +86,18 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       ? INLINE_PORT_BUTTON
       : role === 'list'
         ? INLINE_PORT_LIST
-        : INLINE_PORT_NOTIFY;
+        : role === 'notify'
+          ? INLINE_PORT_NOTIFY
+          : PALETTE_PORT;
 
   let port: ReturnType<typeof browser.runtime.connect> | null = null;
   let verified = false;
   let reconnecting = false;
+  let paletteFocusedOnce = false;
 
   // Chromium IntersectionObserver v2 catches pointer-events:none and closed-shadow
   // overlays directly in the compositor; fail closed until confirmed visible.
-  const tracksVisibility = (role === 'list' || role === 'notify') && supportsTrackVisibility();
+  const tracksVisibility = (role === 'list' || role === 'notify' || role === 'palette') && supportsTrackVisibility();
   let seenVisibility = false;
   let shellVisible = !tracksVisibility;
   let visibleAfterMs = 0;
@@ -148,6 +168,11 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
         if (!m || typeof m !== 'object') return;
         if (m.type === 'init' && typeof m.portKey === 'string') {
           portKey = m.portKey;
+          if (role === 'palette') {
+            verified = true;
+            flushPendingToBg(next);
+            return;
+          }
           try {
             next.postMessage({ portKey, payload: { cmd: role === 'notify' ? 'notifyHello' : 'inlineHello', nonce } });
           } catch {
@@ -167,8 +192,16 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
             try { inner.focus(); } catch { /* ignore */ }
           }
           postToInner(m);
+          if (role === 'palette' && m.type === 'render' && innerReady && !paletteFocusedOnce) {
+            paletteFocusedOnce = true;
+            try { inner.focus(); } catch { /* ignore */ }
+            postToInner({ type: 'focus' });
+          }
         }
       });
+      if (role === 'palette') {
+        next.postMessage({ hello: nonce });
+      }
       next.onDisconnect.addListener(() => {
         if (port === next) {
           port = null;
@@ -200,6 +233,11 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       while (pendingToInner.length) {
         inner.contentWindow?.postMessage(pendingToInner.shift(), '*');
       }
+      if (role === 'palette' && !paletteFocusedOnce) {
+        paletteFocusedOnce = true;
+        try { inner.focus(); } catch { /* ignore */ }
+        inner.contentWindow?.postMessage({ type: 'focus' }, '*');
+      }
       return;
     }
 
@@ -207,11 +245,13 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
     const cmd = data.cmd;
     if (typeof cmd !== 'string' || !allowedCmds.has(cmd)) return;
 
-    if (tracksVisibility && VISIBILITY_GUARDED_COMMANDS.has(cmd)) {
+    const guarded = role === 'palette' ? VISIBILITY_GUARDED_PALETTE_COMMANDS.has(cmd) : VISIBILITY_GUARDED_COMMANDS.has(cmd);
+    if (tracksVisibility && guarded) {
       if (!shellVisible || Date.now() < visibleAfterMs) {
         if (seenVisibility && !shellVisible && port && portKey && verified) {
           try {
-            port.postMessage({ portKey, payload: { cmd: role === 'notify' ? 'notifyClose' : 'closeList' } });
+            const closeCmd = role === 'notify' ? 'notifyClose' : role === 'palette' ? 'close' : 'closeList';
+            port.postMessage({ portKey, payload: { cmd: closeCmd } });
           } catch {
             // ignore
           }
@@ -221,29 +261,35 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
     }
 
     const payload: Record<string, unknown> = { cmd };
-    if (cmd === 'listNavigation') {
-      if (typeof data.guardUntilMs !== 'number' || !Number.isFinite(data.guardUntilMs)) return;
-      payload.guardUntilMs = data.guardUntilMs;
+    if (role === 'palette') {
+      if (typeof data.query === 'string' && data.query.length <= PALETTE_QUERY_MAX) payload.query = data.query;
+      if (typeof data.itemId === 'string' && data.itemId.length <= 200) payload.itemId = data.itemId;
+      if (typeof data.action === 'string' && data.action.length <= 40) payload.action = data.action;
+    } else {
+      if (cmd === 'listNavigation') {
+        if (typeof data.guardUntilMs !== 'number' || !Number.isFinite(data.guardUntilMs)) return;
+        payload.guardUntilMs = data.guardUntilMs;
+      }
+      if (role === 'notify' && data.spaceId !== undefined) {
+        if (typeof data.spaceId !== 'string' || !data.spaceId) return;
+        payload.spaceId = data.spaceId;
+        payload.shareConfirmed = data.shareConfirmed === true;
+      }
+      if (typeof data.itemId === 'string') payload.itemId = data.itemId;
+      if (typeof data.requestId === 'string') payload.requestId = data.requestId;
+      if (Number.isSafeInteger(data.index)) payload.index = data.index;
+      if (typeof data.credentialId === 'string') payload.credentialId = data.credentialId;
+      if (typeof data.height === 'number' && Number.isFinite(data.height)) payload.height = data.height;
+      if (typeof data.over === 'boolean') payload.over = data.over;
+      if (typeof data.down === 'boolean') payload.down = data.down;
+      if (typeof data.refocus === 'boolean') payload.refocus = data.refocus;
+      if (typeof data.saveGenerated === 'boolean') payload.saveGenerated = data.saveGenerated;
+      if (data.direction === 'next' || data.direction === 'prev') payload.direction = data.direction;
     }
-    if (role === 'notify' && data.spaceId !== undefined) {
-      if (typeof data.spaceId !== 'string' || !data.spaceId) return;
-      payload.spaceId = data.spaceId;
-      payload.shareConfirmed = data.shareConfirmed === true;
-    }
-    if (typeof data.itemId === 'string') payload.itemId = data.itemId;
-    if (typeof data.requestId === 'string') payload.requestId = data.requestId;
-    if (Number.isSafeInteger(data.index)) payload.index = data.index;
-    if (typeof data.credentialId === 'string') payload.credentialId = data.credentialId;
-    if (typeof data.height === 'number' && Number.isFinite(data.height)) payload.height = data.height;
-    if (typeof data.over === 'boolean') payload.over = data.over;
-    if (typeof data.down === 'boolean') payload.down = data.down;
-    if (typeof data.refocus === 'boolean') payload.refocus = data.refocus;
-    if (typeof data.saveGenerated === 'boolean') payload.saveGenerated = data.saveGenerated;
-    if (data.direction === 'next' || data.direction === 'prev') payload.direction = data.direction;
 
-    // Reconnect transparently if the MV3 service worker / Firefox event page
-    // slept and dropped the port while the bar or inline button stayed on screen.
+    // Palette nonces are single-use: never auto-reconnect a dropped palette port.
     if (!port) {
+      if (role === 'palette') return;
       pendingToBg.push(payload);
       connectPort();
       return;
@@ -260,6 +306,7 @@ if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonc
       port = null;
       portKey = '';
       verified = false;
+      if (role === 'palette') return;
       pendingToBg.push(payload);
       connectPort();
     }

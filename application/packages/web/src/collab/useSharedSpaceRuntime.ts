@@ -1,6 +1,6 @@
 /**
- * Bootstraps and persists an isolated Shared Space Y.Doc session (IndexedDB,
- * trust anchors, relay transport, and cleanup) for `SharedSpaceWorkspace`.
+ * Bootstraps and persists an isolated Shared Space Y.Doc session (vault-bound
+ * identity, synced trust anchors, silent V1->V2 upgrade, relay transport, and cleanup).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,16 +10,25 @@ import {
   collabVerificationWords,
   generateCollabDevice,
   type CollabDeviceIdentity,
+  type VaultCollabAnchor,
+  type VaultCollabState,
 } from '@notes/shared/collab';
 import { useAuth } from '../auth';
 import { accountAuthorization } from '../sessionAccount';
 import { isDemoMode } from '../demo';
 import { onSessionWipe } from '../localKey';
 import { InMemoryBlindRelay, type CollabRelayTransport } from './blindRelay';
-import { collabServerClient, type CollabEdgeConfig } from './collabClient';
+import {
+  collabServerClient,
+  type CollabEdgeConfig,
+  type ServerSharedSpacesSnapshot,
+  type ServerVaultStateRow,
+} from './collabClient';
 import { collabEnabled } from './collabConfig';
+import { friendlyCollabError } from './collabErrors';
 import {
   clearPendingOfflineState,
+  deleteCollabSas,
   discardStoredDraft,
   loadLatestCollabSasForSpace,
   loadOrCreateCollabDevice,
@@ -29,14 +38,24 @@ import {
   savePendingOfflineState,
   saveSpaceTrustAnchor,
   saveStoredYDocUpdate,
-  type StoredApprovalRequesterSas,
+  type SpaceTrustAnchor,
+  type StoredJoinWaitSas,
 } from './collabStore';
+import {
+  emptyVaultCollabState,
+  mergeVaultAnchors,
+  mutateSyncedVaultState,
+  openSyncedVaultState,
+  resolveVaultCandidates,
+  zeroCollabIdentity,
+} from './collabVaultState';
 import { EncryptedYjsSession, HYDRATE_ORIGIN, WAITING_FOR_SNAPSHOT } from './encryptedYjsSession';
 import {
   peerColorForDevice,
   readSharedSpaceName,
   seedDemoSharedSpace,
   writeSharedHiddenSections,
+  writeSharedMemberName,
   writeSharedSpaceName,
 } from './sharedSpaceModel';
 import { canPersistCollab, DEMO_SHARED_SPACE_ID, type SharedSpaceSummary } from './sharedSpacesIndex';
@@ -55,18 +74,58 @@ export interface WorkspaceRuntime {
   partnerDevice: CollabDeviceIdentity | null;
   partnerSession: EncryptedYjsSession | null;
   sasWords: [string, string, string, string] | null;
-  needsDeviceApproval: boolean;
+  needsOriginalDeviceUpgrade: boolean;
+  memberDeviceGroups: Array<{ space_id: string; device_ids: string[]; is_self: boolean }>;
+  initialVaultState: VaultCollabState;
+  initialVaultStateRow: ServerVaultStateRow | null;
+  getSyncKey?: () => Uint8Array | null;
   drainSaves?: () => Promise<void>;
+}
+
+function liveSyncKeyCopy(key: Uint8Array | undefined): Uint8Array | null {
+  if (!key || key.length !== 32) return null;
+  const copy = new Uint8Array(key);
+  if (copy.every((b) => b === 0)) return null;
+  return copy;
+}
+
+function mergeLocalAndSyncedAnchor(
+  local: SpaceTrustAnchor | null,
+  synced: VaultCollabAnchor | undefined,
+): VaultCollabAnchor | null {
+  if (local && synced) {
+    return mergeVaultAnchors(synced, {
+      pinnedApprovers: local.pinnedApprovers,
+      ownerDeviceId: local.ownerDeviceId,
+      ownerDeviceIds: local.ownerDeviceIds,
+      minRevision: local.minRevision,
+      minKeyVersion: local.minKeyVersion,
+      wrapSender: local.wrapSender,
+    });
+  }
+  if (local) {
+    return {
+      pinnedApprovers: local.pinnedApprovers,
+      ownerDeviceId: local.ownerDeviceId,
+      ownerDeviceIds: local.ownerDeviceIds,
+      minRevision: local.minRevision,
+      minKeyVersion: local.minKeyVersion,
+      wrapSender: local.wrapSender,
+    };
+  }
+  return synced ?? null;
 }
 
 export function useSharedSpaceRuntime({
   space,
   isPendingCreate,
   onSpaceCreated,
+  onUpdateSummary,
 }: {
   space: SharedSpaceSummary;
   isPendingCreate: boolean;
   onSpaceCreated?: () => void;
+  onUpdateSummary?: (patch: Partial<Pick<SharedSpaceSummary, 'autofillDevice'>>) => void;
 }) {
   const { t } = useTranslation('collab');
   const { auth, supabase } = useAuth();
@@ -77,13 +136,20 @@ export function useSharedSpaceRuntime({
   const skipPersistRef = useRef(false);
   const initialSpaceNameRef = useRef(space.name);
   initialSpaceNameRef.current = space.name;
+  const initialOwnerNameRef = useRef(space.initialOwnerName);
+  initialOwnerNameRef.current = space.initialOwnerName;
+  const initialAutofillDevRef = useRef(space.autofillDevice);
+  initialAutofillDevRef.current = space.autofillDevice;
   const initialHiddenSectionsRef = useRef(space.initialHiddenSections);
   initialHiddenSectionsRef.current = space.initialHiddenSections;
   const isPendingCreateRef = useRef(isPendingCreate);
   isPendingCreateRef.current = isPendingCreate;
   const onSpaceCreatedRef = useRef(onSpaceCreated);
   onSpaceCreatedRef.current = onSpaceCreated;
+  const onUpdateSummaryRef = useRef(onUpdateSummary);
+  onUpdateSummaryRef.current = onUpdateSummary;
   const authPubkey = auth.status === 'authenticated' ? auth.pubkey : null;
+  const authEncryptionKey = auth.status === 'authenticated' ? auth.encryptionKey : undefined;
 
   const reloadRuntime = useCallback(() => {
     setReloadSeq((n) => n + 1);
@@ -97,7 +163,6 @@ export function useSharedSpaceRuntime({
     const saves = new Map<RecordKind, Promise<void>>();
     const failed = new Set<RecordKind>();
     const trackSave = (kind: RecordKind, save: () => Promise<void>) => {
-      // Keep writes to each row ordered, including a clear racing a pending save.
       const write = (saves.get(kind) ?? Promise.resolve()).then(async () => {
         if (wiped) return;
         try {
@@ -110,7 +175,6 @@ export function useSharedSpaceRuntime({
           if (!cancelled) setSaveFailed(failed.size > 0);
         }
       });
-      // A rotation must await its own successful write. Other saves still run after a failure.
       saves.set(kind, write.catch(() => {}));
       return write;
     };
@@ -121,6 +185,9 @@ export function useSharedSpaceRuntime({
     };
     let built: WorkspaceRuntime | null = null;
     let createdSession: EncryptedYjsSession | null = null;
+    let activeDevice: CollabDeviceIdentity | null = null;
+    let upgradeTarget: CollabDeviceIdentity | null = null;
+    let upgradeStarted = false;
     skipPersistRef.current = false;
     const unsubscribe = onSessionWipe(() => {
       wiped = true;
@@ -128,6 +195,8 @@ export function useSharedSpaceRuntime({
       cancelled = true;
       createdSession?.destroy();
       built?.partnerSession?.destroy();
+      zeroCollabIdentity(activeDevice);
+      zeroCollabIdentity(upgradeTarget);
       skipPersistRef.current = true;
       if (saveTimer !== null) window.clearTimeout(saveTimer);
     });
@@ -138,8 +207,7 @@ export function useSharedSpaceRuntime({
       try {
         await pendingRoomWrites.get(space.spaceId);
         if (cancelled) return;
-        const device = await loadOrCreateCollabDevice();
-        if (cancelled) return;
+
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
         const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
         const liveMode =
@@ -162,12 +230,161 @@ export function useSharedSpaceRuntime({
               }
             : null;
 
-        const [saved, savedAnchor, savedPending] = await Promise.all([
+        const syncKey = liveSyncKeyCopy(authEncryptionKey);
+        let primaryVault: CollabDeviceIdentity | null = null;
+        let candidates: CollabDeviceIdentity[] = [];
+        let legacyDeviceId: string | null = null;
+        if (syncKey && selfPubkey) {
+          const resolved = await resolveVaultCandidates(syncKey, selfPubkey, liveMode);
+          primaryVault = resolved.primary;
+          candidates = resolved.candidates;
+          legacyDeviceId = resolved.legacyDeviceId;
+        } else {
+          const fallback = await loadOrCreateCollabDevice();
+          primaryVault = fallback;
+          candidates = [fallback];
+        }
+        if (cancelled) {
+          for (const c of candidates) zeroCollabIdentity(c);
+          syncKey?.fill(0);
+          return;
+        }
+
+        const [saved, savedLocalAnchor, savedPending] = await Promise.all([
           loadStoredYDocUpdate(space.spaceId),
           loadSpaceTrustAnchor(space.spaceId),
           loadPendingOfflineState(space.spaceId),
         ]);
-        if (cancelled) return;
+        if (cancelled) {
+          for (const c of candidates) zeroCollabIdentity(c);
+          syncKey?.fill(0);
+          return;
+        }
+
+        let snap: ServerSharedSpacesSnapshot | null = null;
+        let syncedVaultState = emptyVaultCollabState();
+        let syncedVaultStateRow: ServerVaultStateRow | null = null;
+        let serverSpace: ServerSharedSpacesSnapshot['spaces'][number] | undefined;
+        let serverMembership: ServerSharedSpacesSnapshot['memberships'][number] | undefined;
+        let serverGrants: NonNullable<ServerSharedSpacesSnapshot['deviceGrants']> = [];
+        let needsOriginalDeviceUpgrade = false;
+        let device: CollabDeviceIdentity = primaryVault;
+
+        if (liveMode && edgeCfg && syncKey && selfPubkey) {
+          // List FIRST, match candidate identity, then register the active identity.
+          snap = await collabServerClient.list(edgeCfg);
+          if (cancelled) {
+            for (const c of candidates) zeroCollabIdentity(c);
+            syncKey.fill(0);
+            return;
+          }
+          syncedVaultStateRow = snap.vaultState ?? null;
+          const openedVault = await openSyncedVaultState(syncedVaultStateRow, syncKey, selfPubkey);
+          if (openedVault) syncedVaultState = openedVault.state;
+
+          serverSpace = snap.spaces.find((s) => s.id === space.spaceId);
+          const spaceMemberships = snap.memberships.filter((m) => m.space_id === space.spaceId);
+          // Prefer current vault identity, then prior epochs, then legacy device.
+          for (const candidate of candidates) {
+            const match = spaceMemberships.find((m) => m.device_id === candidate.deviceId);
+            if (match) {
+              device = candidate;
+              serverMembership = match;
+              break;
+            }
+          }
+          serverGrants = (snap.deviceGrants ?? []).filter((g) => g.space_id === space.spaceId);
+          if (serverSpace && !serverMembership) {
+            needsOriginalDeviceUpgrade = true;
+          }
+          const shouldUpgradeFromLegacy = Boolean(
+            serverSpace &&
+            serverMembership &&
+            !needsOriginalDeviceUpgrade &&
+            legacyDeviceId &&
+            device.deviceId === legacyDeviceId &&
+            device.deviceId !== primaryVault.deviceId &&
+            !spaceMemberships.some((m) => m.device_id === primaryVault.deviceId),
+          );
+          if (shouldUpgradeFromLegacy) upgradeTarget = primaryVault;
+          for (const c of candidates) {
+            if (c !== device && c !== upgradeTarget) zeroCollabIdentity(c);
+          }
+          activeDevice = device;
+
+          // An existing membership row already proves this device is registered in collab_devices.
+          if (!needsOriginalDeviceUpgrade && !serverMembership) {
+            await collabServerClient.registerDevice(edgeCfg, device, 'Vault');
+            if (cancelled) {
+              zeroCollabIdentity(activeDevice);
+              zeroCollabIdentity(upgradeTarget);
+              syncKey.fill(0);
+              return;
+            }
+          }
+        } else {
+          activeDevice = device;
+          for (const c of candidates) if (c !== device) zeroCollabIdentity(c);
+        }
+
+        const syncAnchorToVault = async (
+          anchor: VaultCollabAnchor,
+          extra?: { explicitDisplayName?: string; activeSpaceIds?: ReadonlySet<string> },
+        ) => {
+          if (!liveMode || !edgeCfg || !selfPubkey || cancelled || wiped) return;
+          const k = liveSyncKeyCopy(authEncryptionKey);
+          if (!k) return;
+          try {
+            const res = await mutateSyncedVaultState({
+              edgeCfg,
+              syncKey: k,
+              pubkey: selfPubkey,
+              initialRow: syncedVaultStateRow,
+              mutate: (cur) => {
+                const existing = cur.anchors[space.spaceId];
+                const merged = existing ? mergeVaultAnchors(existing, anchor) : anchor;
+                const next: VaultCollabState = {
+                  ...cur,
+                  ...(extra?.explicitDisplayName ? { defaultDisplayName: extra.explicitDisplayName } : {}),
+                  anchors: { ...cur.anchors, [space.spaceId]: merged },
+                };
+                return {
+                  next,
+                  activeSpaceIds: extra?.activeSpaceIds,
+                  explicitDisplayName: Boolean(extra?.explicitDisplayName),
+                };
+              },
+            });
+            syncedVaultState = res.state;
+            syncedVaultStateRow = null;
+          } catch {
+            /* local db.trust still holds the anchor; next open retries sync */
+          } finally {
+            k.fill(0);
+          }
+        };
+
+        let mergedAnchor = mergeLocalAndSyncedAnchor(savedLocalAnchor, syncedVaultState.anchors[space.spaceId]);
+
+        // Recover invitee trust anchor from persisted join-wait.words if Owner already approved.
+        if (liveMode && edgeCfg && serverSpace && serverMembership && !mergedAnchor) {
+          const joinWait = await loadLatestCollabSasForSpace<StoredJoinWaitSas>('join-wait', space.spaceId);
+          if (
+            joinWait?.words &&
+            serverMembership.wrapped_key.senderDeviceId === joinWait.inviterDeviceId
+          ) {
+            const pinned: VaultCollabAnchor = {
+              pinnedApprovers: [joinWait.inviterDeviceId],
+              wrapSender: { deviceId: joinWait.inviterDeviceId, keyVersion: serverMembership.key_version },
+              minRevision: 1,
+              minKeyVersion: 1,
+            };
+            await saveSpaceTrustAnchor({ spaceId: space.spaceId, ...pinned });
+            await syncAnchorToVault(pinned);
+            await deleteCollabSas('join-wait', joinWait.inviteId);
+            mergedAnchor = pinned;
+          }
+        }
 
         const doc = new Y.Doc();
         if (saved) Y.applyUpdate(doc, saved, HYDRATE_ORIGIN);
@@ -175,54 +392,38 @@ export function useSharedSpaceRuntime({
           seedDemoSharedSpace(doc);
         }
 
-        let relay: CollabRelayTransport;
-        let needsDeviceApproval = false;
-        let serverSpace: Awaited<ReturnType<typeof collabServerClient.list>>['spaces'][number] | undefined;
-        let serverMembership: Awaited<ReturnType<typeof collabServerClient.list>>['memberships'][number] | undefined;
-        let serverGrants: NonNullable<Awaited<ReturnType<typeof collabServerClient.list>>['deviceGrants']> = [];
+        const relay: CollabRelayTransport = liveMode && edgeCfg
+          ? new WebSocketRelayTransport({
+              spaceId: space.spaceId,
+              getTicket: async (reconcile) => {
+                const res = await collabServerClient.fetchRoomTicket(edgeCfg, {
+                  spaceId: space.spaceId,
+                  deviceId: device.deviceId,
+                  reconcile,
+                });
+                return res.ticket ?? res;
+              },
+            })
+          : new InMemoryBlindRelay();
 
-        if (liveMode && edgeCfg) {
-          await collabServerClient.registerDevice(edgeCfg, device, 'Web');
-          const snap = await collabServerClient.list(edgeCfg);
-          if (cancelled) return;
-          serverSpace = snap.spaces.find((s) => s.id === space.spaceId);
-          serverMembership = snap.memberships.find((m) => m.space_id === space.spaceId && m.device_id === device.deviceId);
-          serverGrants = (snap.deviceGrants ?? []).filter((g) => g.space_id === space.spaceId);
-          // Membership can arrive before this device confirms the words.
-          const pendingApproval = serverSpace && serverMembership && !savedAnchor
-            ? await loadLatestCollabSasForSpace<StoredApprovalRequesterSas>('approval-req', space.spaceId)
-            : null;
-          if (cancelled) return;
-          if (serverSpace && (!serverMembership || pendingApproval?.requesterDeviceId === device.deviceId)) needsDeviceApproval = true;
-          relay = new WebSocketRelayTransport({
-            spaceId: space.spaceId,
-            getTicket: async (reconcile) => {
-              const res = await collabServerClient.fetchRoomTicket(edgeCfg, {
-                spaceId: space.spaceId,
-                deviceId: device.deviceId,
-                reconcile,
-              });
-              return res.ticket ?? res;
-            },
-          });
-        } else {
-          relay = new InMemoryBlindRelay();
-        }
-
-        const creatingLiveSpace = Boolean(liveMode && edgeCfg && !needsDeviceApproval && !serverSpace && isPendingCreateRef.current);
+        const creatingLiveSpace = Boolean(
+          liveMode && edgeCfg && !needsOriginalDeviceUpgrade && !serverSpace && isPendingCreateRef.current,
+        );
+        const ownerDisplayName = initialOwnerNameRef.current?.trim() || syncedVaultState.defaultDisplayName?.trim() || t('roles.owner');
         if (creatingLiveSpace || (!liveMode && !saved && !readSharedSpaceName(doc))) {
           writeSharedSpaceName(doc, initialSpaceNameRef.current);
+          writeSharedMemberName(doc, device.deviceId, ownerDisplayName);
           if (initialHiddenSectionsRef.current?.length) {
             writeSharedHiddenSections(doc, initialHiddenSectionsRef.current);
           }
         }
 
-        const pinnedApprovers = savedAnchor?.pinnedApprovers ?? (
-          serverSpace && serverSpace.owner_device_id === device.deviceId
-            ? [device.deviceId]
-            : !liveMode
-              ? [device.deviceId]
-              : []
+        // Fail closed when vaultState is withheld unless self signed the latest roster.
+        const selfSignedLatest = Boolean(
+          serverSpace && serverSpace.signed_roster?.signerDeviceId === device.deviceId,
+        );
+        const pinnedApprovers = mergedAnchor?.pinnedApprovers ?? (
+          selfSignedLatest || !liveMode ? [device.deviceId] : []
         );
 
         const session = new EncryptedYjsSession({
@@ -232,14 +433,15 @@ export function useSharedSpaceRuntime({
           relay,
           trustedRootDeviceId: pinnedApprovers[0] ?? device.deviceId,
           pinnedApprovers,
-          ownerDeviceId: savedAnchor?.ownerDeviceId,
-          ownerDeviceIds: savedAnchor?.ownerDeviceIds,
-          wrapSender: savedAnchor?.wrapSender,
-          minRevision: savedAnchor?.minRevision ?? 0,
-          minKeyVersion: savedAnchor?.minKeyVersion ?? 0,
+          ownerDeviceId: mergedAnchor?.ownerDeviceId,
+          ownerDeviceIds: mergedAnchor?.ownerDeviceIds,
+          wrapSender: mergedAnchor?.wrapSender,
+          minRevision: mergedAnchor?.minRevision ?? 0,
+          minKeyVersion: mergedAnchor?.minKeyVersion ?? 0,
           onTrustAdvance: (anchor) => {
             if (!cancelled && !skipPersistRef.current) {
               trackSave('trust', () => saveSpaceTrustAnchor({ spaceId: space.spaceId, ...anchor }));
+              void syncAnchorToVault(anchor);
             }
           },
           onPendingStateChange: (pending) => {
@@ -265,7 +467,7 @@ export function useSharedSpaceRuntime({
               if (pendingRoomWrites.get(space.spaceId) === discard) pendingRoomWrites.delete(space.spaceId);
             }
           },
-          user: { name: t('roles.owner'), color: peerColorForDevice(device.deviceId) },
+          user: { name: ownerDisplayName, color: peerColorForDevice(device.deviceId) },
           doc,
         });
         createdSession = session;
@@ -274,10 +476,10 @@ export function useSharedSpaceRuntime({
           session.hydratePendingOfflineState(savedPending);
         }
 
-        if (liveMode && savedAnchor && !serverMembership && (saved || savedPending) && !creatingLiveSpace) {
-          needsDeviceApproval = false;
+        if (liveMode && mergedAnchor && !serverMembership && (saved || savedPending) && !creatingLiveSpace) {
+          needsOriginalDeviceUpgrade = false;
           session.revoke();
-        } else if (!needsDeviceApproval) {
+        } else if (!needsOriginalDeviceUpgrade) {
           if (liveMode && edgeCfg) {
             if (serverSpace && serverMembership) {
               if (pinnedApprovers.length === 0) {
@@ -285,31 +487,37 @@ export function useSharedSpaceRuntime({
               }
               await session.initFromServer({
                 signedRoster: serverSpace.signed_roster,
+                bridgeRoster: serverSpace.bridge_roster ?? null,
                 wrappedKey: serverMembership.wrapped_key,
                 deviceGrants: serverGrants.map((g) => g.device_grant),
                 selfDeviceGrant: serverMembership.device_grant ?? null,
                 pinnedApprovers,
-                wrapSender: savedAnchor?.wrapSender,
-                minRevision: savedAnchor?.minRevision ?? 1,
-                minKeyVersion: savedAnchor?.minKeyVersion ?? 1,
+                wrapSender: mergedAnchor?.wrapSender,
+                minRevision: mergedAnchor?.minRevision ?? 1,
+                minKeyVersion: mergedAnchor?.minKeyVersion ?? 1,
               });
             } else if (creatingLiveSpace) {
-              const prepared = await session.prepareInitAsOwner(t('roles.owner'));
+              const prepared = await session.prepareInitAsOwner(ownerDisplayName);
               await collabServerClient.createSpace(edgeCfg, {
                 spaceId: space.spaceId,
                 deviceId: device.deviceId,
                 signedRoster: prepared.artifact.signedRoster,
                 selfWrappedKey: prepared.artifact.wrappedKey!,
+                isVaultIdentity: true,
               });
               if (cancelled) return session.destroy();
-              await saveSpaceTrustAnchor({
-                spaceId: space.spaceId,
+              const initialAnchor: VaultCollabAnchor = {
                 pinnedApprovers: [device.deviceId],
                 ownerDeviceId: device.deviceId,
                 ownerDeviceIds: [device.deviceId],
                 wrapSender: { deviceId: device.deviceId, keyVersion: 1 },
                 minRevision: 1,
                 minKeyVersion: 1,
+              };
+              await saveSpaceTrustAnchor({ spaceId: space.spaceId, ...initialAnchor });
+              // Local trust anchor is already committed; sync vault state in the background so the Space opens right away.
+              void syncAnchorToVault(initialAnchor, {
+                explicitDisplayName: initialOwnerNameRef.current?.trim() || undefined,
               });
               onSpaceCreatedRef.current?.();
               await prepared.apply();
@@ -317,10 +525,12 @@ export function useSharedSpaceRuntime({
               throw new Error(t('workspace.errorSpaceUnavailable'));
             }
           } else {
-            await session.initAsOwner(t('roles.owner'));
+            await session.initAsOwner(ownerDisplayName);
             onSpaceCreatedRef.current?.();
           }
         }
+
+        syncKey?.fill(0);
 
         const partnerDevice = !liveMode && isDemoMode() ? await generateCollabDevice() : null;
         const partnerSession = partnerDevice
@@ -354,11 +564,119 @@ export function useSharedSpaceRuntime({
           }, 250);
         };
         doc.on('update', persist);
-        // The draft delta may depend on changes newer than the last debounced document save.
+
+        const runSilentVaultUpgrade = async () => {
+          if (!liveMode || !edgeCfg || !upgradeTarget || !serverMembership || upgradeStarted || cancelled || wiped) return;
+          upgradeStarted = true;
+          const target = upgradeTarget;
+          try {
+            await collabServerClient.registerDevice(edgeCfg, target, 'Vault');
+            if (cancelled || wiped) return;
+            const latestSnap = await collabServerClient.list(edgeCfg);
+            if (cancelled || wiped) return;
+            const latestSpace = latestSnap.spaces.find((s) => s.id === space.spaceId);
+            if (!latestSpace) return;
+            if (latestSpace.key_version > session.getStatus().keyVersion) {
+              reloadRuntime();
+              return;
+            }
+            if (latestSpace.roster_revision > session.getStatus().rosterRevision) {
+              await session.syncFromServerRoster(latestSpace.signed_roster, latestSpace.bridge_roster ?? null);
+            }
+            if (serverMembership.role === 'owner') {
+              const departed = (latestSnap.departedMembers ?? []).filter(
+                (d) => d.space_id === space.spaceId && session.getStatus().members.some((m) => m.deviceId === d.device_id),
+              );
+              if (departed.length > 0) {
+                const rot = await session.prepareRemoveMember(departed[0]!.device_id, {
+                  ownDeviceIds: latestSnap.memberships.filter((m) => m.space_id === space.spaceId).map((m) => m.device_id),
+                  departedDeviceIds: departed.map((d) => d.device_id),
+                  deviceGrants: (latestSnap.deviceGrants ?? []).filter((g) => g.space_id === space.spaceId).map((g) => g.device_grant),
+                });
+                if (rot) {
+                  await collabServerClient.removeMember(edgeCfg, {
+                    spaceId: space.spaceId,
+                    deviceId: device.deviceId,
+                    targetDeviceId: departed[0]!.device_id,
+                    signedRoster: rot.artifact.signedRoster,
+                    wrappedKeys: rot.artifact.wrappedKeys,
+                    rosterRevision: rot.artifact.rosterRevision,
+                    keyVersion: rot.artifact.keyVersion,
+                  });
+                  await rot.apply();
+                }
+              }
+              const prepared = await session.prepareVaultUpgradeOwner(target, ownerDisplayName);
+              await collabServerClient.upgradeVaultIdentity(edgeCfg, {
+                spaceId: space.spaceId,
+                oldDeviceId: device.deviceId,
+                newDeviceId: target.deviceId,
+                boxPublicHex: target.boxPublicHex,
+                signedRoster: prepared.artifact.signedRoster,
+                wrappedKey: prepared.artifact.wrappedKey!,
+              });
+              await prepared.apply();
+              const upgradedAnchor: VaultCollabAnchor = {
+                pinnedApprovers: [target.deviceId, device.deviceId],
+                ownerDeviceId: target.deviceId,
+                ownerDeviceIds: [target.deviceId, device.deviceId],
+                minRevision: prepared.artifact.rosterRevision,
+                minKeyVersion: prepared.artifact.keyVersion,
+                wrapSender: { deviceId: device.deviceId, keyVersion: prepared.artifact.keyVersion },
+              };
+              await saveSpaceTrustAnchor({ spaceId: space.spaceId, ...upgradedAnchor });
+              await syncAnchorToVault(upgradedAnchor);
+            } else {
+              const prepared = await session.prepareApproveOwnDevice({
+                deviceId: target.deviceId,
+                boxPublicHex: target.boxPublicHex,
+                label: syncedVaultState.defaultDisplayName || t('defaults.collaborator'),
+              });
+              await collabServerClient.upgradeVaultIdentity(edgeCfg, {
+                spaceId: space.spaceId,
+                oldDeviceId: device.deviceId,
+                newDeviceId: target.deviceId,
+                boxPublicHex: target.boxPublicHex,
+                deviceGrant: prepared.grant,
+                wrappedKey: prepared.wrappedKey,
+              });
+              await prepared.apply();
+              const cur = session.getStatus();
+              // Derive owners strictly from the signature-verified session roster, never unverified server payloads.
+              const verifiedOwners = cur.members.filter((m) => m.role === 'owner' && !m.grantOnly).map((m) => m.deviceId);
+              const memberAnchor: VaultCollabAnchor = {
+                pinnedApprovers: [...new Set([...(mergedAnchor?.pinnedApprovers ?? []), ...verifiedOwners])],
+                ownerDeviceId: mergedAnchor?.ownerDeviceId ?? verifiedOwners[0],
+                ownerDeviceIds: mergedAnchor?.ownerDeviceIds ?? (verifiedOwners.length > 0 ? verifiedOwners : undefined),
+                minRevision: Math.max(mergedAnchor?.minRevision ?? 1, cur.rosterRevision),
+                minKeyVersion: Math.max(mergedAnchor?.minKeyVersion ?? 1, cur.keyVersion),
+                wrapSender: { deviceId: device.deviceId, keyVersion: prepared.keyVersion },
+              };
+              await saveSpaceTrustAnchor({ spaceId: space.spaceId, ...memberAnchor });
+              await syncAnchorToVault(memberAnchor);
+            }
+            if (!cancelled && !wiped && session.getStatus().pendingOfflineUpdates === 0) {
+              if (initialAutofillDevRef.current === device.deviceId) {
+                onUpdateSummaryRef.current?.({ autofillDevice: target.deviceId });
+              }
+              reloadRuntime();
+            }
+          } catch {
+            upgradeStarted = false;
+          }
+        };
+
         const stop = session.subscribe(() => {
-          if (cancelled || skipPersistRef.current || !session.getStatus().revoked) return;
-          stop();
-          if (canPersistCollab() && session.getStatus().pendingOfflineUpdates) saveDoc(doc);
+          if (cancelled || skipPersistRef.current) return;
+          const st = session.getStatus();
+          if (st.revoked) {
+            stop();
+            if (canPersistCollab() && st.pendingOfflineUpdates) saveDoc(doc);
+            return;
+          }
+          if (st.connected && upgradeTarget && !upgradeStarted) {
+            void runSilentVaultUpgrade();
+          }
         });
 
         built = {
@@ -372,20 +690,28 @@ export function useSharedSpaceRuntime({
           partnerDevice,
           partnerSession,
           sasWords,
-          needsDeviceApproval,
+          needsOriginalDeviceUpgrade,
+          memberDeviceGroups: (snap?.memberDeviceGroups ?? []).filter((g) => g.space_id === space.spaceId),
+          initialVaultState: syncedVaultState,
+          initialVaultStateRow: syncedVaultStateRow,
+          getSyncKey: () => (wiped ? null : liveSyncKeyCopy(authEncryptionKey)),
           drainSaves,
         };
         if (cancelled) {
           doc.off('update', persist);
           session.destroy();
           partnerSession?.destroy();
+          zeroCollabIdentity(activeDevice);
+          zeroCollabIdentity(upgradeTarget);
           return;
         }
         setRuntime(built);
       } catch (err) {
         createdSession?.destroy();
+        zeroCollabIdentity(activeDevice);
+        zeroCollabIdentity(upgradeTarget);
         if (!cancelled) {
-          setSetupError(err instanceof Error ? err.message : t('workspace.couldNotOpenTitle'));
+          setSetupError(friendlyCollabError(err, t));
         }
       }
     })();
@@ -399,7 +725,10 @@ export function useSharedSpaceRuntime({
         }
         built.session.destroy();
         built.partnerSession?.destroy();
+      } else {
+        zeroCollabIdentity(activeDevice);
       }
+      zeroCollabIdentity(upgradeTarget);
       const drain = drainSaves();
       if (!skipPersistRef.current && saves.size) pendingRoomWrites.set(space.spaceId, drain);
       void drain.then(() => {
@@ -408,7 +737,7 @@ export function useSharedSpaceRuntime({
       });
       setRuntime(null);
     };
-  }, [space.spaceId, auth.status, authPubkey, supabase, reloadSeq, reloadRuntime, t]);
+  }, [space.spaceId, auth.status, authPubkey, authEncryptionKey, supabase, reloadSeq, reloadRuntime, t]);
 
   return { runtime, setupError, saveFailed, skipPersistRef, reloadRuntime };
 }

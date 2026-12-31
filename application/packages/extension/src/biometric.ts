@@ -14,6 +14,7 @@ import { prfOutput, prfResultsOf } from '@web/webauthn';
 import { SESSION_KEY, withAccountStore } from './accountStore';
 import { readConnection, type Connection } from './connection';
 import { readPopupView, writePopupView } from './draft';
+import { closePopupSurface, isPopoutWindow } from './popout';
 import { unlock, type UnlockResult } from './logins';
 
 const KEY = 'biometric';
@@ -315,10 +316,10 @@ async function openBiometricWindow(mode: 'enroll' | 'unlock', id?: string): Prom
  *  as Firefox passkey prompts) run in place; a Firefox toolbar popup hands off
  *  to the compact floating biometric window so OS focus shift cannot close it. */
 export async function unlockWithBiometric(): Promise<UnlockResult> {
-  const isStandaloneWindow = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('window') === '1';
+  const isStandaloneWindow = typeof window !== 'undefined' && isPopoutWindow(window.location.search);
   if (!import.meta.env.FIREFOX || isStandaloneWindow) return unlockWithBiometricHere();
   await openBiometricWindow('unlock');
-  window.close();
+  closePopupSurface();
   return { kind: 'canceled' };
 }
 

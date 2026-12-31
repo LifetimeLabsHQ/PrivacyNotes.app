@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Otomatik doldurma duraklatıldı";
 "phraseSuspendedBody" = "Kurtarma ifadesi değişikliğinizi tamamlamak ve otomatik doldurmayı yeniden açmak için PrivacyNotes'u açın.";
 "notSetUpTitle" = "PrivacyNotes'ta kurun";
-"notSetUpBody" = "Telefonda otomatik doldurmayı açmak için PrivacyNotes > Ayarlar > Bu cihaz > Telefonda otomatik doldurma yolunu açın.";
+"notSetUpBody" = "Telefonda otomatik doldurmayı açmak için PrivacyNotes > Ayarlar > Telefonda otomatik doldurma bölümünü açın.";
 "unencryptedPage" = "Şifrelenmemiş HTTP sayfası. Bir giriş bilgisi veya kod doldurmak için arayın.";
 "forThisSite" = "Bu site için";
 "allMatches" = "Tüm eşleşmeler";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Bir dahaki sefere otomatik eşleşmesi için {{package}} uygulamasının imza sertifikasını \"{{name}}\" öğesine sabitleyin.";
 "pinAppConfirmButton" = "Doldur ve uygulamayı bağla";
 "configTitle" = "PrivacyNotes Otomatik Doldurma";
-"configBody" = "Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes > Ayarlar > Bu cihaz > Telefonda otomatik doldurma bölümünden yönetin.";
+"configBody" = "Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes > Ayarlar > Telefonda otomatik doldurma bölümünden yönetin.";
 "biometricPromptReason" = "Kimlik bilgilerinizi doldurmak için PrivacyNotes kilidini açın";
 "cxpExportAccountSub" = "Kayıtlı giriş bilgileri ve geçiş anahtarları";
 "cxpExportTitle" = "{{app}} uygulamasına dışa aktarılsın mı?";

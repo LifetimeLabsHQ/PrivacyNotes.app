@@ -186,8 +186,8 @@ export function renderClipper(args: {
         onDismiss: () => mutateSettings((prev) => (prev.clipperHintDismissed ? prev : { ...prev, clipperHintDismissed: true })),
         onSetUp: () => {
           clipper.closeClipWindow();
-          setSettingsCategory('downloads');
-          setSettingsRow({ id: 'browser.install', tab: 'extension', flash: false });
+          setSettingsCategory('extension');
+          setSettingsRow({ id: 'browser.install', flash: false });
           setShowSettings(true);
         },
       }}

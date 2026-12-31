@@ -1,6 +1,7 @@
 import { isStandaloneType } from '../tasks/standaloneType';
 import type { LocalNote } from '../db';
 import { isUntouchedKanbanBody } from '../kanbanLayout';
+import { isUntouchedSpreadsheetBody } from '../spreadsheet/spreadsheetLayout';
 import { isKnownNoteType } from '../noteTypes';
 import { hasTemplateDefaultTitle } from '../templates/templateMeta';
 import { SCHEDULE_KEYS } from '../schedule';
@@ -133,8 +134,10 @@ export function isNoteEmpty(
     const parsed = parseVaultObject(body);
     return parsed !== null && Object.keys(parsed).every((k) => k === 'preset');
   }
-  if (hasTitle) return false;
-  if (hasBody) return false;
+  const untouchedSpreadsheet = note.type === 'note' && untouched && isUntouchedSpreadsheetBody(body);
+  const spreadsheetDefaultTitle = untouchedSpreadsheet && title === i18n.t('shell:fileTypes.spreadsheet');
+  if (hasTitle && !spreadsheetDefaultTitle) return false;
+  if (hasBody && !untouchedSpreadsheet) return false;
   if (hasTags) return false;
   return true;
 }

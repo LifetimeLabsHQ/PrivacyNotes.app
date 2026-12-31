@@ -307,6 +307,7 @@ export function DockableWindow({
   title,
   icon,
   headerExtra,
+  compactHeader = false,
   onClose,
   onEscape,
   normalClassName = 'max-w-5xl h-[min(90vh,56rem)]',
@@ -320,6 +321,7 @@ export function DockableWindow({
   icon?: ReactNode;
   /** Optional control placed in the header before the size and close buttons. */
   headerExtra?: ReactNode;
+  compactHeader?: boolean;
   onClose: () => void;
   /** Optional Escape handler (defaults to `onClose`) so a window can step through local states first. */
   onEscape?: () => void;
@@ -385,7 +387,7 @@ export function DockableWindow({
       >
         <div
           {...(dock.wide || dock.docked || dock.isMobile ? MAC_DRAG_PROPS : {})}
-          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : dock.docked ? ` pn-mac-dock-${dock.edge}` : ' pn-mac-narrow-head'}`}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 ${compactHeader ? 'min-h-11' : 'py-3'}${dock.wide ? ' pn-mac-full-head' : dock.docked ? ` pn-mac-dock-${dock.edge}` : ' pn-mac-narrow-head'}`}
         >
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-heading font-semibold text-pn">
             {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}

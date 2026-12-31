@@ -18,6 +18,7 @@ export interface SharedSpaceSummary {
   memberCount: number;
   createdAt: number;
   initialHiddenSections?: SpaceSection[];
+  initialOwnerName?: string;
   autofillDevice?: string;
   /** Local consent only. A server row alone never authorizes a new upload. */
   browserGrants?: Record<string, string>;
@@ -140,6 +141,8 @@ export function mergeSharedSpaceList(
     seen.add(sp.id);
     const existing = prevById.get(sp.id);
     const members = sp.signed_roster?.payload?.members ?? [];
+    const spaceGroups = (snap.memberDeviceGroups ?? []).filter((g) => g.space_id === sp.id);
+    const groupedCount = spaceGroups.length > 0 ? spaceGroups.length : members.length;
     const mem = snap.memberships.find((m) => m.space_id === sp.id);
     return {
       spaceId: sp.id,
@@ -150,7 +153,7 @@ export function mergeSharedSpaceList(
       name: existing?.name ?? defaultName,
       icon: existing?.icon ?? null,
       role: mem?.role ?? 'member',
-      memberCount: Math.max(1, members.length),
+      memberCount: Math.max(1, groupedCount),
       createdAt: existing?.createdAt ?? (Date.parse(sp.created_at) || Date.now()),
     };
   });

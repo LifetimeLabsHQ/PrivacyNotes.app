@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fileContents } from './adapter';
 import { countWords } from '../wordCountUtils';
 import { stampsMatch, type DirectoryEntry, type FileStamp, type OpenedDirectoryRef } from './fileAccess';
+import { onFileSaved } from './fileDraft';
 
 /** Files read at once. High enough to keep the disk busy, low enough that the
  *  reads never starve the editor's own saves - both go through the same handle
@@ -75,6 +76,19 @@ function countTags(byPath: Map<string, FileMeta>): Map<string, number> {
   return counts;
 }
 
+function metadata(stamp: FileStamp | null, content: { body: string; tags: string[] }): FileMeta {
+  if (stamp && stamp.size > TAG_PASS_MAX_BYTES) {
+    return { tags: [], excerpt: '', mtime: stamp.mtime, size: stamp.size, words: 0 };
+  }
+  return {
+    tags: content.tags,
+    excerpt: content.body.slice(0, EXCERPT_CHARS),
+    mtime: stamp?.mtime ?? null,
+    size: stamp?.size ?? null,
+    words: countWords(content.body),
+  };
+}
+
 export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirectoryRef | undefined): TagIndex {
   const [index, setIndex] = useState<TagIndex>(EMPTY);
   const rootRef = useRef(root);
@@ -109,7 +123,7 @@ export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirect
     // in the folder, and the rail would otherwise offer a filter matching
     // nothing. Nothing survived means this is a folder we have not read, so
     // `done` starts false again.
-    const live = new Set(entries.map((e) => e.relPath));
+    const live = new Map(entries.map((e) => [e.relPath, e.ref]));
     for (const relPath of read.keys()) if (!live.has(relPath)) read.delete(relPath);
     if (read.size === 0) doneRef.current = false;
 
@@ -122,6 +136,32 @@ export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirect
       setIndex({ counts: countTags(read), byPath: new Map(read), scanned, done: doneRef.current });
     };
 
+    // Rescans replace browser handles. Only the latest save may finish a
+    // pending handle comparison, and a standalone pick may share the name.
+    const checking = new Map<string, symbol>();
+    const unsubscribe = onFileSaved((file, folder) => {
+      if (folder !== root || file.ref.resolveAsset) return;
+      const path = file.ref.location;
+      const row = live.get(path);
+      if (!row) return;
+      checking.delete(path);
+      const apply = () => {
+        read.set(path, metadata(file.stamp, file.adapted));
+        publish(false);
+      };
+      if (row === file.ref || (row.desktopPath && row.desktopPath === file.ref.desktopPath)) {
+        apply();
+      } else if (row.browserHandle && file.ref.browserHandle) {
+        const token = Symbol();
+        checking.set(path, token);
+        void file.ref.browserHandle.isSameEntry(row.browserHandle).then((same) => {
+          if (cancelled || checking.get(path) !== token) return;
+          checking.delete(path);
+          if (same) apply();
+        }).catch(() => {});
+      }
+    });
+
     async function worker() {
       while (!cancelled) {
         const i = cursor++;
@@ -131,22 +171,14 @@ export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirect
           // Fingerprint first. A stat is a fraction of a read, so an unchanged
           // file costs one and keeps the metadata it already has, which is what
           // turns "one file was created" back into one file's worth of work.
+          // A completed save supersedes both an old stamp and an old read.
+          const known = read.get(entry.relPath);
           const stamp = await entry.ref.stamp();
           if (cancelled) return;
-          const known = read.get(entry.relPath);
-          if (stamp && stamp.size > TAG_PASS_MAX_BYTES) {
-            read.set(entry.relPath, { tags: [], excerpt: '', mtime: stamp.mtime, size: stamp.size, words: 0 });
-          } else if (!known || !stampsMatch(stampOf(known), stamp)) {
-            const raw = await entry.ref.read();
+          if (read.get(entry.relPath) === known && (!known || !stampsMatch(stampOf(known), stamp))) {
+            const raw = stamp && stamp.size > TAG_PASS_MAX_BYTES ? '' : await entry.ref.read();
             if (cancelled) return;
-            const { tags, body } = fileContents(raw);
-            read.set(entry.relPath, {
-              tags,
-              excerpt: body.slice(0, EXCERPT_CHARS),
-              mtime: stamp?.mtime ?? null,
-              size: stamp?.size ?? null,
-              words: countWords(body),
-            });
+            if (read.get(entry.relPath) === known) read.set(entry.relPath, metadata(stamp, fileContents(raw)));
           }
         } catch {
           // An unreadable file is not worth failing the whole pass over - it
@@ -164,7 +196,10 @@ export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirect
     void Promise.all(Array.from({ length: Math.min(CONCURRENCY, entries.length) }, worker))
       .then(() => publish(true));
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [entries, root]);
 
   return rootRef.current === root ? index : EMPTY;

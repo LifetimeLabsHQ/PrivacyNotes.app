@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importeren in PrivacyNotes",
     "importSteps": [
-      "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+      "Open PrivacyNotes en ga naar Instellingen > Overzetten > Importeren.",
       "Kies **{{app}}** als bron.",
       "Sleep het bestand dat je net geëxporteerd hebt erin, of klik om te bladeren.",
       "Kijk wat het voorbeeld aankondigt en start dan de import."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies **AliasVault** en selecteer je .avux- of .csv-bestand.",
         "Controleer het voorbeeld en eventuele waarschuwingen en start dan de import.",
         "Controleer je items en verwijder daarna het onversleutelde exportbestand. Verwijder het ook uit de prullenbak."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies onder **Authenticators** voor **Aegis Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
         "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
         "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Aegis Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies onder **Authenticators** voor **Bitwarden Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
         "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
         "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Bitwarden Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies onder **Authenticators** voor **Ente Auth**. Selecteer **Importeren** en kies het .txt-bestand.",
         "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
         "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Ente Auth. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies onder **Authenticators** voor **Google Authenticator**. Selecteer **QR-codes scannen**. Scan elke QR in deze overdracht en ga op de telefoon verder wanneer daarom wordt gevraagd. Begin je een andere overdracht, sluit dan de scanner en open hem opnieuw.",
         "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
         "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Google Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Open in PrivacyNotes **Instellingen > Overzetten > Importeren**.",
         "Kies onder **Authenticators** voor **Proton Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
         "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
         "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Proton Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
@@ -290,7 +290,7 @@
       "metaTitle": "Je tokens uit 2FAS Auth exporteren - PrivacyNotes",
       "lead": "Exporteer een .2fas-back-up zonder wachtwoord. PrivacyNotes maakt een aparte login in de Kluis aan voor elke op tijd gebaseerde token. Open de login om de wisselende code te zien.",
       "importSteps": [
-        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Ga in PrivacyNotes naar Instellingen > Overzetten > Importeren.",
         "Kies onder **Authenticators** voor **2FAS Auth**. Selecteer **Importeren** en kies je .2fas-bestand.",
         "Controleer het voorbeeld op overgeslagen tokens. Laat **Elke notitie de tag #2fas geven** aan staan om de geïmporteerde logins bij elkaar terug te vinden en bevestig daarna de import.",
         "Open **Kluis** in de zijbalk. Elke token is een aparte login. Wijzig om de lijst te verfijnen het filter van **Alles** naar **2FA-codes**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Ga in PrivacyNotes naar Instellingen > Overzetten > Importeren.",
         "Kies onder Canvas de optie Obsidian Canvas en selecteer het .canvas-bestand of het .zip-bestand van je vault.",
         "Controleer in het voorbeeld of er afbeeldingen ontbreken en bevestig de import.",
         "Open [Canvas](/nl/help/canvas) in de zijbalk en zoek de tekening op bestandsnaam."
@@ -802,7 +802,7 @@
           "h": "Wat er meekomt en wat niet",
           "p": [
             "Tabellen, codeblokken, markeringen, onderstreping, tekstkleur en formules blijven allemaal behouden. [Checklists worden takenlijsten](/nl/help/tasks), een herinnering bij een notitie wordt een taak bovenaan die notitie, bijlagen en afbeeldingen worden opnieuw versleuteld in je opslag gezet, webclips houden hun bron-URL, en spraaknotities houden hun transcript. [Interne links worden notitielinks](/nl/help/note-links), gekoppeld op de titel van de gelinkte notitie, omdat Evernote geen notitie-id's exporteert.",
-            "Taken komen niet mee: de export laat een plaatsaanduiding \"Content not supported\" achter waar elk taakblok stond, zonder titels, vervaldatums of afvinkstatus om nog uit te lezen. Versleutelde blokken blijven versleuteld, dus ontsleutel die eerst in Evernote. Eigen lettertypen, tekstuitlijning en geneste taghiërarchie vervallen."
+            "Bevat je .enex-bestand Evernote-taken? Dan komen ze mee als selectievakjes, met hun afvinkstatus, vlaggen, vervaldatums, herinneringen en herhalingen. Kan de app een herhaalregel of extra herinnering niet inplannen, dan blijft die als tekst bewaard en krijg je een waarschuwing. Bevat de export alleen een plaatsaanduiding voor een taak zonder taakgegevens, dan waarschuwen we je vóór het importeren. Versleutelde blokken blijven versleuteld, dus ontsleutel die eerst in Evernote. Eigen lettertypen, tekstuitlijning en de hiërarchie van geneste tags gaan verloren."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Ga in PrivacyNotes naar Instellingen > Overzetten > Importeren.",
         "Kies onder Canvas de optie Excalidraw en selecteer je tekening of .zip-bestand.",
         "Controleer in het voorbeeld of er tekeningen of afbeeldingen zijn overgeslagen en start de import.",
         "Open [Canvas](/nl/help/canvas) in de zijbalk. Elke tekening krijgt de bestandsnaam als titel en blijft in de submap uit het .zip-bestand staan."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Bladwijzers uit elke browser exporteren - PrivacyNotes",
       "lead": "Elke desktopbrowser exporteert hetzelfde bladwijzerbestand (.html), en PrivacyNotes leest het met je mappen en je datums erbij. Safari verpakt dat bestand in een .zip, die je ongeopend kunt neerzetten. Geen enkele mobiele browser kan exporteren, zet daar dus de synchronisatie van je browser aan en exporteer vanaf een computer.",
       "importSteps": [
-        "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Open PrivacyNotes en ga naar Instellingen > Overzetten > Importeren.",
         "Kies onder **Bladwijzers** voor **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** of **Vivaldi**. Kies voor Opera-exports **Chrome**.",
         "Kies het bestand dat je hebt geëxporteerd.",
         "Controleer het voorbeeld en start daarna de import."
@@ -1258,7 +1258,7 @@
         {
           "h": "Ze er weer uit halen",
           "p": [
-            "Ga naar Instellingen > Back-up & opslag > Je gegevens exporteren en kies \"Bladwijzerbestand (.html)\". Je krijgt hetzelfde standaardbestand, mappen en al, dat elke browser leest. Je bladwijzers zitten hier nooit vast."
+            "Ga naar Instellingen > Overzetten > Exporteren en kies \"Bladwijzerbestand (.html)\". Je krijgt hetzelfde standaardbestand, mappen en al, dat elke browser leest. Je bladwijzers zitten hier nooit vast."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Opgeslagen browserwachtwoorden exporteren - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox en Safari exporteren hun bewaarde wachtwoorden allemaal als een gewoon .csv-bestand, en PrivacyNotes leest ze alle vier, één login per regel. Safari verpakt zijn .csv in een .zip, die je ongeopend kunt neerzetten.",
       "importSteps": [
-        "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Open PrivacyNotes en ga naar Instellingen > Overzetten > Importeren.",
         "Kies onder **Wachtwoorden** voor **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** of **Vivaldi**. Kies voor Opera-exports **Chrome**. Kies **Apple Passwords** als je vanuit de app Wachtwoorden hebt geëxporteerd.",
         "Kies het bestand dat je hebt geëxporteerd.",
         "Controleer het voorbeeld en start daarna de import."

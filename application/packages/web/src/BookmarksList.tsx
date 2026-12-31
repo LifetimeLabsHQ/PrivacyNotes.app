@@ -19,7 +19,7 @@ import type { ContextMenuItem } from './ContextMenu';
 import { SelectionCountStrip } from './SelectionCountStrip';
 import { HoverLabel } from './HoverLabel';
 import { ItemRow, ItemTile, type ListItem } from './listItem';
-import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, useListDraftRef, useShortList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { normalizeUrl, linkDomain, linkDedupeKey, duplicateBookmarkId } from './linkBody';
 import { queryMatchesFields } from './textMatch';
@@ -190,13 +190,14 @@ export function BookmarksList({
   viewMode,
   focusSignal,
 }: BookmarksListProps) {
-  const { t } = useTranslation('shell');
+  const { t } = useTranslation(['shell', 'notes']);
   const [sortOpen, setSortOpen] = useState(false);
   const sortBtnRef = useRef<HTMLButtonElement | null>(null);
   const [contextTargetId, setContextTargetId] = useContextTarget();
 
   // Quick-add bar - collapsed only; the details live in the right pane.
   const quickInputRef = useRef<HTMLInputElement | null>(null);
+  const attachQuickInput = useListDraftRef(quickInputRef);
   const [draft, setDraft] = useState('');
   const [urlError, setUrlError] = useState(false);
   const [dupWarn, setDupWarn] = useState(false);
@@ -206,7 +207,7 @@ export function BookmarksList({
   }, [focusSignal]);
 
 
-  function submitQuickAdd(force = false) {
+  function submitQuickAdd() {
     const raw = quickInputRef.current?.value ?? draft;
     const url = normalizeUrl(raw);
     if (!url) {
@@ -215,7 +216,7 @@ export function BookmarksList({
     }
     // Soft duplicate warning: users may intentionally file the same URL
     // in multiple folders or tag sets. First press warns; second press or "Save anyway" saves.
-    if (!force && !dupWarn && duplicateBookmarkId(bookmarkKeys, url)) {
+    if (!dupWarn && duplicateBookmarkId(bookmarkKeys, url)) {
       setDupWarn(true);
       return;
     }
@@ -344,6 +345,88 @@ export function BookmarksList({
   /** The whole selection as note-links, in list order, for a drag. */
   const dragSelection = () => itemDragSelection(bookmarks.filter((n) => selectedIds.has(n.id)), isNoteLocked);
 
+  const short = useShortList();
+  const filters = (
+    <ListFilterChips
+      folderName={activeFolderName}
+      tag={activeTag}
+      onClearFolder={onClearFolder}
+      onClearTag={onClearTag}
+    />
+  );
+  const tools = (
+    <>
+      <SearchCountStrip search={search} count={bookmarks.length + filteredDerived.length} />
+
+      {/* ── Quick-add bar (Enter opens the form pane with the URL) ── */}
+      <div className="shrink-0 p-3 border-b border-divider">
+        {/* The Add button appears once there is something to add. Enter
+            does the same, but a phone keyboard's action key is easy to miss
+            and a pasted link otherwise sits in the field with no visible way
+            forward. min-h holds the bar's height when the button comes and
+            goes, so nothing below it jumps. */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitQuickAdd();
+          }}
+          className={`flex items-center gap-2 min-h-10 rounded-md bg-surface-2 border ps-3 py-1 ${draft.trim() ? 'pe-1' : 'pe-3'} focus-within:border-accent ${urlError || dupWarn ? (dupWarn ? 'border-amber-500' : 'border-red-500') : 'border-divider'}`}
+        >
+          <Plus className="text-pn-muted shrink-0" />
+          <input
+            ref={attachQuickInput}
+            tabIndex={mobileTabIndex}
+            value={draft}
+            onChange={(e) => { setDraft(e.target.value); setUrlError(false); setDupWarn(false); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !isImeComposing(e)) {
+                e.preventDefault();
+                submitQuickAdd();
+              }
+            }}
+            placeholder={t('bookmarks.quickAddPlaceholder')}
+            enterKeyHint="next"
+            dir="ltr"
+            autoComplete="off"
+            {...NO_TEXT_ASSIST}
+            className="flex-1 min-w-0 bg-transparent text-row focus:outline-none placeholder:text-pn-muted"
+          />
+          {draft.trim() && (
+            <button
+              type="button"
+              // Keep focus in the field: the add moves it to the new
+              // bookmark's title, and a blur first would drop a phone's
+              // keyboard only to raise it again.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={submitQuickAdd}
+              className={`shrink-0 inline-flex items-center h-7 rounded ${PRIMARY_BTN_SKIN} px-2.5 text-compact font-semibold whitespace-nowrap transition`}
+            >
+              {dupWarn ? t('clipper.saveAnyway') : t('common:actions.add')}
+            </button>
+          )}
+        </form>
+        {urlError && (
+          <div className="text-small font-medium text-danger mt-1 px-1">{t('bookmarks.urlInvalid')}</div>
+        )}
+        {dupWarn && (
+          <div className="text-small font-medium text-warning mt-1 px-1">{t('bookmarks.duplicateHint')}</div>
+        )}
+      </div>
+
+      {/* Selection count strip - the shared one, so this pillar and Notes
+          cannot drift apart again. */}
+      {selectionMode && selectedIds.size > 0 && (
+        <SelectionCountStrip
+          selectedCount={selectedIds.size}
+          visibleSelectedCount={bookmarks.filter((n) => selectedIds.has(n.id)).length}
+          totalCount={bookmarks.length}
+          onSelectAll={onSelectAllVisible}
+          onDeselectAll={onDeselectAll}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* ── Title row (SelectionToolbar swaps in, same h-14 border) ── */}
@@ -382,13 +465,7 @@ export function BookmarksList({
       </div>
       )}
 
-      <ListFilterChips
-        folderName={activeFolderName}
-        tag={activeTag}
-        onClearFolder={onClearFolder}
-        onClearTag={onClearTag}
-      />
-
+      {!short && filters}
       {/* ── Search row + sort button - matches the other lists ───── */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
@@ -399,15 +476,15 @@ export function BookmarksList({
             onChange={setSearch}
             placeholder={t('bookmarks.searchPlaceholder')}
           />
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
+          <HoverLabel label={t('notes:search.sortOptions')} position="above-end">
             <button
               ref={sortBtnRef}
               type="button"
               onClick={() => setSortOpen((v) => !v)}
               tabIndex={mobileTabIndex}
-              aria-label={t('shell:tasksList.sortOptions')}
+              aria-label={t('notes:search.sortOptions')}
               aria-expanded={sortOpen}
-              className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
+              className={`shrink-0 inline-flex items-center justify-center w-10 h-10 [@media(hover:none)]:w-11 [@media(hover:none)]:h-11 rounded-md border transition ${
                 sortOpen
                   ? 'bg-accent/10 border-accent text-accent-strong'
                   : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
@@ -423,92 +500,14 @@ export function BookmarksList({
             onChange={onListPrefsChange}
             onClose={() => setSortOpen(false)}
             anchorRef={sortBtnRef}
-            className="absolute end-3 top-full mt-1"
             pillar="bookmarks"
             groupOptions={groupOptionsForView('bookmarks')}
           />
         )}
       </div>
 
-      <SearchCountStrip search={search} count={bookmarks.length + filteredDerived.length} />
-
-      {/* ── Quick-add bar (Enter opens the form pane with the URL) ── */}
-      <div className="shrink-0 p-3 border-b border-divider">
-        {/* The Add button appears once there is something to add. Enter
-            does the same, but a phone keyboard's action key is easy to miss
-            and a pasted link otherwise sits in the field with no visible way
-            forward. min-h holds the bar's height when the button comes and
-            goes, so nothing below it jumps. */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitQuickAdd();
-          }}
-          className={`flex items-center gap-2 min-h-10 rounded-md bg-surface-2 border ps-3 py-1 ${draft.trim() ? 'pe-1' : 'pe-3'} focus-within:border-accent ${urlError || dupWarn ? (dupWarn ? 'border-amber-500' : 'border-red-500') : 'border-divider'}`}
-        >
-          <Plus className="text-pn-muted shrink-0" />
-          <input
-            ref={quickInputRef}
-            tabIndex={mobileTabIndex}
-            value={draft}
-            onChange={(e) => { setDraft(e.target.value); setUrlError(false); setDupWarn(false); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !isImeComposing(e)) {
-                e.preventDefault();
-                submitQuickAdd();
-              }
-            }}
-            placeholder={t('bookmarks.quickAddPlaceholder')}
-            enterKeyHint="next"
-            dir="ltr"
-            autoComplete="off"
-            {...NO_TEXT_ASSIST}
-            className="flex-1 min-w-0 bg-transparent text-row focus:outline-none placeholder:text-pn-muted"
-          />
-          {draft.trim() && (
-            <button
-              type="button"
-              // Keep focus in the field: the add moves it to the new
-              // bookmark's title, and a blur first would drop a phone's
-              // keyboard only to raise it again.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => submitQuickAdd()}
-              className={`shrink-0 inline-flex items-center h-7 rounded ${PRIMARY_BTN_SKIN} px-2.5 text-compact font-semibold whitespace-nowrap transition`}
-            >
-              {dupWarn ? t('clipper.saveAnyway') : t('common:actions.add')}
-            </button>
-          )}
-        </form>
-        {urlError && (
-          <div className="text-small font-medium text-danger mt-1 px-1">{t('bookmarks.urlInvalid')}</div>
-        )}
-        {dupWarn && (
-          <div className="flex items-center justify-between gap-2 text-small font-medium text-warning mt-1 px-1">
-            <span>{t('bookmarks.duplicateHint')}</span>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => submitQuickAdd(true)}
-              className="shrink-0 underline underline-offset-2 hover:text-pn transition-colors"
-            >
-              {t('clipper.saveAnyway')}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Selection count strip - the shared one, so this pillar and Notes
-          cannot drift apart again. */}
-      {selectionMode && selectedIds.size > 0 && (
-        <SelectionCountStrip
-          selectedCount={selectedIds.size}
-          totalCount={bookmarks.length}
-          onSelectAll={onSelectAllVisible}
-          onDeselectAll={onDeselectAll}
-        />
-      )}
-
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
+      {!short && tools}
+      <ItemList list={list} tools={short && <>{filters}{tools}</>} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
         className="[&_.pn-row-actions>.pn-tip-host]:flex">
         {empty && !filteredAway ? (
           <li className={viewMode === 'grid' ? 'col-span-full' : ''}>

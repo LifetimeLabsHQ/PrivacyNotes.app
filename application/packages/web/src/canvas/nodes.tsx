@@ -328,7 +328,7 @@ function MindNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
             }}
           />
         ) : (
-          <span dir="auto" className="truncate text-body">
+          <span dir="auto" className="truncate py-1.5 -my-1.5 text-body">
             {data.label ? <CanvasNoteText text={String(data.label)} inverted={isRoot} /> : t('canvas.node.mindPlaceholder')}
           </span>
         )}

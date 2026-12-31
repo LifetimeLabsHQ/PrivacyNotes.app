@@ -82,7 +82,7 @@ Bir blok eklemek için herhangi bir notta `/` tuşuna basın. Ninja ile her şey
 > - :icon[desktop] **Masaüstü** - oturum açıldığında açın, sistem tepsisinde çalışmaya devam ettirin ve `.md` dosyalarını PrivacyNotes ile açın.
 
 > [!fold]+ Cihaz üzerindeki eklentiler
-> Her birini Ayarlar > Uygulamalar ve eklentiler > Eklentileri yönet bölümünden edinin. Bulut olmadan, cihazınızda çalışır.
+> Her birini Ayarlar > Eklentiler bölümünden edinin. Eklentiler buluta bağlanmadan cihazınızda çalışır.
 >
 > - **Akıllı bağlantılar** (Pro) - anlama göre ilgili notlar, etiket ve klasör önerileri, yinelenen notları ve yer imlerini bulan bir araç.
 > - **Görsellerdeki metin** (Pro) - fotoğraflar ve taranmış PDF'ler için OCR; Latin, CJK, Kiril, Arap, Tay ve Kore yazılarında.
@@ -105,7 +105,7 @@ Bir blok eklemek için herhangi bir notta `/` tuşuna basın. Ninja ile her şey
 > - **Yazı** - kendi yazı tipleriniz, metin boyutu, satır aralığı ve düzenleyici genişliği.
 > - **Renkler** - her klasör veya etiket için bir renk ve bir simge.
 > - **Kısayol tuşları** - yazma, çizim ve Ninja için; tek tuşlu kısayollar ve yazdırılabilir bir kısayol kartıyla.
-> - **Dil** - uygulama sizin dilinizi konuşur. Ayarlar > Bu cihaz > Dil bölümünden seçin.
+> - **Dil** - uygulama sizin dilinizi konuşur. Ayarlar > Dil bölümünden seçin.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Birini açın: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Görevler
 
-- [ ] Kurtarma ifadenizi **Ayarlar > Gizlilik ve güvenlik > İfade** bölümünden yazın :p[1] :remind[{{day+1}} 09:00]
+- [ ] **Ayarlar > Güvenlik > İfade** bölümündeki kurtarma ifadenizi bir yere yazın :p[1] :remind[{{day+1}} 09:00]
 - [ ] Eski notlarınızı getirin :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Alt görev yapmak için Tab tuşuna basın
 - [ ] Haftalık gözden geçirme :p[3] :remind[{{day+7}} 09:00 weekly]

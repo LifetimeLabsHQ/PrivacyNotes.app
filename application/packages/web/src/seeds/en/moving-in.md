@@ -10,7 +10,7 @@ order: 1
 
 You can bring four kinds of thing across: notes, journal entries, bookmarks and passwords.
 
-Open **Settings > Backup & storage** and choose **Import from another app**.
+Open **Settings > Transfer** and choose **Import**.
 
 ## What you can bring
 
@@ -44,7 +44,7 @@ A journal entry holds more than text. Above the writing area sit the trackers: m
 ## Bookmarks
 
 - [ ] Export your browser bookmarks as an `.html` file
-- [ ] Import that file: **Settings > Backup & storage > Import from another app > Browser bookmarks**
+- [ ] Import that file: **Settings > Transfer > Import > Browser bookmarks**
 
 You can also paste a link into an empty note. The title and the site icon arrive on their own: [privacynotes.app/help/import/browser-bookmarks](https://privacynotes.app/help/import/browser-bookmarks)
 

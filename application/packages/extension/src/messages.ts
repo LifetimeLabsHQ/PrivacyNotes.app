@@ -14,6 +14,7 @@ import type { CapturedPage } from './capture';
 import type { ClipMode } from './clipping';
 import type { Connection, RedeemResult, SecretKind } from './connection';
 import type { CardEditRequest, CardRequest, IdentityEditRequest, IdentityRequest, LoginEditRequest, LoginRequest, NoteRequest, SaveRequest, SshEditRequest, SshRequest, TabsRequest } from './save';
+import type { InboxNewFolder } from '@notes/shared/extension';
 import type { CustomEditRequest, CustomRequest } from './saveCustom';
 import type { PasskeyResult, PasskeyTraceKind, PasskeyTraceOutcome, PasskeyTraceReason, WireCredential } from './passkeyWire';
 
@@ -53,7 +54,10 @@ export type BackgroundMessage =
   | { type: 'trustSite'; tabId: number; pageUrl: string; challenge: string }
   | { type: 'cancelFill'; tabId: number; challenge: string }
   | { type: 'copy'; text: string; clearAfter?: boolean }
-  | { type: 'getAddLoginPrefill'; tabId: number | null };
+  | { type: 'getAddLoginPrefill'; tabId: number | null }
+  | { type: 'pick:start'; tabId: number }
+  | { type: 'shot:start'; tabId: number; tags?: string[]; folder?: string; newFolder?: InboxNewFolder }
+  | { type: 'palette:open'; tabId?: number };
 
 export type OffscreenMessage =
   | { target: 'offscreen'; type: 'clip'; page: CapturedPage; mode: ClipMode; anyway: boolean }

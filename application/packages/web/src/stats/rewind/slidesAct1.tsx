@@ -142,7 +142,7 @@ export function PulseSlide({
           onPointerMove={(e) => { if (scrubbing.current || e.pointerType === 'mouse') pickAt(e); }}
           onPointerUp={() => { scrubbing.current = false; }}
           onPointerCancel={() => { scrubbing.current = false; }}
-          onPointerLeave={() => { if (!scrubbing.current) setSelected(null); }}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !scrubbing.current) setSelected(null); }}
         >
           {bars.map((bar, i) => {
             const grow = easeOutQuart(clamp(0, (elapsed - (140 + (i / Math.max(1, bars.length)) * 520)) / 560, 1));

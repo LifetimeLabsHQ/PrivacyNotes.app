@@ -29,7 +29,7 @@ Alla alternativ håller dina anteckningar krypterade på din enhet. De skiljer s
 
 De två nedersta är zero-knowledge: ingen nyckel till dina anteckningar finns på vår server, så ett domstolsbeslut kan inte öppna dem. Det första byter bort det mot bekvämlighet: din fras ligger på vår server under en nyckel som är vår, så en ny enhet behöver inget mer än ditt konto. Om någon någonsin bröt sig in på vår server kunde den nyckeln bli blottad.
 
-Inloggad med Google, Apple eller GitHub? Du kan byta mellan de två första senare, under **Inställningar > Konto och synk > Nyckelförvaring**. Med ett fraskonto stannar frasen alltid hos dig.
+Inloggad med Google, Apple eller GitHub? Du kan byta mellan de två första alternativen senare under **Inställningar > Konto > Nyckelförvaring**. Med ett fraskonto stannar frasen alltid hos dig.
 
 > [!warning] Ha en egen kopia av frasen
 > Din fras öppnar dina anteckningar. Med egen förvaring kan ingen återställa en förlorad fras. <span style="color: #e03131">Skriv ner den på papper idag.</span>

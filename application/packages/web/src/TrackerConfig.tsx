@@ -17,6 +17,7 @@ import { isLookColor, setItemLook } from './itemStyles';
 import { loadLocalSettings } from './userSettings';
 import { proUnlocked } from './demo';
 import { isImeComposing } from './imeComposing';
+import { useEscapeToClose } from './useEscapeToClose';
 import { toLocalIso } from './notesViewUtils';
 import { formatDay } from './intlFormat';
 import { Switch } from './Switch';
@@ -581,6 +582,8 @@ function FactorsTab({
   // itself, as an off chip of General does.
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  // Settings handles Escape in capture. Closing it first would save the draft on blur.
+  useEscapeToClose(() => setEditing(null), editing !== null, true);
   const adopt = (raw: string) => {
     const r = adoptFactor(factors, raw);
     if (r && r.list.length !== factors.length) {
@@ -629,7 +632,7 @@ function FactorsTab({
                 value={editing.name}
                 onChange={(e) => setEditing({ id: f.id, name: e.target.value })}
                 onBlur={saveEdit}
-                onKeyDown={(e) => { if (isImeComposing(e)) return; if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); } }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) saveEdit(); }}
                 maxLength={FACTOR_NAME_MAX}
                 aria-label={t('config.renameFactor', { name: f.name })}
                 autoFocus

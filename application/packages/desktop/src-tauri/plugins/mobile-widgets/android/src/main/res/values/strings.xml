@@ -12,9 +12,9 @@
     <string name="widget_tasks">Today’s Tasks</string>
     <string name="widget_no_tasks">No tasks due today</string>
     <string name="widget_pinned_note">Pinned Note</string>
-    <string name="widget_choose_note">Choose a note in Settings &gt; This device &gt; System</string>
+    <string name="widget_choose_note">Choose a note in Settings &gt; System</string>
     <string name="widget_sign_in">Sign in to PrivacyNotes</string>
-    <string name="widget_enable">Enable in Settings &gt; This device &gt; System</string>
+    <string name="widget_enable">Enable in Settings &gt; System</string>
     <string name="widget_locked">Vault locked</string>
     <string name="widget_blind_drop">Blind Drop</string>
     <string name="widget_title">Title (optional)</string>

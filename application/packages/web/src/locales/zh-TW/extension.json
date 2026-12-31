@@ -6,6 +6,7 @@
     "commandSaveNote": "把網頁存成筆記",
     "commandLock": "鎖定保險庫",
     "commandGenerate": "產生密碼並複製",
+    "commandNinja": "開啟 Ninja 快速存取",
     "commandSaveBookmark": "把網頁存成書籤",
     "commandSaveTabs": "把開啟的分頁存成書籤",
     "commandNewNote": "寫一則新筆記",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "連結這個瀏覽器",
     "step1": "在這台電腦上開啟 PrivacyNotes，或前往 use.privacynotes.app。",
-    "step2": "開啟「設定 > 應用程式與外掛 > 瀏覽器擴充功能」，然後選擇「產生代碼」。",
+    "step2": "開啟「設定 > 瀏覽器」，然後選擇「產生代碼」。",
     "step3": "把代碼貼到這裡。",
     "codeLabel": "來自 App 的代碼",
     "paste": "貼上",
     "connect": "連結",
     "badCode": "這組代碼不完整。請從應用程式重新複製。",
-    "usedCode": "這組代碼已經用過，或是產生至今已超過 10 分鐘。請在應用程式中產生新的代碼。你可以在「設定 > 應用程式與外掛 > 瀏覽器擴充功能」中查看已連結的瀏覽器。",
+    "usedCode": "這組代碼已經用過，或是產生至今已超過 10 分鐘。請在應用程式中產生新的代碼。你可以在「設定 > 瀏覽器」中查看已連結的瀏覽器。",
     "offline": "無法連上 PrivacyNotes。請檢查網路連線後再試一次。",
     "connected": "已連結",
     "connectedClips": "擷取功能已就緒。",
@@ -68,9 +69,16 @@
     "pick": "挑選",
     "pickParts": "挑選區段",
     "pickHelp": "選取要保留的區段，順序會和網頁相同。",
+    "pickHint": "點選要保留的區段。若要排除其中一部分，再點一下該處。",
+    "pickCounts": "{{words}} 字 · {{pictures}} 張圖片",
+    "pickTooBig": "選取範圍過大。請移除部分內容再擷取。",
+    "pickUnavailable": "無法在這個分頁啟動網頁區段選取工具。",
     "capture": "擷取",
     "screenshot": "擷取區域",
     "cropHelp": "拖曳框選要儲存的圖片範圍。",
+    "shotDrag": "拖曳框選要保留的範圍。",
+    "shotWhole": "整個可見區域",
+    "shotSaved": "已儲存螢幕截圖。",
     "cropUnavailable": "無法擷取這個分頁。請在該網頁上開啟擴充功能後再試一次。",
     "pageChanged": "網頁內容已變更。請重新開啟擷取內容。",
     "selection": "選取內容",
@@ -230,6 +238,9 @@
     "label": "擷取或保險庫",
     "clip": "擷取"
   },
+  "header": {
+    "popOut": "在獨立視窗開啟"
+  },
   "notice": {
     "clearsIn": "{{seconds}} 秒後清除",
     "copyFailed": "無法複製",
@@ -249,6 +260,7 @@
     "goesOutOnline": "連上網路時就會送出"
   },
   "fill": {
+    "filled": "已填入",
     "notFilled": "未填入",
     "couldNot": "無法填入",
     "nothing": "這個網頁沒有登入欄位",
@@ -370,5 +382,10 @@
     "noticeSaved_other": "已儲存 {{count}} 個分頁",
     "bookmarksNextSync": "下次同步時會出現在「書籤」中",
     "failed": "無法儲存這些分頁。請再試一次。"
+  },
+  "palette": {
+    "placeholder": "搜尋保險庫或執行動作…",
+    "actionCross": "已阻擋填入。這份表單會將你的登入資訊傳送到其他網站。",
+    "noAlias": "請先在產生器中設定電子郵件別名。"
   }
 }

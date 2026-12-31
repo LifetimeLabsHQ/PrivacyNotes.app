@@ -82,7 +82,7 @@ Druk in een notitie op `/` om een blok in te voegen. Druk op `⌘K` om met Ninja
 > - :icon[desktop] **Desktop** - openen bij aanmelden, blijven draaien in het systeemvak en `.md`-bestanden openen met PrivacyNotes.
 
 > [!fold]+ Plug-ins op je apparaat
-> Haal ze op in Instellingen > Apps & plug-ins > Plug-ins beheren. Elke plug-in draait op je apparaat, zonder cloud.
+> Haal ze op in Instellingen > Plug-ins. Elke plug-in draait op je apparaat, zonder cloud.
 >
 > - **Slimme verbanden** (Pro) - gerelateerde notities op betekenis, tag- en mapsuggesties, en een zoeker voor dubbele notities en bladwijzers.
 > - **Tekst in afbeeldingen** (Pro) - OCR voor foto's en gescande PDF's, in Latijns, CJK, Cyrillisch, Arabisch, Thais en Koreaans schrift.
@@ -105,7 +105,7 @@ Druk in een notitie op `/` om een blok in te voegen. Druk op `⌘K` om met Ninja
 > - **Tekst** - je eigen lettertypes, tekstgrootte, regelafstand en editorbreedte.
 > - **Kleuren** - een kleur en een icoon voor elke map of tag.
 > - **Sneltoetsen** - voor typen, tekenen en Ninja, met sneltoetsen van één toets en een overzicht om te printen.
-> - **Taal** - de app spreekt de jouwe. Kies hem in Instellingen > Dit apparaat > Taal.
+> - **Taal** - de app spreekt de jouwe. Kies hem in Instellingen > Taal.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Open er een: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ba
 
 ## :icon[check-circle] Taken
 
-- [ ] Schrijf je herstelzin op, onder **Instellingen > Privacy & beveiliging > Herstelzin** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Schrijf je herstelzin op, onder **Instellingen > Beveiliging > Herstelzin** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Neem je oude notities mee :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Druk op Tab om er een subtaak van te maken
 - [ ] Wekelijkse terugblik :p[3] :remind[{{day+7}} 09:00 weekly]

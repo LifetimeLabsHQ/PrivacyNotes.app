@@ -3,7 +3,7 @@ import { sectionOf } from '../sectionLock';
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import type { Dispatch, SetStateAction } from 'react';
 import type { View } from '../views';
-import { isViewTabId, type ViewTabId } from './tabTargets';
+import { isListViewTab, isViewTabId, viewTabIdFor, type ViewTabId } from './tabTargets';
 import type { useOpenTabs } from './useOpenTabs';
 
 /**
@@ -49,6 +49,9 @@ export function useTabActions({
   onClosedTabs?: (closedIds: string[]) => void;
 }) {
   const idsInOrder = orderedIds ?? openTabs.tabs.map(n => n.id);
+  // An item can be open inside a list tab and also have its own background tab.
+  const activeList = selectedId && currentTabId && isListViewTab(currentTabId) &&
+    currentTabId === viewTabIdFor(view) && idsInOrder.includes(currentTabId) ? currentTabId : null;
 
   /** Show a tab's item. It goes through the bookmark path because a plain
    *  selection of a bookmark opens its address, and a tab shows the bookmark.
@@ -60,10 +63,11 @@ export function useTabActions({
   }
 
   function asksBeforeShowing(id: string, proceed: () => void) {
-    return id !== selectedId && id !== otherPane?.() && requestLeaveVaultEdit(proceed, (key) => key === selectedId || (isViewTabId(id) && key === otherPane?.()));
+    return id !== activeList && id !== selectedId && id !== otherPane?.() && requestLeaveVaultEdit(proceed, (key) => key === selectedId || (isViewTabId(id) && key === otherPane?.()));
   }
 
   function activate(id: string) {
+    if (id === activeList) return;
     if (isViewTabId(id)) return onActivateViewTab?.(id);
     onActivateItemTab?.();
     if (view === 'trash' || view === 'markdown') setView('home');
@@ -106,8 +110,9 @@ export function useTabActions({
     const next = idsInOrder[at + 1] ?? idsInOrder[at - 1];
     const side = otherPane?.();
     const removesSide = id === currentTabId && side && next !== side;
+    const removesItem = id === currentTabId && next !== selectedId;
     if ((id === currentTabId || id === side) && requestLeaveVaultEdit(() => closeNow(id, next), (key) =>
-      key === id || (!!removesSide && key === side))) return;
+      key === id || (removesItem && key === selectedId) || (!!removesSide && key === side))) return;
     closeNow(id, next);
   }
 
@@ -116,7 +121,7 @@ export function useTabActions({
       if (next) activate(next);
       else onCloseLast();
     }
-    closeTabs([id]);
+    closeTabs(id === selectedId && activeList ? [] : [id], [id]);
   }
 
   /** "Close all tabs": the open item leaves with its tab, and a pinned tab
@@ -126,7 +131,7 @@ export function useTabActions({
     const side = otherPane?.();
     const keep = leaving ? idsInOrder.find(id => openTabs.pinnedIds.has(id)) : currentTabId;
     if ((leaving || (side && !openTabs.pinnedIds.has(side))) &&
-      requestLeaveVaultEdit(() => closeAllNow(leaving), (key) => key !== keep)) return;
+      requestLeaveVaultEdit(() => closeAllNow(leaving), (key) => key !== keep && (leaving || key !== selectedId))) return;
     closeAllNow(leaving);
   }
 
@@ -137,7 +142,7 @@ export function useTabActions({
       if (pinned) activate(pinned);
       else onCloseLast();
     }
-    closeTabs([...tabs]);
+    closeTabs(leaving ? [...tabs] : tabs.filter(x => x !== selectedId), [...tabs]);
   }
 
   /** Close tabs, then drop the empty drafts a tab was keeping: the rule every
@@ -157,13 +162,16 @@ export function useTabActions({
   }
 
   function closeOtherTabs(id: string) {
+    const side = otherPane?.();
+    const leavesItem = id !== selectedId && id !== activeList && (id !== side || !selectedId || !openTabs.pinnedIds.has(selectedId));
+    const leavesSide = side && side !== id && (!openTabs.pinnedIds.has(side) || (id !== activeList && isViewTabId(id)));
     const close = () => {
       activate(id);
-      closeTabs(idsInOrder.filter(x => x !== id));
+      const others = idsInOrder.filter(x => x !== id);
+      closeTabs(leavesItem ? others : others.filter(x => x !== selectedId), others);
     };
-    const side = otherPane?.();
-    if ((id !== selectedId || side) && requestLeaveVaultEdit(close, (key) =>
-      key !== id && ((key === selectedId && id !== side) || !openTabs.pinnedIds.has(key)))) return;
+    if ((leavesItem || leavesSide) && requestLeaveVaultEdit(close, key =>
+      (leavesItem && key === selectedId) || (!!leavesSide && key === side))) return;
     close();
   }
 

@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Zeilenabstand",
     "noteColorsTitle": "Ordner- und Tag-Farben",
     "noteColorsPickerTitle": "Für alle Ordner und Tags",
-    "noteColorsDesc": "Wie eine Notiz die Farbe ihres Ordners oder Tags zeigt: die ganze Notiz, nur ihr Symbol oder gar nicht.",
+    "noteColorsDesc": "Wie eine Notiz die Farbe ihres Ordners oder Tags zeigt: die ganze Notiz, nur ihr Symbol oder gar nicht. Eine Farbe, die du direkt für eine Notiz oder Vorlage auswählst, füllt immer den ganzen Hintergrund aus.",
     "noteColorsExampleTitle": "Wochenende in Lissabon",
     "noteColorsExampleFolder": "Reisen, ein grüner Ordner",
     "noteColorsAccent": "Nur Symbol",
     "noteColorsOff": "Aus",
     "checkboxesTitle": "Checkboxen",
     "taskConfettiTitle": "Spezialeffekte beim Abhaken",
-    "taskConfettiDesc": "Spielt einen Effekt ab, wenn du eine Checkbox abhakst. Hake unten beliebige Effekte an, um sie anzusehen und in deinen Mix aufzunehmen.",
+    "taskConfettiDesc": "Spielt beim Abhaken einer Checkbox einen Effekt ab.",
     "checkboxEffects": {
+      "pickerHint": "Hake unten Effekte an, um sie anzusehen und deinem Mix hinzuzufügen.",
+      "noneSelected": "Keine Effekte ausgewählt. Hake unten einen Effekt an, um ihn abzuspielen.",
       "random": "Zufällig (Alle)",
       "searchPlaceholder": "Effekte filtern...",
       "filterLabel": "Effektkategorien",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Bereiche",
     "spacesDesc": "Teile deine Bibliothek in getrennte Bereiche auf und zeig jeweils einen an.",
+    "spacesTabShared": "Geteilt & Plätze",
     "lineSpacingDesc": "Der Abstand zwischen Zeilen und Absätzen beim Schreiben.",
     "lineSpacingTight": "Eng",
     "resetDefaults": "Auf Standard zurücksetzen",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} Notiz auf diesem Gerät"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: Schalte die Synchronisierung unter Einstellungen > Konto & Sync > Sync-Optionen ein, um diese Online-Funktion zu nutzen.",
+    "body": "{{feature}}: Schalte die Synchronisierung unter Einstellungen > ID & Sync ein, um diese Online-Funktion zu nutzen.",
     "cta": "Zu ID & Sync gehen",
     "features": {
       "multiDevice": "Verwaltung mehrerer Geräte",

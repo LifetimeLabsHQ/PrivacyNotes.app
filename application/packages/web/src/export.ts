@@ -39,5 +39,7 @@ export type { BwExportFido2 } from './export/bitwarden';
 export { CXF_OWN_FIELDS, CXF_OWN_GROUP, buildCxfPayload, exportVaultCxf } from './export/cxf';
 export { buildNoteHtmlDocument } from './export/noteHtml';
 export { exportSingleHtml, exportSingleImage, exportSingleDocx, exportAllHtmlZip, exportAllDocxZip } from './export/noteHtmlExport';
+export { exportTableCsv, exportTableXlsx, exportSingleCsv, exportSingleXlsx, buildCsvFromGrid, buildXlsxBytes } from './export/spreadsheet';
+export type { SpreadsheetExportSheet } from './export/spreadsheet';
 export type { NoteExportColorSettings } from './export/noteHtmlExport';
 export { printNote } from './export/print';

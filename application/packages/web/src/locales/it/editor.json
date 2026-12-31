@@ -171,6 +171,8 @@
     "deleteRow": "Elimina riga",
     "deleteColumn": "Elimina colonna",
     "deleteTable": "Elimina tabella",
+    "openSheet": "Apri come foglio di calcolo",
+    "sheetButton": "Foglio",
     "insertFormula": "Inserisci formula",
     "formulaNoMatch": "Nessuna formula corrisponde",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "Il rapporto fra circonferenza e raggio",
       "PHI": "La sezione aurea"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Controlli del foglio di calcolo",
+    "clearFill": "Rimuovi colore cella",
+    "selectedCell": "Cella selezionata",
+    "formulaBarLabel": "Barra della formula",
+    "formulaBarPlaceholder": "Valore o =SUM(B2:B7)",
+    "dimensions": "{{rows}} righe x {{cols}} colonne",
+    "addRow": "Aggiungi riga",
+    "warnSoft": "Un foglio grande ({{rows}} righe) può rallentare la modifica della nota nella vista documento.",
+    "warnHigh": "Foglio molto grande ({{rows}} righe, {{share}}% del limite di 1 MB per la sincronizzazione). Valuta se spostarne una parte in una seconda nota.",
+    "warnLimit": "Superato il limite di 1 MB per la sincronizzazione. La nota resta su questo dispositivo finché non la riduci o la dividi."
   },
   "find": {
     "previous": "Corrispondenza precedente",

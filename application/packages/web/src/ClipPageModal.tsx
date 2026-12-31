@@ -227,7 +227,7 @@ export default function ClipPageModal({
   const host = ready ? clipHost(ready.source.url) : null;
 
   return (
-    <Modal onClose={saving ? undefined : close} title={t('extensionConnect.clips')} icon={<NEW_GLYPHS.clip />} className="max-w-md overflow-hidden p-6 space-y-4">
+    <Modal onClose={saving ? undefined : close} title={t('extensionConnect.clips')} icon={<NEW_GLYPHS.clip />} className="max-w-md p-6 space-y-4">
       <TextField
         // The window's one field reads as a row title, like Save pictures below.
         label={(

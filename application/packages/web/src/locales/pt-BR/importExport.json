@@ -133,7 +133,7 @@
     "diarium": "No Diarium, escolha Export, selecione JSON com Attachments ativado e salve no armazenamento local. Solte o .zip, ou um .json sem anexos. As entradas mantêm a avaliação como humor, as etiquetas, as pessoas, os rastreadores, o lugar e os anexos.",
     "googleJournal": "No Journal do seu Pixel, ative Settings > Back up your journal. Depois escolha Journal no Google Takeout e solte o .zip que ele enviar. As entradas mantêm o dia, o título, o texto, as fotos e os vídeos.",
     "excalidraw": "Desenhos salvos no excalidraw.com: um arquivo .excalidraw, ou vários dentro de um zip. Desenhos do plugin Excalidraw do Obsidian também funcionam, como arquivos .excalidraw.md. As imagens dentro de um desenho vêm junto.",
-    "evernote": "Um .enex sozinho ou vários dentro de um zip. Mantém a formatação, as etiquetas, os anexos, os links entre notas e os cadernos. O Evernote deixa as tarefas fora do .enex.",
+    "evernote": "Um arquivo .enex ou vários em um ZIP. Mantém a formatação, as etiquetas, as tarefas, os anexos, os links entre notas e os cadernos.",
     "samsungNotes": "Exporte como Word (.docx) ou Texto (.txt). Compacte vários arquivos para importação em massa.",
     "simplenote": "Exporte do Simplenote (Configurações -> Ferramentas -> Exportar notas). Solte o .zip.",
     "standardNotes": "Backup .zip ou .txt descriptografado do Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "A restauração espera até este dispositivo ficar online e concluir uma sincronização, para que seu backup seja associado às notas que já estão na sua conta em vez de adicioná-las duas vezes.",
-    "paused": "A restauração espera pela sincronização, para que seu backup seja associado às notas que já estão na sua conta, e a sincronização está pausada neste dispositivo: desligue “Pausar sincronização” em Configurações > Conta e sincronização > Opções de sincronização.",
+    "paused": "Para associar o backup às notas que já estão na sua conta, a restauração aguarda a sincronização. Ela está pausada neste dispositivo. Desative “Pausar sincronização” em Configurações > ID & Sync.",
     "belowFloor": "A restauração espera pela sincronização, para que seu backup seja associado às notas que já estão na sua conta, e esta versão do aplicativo é muito antiga para sincronizar: atualize o aplicativo primeiro."
   },
   "encryptedBackupLabel": "Backup criptografado",

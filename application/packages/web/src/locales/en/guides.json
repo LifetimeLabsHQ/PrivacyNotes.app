@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Import into PrivacyNotes",
     "importSteps": [
-      "Open PrivacyNotes and go to Settings > Backup & storage > Import from another app.",
+      "Open PrivacyNotes and go to Settings > Transfer > Import.",
       "Pick **{{app}}** as the source.",
       "Drop in the file you just exported, or click to browse.",
       "Check what the preview says will arrive, then start the import."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Choose **AliasVault** and select your .avux or .csv file.",
         "Review the preview and any warnings, then start the import.",
         "After checking your items, delete the unencrypted export and empty it from the trash."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Under **Authenticators**, choose **Aegis Authenticator**. Select **Import** and choose the .json file.",
         "Check the preview and any skipped entries. Confirm once. Importing again creates separate logins.",
         "Open **Vault** and change the filter from **All** to **2FA codes**. Compare the new codes with Aegis Authenticator. Keep the original app until you verify access to every account, including any skipped entries."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Under **Authenticators**, choose **Bitwarden Authenticator**. Select **Import** and choose the .json file.",
         "Check the preview and any skipped entries. Confirm once. Importing again creates separate logins.",
         "Open **Vault** and change the filter from **All** to **2FA codes**. Compare the new codes with Bitwarden Authenticator. Keep the original app until you verify access to every account, including any skipped entries."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Under **Authenticators**, choose **Ente Auth**. Select **Import** and choose the .txt file.",
         "Check the preview and any skipped entries. Confirm once. Importing again creates separate logins.",
         "Open **Vault** and change the filter from **All** to **2FA codes**. Compare the new codes with Ente Auth. Keep the original app until you verify access to every account, including any skipped entries."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Under **Authenticators**, choose **Google Authenticator**. Select **Scan QR codes**. Scan every QR in this transfer, advancing on the phone when prompted. If you start a different transfer, close the scanner and reopen it.",
         "Check the preview and any skipped entries. Confirm once. Importing again creates separate logins.",
         "Open **Vault** and change the filter from **All** to **2FA codes**. Compare the new codes with Google Authenticator. Keep the original app until you verify access to every account, including any skipped entries."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, open **Settings > Backup & storage > Import from another app**.",
+        "In PrivacyNotes, open **Settings > Transfer > Import**.",
         "Under **Authenticators**, choose **Proton Authenticator**. Select **Import** and choose the .json file.",
         "Check the preview and any skipped entries. Confirm once. Importing again creates separate logins.",
         "Open **Vault** and change the filter from **All** to **2FA codes**. Compare the new codes with Proton Authenticator. Keep the original app until you verify access to every account, including any skipped entries."
@@ -290,7 +290,7 @@
       "metaTitle": "How to export your 2FAS Auth tokens - PrivacyNotes",
       "lead": "Export a .2fas backup without a password. PrivacyNotes creates a separate login in Vault for each time-based token. Open the login to see its rotating code.",
       "importSteps": [
-        "In PrivacyNotes, go to Settings > Backup & storage > Import from another app.",
+        "In PrivacyNotes, go to Settings > Transfer > Import.",
         "Under **Authenticators**, choose **2FAS Auth**. Select **Import** and pick your .2fas file.",
         "Check the preview for skipped tokens. Leave **Tag each note #2fas** on to find the imported logins together, then confirm the import.",
         "Open **Vault** in the sidebar. Each token is a separate login. To narrow the list, change the filter from **All** to **2FA codes**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, go to Settings > Backup & storage > Import from another app.",
+        "In PrivacyNotes, go to Settings > Transfer > Import.",
         "Under Canvas, choose Obsidian Canvas and select the .canvas file or vault .zip.",
         "Check the preview for missing pictures, then confirm the import.",
         "Open [Canvas](/help/canvas) in the sidebar and look for the drawing by its file name."
@@ -802,7 +802,7 @@
           "h": "What comes across, and what does not",
           "p": [
             "Tables, code blocks, highlights, underline, text color, and formulas all survive. [Checklists become task lists](/help/tasks), note reminders become a task at the top of the note, attachments and images are re-encrypted into your storage, web clips keep their source URL, and voice notes keep their transcript. [Internal links become note-links](/help/note-links), matched on the linked note's title, since Evernote exports no note ids.",
-            "Tasks do not come across: the export leaves a \"Content not supported\" placeholder where each task block was, with no titles, due dates, or completion states left to read. Encrypted blocks stay encrypted, so decrypt them in Evernote first. Custom fonts, text alignment, and nested tag hierarchy are dropped."
+            "When your .enex file includes Evernote tasks, they come across as checkboxes with their completion state, flags, due dates, reminders, and repeats; any repeat rule or extra reminder that cannot be scheduled natively is kept as text with a warning. If an export only contains a task placeholder with no task data, we warn you before import. Encrypted blocks stay encrypted, so decrypt them in Evernote first. Custom fonts, text alignment, and nested tag hierarchy are dropped."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "In PrivacyNotes, go to Settings > Backup & storage > Import from another app.",
+        "In PrivacyNotes, go to Settings > Transfer > Import.",
         "Under Canvas, choose Excalidraw and select your drawing or .zip.",
         "Check the preview for skipped drawings and pictures, then start the import.",
         "Open [Canvas](/help/canvas) in the sidebar. Each drawing takes its title from the file name and keeps its subfolder from the .zip."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Export saved passwords from your browser - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox and Safari all export their saved passwords as a plain .csv file, and PrivacyNotes reads every one of them, one login per row. Safari wraps its .csv in a .zip, which you can drop in unopened.",
       "importSteps": [
-        "Open PrivacyNotes and go to Settings > Backup & storage > Import from another app.",
+        "Open PrivacyNotes and go to Settings > Transfer > Import.",
         "Under **Passwords**, pick **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari**, or **Vivaldi**. For Opera exports, pick **Chrome**. Pick **Apple Passwords** if you exported from the Passwords app.",
         "Choose the file you exported.",
         "Check the preview, then start the import."
@@ -1266,7 +1266,7 @@
       "metaTitle": "Export bookmarks from any browser - PrivacyNotes",
       "lead": "Every desktop browser exports the same bookmarks .html file, and PrivacyNotes reads it with your folders and dates intact. Safari wraps that file in a .zip, which you can drop in unopened. No mobile browser can export at all, so turn on your browser's own sync and export from a computer.",
       "importSteps": [
-        "Open PrivacyNotes and go to Settings > Backup & storage > Import from another app.",
+        "Open PrivacyNotes and go to Settings > Transfer > Import.",
         "Under **Bookmarks**, pick **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari**, or **Vivaldi**. For Opera exports, pick **Chrome**.",
         "Choose the file you exported.",
         "Check the preview, then start the import."
@@ -1329,7 +1329,7 @@
         {
           "h": "Taking them back out",
           "p": [
-            "Go to Settings > Backup & storage > Export your data and choose \"Bookmarks file (.html)\". You get the same standard file, folders and all, which every browser reads. Your bookmarks are never locked in here."
+            "Go to Settings > Transfer > Export and choose \"Bookmarks file (.html)\". You get the same standard file, folders and all, which every browser reads. Your bookmarks are never locked in here."
           ]
         }
       ]

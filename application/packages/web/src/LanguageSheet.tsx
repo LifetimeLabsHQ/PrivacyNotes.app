@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LOCALES } from './i18n';
 import { LANGUAGE_META as META, Flag, currentLanguageChoice, setLanguage, sortByNative } from './languages';
-import { ArrowSquareOut, Bug, CalendarBlank, Check, Clock as ClockIcon, Ruler, TextAUnderline, Translate } from './icons';
+import { ArrowSquareOut, Bug, CalendarBlank, CaretRight, Check, Clock as ClockIcon, Ruler, TextAUnderline, Translate } from './icons';
 import { HelpChip } from './HelpChip';
 import { Switch } from './Switch';
 import { useTheme } from './theme';
-import { DeviceOnlyTip, EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass, ResetDefaultsButton } from './settingsUI';
+import { DeviceOnlyTip, EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_GROUP, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass, ResetDefaultsButton } from './settingsUI';
+import { TOUCH_ROW } from './touchTarget';
 import { JournalTitles, type JournalTitlesProps } from './JournalsSheet';
 import { defaultSettings } from './userSettingsShape';
 import { formatInstantWith, type Clock, type DateOrder, type MeasurementUnits } from './intlFormat';
@@ -14,6 +15,8 @@ import { formatInstantWith, type Clock, type DateOrder, type MeasurementUnits } 
 type Props = {
   /** Render inline as a settings pane (no popover chrome). */
   embedded?: boolean;
+  /** Opens Settings > Calendar > Date & Time. */
+  onOpenDateFormat?: () => void;
 };
 
 type DateProps = {
@@ -30,7 +33,7 @@ type DateProps = {
  * The "Language" pane: spell check and the app language, both device-local.
  * The date settings have their own pane, `DateSheet` below.
  */
-export function LanguageSheet({ embedded = false }: Props) {
+export function LanguageSheet({ embedded = false, onOpenDateFormat }: Props) {
   const { t } = useTranslation('settings');
   // The pane subtitle lives in the notes catalog because the settings shell
   // owns the category list it was written for. It is rendered here, above the
@@ -86,7 +89,7 @@ export function LanguageSheet({ embedded = false }: Props) {
         <p className={`${SETTINGS_HELP} mb-2`}>
           {tNotes('settings.languageDesc')}
         </p>
-        {/* Single-line tiles keep more languages in view on small screens. */}
+        {/* Leave room for the checkmark beside the language name on narrow screens. */}
         <div className="grid grid-cols-2 @xl:grid-cols-3 gap-1.5">
           {tiles.map((tile) => {
             const active = lang === tile.value;
@@ -94,8 +97,9 @@ export function LanguageSheet({ embedded = false }: Props) {
               <button
                 key={tile.value}
                 type="button"
+                aria-pressed={active}
                 onClick={() => choose(tile.value)}
-                className={`relative flex items-center gap-1.5 sm:gap-2.5 rounded-lg border px-2 sm:px-2.5 py-2 text-start transition ${
+                className={`relative flex items-center gap-1.5 @max-[22rem]:gap-1 sm:gap-2.5 rounded-lg border px-2 @max-[22rem]:px-1 sm:px-2.5 py-2 text-start transition ${
                   active
                     ? 'border-accent ring-1 ring-accent/30'
                     : 'border-divider hover:border-pn-muted'
@@ -113,6 +117,20 @@ export function LanguageSheet({ embedded = false }: Props) {
           })}
         </div>
       </div>
+
+      {onOpenDateFormat && (
+        <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden mt-4`}>
+          <button
+            type="button"
+            onClick={onOpenDateFormat}
+            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-body text-pn transition hover:text-accent ${TOUCH_ROW}`}
+          >
+            <CalendarBlank className="shrink-0 text-accent" aria-hidden="true" />
+            <span className="min-w-0 flex-1 font-medium">{t('notes:settings.dateLabel')}</span>
+            <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* The pane's two outbound links: why a translation may read oddly, and
           where to say so. The report link carries the same Bug mark
@@ -148,11 +166,13 @@ export function LanguageSheet({ embedded = false }: Props) {
 export function DateSheet({ journal, ...props }: DateProps & { journal: JournalTitlesProps }) {
   const now = new Date();
   const prefs = { order: props.dateOrder, clock: props.clock };
+  // The picker can be open with an empty pattern, so clearing the value alone cannot reset it.
+  const [titleReset, setTitleReset] = useState(0);
   return (
     <div className="@container flex-1 min-h-0 overflow-y-auto text-pn">
       <div className="px-6 pb-4 divide-y divide-divider">
         <DateTimeSection {...props} today={formatInstantWith(prefs, now, 'date')} now={formatInstantWith(prefs, now, 'time')} />
-        <JournalTitles {...journal} />
+        <JournalTitles key={titleReset} {...journal} />
       </div>
       <div className="px-6 pb-6">
         <ResetDefaultsButton
@@ -165,6 +185,7 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
             journal.onSuffixChange(d.journalTitleSuffix);
             journal.onPatternChange(d.journalTitlePattern);
             journal.onTypesChange(d.dateTitleTypes);
+            setTitleReset(n => n + 1);
           }}
         />
       </div>

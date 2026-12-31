@@ -1,10 +1,11 @@
-import { createContext, useEffect, useRef, type RefObject } from 'react';
+import { createContext, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
 import { useIsSmallScreen } from './useIsMobile';
+import { useDismissCoveredListMenu } from './viewMode';
 import { TOUCH_ROW } from './touchTarget';
-import { PhoneSheet } from './ui/misc';
+import { moveMenuFocus, PhoneSheet } from './ui/misc';
 import { BellSimple, LockSimple, LockSimpleOpen } from './icons';
 import { useUnseenAlerts } from './reminders';
 import type { SectionState } from './sectionLock';
@@ -22,6 +23,11 @@ export type ViewCountsContextValue = {
  * without threading count props through each list pane.
  */
 export const ViewCountsContext = createContext<ViewCountsContextValue | null>(null);
+
+// Focus only once the menu can scroll the checked row into view.
+function focusViewRow(row: HTMLButtonElement | null) {
+  row?.focus();
+}
 
 /**
  * The dropdown behind every "pick one view" control. Only the menu is shared:
@@ -55,9 +61,26 @@ export function ViewMenu({
   const calendarBell = useUnseenAlerts();
   const menuRef = useRef<HTMLDivElement>(null);
   const isPhone = useIsSmallScreen();
-  const pos = usePopoverPosition(!isPhone, anchorRef, menuRef, { align, gap: 6 });
+  const pos = usePopoverPosition(!isPhone, anchorRef, menuRef, { align, gap: 6, shrink: true });
+  const ready = isPhone || pos !== null;
+  useDismissCoveredListMenu(onClose);
 
-  useEscapeToClose(onClose, true);
+  const focusKey = rows.some(r => r.key === current) ? current : rows[0]?.key;
+
+  function dismiss() {
+    anchorRef.current?.focus({ preventScroll: true });
+    onClose();
+  }
+  useEscapeToClose(dismiss);
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      dismiss();
+      return;
+    }
+    moveMenuFocus(e);
+  }
 
   useEffect(() => {
     if (isPhone) return;
@@ -113,10 +136,11 @@ export function ViewMenu({
   const items = rows.map((r) => (
     <button
       key={r.key}
+      ref={ready && r.key === focusKey ? focusViewRow : undefined}
       type="button"
       role="menuitemradio"
       aria-checked={current === r.key}
-      onClick={() => { onPick(r.key); onClose(); }}
+      onClick={() => { dismiss(); onPick(r.key); }}
       className={`flex items-center gap-2 w-full px-3 py-2 ${TOUCH_ROW} text-body text-start transition-colors ${
         current === r.key
           ? 'text-accent-strong bg-accent/10'
@@ -131,7 +155,7 @@ export function ViewMenu({
 
   if (isPhone) {
     return (
-      <PhoneSheet onClose={onClose} layer="z-[9999]" role="menu" panelRef={menuRef} bodyClassName="py-1">
+      <PhoneSheet onClose={dismiss} layer="z-[9999]" role="menu" panelRef={menuRef} panelProps={{ onKeyDown }} bodyClassName="py-1">
         {items}
       </PhoneSheet>
     );
@@ -141,10 +165,12 @@ export function ViewMenu({
     <div
       ref={menuRef}
       role="menu"
-      className={`fixed bg-surface-2 border border-divider rounded-xl shadow-lg py-1 ${counts ? 'min-w-[176px]' : 'min-w-[140px]'} z-[9999]`}
+      onKeyDown={onKeyDown}
+      className={`fixed overflow-y-auto overscroll-contain bg-surface-2 border border-divider rounded-xl shadow-lg py-1 ${counts ? 'min-w-[176px]' : 'min-w-[140px]'} z-[9999]`}
       style={{
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
+        maxHeight: pos?.maxHeight,
         visibility: pos ? 'visible' : 'hidden',
       }}
     >

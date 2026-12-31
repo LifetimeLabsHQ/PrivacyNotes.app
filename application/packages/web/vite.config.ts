@@ -194,14 +194,17 @@ function emitPagesHtml(): Plugin {
         fs.writeFileSync(path.join(root, 'demo.html'), demoShell);
 
         // Pages canonicalizes page/index.html to /page/ and page.html to /page.
-        // Emit /app.html on Pages (beta.privacynotes.app) so Alpine's app links
-        // open the beta sign-in screen instead of production use.privacynotes.app.
+        // On Pages (beta.privacynotes.app), emit the app shell at /app.html and
+        // serve the static English homepage at /index.html so logged-in beta
+        // users can still browse the website while the app lives under /app.
         // The production Worker already strips slashes before serving assets.
         if (process.env.CF_PAGES !== '1') return;
         fs.writeFileSync(path.join(root, 'app.html'), shell);
         for (const file of fs.globSync('*/**/index.html', { cwd: root })) {
           fs.renameSync(path.join(root, file), path.join(root, path.dirname(file) + '.html'));
         }
+        const enHome = path.join(root, 'en.html');
+        if (fs.existsSync(enHome)) fs.copyFileSync(enHome, path.join(root, 'index.html'));
       },
     },
   };

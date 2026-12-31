@@ -8,12 +8,13 @@ const MobileWidgetsSettings = lazy(() =>
 import { AppIconPicker } from './AppIconPicker';
 import { DEFAULT_APP_ICON, setAppIcon } from './appIcon';
 import { appZoomSupported } from './appZoom';
-import { ArrowsInSimple, Desktop, Files, SignIn, Tray } from './icons';
+import { ArrowsInSimple, CaretRight, Desktop, Files, HouseLine, SignIn, Tray } from './icons';
 import { DefaultAppSettings } from './markdownFolder/MarkdownDefaultApp';
 import { markdownDefaultAppSupported } from './markdownFolder/defaultApp';
 import { NinjaKeyRow } from './NinjaKeyRow';
 import { setOpenAtLogin, setStartMinimized, useOpenAtLogin, useStartMinimized } from './openAtLogin';
 import { ROW_TITLE, ResetDefaultsButton, SETTINGS_GROUP, SectionEyebrow } from './settingsUI';
+import { TOUCH_ROW } from './touchTarget';
 import { DEFAULT_NINJA_KEY, setNinjaKey } from './ninjaShortcut';
 import { Switch } from './Switch';
 import { setTrayMinimize, setTrayMode, useTrayMinimize, useTrayMode } from './trayMode';
@@ -98,7 +99,7 @@ function TrayRow() {
   );
 }
 
-export function SystemPane(props: MobileWidgetsSettingsProps) {
+export function SystemPane({ onOpenStartView, ...widgetProps }: MobileWidgetsSettingsProps & { onOpenStartView?: () => void }) {
   const { t } = useTranslation('settings');
   const desktop = appZoomSupported();
   // The rows the app owns. Open with stays: the system holds that choice.
@@ -120,6 +121,17 @@ export function SystemPane(props: MobileWidgetsSettingsProps) {
               <NinjaKeyRow />
               <OpenAtLoginRow />
               <TrayRow />
+              {onOpenStartView && (
+                <button
+                  type="button"
+                  onClick={onOpenStartView}
+                  className={`flex w-full items-center gap-3 px-3.5 py-3 text-start text-body text-pn transition hover:text-accent ${TOUCH_ROW}`}
+                >
+                  <HouseLine className="shrink-0 text-accent" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 font-medium">{t('appearance.startViewTitle')}</span>
+                  <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -135,7 +147,7 @@ export function SystemPane(props: MobileWidgetsSettingsProps) {
         <AppIconPicker />
         {mobileWidgetsAvailable() && (
           <Suspense fallback={null}>
-            <MobileWidgetsSettings {...props} />
+            <MobileWidgetsSettings {...widgetProps} />
           </Suspense>
         )}
 

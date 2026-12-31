@@ -171,6 +171,8 @@
     "deleteRow": "删除行",
     "deleteColumn": "删除列",
     "deleteTable": "删除表格",
+    "openSheet": "以电子表格打开",
+    "sheetButton": "工作表",
     "insertFormula": "插入公式",
     "formulaNoMatch": "没有匹配的公式",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "常数 τ",
       "PHI": "黄金比例"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "电子表格控件",
+    "clearFill": "清除单元格颜色",
+    "selectedCell": "选中的单元格",
+    "formulaBarLabel": "公式栏",
+    "formulaBarPlaceholder": "输入值或 =SUM(B2:B7)",
+    "dimensions": "{{rows}} 行 × {{cols}} 列",
+    "addRow": "添加行",
+    "warnSoft": "工作表较大（{{rows}} 行），在文档视图中编辑这条笔记时可能会变慢。",
+    "warnHigh": "工作表很大（{{rows}} 行，已占 1 MB 同步上限的 {{share}}%）。建议拆出一部分，放到另一条笔记中。",
+    "warnLimit": "已超过 1 MB 同步上限。精简或拆分这条笔记前，它只会保存在此设备上。"
   },
   "find": {
     "previous": "上一个匹配项",

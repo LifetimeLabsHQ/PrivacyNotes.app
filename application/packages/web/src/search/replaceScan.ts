@@ -401,10 +401,13 @@ export function compileFind(opts: ReplaceOptions): Compiled {
   if (!find) return { ok: false, error: 'empty' };
   if (find.length > REPLACE_PATTERN_MAX) return { ok: false, error: 'tooLong' };
   if (opts.regex && unsafeRegexReason(find)) return { ok: false, error: 'unsafe' };
-  let source = opts.regex ? find : find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (opts.wholeWord) source = `(?<![\\p{L}\\p{N}\\p{M}_])(?:${source})(?![\\p{L}\\p{N}\\p{M}_])`;
+  const flags = `gu${opts.caseSensitive ? '' : 'i'}${opts.regex ? 'm' : ''}`;
+  const source = opts.regex ? find : find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   try {
-    return { ok: true, re: new RegExp(source, `gu${opts.caseSensitive ? '' : 'i'}${opts.regex ? 'm' : ''}`) };
+    // Validate the raw pattern first so unclosed tokens cannot absorb the whole-word wrapper.
+    const raw = new RegExp(source, flags);
+    if (!opts.wholeWord) return { ok: true, re: raw };
+    return { ok: true, re: new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])(?:${source})(?![\\p{L}\\p{N}\\p{M}_])`, flags) };
   } catch {
     return { ok: false, error: 'invalid' };
   }

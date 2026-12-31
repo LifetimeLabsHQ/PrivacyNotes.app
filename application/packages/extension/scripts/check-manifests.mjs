@@ -25,7 +25,7 @@ const BASE_PERMISSIONS = [
 const CHROMIUM_PERMISSIONS = [...BASE_PERMISSIONS, 'offscreen', 'unlimitedStorage'];
 const REVIEWED_HOST_PERMISSIONS = ['*://*/*'];
 const REVIEWED_WAR_MATCHES = ['http://*/*', 'https://*/*'];
-const REVIEWED_SANDBOX_PAGES = ['inline-button.html', 'inline-list.html', 'inline-notify.html'];
+const REVIEWED_SANDBOX_PAGES = ['inline-button.html', 'inline-list.html', 'inline-notify.html', 'inline-palette.html'];
 const REVIEWED_SANDBOX_WAR_RESOURCES = [
   'inline-button.html',
   'inline-button.js',
@@ -33,6 +33,8 @@ const REVIEWED_SANDBOX_WAR_RESOURCES = [
   'inline-list.js',
   'inline-notify.html',
   'inline-notify.js',
+  'inline-palette.html',
+  'inline-palette.js',
 ];
 const REVIEWED_SANDBOX_CSP =
   "sandbox allow-scripts; script-src 'self'; img-src 'self' https://privacynotes.app data:; style-src 'self' 'unsafe-inline'";

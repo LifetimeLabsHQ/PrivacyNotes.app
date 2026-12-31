@@ -12,9 +12,9 @@
     <string name="widget_tasks">今日任务</string>
     <string name="widget_no_tasks">今天没有到期的任务</string>
     <string name="widget_pinned_note">置顶笔记</string>
-    <string name="widget_choose_note">在“设置 &gt; 此设备 &gt; 系统”中选择笔记</string>
+    <string name="widget_choose_note">在“设置 &gt; 系统”中选择笔记</string>
     <string name="widget_sign_in">登录 PrivacyNotes</string>
-    <string name="widget_enable">在“设置 &gt; 此设备 &gt; 系统”中开启</string>
+    <string name="widget_enable">在“设置 &gt; 系统”中开启</string>
     <string name="widget_locked">保险库已锁定</string>
     <string name="widget_blind_drop">锁定速记</string>
     <string name="widget_title">标题（可选）</string>

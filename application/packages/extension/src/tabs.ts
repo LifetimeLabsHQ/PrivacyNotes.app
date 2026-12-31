@@ -54,6 +54,14 @@ export async function activeTab(): Promise<Browser.tabs.Tab | undefined> {
   const [tab] = (await browser.tabs.query({ active: true, lastFocusedWindow: true })).filter((t) => (t.incognito ?? false) === incognito);
   const own = browser.runtime?.getURL?.('/');
   if (!tab || (own && tab.url?.startsWith(own))) {
+    const tabParam = new URLSearchParams(globalThis.location?.search ?? '').get('tab');
+    const hintedId = tabParam && /^\d+$/.test(tabParam) ? Number(tabParam) : null;
+    if (hintedId !== null) {
+      const hinted = await browser.tabs.get(hintedId).catch(() => null);
+      if (hinted && (hinted.incognito ?? false) === incognito && (!own || !hinted.url?.startsWith(own))) {
+        return hinted;
+      }
+    }
     const normal = await browser.tabs.query({ active: true, windowType: 'normal' }).catch(() => []);
     const web = normal
       .filter((t) => t.incognito === incognito && (!own || !t.url?.startsWith(own)))

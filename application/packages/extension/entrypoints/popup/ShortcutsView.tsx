@@ -23,6 +23,7 @@ export function useShortcuts(): Shortcuts {
 
 const LABELS: Record<ShortcutCommand, string> = {
   _execute_action: 'manifest.commandOpen',
+  'open-ninja': 'manifest.commandNinja',
   'copy-login': 'manifest.commandCopyLogin',
   'save-note': 'manifest.commandSaveNote',
   'lock-vault': 'manifest.commandLock',

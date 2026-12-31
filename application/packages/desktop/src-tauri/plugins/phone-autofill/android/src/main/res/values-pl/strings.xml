@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Autouzupełnianie wstrzymane</string>
     <string name="pn_af_phrase_suspended_body">Otwórz PrivacyNotes, aby dokończyć zmianę frazy odzyskiwania i ponownie włączyć autouzupełnianie.</string>
     <string name="pn_af_not_set_up_title">Skonfiguruj w PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Otwórz PrivacyNotes &gt; Ustawienia &gt; To urządzenie &gt; Autouzupełnianie na telefonie, aby włączyć Autouzupełnianie na telefonie.</string>
+    <string name="pn_af_not_set_up_body">Aby włączyć autouzupełnianie na telefonie, otwórz PrivacyNotes &gt; Ustawienia &gt; Autouzupełnianie na telefonie.</string>
     <string name="pn_af_unencrypted_page">Niezaszyfrowana strona HTTP. Wyszukaj, aby wypełnić login lub kod.</string>
     <string name="pn_af_for_this_site">Dla tej strony</string>
     <string name="pn_af_all_matches">Wszystkie wyniki</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Przypnij certyfikat podpisu pakietu {{package}} do „{{name}}”, aby dopasowywał się automatycznie następnym razem.</string>
     <string name="pn_af_pin_app_confirm_button">Wypełnij i połącz aplikację</string>
     <string name="pn_af_config_title">Autouzupełnianie PrivacyNotes</string>
-    <string name="pn_af_config_body">Zarządzaj Autouzupełnianiem na telefonie, biometrią i podpowiedziami klawiatury w PrivacyNotes &gt; Ustawienia &gt; To urządzenie &gt; Autouzupełnianie na telefonie.</string>
+    <string name="pn_af_config_body">Autouzupełnianiem na telefonie, biometrią i podpowiedziami klawiatury zarządzasz w menu PrivacyNotes &gt; Ustawienia &gt; Autouzupełnianie na telefonie.</string>
     <string name="pn_af_biometric_prompt_reason">Odblokuj PrivacyNotes, aby wypełnić swoje hasła</string>
     <string name="pn_af_cxp_export_account_sub">Zapisane loginy i passkey</string>
     <string name="pn_af_cxp_export_title">Eksportować do {{app}}?</string>

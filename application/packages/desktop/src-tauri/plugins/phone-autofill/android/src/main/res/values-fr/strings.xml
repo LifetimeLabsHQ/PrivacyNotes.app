@@ -16,7 +16,7 @@
     <string name="pn_af_phrase_suspended_title">Remplissage automatique en pause</string>
     <string name="pn_af_phrase_suspended_body">Ouvre PrivacyNotes pour terminer le changement de ta phrase de récupération et réactiver le remplissage automatique.</string>
     <string name="pn_af_not_set_up_title">Configurer dans PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Ouvre PrivacyNotes &gt; Paramètres &gt; Cet appareil &gt; Remplissage automatique sur téléphone pour activer le remplissage automatique sur téléphone.</string>
+    <string name="pn_af_not_set_up_body">Pour activer le remplissage automatique sur téléphone, ouvre PrivacyNotes &gt; Paramètres &gt; Remplissage automatique sur téléphone.</string>
     <string name="pn_af_unencrypted_page">Page HTTP non chiffrée. Recherche pour remplir un identifiant ou un code.</string>
     <string name="pn_af_for_this_site">Pour ce site</string>
     <string name="pn_af_all_matches">Tous les résultats</string>
@@ -50,7 +50,7 @@
     <string name="pn_af_pin_app_confirm_body">Épingle le certificat de signature de {{package}} sur « {{name}} » pour qu\'il corresponde automatiquement la prochaine fois.</string>
     <string name="pn_af_pin_app_confirm_button">Remplir et lier l\'app</string>
     <string name="pn_af_config_title">Remplissage automatique PrivacyNotes</string>
-    <string name="pn_af_config_body">Gère le remplissage automatique sur téléphone, la biométrie et les suggestions du clavier dans PrivacyNotes &gt; Paramètres &gt; Cet appareil &gt; Remplissage automatique sur téléphone.</string>
+    <string name="pn_af_config_body">Gère le remplissage automatique sur téléphone, la biométrie et les suggestions du clavier dans PrivacyNotes &gt; Paramètres &gt; Remplissage automatique sur téléphone.</string>
     <string name="pn_af_biometric_prompt_reason">Déverrouille PrivacyNotes pour remplir tes identifiants</string>
     <string name="pn_af_cxp_export_account_sub">Identifiants et passkeys enregistrés</string>
     <string name="pn_af_cxp_export_title">Exporter vers {{app}} ?</string>

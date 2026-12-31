@@ -103,7 +103,8 @@ export function mount({ root, status, action }: Controls) {
     status.textContent = graph ? preview : input.getAttribute('aria-label');
     if (!graph) return;
     svg.setAttribute('viewBox', `0 0 ${graph.width} ${graph.height}`);
-    svg.style.minWidth = Math.round(graph.width * .72) + 'px';
+    // Fit both sample diagrams on a phone. Longer custom flows can scroll.
+    svg.style.minWidth = sources.includes(input.value) ? '' : Math.round(graph.width * .72) + 'px';
     for (const { from, to, label: name } of graph.edges) {
       const x = from.x + 46, end = to.x - 46, mid = (x + end) / 2;
       add('path', { d: `M${x} ${from.y} C${mid} ${from.y} ${mid} ${to.y} ${end} ${to.y}`,

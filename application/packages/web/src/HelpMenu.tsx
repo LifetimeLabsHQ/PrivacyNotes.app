@@ -113,7 +113,7 @@ export function HelpMenuButton({
   const [menu, setMenu] = useState<ContextMenuState>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const downloads = t('tagsRail.downloads');
-  const open = () => {
+  const open = (fromKeyboard: boolean) => {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     const keyboard = !isTouchOnly();
@@ -146,6 +146,7 @@ export function HelpMenuButton({
       x: align === 'start' ? rect.left : rect.right,
       y: rect.top,
       alignEnd: align === 'end',
+      keyboard: fromKeyboard,
       // The row sits at the foot of the window, so the menu opens above it
       // and leaves the icons in view.
       clear: () => ({ top: rect.top - 4, bottom: rect.bottom }),
@@ -160,7 +161,7 @@ export function HelpMenuButton({
         position={tipPosition}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
-        onClick={() => (menu ? setMenu(null) : open())}
+        onClick={(event) => (menu ? setMenu(null) : open(event.detail === 0))}
         className={`relative${className ? ` ${className}` : ''}`}
         tabIndex={tabIndex}
       >

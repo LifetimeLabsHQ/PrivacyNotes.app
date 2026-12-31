@@ -6,6 +6,7 @@
     "commandSaveNote": "Enregistrer la page en note",
     "commandLock": "Verrouiller le coffre",
     "commandGenerate": "Générer un mot de passe et le copier",
+    "commandNinja": "Ouvrir l'accès rapide Ninja",
     "commandSaveBookmark": "Enregistrer la page en signet",
     "commandSaveTabs": "Enregistrer les onglets ouverts en signets",
     "commandNewNote": "Écrire une nouvelle note",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Connecte ce navigateur",
     "step1": "Ouvre PrivacyNotes sur cet ordinateur ou use.privacynotes.app.",
-    "step2": "Ouvre Paramètres > Apps et plugins > Extension de navigateur et choisis Créer un code.",
+    "step2": "Ouvre Paramètres > Navigateur et choisis Créer un code.",
     "step3": "Colle le code ici.",
     "codeLabel": "Code de l'app",
     "paste": "Coller",
     "connect": "Connecter",
     "badCode": "Ce code est incomplet. Copie-le à nouveau depuis l'app.",
-    "usedCode": "Ce code a déjà servi ou date de plus de 10 minutes. Crées-en un nouveau dans l'app. Tes navigateurs connectés se trouvent dans Paramètres > Apps et plugins > Extension de navigateur.",
+    "usedCode": "Ce code a déjà servi ou date de plus de 10 minutes. Crées-en un nouveau dans l'app. Tes navigateurs connectés se trouvent dans Paramètres > Navigateur.",
     "offline": "Impossible de joindre PrivacyNotes. Vérifie ta connexion et réessaie.",
     "connected": "Connecté",
     "connectedClips": "Captures prêtes.",
@@ -68,9 +69,16 @@
     "pick": "Choisir",
     "pickParts": "Choisir des extraits",
     "pickHelp": "Sélectionne les parties à conserver dans l'ordre de la page.",
+    "pickHint": "Clique sur les parties à garder. Pour exclure un élément d'une partie sélectionnée, clique dessus.",
+    "pickCounts": "{{words}} mots · {{pictures}} images",
+    "pickTooBig": "Sélection trop grande. Retire une partie pour lancer la capture.",
+    "pickUnavailable": "Impossible de lancer la sélection d'extraits dans cet onglet.",
     "capture": "Capturer",
     "screenshot": "Capturer une zone",
     "cropHelp": "Fais glisser le curseur sur la partie de l'image à enregistrer.",
+    "shotDrag": "Fais glisser sur la zone à garder.",
+    "shotWhole": "Toute la zone visible",
+    "shotSaved": "Capture d'écran enregistrée.",
     "cropUnavailable": "Impossible de capturer cet onglet. Ouvre l'extension sur la page et réessaie.",
     "pageChanged": "La page a changé. Rouvre la capture.",
     "selection": "Sélection",
@@ -237,6 +245,9 @@
     "label": "Capture ou Coffre",
     "clip": "Capture"
   },
+  "header": {
+    "popOut": "Ouvrir dans une nouvelle fenêtre"
+  },
   "notice": {
     "clearsIn": "Effacé dans {{seconds}} s",
     "copyFailed": "Impossible de copier",
@@ -256,6 +267,7 @@
     "goesOutOnline": "Envoyé une fois en ligne"
   },
   "fill": {
+    "filled": "Rempli",
     "notFilled": "Non rempli",
     "couldNot": "Impossible de remplir",
     "nothing": "Aucun champ de connexion sur cette page",
@@ -382,5 +394,10 @@
     "noticeSaved_other": "{{count}} onglets enregistrés",
     "bookmarksNextSync": "Apparaît dans Signets à la prochaine synchronisation",
     "failed": "Impossible d'enregistrer ces onglets. Réessaie."
+  },
+  "palette": {
+    "placeholder": "Rechercher dans le Coffre ou lancer une action...",
+    "actionCross": "Remplissage bloqué : ce formulaire envoie ton identifiant à un autre site.",
+    "noAlias": "Configure d'abord un alias e-mail dans le générateur."
   }
 }

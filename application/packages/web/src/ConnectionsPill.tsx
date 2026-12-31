@@ -7,6 +7,7 @@ import { onLockWipe } from './lockWipe';
 import type { FolderDef } from './folders';
 import type { ItemStyles } from './itemStyles';
 import { EditorSlotPill } from './EditorSlotPill';
+import { useIsSmallScreen } from './useIsMobile';
 import { registerEditorCommand } from './editorCommands';
 import { keyText } from './shortcutMatch';
 import { deriveDisplayTitle } from './notesViewUtils';
@@ -119,7 +120,7 @@ export function ConnectionsPill({
   itemStyles: ItemStyles;
   folders: readonly FolderDef[];
   isPro: boolean;
-  onOpenFullGraph: (focusNoteId: string) => void;
+  onOpenFullGraph?: (focusNoteId: string) => void;
   pinnedCenterId?: string | null;
   onPinnedCenterChange?: (id: string | null) => void;
   isNoteLocked: (n: LocalNote) => boolean;
@@ -132,6 +133,7 @@ export function ConnectionsPill({
   idle?: boolean;
 }) {
   const { t } = useTranslation('notes');
+  const isPhone = useIsSmallScreen();
   const [localPinnedId, setLocalPinnedId] = useState<string | null>(null);
   const pinnedId = onPinnedCenterChange ? (pinnedCenterId ?? null) : localPinnedId;
   const setPinnedId = onPinnedCenterChange ?? setLocalPinnedId;
@@ -372,15 +374,7 @@ export function ConnectionsPill({
 
   if (!visible) return null;
 
-  if (!open) {
-    return (
-      <EditorSlotPill label={t('connections.title')} keys={keyText('connections')} onClick={() => onOpenChange(true)} tabIndex={tabIndex}>
-        <Graph />
-      </EditorSlotPill>
-    );
-  }
-
-  return (
+  const panel = open && (
     <Suspense fallback={null}>
       <ConnectionsPanel
         lists={lists}
@@ -407,5 +401,17 @@ export function ConnectionsPill({
         onClose={() => onOpenChange(false)}
       />
     </Suspense>
+  );
+
+  // The phone sheet returns focus to its opener. The inline panel takes its place.
+  return (
+    <>
+      {(!open || isPhone) && (
+        <EditorSlotPill label={t('connections.title')} keys={keyText('connections')} onClick={() => onOpenChange(true)} tabIndex={tabIndex}>
+          <Graph />
+        </EditorSlotPill>
+      )}
+      {panel}
+    </>
   );
 }

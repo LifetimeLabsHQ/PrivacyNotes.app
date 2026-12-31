@@ -1,4 +1,4 @@
-import { createContext, useCallback, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 import { isDemoMode } from './demo';
 
 /**
@@ -8,6 +8,16 @@ import { isDemoMode } from './demo';
  * own key: `?demo=1` shares the origin of a real install.
  */
 export type ViewMode = 'auto' | 'list' | 'grid';
+
+/** The list stays mounted for swiping back. Menus portaled to the body must go with it. */
+export const ListCoveredContext = createContext(false);
+
+export function useDismissCoveredListMenu(onClose: () => void) {
+  const covered = useContext(ListCoveredContext);
+  useLayoutEffect(() => {
+    if (covered) onClose();
+  }, [covered, onClose]);
+}
 
 function storageKey(): string {
   return isDemoMode() ? 'privacynotes.demo.viewMode' : 'privacynotes.viewMode';

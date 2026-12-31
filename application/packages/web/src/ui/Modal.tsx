@@ -132,12 +132,13 @@ export function Modal({
 
 /**
  * @catalog ModalFooter
- * use: the last row of every window: `<Button action="cancel" />` then the primary action, each from the action map. Uses `ButtonRow`: full-width two-column equal halves whenever every button fits on one line, automatically stacking below each other at full width whenever a label would squeeze or wrap (a single button or odd last button spans full width). `bar` puts a rule over it, for a window with a title bar. Cancel is the only secondary a footer has: Close is the X at the top, and an information window has no footer.
+ * use: the last row of every window: `<Button action="cancel" />` then the primary action, each from the action map. Uses `ButtonRow`: full-width two-column equal halves whenever every button fits on one line, automatically stacking below each other at full width whenever a label would squeeze or wrap (a single button or odd last button spans full width). `bar` puts a rule over it, for a window with a title bar. `compact` uses a single row where the actions fit in a short window. Cancel is the only secondary a footer has: Close is the X at the top, and an information window has no footer.
  * never: a footer "Close" (the X closes); actions at the start; a footer row of your own.
  */
-export function ModalFooter({ bar = false, children }: { bar?: boolean; children: ReactNode }) {
+export function ModalFooter({ bar = false, compact = false, children }: { bar?: boolean; compact?: boolean; children: ReactNode }) {
+  const padding = compact ? 'px-3 py-1' : 'px-4 py-3 sm:px-6 sm:py-4';
   return (
-    <ButtonRow className={bar ? 'shrink-0 border-t border-divider px-4 py-3 sm:px-6 sm:py-4' : 'pt-2'}>
+    <ButtonRow balanced={compact} className={bar ? `shrink-0 border-t border-divider ${padding}` : 'pt-2'}>
       {children}
     </ButtonRow>
   );
@@ -171,24 +172,30 @@ export function useWindowFocus(panel: RefObject<HTMLDivElement | null>, on: bool
 
 /** Tab and Shift+Tab go round the controls of the panel, never to the page under it. */
 export function keepTabInside(e: KeyboardEvent<HTMLDivElement>, panel: HTMLDivElement | null) {
-  if (e.key !== 'Tab' || !panel) return;
+  if (e.key !== 'Tab' || !panel || e.defaultPrevented || e.ctrlKey || e.metaKey) return;
   // A window opened from inside this one handles its own Tab.
   if ((e.target as HTMLElement).closest('[role="dialog"]') !== panel) return;
+  // WebKit can skip every button, including both ends of a dialog. Walk
+  // the visible controls on each press so focus never lands behind it.
+  e.preventDefault();
   const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (n) => !n.closest('[inert]') && n.getClientRects().length > 0,
+    (n) => !n.matches(':disabled, [tabindex="-1"]') && !n.closest('[inert]')
+      && n.closest('[role="dialog"]') === panel && n.getClientRects().length > 0,
   );
-  if (items.length === 0) {
-    e.preventDefault();
-    return;
-  }
-  const first = items[0]!;
-  const last = items[items.length - 1]!;
+  if (e.shiftKey) items.reverse();
   const active = document.activeElement;
-  if (e.shiftKey && (active === first || active === panel)) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && active === last) {
-    e.preventDefault();
-    first.focus();
+  const start = items.findIndex((n) => n === active);
+  for (let step = 1; step <= items.length; step++) {
+    const next = items[(start + step) % items.length]!;
+    // A named radio group is one stop. Arrow keys change its choice.
+    if (next instanceof HTMLInputElement && next.type === 'radio' && next.name && !next.checked
+      && items.some((n) => n instanceof HTMLInputElement && n.type === 'radio' && n.form === next.form
+        && n.name === next.name && (n.checked || n === active))) continue;
+    next.focus();
+    if (document.activeElement === next) {
+      // Firefox and WebKit can stop with part of the control still clipped.
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
   }
 }

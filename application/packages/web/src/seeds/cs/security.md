@@ -23,13 +23,13 @@ U každé možnosti se tvoje poznámky šifrují na tvém zařízení. Liší se
 
 | Možnost | Kde tvoje fráze leží | Co ti to dá |
 | --- | --- | --- |
-| **Přihlášení, klíč u nás** | Na našem serveru, zašifrovaný | Nové zařízení se přihlásí jen tím účtem |
+| **Přihlášení, klíč u nás** | Na našem serveru, zašifrovaná | Na novém zařízení stačí přihlášení k účtu |
 | **Přihlášení, klíč na tvém zařízení** | U tebe, nikde jinde | Přihlas se přes Google, Apple nebo GitHub a klíč si nech |
 | **Jen fráze, žádné přihlášení** | U tebe, nikde jinde | Bez e-mailu, bez jména, bez účtu |
 
 Spodní dvě mají nulovou znalost: na našem serveru neexistuje žádný klíč k tvým poznámkám, takže je neotevře ani soudní příkaz. První to mění za pohodlí: tvoje fráze leží na našem serveru pod naším klíčem, takže novému zařízení stačí tvůj účet. Kdyby náš server někdy prolomili, ten klíč by se mohl dostat ven.
 
-Přihlašuješ se přes Google, Apple nebo GitHub? Mezi prvními dvěma možnostmi můžeš později přepnout v **Nastavení > Účet a synchronizace > Správa klíče**. U účtu jen s frází zůstává fráze vždycky u tebe.
+Přihlašuješ se přes Google, Apple nebo GitHub? Mezi prvními dvěma možnostmi můžeš později přepnout v **Nastavení > Účet > Správa klíče**. U účtu jen s frází zůstává fráze vždycky u tebe.
 
 > [!warning] Měj vlastní kopii fráze
 > Tvoje fráze otevírá tvoje poznámky. Při vlastní správě ztracenou frázi nikdo neobnoví. <span style="color: #e03131">Napiš si ji dnes na papír.</span>

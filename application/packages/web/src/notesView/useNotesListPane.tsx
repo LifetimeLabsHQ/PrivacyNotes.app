@@ -7,6 +7,7 @@ import { SearchHighlights } from '../search/Highlights';
 import { setCheckInCardShown, setMedicationCardShown } from '../checkInCardSwitch';
 import { toLocalIso, type DayIndex, type DayEntry } from '../notesViewUtils';
 import { NinjaIcon } from '../ui';
+import { NEW_GLYPHS } from '../icons';
 import { keyText } from '../shortcutMatch';
 import { Suspense, useEffect, type JSX, type RefObject } from 'react';
 import { itemDragSelection } from '../NoteRow';
@@ -96,7 +97,7 @@ export function useNotesListPane(args: {
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean; }) => ContextMenuItem[];
   beginLongPress: (id: string) => void;
   cancelLongPress: () => void;
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind, options?: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId }) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix' | 'spreadsheet', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind, options?: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId }) => Promise<string | undefined>;
   calendar: ReturnType<typeof useCalendarData>['calendar'];
   buildPillarTemplateOptions: (targetType: TemplateTargetType) => NewMenuOption[];
   tShell: TFunction<"translation", undefined>;
@@ -258,7 +259,15 @@ export function useNotesListPane(args: {
                 ...buildPillarTemplateOptions('event'),
               ]
             : view === 'all'
-              ? buildPillarTemplateOptions('note')
+              ? [
+                  {
+                    key: 'spreadsheet',
+                    label: tShell('fileTypes.spreadsheet'),
+                    icon: <NEW_GLYPHS.spreadsheet />,
+                    onSelect: () => void handleNew(undefined, 'all', undefined, false, 'spreadsheet'),
+                  },
+                  ...buildPillarTemplateOptions('note'),
+                ]
               : undefined
       }
       onOpenImport={() => setImportExportModal({ open: true, tab: 'import' })}

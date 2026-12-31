@@ -5,8 +5,9 @@
  */
 
 import * as Y from 'yjs';
-import { base64ToBytes, bytesToBase64, decryptBlob, encryptBlob } from '@notes/shared';
+import { base64ToBytes, bytesToBase64, decryptBlob, encryptBlob, HEX32_KEY } from '@notes/shared';
 import { generateSpaceKey } from '@notes/shared/collab';
+import { clipGraphemes } from '../clipText';
 import { isDemoMode } from '../demo';
 import { FILE_SIZE_LIMIT_WHOLE } from '../attachmentLimits';
 import { isUuid } from '../uuid';
@@ -277,21 +278,36 @@ export function renameSharedFolder(doc: Y.Doc, folderId: string, name: string): 
   map.set(folderId, { ...prev, name: clean });
 }
 
-export function deleteSharedFolder(doc: Y.Doc, folderId: string): void {
+export function deleteSharedFolder(doc: Y.Doc, folderId: string, withSubfolders = false): void {
   doc.transact(() => {
     const foldersMap = doc.getMap<SharedFolder>('folders');
     const prev = foldersMap.get(folderId);
     const parentFallback = prev?.parentId ?? null;
-    foldersMap.delete(folderId);
-    foldersMap.forEach((child, key) => {
-      if (child && child.parentId === folderId) {
-        foldersMap.set(key, { ...child, parentId: parentFallback });
+    const removed = new Set<string>([folderId]);
+    if (withSubfolders) {
+      let grew = true;
+      while (grew) {
+        grew = false;
+        foldersMap.forEach((child, key) => {
+          if (child?.parentId && removed.has(child.parentId) && !removed.has(key)) {
+            removed.add(key);
+            grew = true;
+          }
+        });
       }
-    });
+    }
+    for (const id of removed) foldersMap.delete(id);
+    if (!withSubfolders) {
+      foldersMap.forEach((child, key) => {
+        if (child && child.parentId === folderId) {
+          foldersMap.set(key, { ...child, parentId: parentFallback });
+        }
+      });
+    }
     const items = doc.getMap<SharedItemMeta>('items');
     items.forEach((item, key) => {
-      if (item && item.folderId === folderId) {
-        items.set(key, { ...item, folderId: null, updatedAt: Date.now() });
+      if (item && item.folderId && removed.has(item.folderId)) {
+        items.set(key, { ...item, folderId: parentFallback, updatedAt: Date.now() });
       }
     });
   });
@@ -647,6 +663,41 @@ export function exportSharedSpaceSnapshot(doc: Y.Doc, spaceName: string): string
     null,
     2,
   );
+}
+
+export const SHARED_MEMBER_NAME_MAX = 40;
+
+export function readSharedMemberNames(doc: Y.Doc): Record<string, string> {
+  const out: Record<string, string> = {};
+  doc.getMap<string>('memberNames').forEach((value, key) => {
+    if (!HEX32_KEY.test(key) || typeof value !== 'string') return;
+    const clean = clipGraphemes(value.trim(), SHARED_MEMBER_NAME_MAX).trim();
+    if (clean) out[key] = clean;
+  });
+  return out;
+}
+
+export function writeSharedMemberName(doc: Y.Doc, deviceId: string, name: string): void {
+  if (!HEX32_KEY.test(deviceId)) return;
+  const clean = clipGraphemes(name.trim(), SHARED_MEMBER_NAME_MAX).trim();
+  const map = doc.getMap<string>('memberNames');
+  if (clean) map.set(deviceId, clean);
+  else map.delete(deviceId);
+}
+
+export function resolveSharedMemberName(
+  names: Readonly<Record<string, string>>,
+  deviceIds: readonly string[],
+  fallbackLabel?: string | null,
+  fallbackRole?: string,
+): string {
+  for (const id of deviceIds) {
+    const found = names[id]?.trim();
+    if (found) return found;
+  }
+  const label = fallbackLabel?.trim();
+  if (label) return label;
+  return fallbackRole ?? '';
 }
 
 const PEER_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#db2777'];

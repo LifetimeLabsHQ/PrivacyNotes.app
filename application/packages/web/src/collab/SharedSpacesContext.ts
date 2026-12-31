@@ -4,15 +4,21 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { takeDeepLinks } from '../deepLinks';
 import { isDemoMode } from '../demo';
+import { detectPlatform } from '../devices';
 import i18n from '../i18n';
+import { signedOutSince, signInStamp } from '../liveSignIn';
 import { hasLocalDataKey, onSessionWipe } from '../localKey';
 import { wipeGeneration } from '../lockWipe';
 import type { View } from '../views';
 import { SPACE_SECTIONS, type SpaceSection } from '../spaces';
 import { collabEnabled, MAX_SHARED_SPACES } from './collabConfig';
-import { takePendingCollabLink, type ParsedCollabLink } from './joinLink';
+import { parseCollabDeepLink, takePendingCollabLink, type ParsedCollabLink } from './joinLink';
 import type { SharedSpaceSummary } from './sharedSpacesIndex';
+
+const LAST_COLLAB_LINK_KEY = 'privacynotes.collab.lastNative';
 
 type SharedSpaceSyncState = 'live' | 'reconnecting' | 'offline' | 'revoked';
 
@@ -41,7 +47,6 @@ interface SharedSpaceSidebarNav {
   memberCount: number;
   onlinePeers: readonly SharedSpacePeer[];
   syncState: SharedSpaceSyncState;
-  keyVersion: number;
   canInvite: boolean;
   canCreate: boolean;
   mobileEditorOpen: boolean;
@@ -69,7 +74,7 @@ export interface SharedSpacesContextValue {
   openJoinSharedSpace: (link?: ParsedCollabLink | null) => void;
   closeJoinSharedSpace: () => void;
   createBlocker: typeof ROOM_LIMIT | null;
-  createSharedSpace: (name: string, icon: string | null, hiddenSections?: readonly SpaceSection[]) => SharedSpaceSummary | null;
+  createSharedSpace: (name: string, icon: string | null, hiddenSections?: readonly SpaceSection[], ownerName?: string) => SharedSpaceSummary | null;
   isPendingCreate: (spaceId: string) => boolean;
   clearPendingCreate: (spaceId: string) => void;
   addJoinedSharedSpace: (space: SharedSpaceSummary) => void;
@@ -186,16 +191,45 @@ export function useSharedSpacesShell(authSync?: {
 
   useEffect(() => {
     if (!enabled) return;
+    const open = (link: ParsedCollabLink) => {
+      setPendingJoinLink(link);
+      setJoinModalOpen(true);
+    };
     const check = () => {
       const link = takePendingCollabLink();
-      if (link) {
-        setPendingJoinLink(link);
-        setJoinModalOpen(true);
-      }
+      if (link) open(link);
     };
     check();
     window.addEventListener('hashchange', check);
-    return () => window.removeEventListener('hashchange', check);
+    let stopNative: (() => void) | undefined;
+    if (detectPlatform() !== 'web' && !isDemoMode()) {
+      const stamp = signInStamp();
+      let lastDelivery = -1;
+      let lastUrl = '';
+      stopNative = takeDeepLinks('collab', (url, way, delivery) => {
+        const parsed = parseCollabDeepLink(url);
+        if (!parsed || signedOutSince(stamp)) return;
+        if (delivery !== undefined) {
+          if (delivery < lastDelivery || (delivery === lastDelivery && url === lastUrl)) return;
+          lastUrl = url;
+          lastDelivery = delivery;
+          void invoke('take_deep_links', { action: { consumeShortcut: { url, delivery } } }).catch(() => {});
+          open(parsed);
+          return;
+        }
+        try {
+          if (way !== 'open' && sessionStorage.getItem(LAST_COLLAB_LINK_KEY) === url) return;
+          sessionStorage.setItem(LAST_COLLAB_LINK_KEY, url);
+        } catch {
+          /* ignore restricted storage */
+        }
+        open(parsed);
+      }, { launch: true }).stop;
+    }
+    return () => {
+      window.removeEventListener('hashchange', check);
+      stopNative?.();
+    };
   }, [enabled]);
 
   const openSharedSpace = useCallback((spaceId: string) => {
@@ -218,12 +252,13 @@ export function useSharedSpacesShell(authSync?: {
     setPendingJoinLink(null);
   }, []);
 
-  const createSharedSpace = useCallback((name: string, icon: string | null, hiddenSections?: readonly SpaceSection[]) => {
+  const createSharedSpace = useCallback((name: string, icon: string | null, hiddenSections?: readonly SpaceSection[], ownerName?: string) => {
     if (!enabled) return null;
     if (spacesRef.current.length >= MAX_SHARED_SPACES) return null;
     const cleanHidden = hiddenSections
       ? SPACE_SECTIONS.filter((s) => hiddenSections.includes(s))
       : [];
+    const trimmedOwner = ownerName?.trim();
     const created: SharedSpaceSummary = {
       spaceId: crypto.randomUUID(),
       name: name.trim() || i18n.t('shell:spaces.sharedDefaultName'),
@@ -234,6 +269,7 @@ export function useSharedSpacesShell(authSync?: {
       ...(cleanHidden.length > 0 && cleanHidden.length < SPACE_SECTIONS.length
         ? { initialHiddenSections: cleanHidden }
         : {}),
+      ...(trimmedOwner ? { initialOwnerName: trimmedOwner } : {}),
     };
     pendingCreateIdsRef.current.add(created.spaceId);
     const next = [...spacesRef.current, created];

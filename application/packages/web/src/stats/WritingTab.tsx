@@ -311,12 +311,12 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
         </div>
         <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-2.5">
           {meters.filter((row) => row.next !== null).map((row) => (
-            <div key={row.family} className="flex items-center gap-3">
-              <span className="w-40 shrink-0 truncate text-small text-pn">{t('milestones.next', { label: milestoneLabel(row.family, row.next!) })}</span>
-              <div className="flex-1">
+            <div key={row.family} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 @lg/stats:grid-cols-[10rem_minmax(0,1fr)_auto]">
+              <span className="min-w-0 truncate text-small text-pn">{t('milestones.next', { label: milestoneLabel(row.family, row.next!) })}</span>
+              <div className="col-span-2 row-start-2 min-w-0 @lg/stats:col-span-1 @lg/stats:col-start-2 @lg/stats:row-start-1">
                 <ProgressBar value={row.progress} label={milestoneLabel(row.family, row.next!)} />
               </div>
-              <span className="shrink-0 text-meta text-pn-muted tabular-nums">{t('milestones.ofTarget', { current: fmt(row.current), target: fmt(row.next!) })}</span>
+              <span className="text-end text-meta text-pn-muted tabular-nums">{t('milestones.ofTarget', { current: fmt(row.current), target: fmt(row.next!) })}</span>
             </div>
           ))}
           {topReached.length > 0 && (

@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textMatcher } from './textMatch';
 
 export interface TagSuggestionMenuProps {
+  ref?: Ref<HTMLDivElement>;
   /** Existing matching tags as `[tag, count]` pairs. */
   suggestions: [string, number][];
   /** The normalized query being typed (without leading `#`), used for match
@@ -32,6 +33,7 @@ export interface TagSuggestionMenuProps {
  * set of rows: `# name  count` with bold match prefix, and `+ Create "#..."`.
  */
 export function TagSuggestionMenu({
+  ref,
   suggestions,
   query,
   showCreate,
@@ -62,6 +64,7 @@ export function TagSuggestionMenu({
 
   return (
     <div
+      ref={ref}
       className={`bg-surface-2 border border-divider rounded-lg overflow-hidden shadow-lg ${className}`.trim()}
       style={{ minWidth: 160, maxWidth: 260, ...style }}
       onMouseDown={(e) => e.preventDefault()}

@@ -19,12 +19,14 @@ import { ContextMenu, isTouchContextMenu, useContextMenu } from './ContextMenu';
 import { copyPictureToClipboard } from './EncryptedImage';
 import { detectPlatform } from './devices';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useIsSmallScreen } from './useIsMobile';
 import { HoverLabel, type positionClasses } from './HoverLabel';
 import { loadAttachmentData, ownPictureMiss } from './EncryptedAttachment';
 import { isBlobDamaged } from './blobDamaged';
 import { canSaveMedia, loadPictureUrl, readPictureUrl, saveMedia } from './mediaUrls';
 import { saveFailureText } from './saveFile';
 import { Button } from './ui/Button';
+import { keepTabInside, useWindowFocus } from './ui/Modal';
 import { FILE_REF_PREFIX, isSharedMediaRef, isDocumentRef, isMailRef, isPdfRef, isRichDocRef, isTextRef, type MediaRef } from './mediaRefs';
 import { clampPan, clampViewerZoom, fittedBase, toTransform, wheelZoomFactor, zoomAround, type Size, type ZoomView } from './viewerZoom';
 
@@ -158,6 +160,19 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
     if (!pdf && fullScreen) exitFullScreen();
   }, [pdf, fullScreen, exitFullScreen]);
 
+  // At a list or zoom boundary, a focused button can disappear or stop
+  // taking Tab. Keep the viewer active without taking focus from another dialog.
+  const smallScreen = useIsSmallScreen();
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const active = document.activeElement;
+    if (!stage || active === stage) return;
+    if (!active || active === document.body || (stage.contains(active)
+      && (active.matches(':disabled') || active.closest('[inert]') || !active.getClientRects().length))) {
+      stage.focus({ preventScroll: true });
+    }
+  }, [fullScreen, fsChrome, index, zoom, saving, smallScreen]);
+
   useEffect(() => () => {
     clearFsTimer();
     osFullScreenStopRef.current?.();
@@ -222,11 +237,7 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
   }, [count, go]);
 
   // Focus moves into the dialog, and back to whatever held it on close.
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    stageRef.current?.focus({ preventScroll: true });
-    return () => before?.focus({ preventScroll: true });
-  }, []);
+  useWindowFocus(stageRef, true);
 
   // The neighbours decrypt in the background, so an arrow answers at once.
   useEffect(() => {
@@ -363,6 +374,7 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
       data-no-app-menu=""
       data-backdrop=""
       data-fullscreen={fullScreen ? '' : undefined}
+      onKeyDown={(e) => keepTabInside(e, stageRef.current)}
       // A tap on the empty stage closes it in normal mode, or toggles the
       // floating controls in full-screen mode. A swipe or button press does not.
       onPointerDown={(e) => {
@@ -423,7 +435,7 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
             <h2 className="flex-1 min-w-0 px-2 text-body font-medium truncate" dir="auto">{title}</h2>
             {/* Mail and plain-text files scroll naturally; zoom is for pictures and pages.
                 Below sm, zoom and list navigation move to the bottom bar so the title and Close never clip. */}
-            <div className={`hidden sm:flex shrink-0 items-center${hasZoom ? '' : ' invisible'}`}>
+            <div inert={!hasZoom} className={`hidden sm:flex shrink-0 items-center${hasZoom ? '' : ' invisible'}`}>
               {zoomControls('below')}
             </div>
             {count > 1 && (
@@ -500,7 +512,8 @@ export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }
             {count > 1 && previous('end', true)}
           </div>
         )}
-        <div data-backdrop="" className="flex-1 min-w-0 min-h-0">
+        {/* Two placements can share a source, but start on their own page or search. */}
+        <div key={index} data-backdrop="" className="flex-1 min-w-0 min-h-0">
           {mail ? (
             <Suspense fallback={<Notice text={t('mail.loading')} />}>
               <MailView key={item.src} source={source} />
@@ -647,7 +660,7 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
   const [box, setBox] = useState<Size>({ w: 0, h: 0 });
   const [natural, setNatural] = useState<Size>({ w: 0, h: 0 });
   const loaded = natural.w > 0;
-  const measured = loaded && box.w > 0;
+  const measured = loaded && box.w > 0 && box.h > 0;
   const base = measured ? fittedBase(natural, box, MAX_ZOOM) : null;
   const view = useRef<ZoomView>({ zoom: 1, tx: 0, ty: 0 });
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -705,18 +718,20 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
 
   // A new layout size (the first measure, a resize, a rotation) keeps the
   // point at the middle of the view where it was.
-  const lastBase = useRef<Size | null>(null);
+  const lastLayout = useRef<{ base: Size; box: Size } | null>(null);
   useLayoutEffect(() => {
     if (!base) return;
-    const prev = lastBase.current;
+    const prev = lastLayout.current;
     if (prev) {
       const v = view.current;
-      const k = base.w / prev.w;
-      const cx = box.w / 2;
-      const cy = box.h / 2;
-      view.current = { zoom: v.zoom, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k };
+      const k = base.w / prev.base.w;
+      view.current = {
+        zoom: v.zoom,
+        tx: box.w / 2 - (prev.box.w / 2 - v.tx) * k,
+        ty: box.h / 2 - (prev.box.h / 2 - v.ty) * k,
+      };
     }
-    lastBase.current = base;
+    lastLayout.current = { base, box };
     paint();
   }, [base?.w, base?.h, box.w, box.h]); // eslint-disable-line react-hooks/exhaustive-deps
 

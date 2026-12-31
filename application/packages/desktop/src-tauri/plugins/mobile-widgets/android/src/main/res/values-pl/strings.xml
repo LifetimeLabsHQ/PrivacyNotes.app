@@ -12,9 +12,9 @@
     <string name="widget_tasks">Zadania na dziś</string>
     <string name="widget_no_tasks">Brak zadań na dzisiaj</string>
     <string name="widget_pinned_note">Przypięta notatka</string>
-    <string name="widget_choose_note">Wybierz notatkę w Ustawienia &gt; To urządzenie &gt; System</string>
+    <string name="widget_choose_note">Wybierz notatkę w menu Ustawienia &gt; System</string>
     <string name="widget_sign_in">Zaloguj się do PrivacyNotes</string>
-    <string name="widget_enable">Włącz w Ustawienia &gt; To urządzenie &gt; System</string>
+    <string name="widget_enable">Włącz w menu Ustawienia &gt; System</string>
     <string name="widget_locked">Sejf zablokowany</string>
     <string name="widget_blind_drop">Zapis bez odblokowania</string>
     <string name="widget_title">Tytuł (opcjonalnie)</string>

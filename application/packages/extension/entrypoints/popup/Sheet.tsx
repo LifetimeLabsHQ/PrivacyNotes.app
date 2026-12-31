@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { INBOX_CUSTOM_FIELD_LIMITS, type InboxCustomField } from '@notes/shared/extension';
-import { ArrowLeft, PushPin, Tag } from '@web/icons';
+import { ArrowLeft, PictureInPicture, PushPin, Tag } from '@web/icons';
 import { bindingKeyText } from '@web/shortcutMatch';
 import { IconButton } from '@web/ui/Button';
 import { DashedAddButton } from '@web/ui/DashedAddButton';
@@ -18,11 +18,29 @@ import { SETTINGS_HELP } from '@web/settingsUI';
 import { isValidExpiryDay } from '@web/vaultExpiry';
 import { VaultExpiryDateField } from '@web/VaultExpiryDateField';
 import { copyAndClear } from '../../src/copy';
+import { canPopOut, popOutCurrentPopup } from '../../src/popout';
 
 const EXTENSION_FIELD_TYPES = ['text', 'hidden'] as const;
 
+/** Far-right Pop out icon button shared by the main header, disconnected header,
+ *  and every SheetHeader; hides automatically inside standalone windows. */
+export function PopOutButton() {
+  const { t } = useTranslation('extension');
+  if (!canPopOut()) return null;
+  return (
+    <IconButton
+      label={t('header.popOut')}
+      position="below-end"
+      onClick={() => void popOutCurrentPopup()}
+    >
+      <PictureInPicture aria-hidden="true" />
+    </IconButton>
+  );
+}
+
 export function SheetHeader({ title, icon, onBack, end }: { title: ReactNode; icon?: ReactNode; onBack: () => void; end?: ReactNode }) {
   const { t } = useTranslation('common');
+  const popOut = canPopOut();
   return (
     <header className="sticky top-0 z-[60] flex items-center gap-1.5 px-2 py-2 border-b border-divider bg-surface-0">
       {/* Position tooltip to the end so "Back Esc" stays inside the header bar
@@ -32,7 +50,12 @@ export function SheetHeader({ title, icon, onBack, end }: { title: ReactNode; ic
       </IconButton>
       {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
       <span className="text-body font-semibold text-pn truncate">{title}</span>
-      {end && <span className="ms-auto flex items-center gap-1">{end}</span>}
+      {(end || popOut) && (
+        <span className="ms-auto flex items-center gap-1">
+          {end}
+          <PopOutButton />
+        </span>
+      )}
     </header>
   );
 }

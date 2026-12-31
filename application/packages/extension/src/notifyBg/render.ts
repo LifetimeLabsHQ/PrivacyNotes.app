@@ -43,6 +43,7 @@ export async function labelsForNotify(shared = false): Promise<InlineNotifyLabel
   return {
     cancel: t('common:actions.cancel'),
     saveTitle: t('notify.saveTitle'),
+    loginLabel: t('notes:newMenu.login'),
     chooseLogin: t('notes:totpAttach.allLoginsHeading'),
     updateTitle: t('notify.updateTitle'),
     unlockTitle: t('notify.unlockTitle'),

@@ -2,9 +2,8 @@ import { useOfferClock } from '../useProOffer';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { DeviceRow } from '../devices';
 import type { DeviceSlot } from '../deviceSlots';
-import { Devices, SignOut } from '../icons';
+import { Devices } from '../icons';
 import { deviceLabelOf, type DeviceLabels } from '../deviceLabels';
-import { DangerZone } from '../DangerZone';
 import { isBetaPricing } from '../paddle';
 import { isNativeStoreBuild } from '../billing';
 import { PRO_PRICE, EARLY_PRICE, earlyPriceDaysLeft } from '../pricing';
@@ -12,7 +11,6 @@ import { formatRelative } from '../intlFormat';
 import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { Badge, Button, Callout, IconUpgrade } from '../ui';
 import { HelpChip } from '../HelpChip';
-import { isDemoMode } from '../demo';
 import { LocalOnlyNotice } from '../LocalOnlyNotice';
 import type { TFunction } from 'i18next';
 import type { Authed } from '../notesView/shellTypes';
@@ -31,12 +29,9 @@ type Props = {
   expandedSlots: Set<string>;
   isPro: boolean | null;
   localOnly: boolean;
-  onClose: () => void;
   onOpenSync?: () => void;
   onOpenUpgrade?: () => void;
   onRenameDevice?: (deviceId: string, name: string, serverName: string) => void;
-  onSignOut?: () => void;
-  ownFiles: boolean;
   setConfirm: Dispatch<SetStateAction<RevokeTarget | null>>;
   setExpandedSlots: Dispatch<SetStateAction<Set<string>>>;
   setShowAllDevices: Dispatch<SetStateAction<boolean>>;
@@ -46,11 +41,11 @@ type Props = {
 };
 
 /**
- * Account > Overview, bottom half: the device slots and the account actions.
- * Props only, no hooks: SyncOptionsModal owns the device list and the remove
- * handler, which the confirm outside this section also reads.
+ * Account > Overview, devices half: device slots, free-tier upgrade CTA and
+ * device help link. Account actions (Sign out and DangerZone) render below
+ * Shared Spaces in SyncOptionsModal so danger controls stay at the bottom.
  */
-export function DevicesSection({ authed, busy, cooldownDevices, deviceLabels, devices, error, expandedSlots, isPro, localOnly, onClose, onOpenSync, onOpenUpgrade, onRenameDevice, onSignOut, ownFiles, setConfirm, setExpandedSlots, setShowAllDevices, showAllDevices, slots, t }: Props) {
+export function DevicesSection({ authed, busy, cooldownDevices, deviceLabels, devices, error, expandedSlots, isPro, localOnly, onOpenSync, onOpenUpgrade, onRenameDevice, setConfirm, setExpandedSlots, setShowAllDevices, showAllDevices, slots, t }: Props) {
   const priceTime = useOfferClock();
   // The "show all" line lives in the own storage catalog, which loads late: no button until it is read.
   const many = slots.length > INITIAL_SLOTS;
@@ -251,25 +246,6 @@ export function DevicesSection({ authed, busy, cooldownDevices, deviceLabels, de
           </Button>
         </div>
       )}
-
-      {/* Sign out; the demo has no account to sign out of. */}
-      {authed && onSignOut && !isDemoMode() && (
-        <Button
-          icon={<SignOut className="text-accent" aria-hidden="true" />}
-          data-setting="plan.signOut"
-          onClick={() => {
-            onClose();
-            onSignOut();
-          }}
-          className="w-full"
-        >
-          {t('account.signOut')}
-        </Button>
-      )}
-
-      {/* Danger zone - lives with the account actions, right below
-          sign out, deliberately not in the sync readout. */}
-      {authed && <DangerZone ownFiles={ownFiles} onDeleteStarted={() => { /* page reloads after wipe */ }} />}
 
       <HelpChip surface={isPro ? 'devicesPro' : 'devices'} />
     </>

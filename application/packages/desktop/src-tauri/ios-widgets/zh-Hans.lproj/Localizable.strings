@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "打开 PrivacyNotes 同步队列中的项目";
 "blindDropTooLong" = "缩短标题或正文后重试。";
 "tasksTitle" = "今日任务";
-"pinnedNoteEmptyWidget" = "在“设置 > 此设备 > 系统”中选择笔记";
+"pinnedNoteEmptyWidget" = "在“设置 > 系统”中选择笔记";
 "stateLocked" = "保险库已锁定";
 "stateLockedSub" = "解锁后查看小组件";
-"stateEnable" = "在“设置 > 此设备 > 系统”中开启";
+"stateEnable" = "在“设置 > 系统”中开启";
 "stateSignIn" = "登录 PrivacyNotes";
 "mood1" = "很糟";
 "mood3" = "不太好";

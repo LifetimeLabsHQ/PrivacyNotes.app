@@ -338,12 +338,12 @@ function DoodleHotkeysModal({ onClose }: { onClose: () => void }) {
     ['Esc', t('canvas.hotkeys.escape')],
   ];
   return (
-    <Modal title={t('canvas.doodleHotkeysTitle')} onClose={onClose} layer="z-[60]" className="max-w-md">
-      <div className="divide-y divide-divider px-1">
+    <Modal title={t('canvas.doodleHotkeysTitle')} onClose={onClose} layer="z-[60]" className="max-w-md p-6 space-y-4">
+      <div className="divide-y divide-divider">
         {rows.map(([keys, desc]) => (
-          <div key={keys} className="flex items-center justify-between gap-4 py-2 text-body">
-            <span className="text-pn-soft">{desc}</span>
-            <Kbd>{keys}</Kbd>
+          <div key={keys} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-body">
+            <span className="min-w-0 flex-[1_1_7rem] text-pn-soft [overflow-wrap:anywhere]">{desc}</span>
+            <Kbd className="ms-auto max-w-full shrink-0 text-center [overflow-wrap:anywhere]"><bdi dir="ltr">{keys}</bdi></Kbd>
           </div>
         ))}
       </div>

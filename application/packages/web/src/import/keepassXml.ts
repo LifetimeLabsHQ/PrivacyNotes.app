@@ -1,6 +1,7 @@
 import { serializeLoginBody } from '../loginBody';
+import { serializeCustomBody } from '../customBody';
 import { domainFromUrlString } from '../favicon';
-import { newLoginField, withLoginExtras, type LoginField } from '../loginExtras';
+import { newLoginField, withCustomExtras, withLoginExtras, type LoginField } from '../loginExtras';
 import { withVaultExpiry } from '../vaultExpiry';
 import { normalizeTag } from '../notesRepo';
 import { base64ToBytes } from '@notes/shared';
@@ -73,7 +74,7 @@ export async function parseKeePassXml(file: File, source: 'keepass' | 'keepassxc
   walk(top, [], 0);
 
   const notes: ImportedNote[] = [];
-  let logins = 0, secureNotes = 0, totp = 0, fields = 0, extraUrls = 0, history = 0, derived = 0, noPassword = 0;
+  let logins = 0, secureNotes = 0, customItems = 0, totp = 0, fields = 0, extraUrls = 0, history = 0, derived = 0, noPassword = 0;
   const blobs = new Map<string, ImportBlob>();
   const files = { missing: 0, tooLarge: 0 };
   for (const it of items) {
@@ -93,6 +94,24 @@ export async function parseKeePassXml(file: File, source: 'keepass' | 'keepassxc
 
     const isLogin = !!(s('UserName') || s('Password') || urls.length || otp);
     if (!isLogin) {
+      // Keep non-login entries with custom or protected fields as Vault custom
+      // items so hidden secrets stay masked and out of full-text search.
+      if (custom.length > 0) {
+        customItems++;
+        fields += custom.length;
+        const baseTrackers = withCustomExtras(undefined, { fields: custom });
+        const trackers = expiryDay ? withVaultExpiry(baseTrackers, { day: expiryDay }) : baseTrackers;
+        const body = serializeCustomBody({ notes: s('Notes') });
+        notes.push({
+          title: it.title,
+          body: keys.length > 0 ? JSON.stringify({ ...JSON.parse(body), files: keys.map((key) => `[file](${key})`) }) : body,
+          ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
+          tags: it.tags,
+          ...dates,
+          type: 'custom',
+        });
+        continue;
+      }
       if (expiryDay) custom.push(newLoginField('text', i18n.t('shell:vaultItem.fieldExpires'), expiryDay));
       secureNotes++;
       const extra = custom.map((f) => `${f.label}: ${f.value}`).join('\n');
@@ -132,6 +151,7 @@ export async function parseKeePassXml(file: File, source: 'keepass' | 'keepassxc
   const warnings: string[] = [];
   if (logins) transforms.push(i18n.t('importLog:shared.importedLogins', { count: logins }));
   if (secureNotes) transforms.push(bw('importedSecureNotes', { count: secureNotes }));
+  if (customItems) transforms.push(bw('importedCustomItems', { count: customItems }));
   if (totp) transforms.push(i18n.t('importLog:shared.keptTotp', { count: totp }));
   if (fields) transforms.push(bw('keptLoginFields', { count: fields }));
   if (extraUrls) transforms.push(bw('keptExtraUrls', { count: extraUrls }));

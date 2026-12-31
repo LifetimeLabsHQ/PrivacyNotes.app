@@ -1,8 +1,8 @@
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { closesOnSpaceSwitch } from './closedPane';
 import type { LocalNote } from '../db';
-import { type SpaceView, readActiveSpace, saveActiveSpace, resolveSpaces, type SpaceId, type SpaceSection, liveSpaceIds, spaceDisplayName, resolveViewSpace, folderSpaces, storedFolderSpaces, storedRootCounts, storedFeedCounts, hiddenSpareSpaces, emptyOffSpare, foldersIn, createSpareSpace, writeSpaceName, writeSpaceIcon, writeSpaceTrackers, isSpaceTrackersOn, areTrackersVisibleInView, areTrackersRestricted, spaceHiddenSections, isSpaceSectionOn, effectiveHiddenViewsForSpace, writeSpaceSection, writeSpaceHiddenSections, type SpareSpaceId, validateSpaceName, writeSpaceOn, isSpareEmpty, canRemoveHiddenSpare, clearHiddenSpare, spacesInUse, taskSpaceIds } from '../spaces';
-import { useState, useCallback, useMemo, useLayoutEffect } from 'react';
+import { type SpaceView, readActiveSpace, saveActiveSpace, resolveSpaces, type SpaceId, type SpaceSection, liveSpaceIds, spaceDisplayName, resolveViewSpace, folderSpaces, storedFolderSpaces, storedRootCounts, storedFeedCounts, hiddenSpareSpaces, emptyOffSpare, foldersIn, createSpareSpace, writeSpaceName, writeSpaceIcon, writeSpaceTrackers, isSpaceTrackersOn, areTrackersVisibleInView, areTrackersRestricted, spaceHiddenSections, isSpaceSection, isSpaceSectionOn, effectiveHiddenViewsForSpace, writeSpaceSection, writeSpaceHiddenSections, type SpareSpaceId, validateSpaceName, writeSpaceOn, isSpareEmpty, canRemoveHiddenSpare, clearHiddenSpare, spacesInUse, taskSpaceIds } from '../spaces';
+import { useState, useCallback, useMemo, useLayoutEffect, useRef } from 'react';
 import { fromLockedRead } from '../settingsSeal';
 import { setThemeSpace, clearSpaceTheme } from '../theme';
 import { liveCalendarFeeds } from '../calendarFeeds';
@@ -168,6 +168,7 @@ export function useSpacesState(args: {
  */
 export function useSpaceActions(args: {
   shell: ReturnType<typeof useShellState>;
+  goToAll: () => void;
   spacesBag: ReturnType<typeof useSpacesState>;
   auth: Authed;
   mutateSettings: (updater: (prev: UserSettings) => UserSettings) => false | void;
@@ -175,13 +176,15 @@ export function useSpaceActions(args: {
   t: TFunction<"notes", undefined>;
   openSettingsDoor: (category: string, row?: { id: string; tab?: string; flash?: boolean; }) => void;
 }) {
-  const { shell, spacesBag, auth, mutateSettings, userSettings, t, openSettingsDoor } = args;
-  const { setShowUpgrade, flashToast } = shell;
+  const { shell, spacesBag, auth, mutateSettings, userSettings, t, openSettingsDoor, goToAll } = args;
+  const { setShowUpgrade, flashToast, view } = shell;
   const {
     setActiveSpace, viewSpace, storedCounts, spacesOn, liveSpaces, liveIds, spaceById, spaceName, isOn, isTrackersOn,
     trackersVisible, trackersRestricted, effectiveHiddenViews, getHiddenSections, isSectionOn, hiddenSpaces,
     liveCounts, storedFeeds, occupied, emptyOffSlot,
   } = spacesBag;
+  const goToAllRef = useRef(goToAll);
+  goToAllRef.current = goToAll;
   const [createSpaceOpen, setCreateSpaceOpen] = useState<false | 'default' | 'private' | 'shared'>(false);
   const createSpace = useCallback((
     name: string,
@@ -204,9 +207,13 @@ export function useSpaceActions(args: {
       };
     });
     if (saved === false) return null;
-    if (created) setActiveSpace(created);
+    if (created) {
+      const hidden = isSpaceSection(view) && opts?.hiddenSections?.includes(view);
+      if (hidden) setActiveSpace(created, goToAllRef.current);
+      else setActiveSpace(created);
+    }
     return created;
-  }, [auth.isPro, mutateSettings, setActiveSpace, occupied]);
+  }, [auth.isPro, mutateSettings, setActiveSpace, occupied, view]);
   const renameSpace = useCallback((id: SpaceId, name: string | null) => {
     mutateSettings((prev) => {
       const spaceSlots = writeSpaceName(prev.spaceSlots, id, name);
@@ -225,12 +232,29 @@ export function useSpaceActions(args: {
       return spaceSlots === prev.spaceSlots ? prev : { ...prev, spaceSlots };
     });
   }, [mutateSettings]);
-  const setSpaceSection = useCallback((id: SpaceId, section: SpaceSection, visible: boolean) => {
-    mutateSettings((prev) => {
-      const spaceSlots = writeSpaceSection(prev.spaceSlots, id, section, visible, prev.hiddenViews);
-      return spaceSlots === prev.spaceSlots ? prev : { ...prev, spaceSlots };
+  const setSpaceSection = useCallback((id: SpaceView, section: SpaceSection, visible: boolean, explain = flashToast) => {
+    let blocked: SpaceId | undefined;
+    let leave = false;
+    const saved = mutateSettings((prev) => {
+      let spaceSlots = prev.spaceSlots;
+      // The All spaces checkbox must never apply to just some spaces.
+      for (const target of id === 'all' ? liveSpaceIds(spaceSlots) : [id]) {
+        if (isSpaceSectionOn(spaceSlots, target, section, prev.hiddenViews) === visible) continue;
+        const next = writeSpaceSection(spaceSlots, target, section, visible, prev.hiddenViews);
+        if (next === spaceSlots) {
+          blocked = target;
+          return prev;
+        }
+        spaceSlots = next;
+      }
+      if (spaceSlots === prev.spaceSlots) return prev;
+      leave = !visible && view === section && !effectiveHiddenViews.includes(section)
+        && effectiveHiddenViewsForSpace(spaceSlots, viewSpace, spacesOn, prev.hiddenViews).includes(section);
+      return { ...prev, spaceSlots };
     });
-  }, [mutateSettings]);
+    if (blocked) explain(t('shell:spaces.lastSection', { space: spaceName(blocked) }));
+    if (saved !== false && leave) goToAllRef.current();
+  }, [mutateSettings, view, viewSpace, spacesOn, effectiveHiddenViews, flashToast, t, spaceName]);
   const setSpaceHiddenSections = useCallback((id: SpaceId, hidden: readonly SpaceSection[]) => {
     mutateSettings((prev) => {
       const spaceSlots = writeSpaceHiddenSections(prev.spaceSlots, id, hidden);
@@ -306,7 +330,7 @@ export function useSpaceActions(args: {
     setCreateSpaceOpen(mode ?? 'default');
   }, [auth.isPro]);
   const openManageSpaces = useCallback(() => {
-    openSettingsDoor('lists', { id: 'appearance.spaces', tab: 'spaces', flash: false });
+    openSettingsDoor('spaces', { id: 'appearance.spaces', tab: 'private', flash: false });
   }, [openSettingsDoor]);
   const spacesContextValue = useMemo<SpacesContextValue>(() => ({
     spacesOn,

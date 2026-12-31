@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Autofill pausiert";
 "phraseSuspendedBody" = "Öffne PrivacyNotes, um die Änderung deiner Wiederherstellungsphrase abzuschließen und Autofill wieder einzuschalten.";
 "notSetUpTitle" = "In PrivacyNotes einrichten";
-"notSetUpBody" = "Öffne PrivacyNotes > Einstellungen > Dieses Gerät > Handy-Autofill, um Handy-Autofill einzuschalten.";
+"notSetUpBody" = "Öffne PrivacyNotes > Einstellungen > Handy-Autofill, um Handy-Autofill einzuschalten.";
 "unencryptedPage" = "Unverschlüsselte HTTP-Seite. Suche, um einen Login oder Code auszufüllen.";
 "forThisSite" = "Für diese Website";
 "allMatches" = "Alle Treffer";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Signaturzertifikat von {{package}} an „{{name}}“ binden, damit es beim nächsten Mal automatisch erkannt wird.";
 "pinAppConfirmButton" = "Ausfüllen & App verknüpfen";
 "configTitle" = "PrivacyNotes AutoFill";
-"configBody" = "Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes > Einstellungen > Dieses Gerät > Handy-Autofill.";
+"configBody" = "Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes > Einstellungen > Handy-Autofill.";
 "biometricPromptReason" = "Entsperre PrivacyNotes, um deine Zugangsdaten auszufüllen";
 "cxpExportAccountSub" = "Gespeicherte Logins und Passkeys";
 "cxpExportTitle" = "Nach {{app}} exportieren?";

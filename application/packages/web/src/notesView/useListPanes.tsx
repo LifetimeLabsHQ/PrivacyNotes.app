@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { lazyPart } from '../chunkLoad';
+import { PaneLoadError } from './PaneLoadError';
 import { proUnlocked } from '../demo';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { MarkdownListPane } from '../markdownFolder/MarkdownListPane';
@@ -31,10 +32,10 @@ import type { useDisplayNotes } from './useDisplayNotes';
 import type { useCalendarItems } from './useCalendarItems';
 import type { useTaskActions } from './useTaskActions';
 
-const FilesList = lazyPart(() => import('../FilesList').then(m => m.FilesList));
-const ContactsList = lazyPart(() => import('../ContactsList').then(m => m.ContactsList));
-const BookmarksList = lazyPart(() => import('../BookmarksList').then(m => m.BookmarksList));
-const TasksList = lazyPart(() => import('../TasksList').then(m => m.default));
+const FilesList = lazyPart(() => import('../FilesList').then(m => m.FilesList), PaneLoadError);
+const ContactsList = lazyPart(() => import('../ContactsList').then(m => m.ContactsList), PaneLoadError);
+const BookmarksList = lazyPart(() => import('../BookmarksList').then(m => m.BookmarksList), PaneLoadError);
+const TasksList = lazyPart(() => import('../TasksList').then(m => m.default), PaneLoadError);
 
 /**
  * The Tasks list, the Files list and the Markdown pane.
@@ -62,13 +63,14 @@ export function useTaskFilePanes(args: {
   taskDraft: string;
   taskInputRef: RefObject<HTMLInputElement | null>;
   setTaskOrder: (ids: string[] | null) => void;
+  fileSelectionRef: RefObject<import('../useMultiSelect').FileSelection | null>;
   searchInputRef: RefObject<HTMLInputElement | null>;
   mobileTabIndex: -1 | undefined;
   isNoteLocked: (n: LocalNote) => boolean;
   setTaskDraft: Dispatch<SetStateAction<string>>;
   auth: Authed;
   navigateToNoteByTitle: (target: string, sourceNoteId?: string) => Promise<void>;
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix' | 'spreadsheet', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
   buildPillarTemplateOptions: (targetType: TemplateTargetType) => NewMenuOption[];
   openRowMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean; }) => ContextMenuItem[];
@@ -90,6 +92,7 @@ export function useTaskFilePanes(args: {
   foldersUnlocked: boolean;
   handleBulkExport: () => Promise<void>;
   requestBulkTrash: () => void;
+  fileItems: import('../filesListModel').FileItem[];
   fileUses: Map<string, FileUse>;
   setPendingFileScroll: Dispatch<SetStateAction<{ noteId: string; uuid: string; rename?: boolean; } | null>>;
   gatedNoteIds: () => Set<string>;
@@ -128,8 +131,8 @@ export function useTaskFilePanes(args: {
     searchInputRef, mobileTabIndex, isNoteLocked, setTaskDraft, auth, navigateToNoteByTitle, handleNew,
     buildPillarTemplateOptions, openRowMenu, buildNoteMenu, selectionMode, selectedIds, selectionAllStarred,
     selectionAllArchived, handleRowClick, toggleSelected, rangeSelect, beginLongPress, cancelLongPress, clearSelection,
-    selectAllVisible, setTaskOrder, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
-    handleBulkExport, requestBulkTrash, fileUses, setPendingFileScroll, gatedNoteIds, copyShortcut, handleFilesUpload,
+    selectAllVisible, setTaskOrder, fileSelectionRef, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
+    handleBulkExport, requestBulkTrash, fileItems, fileUses, setPendingFileScroll, gatedNoteIds, copyShortcut, handleFilesUpload,
     handleFilesDropped, displayStorageUsedBytes, openStorageUsage, ownFilesHere, ownFilesBytes, openOwnStorage, deselectAll,
     handleToggleStar, requestTrash, markdownDir, setMarkdownDir, setMarkdownDirFilter, setMarkdownTagFilter, markdownDirFilter,
     markdownTagFilter, markdownFilterSeed, markdownTags, setMarkdownExplain, markdownRestore, t, handleImportMarkdown,
@@ -252,6 +255,8 @@ export function useTaskFilePanes(args: {
         hiddenViews={userSettings.hiddenViews}
         onOpenDrawer={() => setDrawerOpen(true)}
         fileItems={scopedFileItems}
+        allFileItems={fileItems}
+        fileSelectionRef={fileSelectionRef}
         filesCount={scopedFileItems.length}
         activeFolderName={activeFolderName}
         onClearFolder={() => setSelectedFolder(null)}

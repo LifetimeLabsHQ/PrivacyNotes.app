@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, LockKeyOpen } from '../icons';
-import { clearPinFailures, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin, verifyWithDuress, watchPinWindow } from '../pin';
+import { clearPinFailures, duressCredentialStamp, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin, verifyWithDuress, watchPinWindow } from '../pin';
 import type { PinInputHandle } from '../PinInput';
 import { SecretInput } from '../PasscodeInput';
 import { secretReady, type SecretKind } from '../secretKind';
 import { ForgotPinLink, PinRecoveryForm } from '../PinRecoveryForm';
 import type { UserSettings } from '../userSettings';
+import { currentOwner } from '../authStorage';
 import { executeDuressWipe } from '../duressWipe';
 import { Button, ButtonRow, GateCard } from '../ui';
 
@@ -118,31 +119,46 @@ export function usePinVerification(
     let completed = false;
     try {
       const stamp = pinCredentialStamp();
+      const duressStamp = duressCredentialStamp();
+      const ownerAtStart = currentOwner();
       const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
-      if (checked.duress) {
-        const wiped = onDuress ? (await onDuress()) !== false : await executeDuressWipe();
-        if (wiped) {
-          clearPinFailures();
-          completed = true;
-          return;
+      // The secret or account owner changed during the check: open nothing
+      // and trigger no duress wipe for a different account.
+      if (pinCredentialStamp() !== stamp || currentOwner() !== ownerAtStart) {
+        if (alive.current) {
+          setValue('');
+          inputRef.current?.clear();
         }
-      } else {
-        // The secret changed on another device during the check: the answer is
-        // about a secret the account no longer holds, so it opens nothing.
-        if (pinCredentialStamp() !== stamp) {
+        return;
+      }
+      if (checked.duress) {
+        if (duressCredentialStamp() !== duressStamp) {
           if (alive.current) {
             setValue('');
             inputRef.current?.clear();
           }
           return;
         }
-        if (checked.main.valid) {
-          if (!alive.current) return;
+        const wiped = onDuress
+          ? (await onDuress()) !== false
+          : await executeDuressWipe({ expectedOwner: ownerAtStart, expectedCredentialStamp: stamp, expectedDuressStamp: duressStamp });
+        if (wiped) {
           clearPinFailures();
-          done();
           completed = true;
           return;
         }
+      } else if (checked.main.valid) {
+        if (!alive.current) return;
+        clearPinFailures();
+        done();
+        completed = true;
+        return;
+      } else if (duressCredentialStamp() !== duressStamp) {
+        if (alive.current) {
+          setValue('');
+          inputRef.current?.clear();
+        }
+        return;
       }
       // Record wrong guesses before checking alive.current so closing the view
       // mid-derivation cannot bypass the shared lockout counter.

@@ -6,7 +6,7 @@ import { textDirection } from '../textDirection';
 import { applySourceEdit } from '../markdownSourceFormat';
 import { shouldFocusEditorOnAction, suppressSoftKeyboard } from '../softKeyboard';
 import { lineTops } from '../viewSwitchAnchor';
-import { diffMiddle } from './diffMiddle';
+import { mapSourceRange } from './sourceChanges';
 import { registerSourceSurface } from './registry';
 import type { SourceFindHit, SourceRange, SourceSurface } from './types';
 
@@ -128,23 +128,12 @@ export function TextareaSurface({ initialValue, readOnly, spellcheck, numbered, 
         if (!el) return;
         // The field keeps LF only, so the caret maths runs on what it will hold.
         const next = text.replace(/\r\n?/g, '\n');
-        const change = diffMiddle(el.value, next);
-        if (!change) return;
+        if (el.value === next) return;
         forget();
-        const { selectionStart, selectionEnd } = el;
-        // A place inside the replaced middle stays put, within the new text,
-        // and steps back off the second half of an emoji, as diffMiddle does.
-        const map = (at: number) => {
-          const to = at <= change.from
-            ? at
-            : at >= change.to
-              ? at + change.insert.length - (change.to - change.from)
-              : Math.min(at, change.from + change.insert.length);
-          return to > 0 && next.codePointAt(to - 1)! > 0xffff ? to - 1 : to;
-        };
+        const { from, to } = mapSourceRange(el.value, next, { from: el.selectionStart, to: el.selectionEnd });
         el.value = next;
         setText(next);
-        el.setSelectionRange(map(selectionStart), map(selectionEnd));
+        el.setSelectionRange(from, to);
         // A new value fires no input event, so the caret line is told here.
         read();
       },

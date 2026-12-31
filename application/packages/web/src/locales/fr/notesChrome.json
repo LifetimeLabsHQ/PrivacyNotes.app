@@ -70,9 +70,9 @@
     "neverBackedUp_one": "Uniquement sur cet appareil :",
     "neverBackedUp_other": "Uniquement sur cet appareil :",
     "moreNotes": "et {{count}} de plus",
-    "appLockHint": "Appareil partagé ? Active le verrouillage de l'app dans Paramètres > Confidentialité et sécurité > Verrouillage de l'app.",
-    "unopenedWarn_one": "1 note a une copie sur le serveur que cet appareil ne peut pas ouvrir. Te déconnecter supprime la copie d'ici, qui est peut-être la seule bonne. Renvoie-la d'abord dans Paramètres > Compte et synchro > Options de synchronisation.",
-    "unopenedWarn_other": "{{count}} notes ont une copie sur le serveur que cet appareil ne peut pas ouvrir. Te déconnecter supprime les copies d'ici, qui sont peut-être les seules bonnes. Renvoie-les d'abord dans Paramètres > Compte et synchro > Options de synchronisation.",
+    "appLockHint": "Appareil partagé ? Active le verrouillage de l'app dans Paramètres > Sécurité > Verrou.",
+    "unopenedWarn_one": "Cet appareil ne peut pas ouvrir la copie d'une note sur le serveur. Te déconnecter supprimera la copie locale, qui est peut-être la seule utilisable. Renvoie-la d'abord dans Paramètres > ID & Sync.",
+    "unopenedWarn_other": "Cet appareil ne peut pas ouvrir les copies de {{count}} notes sur le serveur. Te déconnecter supprimera les copies locales, qui sont peut-être les seules utilisables. Renvoie-les d'abord dans Paramètres > ID & Sync.",
     "unopenedKept_one": "1 note a une copie sur le serveur que cet appareil ne peut pas ouvrir. La copie d'ici reste après ta déconnexion.",
     "unopenedKept_other": "{{count}} notes ont une copie sur le serveur que cet appareil ne peut pas ouvrir. Les copies d'ici restent après ta déconnexion.",
     "localOnlyTitle": "Tout supprimer sur cet appareil ?",
@@ -148,7 +148,7 @@
   "burnShare": {
     "offline": "Tu es hors ligne. Les liens burn nécessitent un aller-retour vers le serveur. Réessaie quand tu seras de nouveau en ligne.",
     "demo": "Les liens burn sont stockés sur un serveur, et la démo n'en contacte aucun. Inscris-toi pour créer de vrais liens burn.",
-    "localOnly": "Les liens burn nécessitent un compte en ligne. Active la synchronisation dans Paramètres > Compte et synchro > Options de synchronisation pour partager des liens burn.",
+    "localOnly": "Les liens burn nécessitent un compte en ligne. Active la synchronisation dans Paramètres > ID & Sync pour partager des liens burn.",
     "tooLarge": "La note est trop volumineuse pour être partagée via un lien burn ({{size}} Ko). Le maximum est de {{max}} Ko.",
     "storeFailed": "Échec de l'enregistrement de la burn note sur le serveur.",
     "rateLimited": "Trop de liens burn ont été créés depuis cette connexion Internet. Réessaie plus tard."

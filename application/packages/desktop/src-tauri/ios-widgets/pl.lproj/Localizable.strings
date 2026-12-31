@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Otwórz PrivacyNotes, aby zsynchronizować elementy w kolejce";
 "blindDropTooLong" = "Skróć tytuł lub tekst i spróbuj ponownie.";
 "tasksTitle" = "Zadania na dziś";
-"pinnedNoteEmptyWidget" = "Wybierz notatkę w Ustawienia > To urządzenie > System";
+"pinnedNoteEmptyWidget" = "Wybierz notatkę w menu Ustawienia > System";
 "stateLocked" = "Sejf zablokowany";
 "stateLockedSub" = "Odblokuj, aby zobaczyć widżety";
-"stateEnable" = "Włącz w Ustawienia > To urządzenie > System";
+"stateEnable" = "Włącz w menu Ustawienia > System";
 "stateSignIn" = "Zaloguj się do PrivacyNotes";
 "mood1" = "Okropnie";
 "mood3" = "Ciężko";

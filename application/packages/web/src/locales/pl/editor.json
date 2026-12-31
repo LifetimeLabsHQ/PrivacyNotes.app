@@ -172,6 +172,8 @@
     "deleteRow": "Usuń wiersz",
     "deleteColumn": "Usuń kolumnę",
     "deleteTable": "Usuń tabelę",
+    "openSheet": "Otwórz jako arkusz",
+    "sheetButton": "Arkusz",
     "insertFormula": "Wstaw formułę",
     "formulaNoMatch": "Brak pasującej formuły",
     "formula": {
@@ -196,6 +198,18 @@
       "TAU": "Stała tau",
       "PHI": "Złoty podział"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Narzędzia arkusza",
+    "clearFill": "Usuń kolor komórki",
+    "selectedCell": "Zaznaczona komórka",
+    "formulaBarLabel": "Pasek formuły",
+    "formulaBarPlaceholder": "Wartość lub =SUM(B2:B7)",
+    "dimensions": "Wiersze: {{rows}} · Kolumny: {{cols}}",
+    "addRow": "Dodaj wiersz",
+    "warnSoft": "Duży arkusz (liczba wierszy: {{rows}}) może spowolnić edycję tej notatki w widoku dokumentu.",
+    "warnHigh": "Bardzo duży arkusz (liczba wierszy: {{rows}}) zajmuje {{share}}% limitu synchronizacji (1 MB). Rozważ przeniesienie części danych do drugiej notatki.",
+    "warnLimit": "Przekroczono limit synchronizacji (1 MB). Notatka pozostanie na tym urządzeniu, dopóki jej nie skrócisz lub nie podzielisz."
   },
   "find": {
     "previous": "Poprzednie dopasowanie",

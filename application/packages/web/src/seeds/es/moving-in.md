@@ -7,7 +7,7 @@ title: La mudanza
 
 Puedes traer cuatro tipos de cosas: notas, entradas de diario, marcadores y contraseñas.
 
-Abre **Ajustes > Copia de seguridad y almacenamiento** y elige **Importar desde otra app**.
+Abre **Ajustes > Transferencia** y elige **Importar**.
 
 ## Qué puedes traer
 
@@ -41,7 +41,7 @@ Una entrada de diario guarda algo más que texto. Encima del área de escritura 
 ## Marcadores
 
 - [ ] Exporta los marcadores de tu navegador como archivo `.html`
-- [ ] Importa ese archivo: **Ajustes > Copia de seguridad y almacenamiento > Importar desde otra app > Marcadores del navegador**
+- [ ] Importa ese archivo: **Ajustes > Transferencia > Importar > Marcadores del navegador**
 
 También puedes pegar un enlace en una nota vacía. El título y el icono del sitio llegan solos: [privacynotes.app/es/help/import/browser-bookmarks](https://privacynotes.app/es/help/import/browser-bookmarks)
 

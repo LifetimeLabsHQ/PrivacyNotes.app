@@ -6,6 +6,7 @@
     "commandSaveNote": "Spara sidan som anteckning",
     "commandLock": "Lås valvet",
     "commandGenerate": "Skapa ett lösenord och kopiera det",
+    "commandNinja": "Öppna Ninja",
     "commandSaveBookmark": "Spara sidan som bokmärke",
     "commandSaveTabs": "Spara öppna flikar som bokmärken",
     "commandNewNote": "Skriv en ny anteckning",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Anslut den här webbläsaren",
     "step1": "Öppna PrivacyNotes på den här datorn eller använd use.privacynotes.app.",
-    "step2": "Öppna Inställningar > Appar och plugins > Webbläsartillägg och välj Skapa en kod.",
+    "step2": "Öppna Inställningar > Webbläsare och välj Skapa en kod.",
     "step3": "Klistra in koden här.",
     "codeLabel": "Kod från appen",
     "paste": "Klistra in",
     "connect": "Anslut",
     "badCode": "Koden är inte komplett. Kopiera den igen från appen.",
-    "usedCode": "Koden är redan använd eller äldre än 10 minuter. Skapa en ny i appen. Dina anslutna webbläsare finns under Inställningar > Appar och plugins > Webbläsartillägg.",
+    "usedCode": "Koden är redan använd eller äldre än 10 minuter. Skapa en ny i appen. Dina anslutna webbläsare finns under Inställningar > Webbläsare.",
     "offline": "Det går inte att nå PrivacyNotes. Kontrollera anslutningen och försök igen.",
     "connected": "Ansluten",
     "connectedClips": "Klippning är redo.",
@@ -68,9 +69,16 @@
     "pick": "Välj",
     "pickParts": "Välj delar",
     "pickHelp": "Välj vilka delar du vill spara. De behåller sidans ordning.",
+    "pickHint": "Klicka på de delar du vill behålla. Klicka inuti en vald del för att utesluta just det avsnittet.",
+    "pickCounts": "Ord: {{words}} · Bilder: {{pictures}}",
+    "pickTooBig": "Markeringen är för stor. Ta bort en del för att kunna klippa sidan.",
+    "pickUnavailable": "Det gick inte att starta sidväljaren på den här fliken.",
     "capture": "Skärmbild",
     "screenshot": "Ta bild av område",
     "cropHelp": "Dra över den del av bilden du vill spara.",
+    "shotDrag": "Dra över den del du vill behålla.",
+    "shotWhole": "Hela den synliga sidan",
+    "shotSaved": "Skärmbilden sparades.",
     "cropUnavailable": "Det gick inte att ta en skärmbild av fliken. Öppna tillägget på sidan och försök igen.",
     "pageChanged": "Sidan har ändrats. Öppna klippet igen.",
     "selection": "Markering",
@@ -234,6 +242,9 @@
     "label": "Klipp eller Valv",
     "clip": "Klipp"
   },
+  "header": {
+    "popOut": "Öppna i nytt fönster"
+  },
   "notice": {
     "clearsIn": "Rensas om {{seconds}} s",
     "copyFailed": "Det gick inte att kopiera",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Skickas när du är online"
   },
   "fill": {
+    "filled": "Ifyllt",
     "notFilled": "Inte ifyllt",
     "couldNot": "Det gick inte att fylla i",
     "nothing": "Inget inloggningsfält på den här sidan",
@@ -379,5 +391,10 @@
     "savedButton_one": "Sparade {{count}} flik",
     "saveButton_one": "Spara {{count}} flik",
     "collapsed_one": "{{count}} öppen dubblettflik slogs ihop"
+  },
+  "palette": {
+    "placeholder": "Sök i Valv eller kör en åtgärd...",
+    "actionCross": "Blockerat. Formuläret skickar dina inloggningsuppgifter till en annan webbplats.",
+    "noAlias": "Ställ först in ett e-postalias i generatorn."
   }
 }

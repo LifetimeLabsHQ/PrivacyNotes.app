@@ -63,10 +63,12 @@ export function PlanSummary({ authed, devices, freeLimit, handleRestore, isEarly
               </div>
             </div>
             {onOpenRating && (
-              <div className="mt-3 flex items-center gap-3 border-t border-divider pt-3 text-small">
-                <RatingStar size={16} />
-                <span className="flex-1 text-pn-soft">{t('plan.ratePro')}</span>
-                <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0">
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider pt-3 text-small">
+                <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-3">
+                  <RatingStar size={16} />
+                  <span className="min-w-0 flex-1 text-pn-soft">{t('plan.ratePro')}</span>
+                </div>
+                <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0 max-w-full">
                   {t('plan.rateCta')}
                 </Button>
               </div>

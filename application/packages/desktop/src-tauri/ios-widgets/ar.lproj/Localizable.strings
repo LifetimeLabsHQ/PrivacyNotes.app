@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "افتح PrivacyNotes لمزامنة العناصر المنتظرة";
 "blindDropTooLong" = "اختصر العنوان أو النص وحاول مجددًا.";
 "tasksTitle" = "مهام اليوم";
-"pinnedNoteEmptyWidget" = "اختر ملاحظة من الإعدادات > هذا الجهاز > النظام";
+"pinnedNoteEmptyWidget" = "اختر ملاحظة من الإعدادات > النظام";
 "stateLocked" = "الخزنة مقفلة";
 "stateLockedSub" = "افتح القفل لرؤية أدواتك";
-"stateEnable" = "فعّلها من الإعدادات > هذا الجهاز > النظام";
+"stateEnable" = "فعّلها من الإعدادات > النظام";
 "stateSignIn" = "سجّل الدخول إلى PrivacyNotes";
 "mood1" = "سيئ جدًا";
 "mood3" = "صعب";

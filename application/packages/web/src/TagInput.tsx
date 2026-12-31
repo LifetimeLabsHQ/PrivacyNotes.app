@@ -4,7 +4,6 @@ import {
 } from 'react-dom';
 import {
   forwardRef,
-  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -18,7 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { normalizeTag, sortTags, TAG_COMMA, TAG_MAX_LENGTH, TAG_SEPARATOR_RUN } from './notesRepo';
 import { textMatcher } from './textMatch';
 import { isImeComposing } from './imeComposing';
-import { useIsMobile } from './useIsMobile';
+import { useIsMobile, useMobileTabIndex } from './useIsMobile';
+import { usePopoverPosition } from './usePopoverPosition';
 import { NO_TEXT_ASSIST } from './formFields';
 import { TagMark } from './looks/LookGlyph';
 import { TagSuggestionMenu } from './TagSuggestionMenu';
@@ -66,6 +66,10 @@ export type TagInputHandle = {
 
 const MAX_SUGGESTIONS = 5;
 
+function revealTagField(strip: HTMLDivElement) {
+  strip.scrollLeft = getComputedStyle(strip).direction === 'rtl' ? -strip.scrollWidth : strip.scrollWidth;
+}
+
 /**
  * Filter and rank tag autocomplete candidates for `draft`, excluding tags
  * already on the note. Matches tags whose full name starts with the query
@@ -102,32 +106,31 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   const [draft, setDraft] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMobile = useIsMobile();
+  const mobileTabIndex = useMobileTabIndex();
 
-  // The chip strip scrolls horizontally instead of wrapping. Keep the
-  // input (always the right-most element) in view when a tag is ADDED,
-  // so typing several tags in a row never pushes the caret off-screen.
-  // The caret is what this follows, not the new chip: the chips sort
-  // alphabetically, so a fresh tag lands wherever its name puts it.
-  // Only a growing count scrolls: on a phone the trailing toolbar leaves
-  // the strip narrow, so scrolling to the end when a note opens hid every
-  // tag the note already had, and the folder chip with them. A count
-  // comparison rather than a mounted flag, because StrictMode invokes the
-  // effect twice on mount and a flag would let the second run scroll.
+  // Follow the caret after adding a tag. On first open, keep the folder and
+  // first chips visible, even if StrictMode runs the effect twice.
   const prevTagCount = useRef(tags.length);
   useEffect(() => {
     const grew = tags.length > prevTagCount.current;
     prevTagCount.current = tags.length;
-    if (!grew) return;
-    const el = scrollRef.current;
-    if (el) {
-      el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -el.scrollWidth : el.scrollWidth;
-    }
+    if (grew && scrollRef.current) revealTagField(scrollRef.current);
   }, [tags.length]);
+
+  useEffect(() => {
+    const strip = scrollRef.current;
+    if (!strip || readOnly || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement === inputRef.current) revealTagField(strip);
+    });
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [readOnly]);
 
   useImperativeHandle(
     ref,
@@ -161,37 +164,18 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   const totalRows = suggestions.length + (showCreate ? 1 : 0);
   const hasDropdown = showSuggestions && totalRows > 0;
 
-  // Update dropdown position from the input element's bounding rect.
-  const updatePosition = useCallback(() => {
-    if (!inputRef.current) return;
-    const rect = inputRef.current.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const maxW = Math.min(260, vw - 16);
-    const rtl = document.documentElement.dir === 'rtl';
-    const rawLeft = rtl ? rect.right - maxW : rect.left;
-    setDropdownPos({
-      top: rect.bottom + 4,
-      left: Math.max(8, Math.min(rawLeft, vw - maxW - 8)),
-      width: vw < 640 ? vw - 16 : 0,
-    });
-  }, []);
-
-  // Reposition on scroll/resize while open.
-  useEffect(() => {
-    if (!hasDropdown) return;
-    updatePosition();
-    window.addEventListener('scroll', updatePosition, true);
-    window.addEventListener('resize', updatePosition);
-    return () => {
-      window.removeEventListener('scroll', updatePosition, true);
-      window.removeEventListener('resize', updatePosition);
-    };
-  }, [hasDropdown, updatePosition]);
+  const dropdownPos = usePopoverPosition(hasDropdown, inputRef, dropdownRef, {
+    shrink: 'field', contentKey: totalRows,
+  });
+  useLayoutEffect(() => {
+    if (highlightIndex >= 0) {
+      dropdownRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [highlightIndex, dropdownPos]);
 
   function openSuggestions() {
     setShowSuggestions(true);
     setHighlightIndex(-1);
-    updatePosition();
   }
 
   function closeSuggestions() {
@@ -226,8 +210,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
     // Space, comma and Enter commit a tag, and each one is also a key the
     // input method uses to convert a reading.
     if (isImeComposing(e)) return;
-    // Arrow nav (desktop only).
-    if (!isMobile && hasDropdown) {
+    if (hasDropdown) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setHighlightIndex((i) => (i + 1) % totalRows);
@@ -235,7 +218,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setHighlightIndex((i) => (i - 1 + totalRows) % totalRows);
+        setHighlightIndex((i) => (i <= 0 ? totalRows - 1 : i - 1));
         return;
       }
       if (e.key === 'Escape') {
@@ -350,10 +333,10 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
     };
   }, []);
 
-  // Render the dropdown via portal using the shared TagSuggestionMenu.
-  const dropdown = hasDropdown && dropdownPos
+  const dropdown = hasDropdown
     ? createPortal(
         <TagSuggestionMenu
+          ref={dropdownRef}
           suggestions={suggestions}
           query={normalizedDraft || draft}
           showCreate={Boolean(showCreate)}
@@ -361,12 +344,13 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
           onSelect={selectTag}
           onCreate={commit}
           isMobile={isMobile}
-          className="fixed"
+          className="fixed max-sm:w-[calc(100vw-16px)] overscroll-contain"
           style={{
-            top: dropdownPos.top,
-            left: dropdownPos.width ? 8 : dropdownPos.left,
-            width: dropdownPos.width || undefined,
-            maxWidth: dropdownPos.width ? 'none' : 'calc(100vw - 16px)',
+            top: dropdownPos?.top ?? -9999,
+            left: dropdownPos?.left ?? -9999,
+            maxHeight: dropdownPos?.maxHeight,
+            overflowY: 'auto',
+            maxWidth: 'calc(100vw - 16px)',
             zIndex: 50,
           }}
         />,
@@ -430,7 +414,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
         {!readOnly && <input
           dir="auto"
           ref={inputRef}
-          tabIndex={isMobile ? -1 : undefined}
+          tabIndex={mobileTabIndex}
           value={draft}
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKey}

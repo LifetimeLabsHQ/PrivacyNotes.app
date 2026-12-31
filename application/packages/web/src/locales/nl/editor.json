@@ -171,6 +171,8 @@
     "deleteRow": "Rij verwijderen",
     "deleteColumn": "Kolom verwijderen",
     "deleteTable": "Tabel verwijderen",
+    "openSheet": "Openen als spreadsheet",
+    "sheetButton": "Blad",
     "insertFormula": "Formule invoegen",
     "formulaNoMatch": "Geen formule gevonden",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "De constante tau",
       "PHI": "De gulden snede"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Bediening van de spreadsheet",
+    "clearFill": "Celkleur wissen",
+    "selectedCell": "Geselecteerde cel",
+    "formulaBarLabel": "Formulebalk",
+    "formulaBarPlaceholder": "Waarde of =SUM(B2:B7)",
+    "dimensions": "{{rows}} rijen × {{cols}} kolommen",
+    "addRow": "Rij toevoegen",
+    "warnSoft": "Dit grote werkblad ({{rows}} rijen) kan het bewerken van deze notitie in de documentweergave vertragen.",
+    "warnHigh": "Zeer groot werkblad ({{rows}} rijen, {{share}}% van de synchronisatielimiet van 1 MB). Overweeg een deel in een tweede notitie te zetten.",
+    "warnLimit": "De synchronisatielimiet van 1 MB is overschreden. Deze notitie blijft op dit apparaat totdat je hem inkort of opsplitst."
   },
   "find": {
     "previous": "Vorige overeenkomst",

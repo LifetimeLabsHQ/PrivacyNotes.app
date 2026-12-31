@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { extractPhraseFromScan } from '../../qrSignIn';
+import { PHRASE_FILE_ACCEPT, readPhraseFile } from '../../phraseFile';
+import { parsePhraseInput } from '../../PhraseInput';
 import { QrScannerModal } from '../../QrScannerModal';
-import { Key, LockOpen, Scan, Upload } from '../../icons';
-import { Button, ButtonRow, Callout, ModalFooter, PhraseInput, Spinner } from '../../ui';
+import { Key, LockOpen } from '../../icons';
+import { Button, Callout, ModalFooter, PhraseInput, Spinner } from '../../ui';
 
 /**
  * Inline phrase prompt for an encrypted backup (.pnbackup or .pnbackupz) that
@@ -29,7 +30,7 @@ export function ForeignPhrasePhase({
   const qrInputRef = useRef<HTMLInputElement | null>(null);
 
   async function handleSubmit() {
-    const trimmed = input.trim();
+    const trimmed = parsePhraseInput(input) ?? input.trim();
     if (!trimmed || busy) return;
     setBusy(true);
     setError(null);
@@ -38,22 +39,16 @@ export function ForeignPhrasePhase({
     if (err) setError(err);
   }
 
-  async function handleUploadQr(file: File) {
+  async function handleUploadFile(file: File) {
     setScanning(true);
     setError(null);
     try {
-      const mod = await import('qr-scanner');
-      const QrScanner = (mod as unknown as { default?: { scanImage: (f: File) => Promise<string> }; scanImage?: (f: File) => Promise<string> }).default
-        ?? (mod as unknown as { scanImage: (f: File) => Promise<string> });
-      const decoded = await QrScanner.scanImage(file);
-      const phrase = extractPhraseFromScan(decoded);
-      if (!phrase) {
-        setError(t('auth:qrScanner.imageNotSignInCode'));
+      const result = await readPhraseFile(file);
+      if (!result.ok) {
+        setError(t(`auth:${result.errorKey}`));
         return;
       }
-      setInput(phrase);
-    } catch {
-      setError(t('auth:qrScanner.imageUnreadable'));
+      setInput(result.phrase);
     } finally {
       setScanning(false);
       if (qrInputRef.current) qrInputRef.current.value = '';
@@ -79,35 +74,21 @@ export function ForeignPhrasePhase({
           setError(null);
         }}
         placeholder={t('auth:importPhrase.placeholder')}
+        onUploadFile={() => qrInputRef.current?.click()}
+        uploadingFile={scanning}
+        onScanQr={() => setShowScanner(true)}
         disabled={busy}
         autoFocus
       />
 
-      <ButtonRow>
-        <Button
-          icon={<Upload aria-hidden="true" />}
-          onClick={() => qrInputRef.current?.click()}
-          disabled={scanning || busy}
-        >
-          {scanning ? t('auth:qrScanner.readingImage') : t('auth:importPhrase.uploadQr')}
-        </Button>
-        <Button
-          icon={<Scan aria-hidden="true" />}
-          onClick={() => setShowScanner(true)}
-          disabled={busy}
-        >
-          {t('auth:importPhrase.scanQr')}
-        </Button>
-      </ButtonRow>
-
       <input
         ref={qrInputRef}
         type="file"
-        accept="image/*"
+        accept={PHRASE_FILE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) void handleUploadQr(file);
+          if (file) void handleUploadFile(file);
         }}
       />
 

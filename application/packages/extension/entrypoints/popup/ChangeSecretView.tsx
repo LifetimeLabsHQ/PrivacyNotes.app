@@ -14,6 +14,7 @@ import type { PinInputHandle } from '@web/PinInput';
 import { isCommonPin, isValidPasscode } from '@web/secretKind';
 import type { Connection, SecretKind } from '../../src/connection';
 import { biometricPossible, biometricReady, startEnrollment } from '../../src/biometric';
+import { closePopupSurface } from '../../src/popout';
 import { changeSecret } from '../../src/changeSecret';
 import { SaveButton } from './SaveButton';
 import { PasscodeRequirements, SecretKindCards } from './SecretSetup';
@@ -84,9 +85,9 @@ export function ChangeSecretView({ connection, onBack, onChanged }: {
     if (!proof.current || !done) return;
     setEnrolled('busy');
     const ok = await startEnrollment(proof.current, done);
-    if (import.meta.env.FIREFOX) return window.close();
+    if (import.meta.env.FIREFOX && closePopupSurface()) return;
     proof.current = null;
-    setEnrolled(ok ? 'yes' : 'failed');
+    setEnrolled(import.meta.env.FIREFOX ? (ok ? 'no' : 'failed') : ok ? 'yes' : 'failed');
   };
 
   const title = was === 'pin' ? t('changeSecret.titlePin') : t('changeSecret.titlePasscode');
@@ -122,7 +123,7 @@ export function ChangeSecretView({ connection, onBack, onChanged }: {
       <div className="p-3">
         <div className="rounded-lg border border-divider bg-surface-2 p-3.5 shadow-xs space-y-3">
           <div className="space-y-1.5">
-            <SectionEyebrow className="text-center">{pinWords(was, 'security:pinTab.currentPin', 'security:pinTab.currentPasscode')}</SectionEyebrow>
+            <SectionEyebrow className={was === 'pin' ? 'text-center' : ''}>{pinWords(was, 'security:pinTab.currentPin', 'security:pinTab.currentPasscode')}</SectionEyebrow>
             <SecretInput kind={was} value={current} onChange={setCurrent} onComplete={() => newRef.current?.focus()} ariaLabel={pinWords(was, 'security:pinTab.currentPin', 'security:pinTab.currentPasscode')} autoFocus disabled={busy} fill />
           </div>
           <SecretKindCards

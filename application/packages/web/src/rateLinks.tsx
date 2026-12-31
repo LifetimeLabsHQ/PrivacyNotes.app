@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModalLink } from './LinksList';
 import { useCopyToClipboard } from './clipboard';
@@ -6,7 +7,7 @@ import { APEX_ORIGIN, APP_STORE_URL, PLAY_STORE_URL } from './hosts';
 import { AppleLogo, ArrowsLeftRight, ChatsCircle, Export, GithubLogo, GooglePlayLogo, Heart, ShieldCheck, SquaresFour, Star } from './icons';
 import { openExternal } from './openExternal';
 import { RatingStar } from './RatingStar';
-import { Button, ButtonRow, SectionEyebrow } from './ui';
+import { Button, ButtonRow, Callout, SectionEyebrow } from './ui';
 import { useIsMobile } from './useIsMobile';
 
 type NativeStoreChannel = 'ios' | 'play';
@@ -179,16 +180,18 @@ export function TellAFriend({ onShared, secondary = false }: { onShared?: () => 
   const { t } = useTranslation('landing');
   // The phone test of the Burn after reading share (BurnShareModal).
   const canShare = useIsMobile() && typeof navigator.share === 'function';
-  const { copy, copied } = useCopyToClipboard();
+  const [copyFailed, setCopyFailed] = useState(false);
+  const { copy, copied } = useCopyToClipboard((failed) => {
+    setCopyFailed(failed);
+    if (!failed) onShared?.();
+  });
   const line = t('rate.shareMessage');
-  const copyMessage = () => {
-    copy(`${line} ${APEX_ORIGIN}`, 'message');
-    onShared?.();
-  };
+  const copyMessage = () => copy(`${line} ${APEX_ORIGIN}`, 'message');
 
   async function share() {
     try {
       await navigator.share({ text: line, url: APEX_ORIGIN });
+      setCopyFailed(false);
       onShared?.();
     } catch (e: unknown) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -205,6 +208,7 @@ export function TellAFriend({ onShared, secondary = false }: { onShared?: () => 
         {line}{' '}
         <span dir="ltr" className="text-accent">{APEX_ORIGIN}</span>
       </p>
+      {copyFailed && <Callout tone="danger" className="mt-2">{t('common:ninja.lorem.copyFailed')}</Callout>}
       <ButtonRow className="mt-2">
         {canShare ? (
           <>

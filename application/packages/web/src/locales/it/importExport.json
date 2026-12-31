@@ -133,7 +133,7 @@
     "diarium": "In Diarium scegli Export, seleziona JSON con Attachments attivo e salva nella memoria locale. Trascina qui il .zip, oppure un .json senza allegati. Le pagine mantengono la valutazione come umore, i tag, le persone, i tracker, il luogo e gli allegati.",
     "googleJournal": "In Journal sul tuo Pixel attiva Settings > Back up your journal. Poi scegli Journal in Google Takeout e trascina qui il .zip che ti invia. Le pagine mantengono giorno, titolo, testo, foto e video.",
     "excalidraw": "Disegni salvati da excalidraw.com: un solo file .excalidraw, oppure più file in un unico zip. Funzionano anche i disegni del plugin Excalidraw di Obsidian, come file .excalidraw.md. Le immagini dentro un disegno vengono importate insieme.",
-    "evernote": "Un solo .enex, oppure più file in un unico zip. Mantiene formattazione, tag, allegati, collegamenti tra note e taccuini. Evernote lascia le attività fuori dal .enex.",
+    "evernote": "Un solo file .enex o più file in un unico zip. Mantiene formattazione, tag, attività, allegati, collegamenti fra note e taccuini.",
     "samsungNotes": "Esporta come Word (.docx) o Testo (.txt). Comprimi più file per un'importazione in blocco.",
     "simplenote": "Esporta da Simplenote (Settings -> Tools -> Export Notes). Trascina il file .zip.",
     "standardNotes": "Backup decifrato .zip o .txt da Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Il ripristino attende che questo dispositivo sia online e abbia completato una sincronizzazione, così il tuo backup viene abbinato alle note già presenti nel tuo account invece di aggiungerle due volte.",
-    "paused": "Il ripristino attende la sincronizzazione, così il tuo backup viene abbinato alle note già presenti nel tuo account, e la sincronizzazione è in pausa su questo dispositivo: disattiva Metti in pausa in Impostazioni > Account e sincronizzazione > Opzioni di sincronizzazione.",
+    "paused": "Il ripristino attende la sincronizzazione per abbinare il backup alle note già presenti nel tuo account. La sincronizzazione è in pausa su questo dispositivo. Disattiva «Metti in pausa» in Impostazioni > ID & Sync.",
     "belowFloor": "Il ripristino attende la sincronizzazione, così il tuo backup viene abbinato alle note già presenti nel tuo account, e questa versione dell'app è troppo vecchia per sincronizzare: aggiorna prima l'app."
   },
   "encryptedBackupLabel": "Backup cifrato",

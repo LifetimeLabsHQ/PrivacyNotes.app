@@ -6,6 +6,7 @@
     "commandSaveNote": "Guardar la página como nota",
     "commandLock": "Bloquear la bóveda",
     "commandGenerate": "Generar una contraseña y copiarla",
+    "commandNinja": "Abrir el acceso rápido de Ninja",
     "commandSaveBookmark": "Guardar la página como marcador",
     "commandSaveTabs": "Guardar las pestañas abiertas como marcadores",
     "commandNewNote": "Escribir una nota nueva",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Conecta este navegador",
     "step1": "Abre PrivacyNotes en este ordenador o use.privacynotes.app.",
-    "step2": "Abre Ajustes > Apps y plugins > Extensión del navegador y elige Generar un código.",
+    "step2": "Abre Ajustes > Navegador y elige Generar un código.",
     "step3": "Pega el código aquí.",
     "codeLabel": "Código de la app",
     "paste": "Pegar",
     "connect": "Conectar",
     "badCode": "Este código no está completo. Vuelve a copiarlo desde la app.",
-    "usedCode": "Este código ya se usó o tiene más de 10 minutos. Genera uno nuevo en la app. Tus navegadores conectados están en Ajustes > Apps y plugins > Extensión del navegador.",
+    "usedCode": "Este código ya se usó o tiene más de 10 minutos. Genera uno nuevo en la app. Tus navegadores conectados están en Ajustes > Navegador.",
     "offline": "No se puede conectar con PrivacyNotes. Revisa tu conexión y vuelve a intentarlo.",
     "connected": "Conectado",
     "connectedClips": "Recortes listos.",
@@ -68,9 +69,16 @@
     "pick": "Elegir",
     "pickParts": "Elegir partes",
     "pickHelp": "Elige qué secciones guardar. Se conservará el orden de la página.",
+    "pickHint": "Haz clic en las partes que quieras guardar. Para excluir una sección, haz clic en ella dentro de una parte seleccionada.",
+    "pickCounts": "{{words}} palabras · {{pictures}} imágenes",
+    "pickTooBig": "La selección es demasiado grande. Quita una parte para guardar el recorte.",
+    "pickUnavailable": "No se pudo abrir el selector de secciones en esta pestaña.",
     "capture": "Capturar",
     "screenshot": "Capturar área",
     "cropHelp": "Arrastra sobre la parte de la imagen que quieras guardar.",
+    "shotDrag": "Arrastra sobre la parte que quieras guardar.",
+    "shotWhole": "Toda la zona visible",
+    "shotSaved": "Captura de pantalla guardada.",
     "cropUnavailable": "No se pudo capturar esta pestaña. Abre la extensión en la página y vuelve a intentarlo.",
     "pageChanged": "La página ha cambiado. Vuelve a abrir el recorte.",
     "selection": "Selección",
@@ -234,6 +242,9 @@
     "label": "Recortar o Bóveda",
     "clip": "Recortar"
   },
+  "header": {
+    "popOut": "Abrir en otra ventana"
+  },
   "notice": {
     "clearsIn": "Se borra en {{seconds}} s",
     "copyFailed": "No se pudo copiar",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Se envía cuando tengas conexión"
   },
   "fill": {
+    "filled": "Se rellenó",
     "notFilled": "No se rellenó",
     "couldNot": "No se pudo rellenar",
     "nothing": "No hay ningún campo de inicio de sesión en esta página",
@@ -379,5 +391,10 @@
     "savedButton_one": "{{count}} pestaña guardada",
     "saveButton_one": "Guardar {{count}} pestaña",
     "collapsed_one": "{{count}} pestaña abierta duplicada agrupada"
+  },
+  "palette": {
+    "placeholder": "Buscar en la Bóveda o ejecutar una acción...",
+    "actionCross": "Bloqueado. Este formulario envía tus datos de inicio de sesión a otro sitio.",
+    "noAlias": "Configura primero un alias de correo en el generador."
   }
 }

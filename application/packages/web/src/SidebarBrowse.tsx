@@ -47,6 +47,7 @@ import { isLiveLookIcon, sidebarRowTint, TagGlyph } from './looks/LookGlyph';
 import type { LookTarget } from './looks/LookPicker';
 import { isImeComposing } from './imeComposing';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useRevealOnKeyboard } from './useKeyboardOpen';
 
 // The look picker is its own chunk: it opens from a row menu, so no boot
 // path has to carry it.
@@ -462,6 +463,10 @@ export function SidebarBrowse({
     () => setRenamingTag(null),
     renderList && browseMode === 'tags' && renamingTag !== null,
   );
+  const newTagInputRef = useRef<HTMLInputElement>(null);
+  const renameTagInputRef = useRef<HTMLInputElement>(null);
+  useRevealOnKeyboard(renderList && browseMode === 'tags' && creatingTag, newTagInputRef);
+  useRevealOnKeyboard(renderList && browseMode === 'tags' && renamingTag !== null, renameTagInputRef);
 
   // The look picker, opened from a folder or a tag row menu or glyph click.
   const [lookEdit, setLookEdit] = useState<LookTarget | null>(null);
@@ -604,6 +609,7 @@ export function SidebarBrowse({
                 <TagGlyph tag={tag} favorite={isFavorite} size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} />
               </span>
               <input
+                ref={renameTagInputRef}
                 autoFocus
                 dir="auto"
                 tabIndex={mobileTabIndex}
@@ -757,6 +763,7 @@ export function SidebarBrowse({
                     <Hash size={SIDEBAR_ICON_PX} />
                   </span>
                   <input
+                    ref={newTagInputRef}
                     dir="auto"
                     tabIndex={mobileTabIndex}
                     value={newTagDraft}

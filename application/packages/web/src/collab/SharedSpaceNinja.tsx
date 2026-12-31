@@ -76,6 +76,7 @@ export interface SharedSpaceShellCommands {
   toggleSidebar: () => void;
   toggleTheme: () => void;
   openSettings: () => void;
+  openBrowserSettings?: () => void;
   openHotkeys: () => void;
   lockApp?: () => void;
   toggleZen?: () => void;
@@ -767,23 +768,19 @@ export function SharedSpaceNinja({
 
     // Room-scoped New entries (respecting owner's enabled sections and write access).
     if (canEditNow) {
-      const addFromMenu = (type: Parameters<typeof actions.addItem>[0]) => {
+      const addFromMenu: typeof actions.addItem = (type, customPreset, initialDay, backfill, boardTemplate) => {
         if (!canWrite()) return;
-        if (type === 'file') {
-          onPickFiles();
-          return;
-        }
-        actions.addItem(type);
+        if (type === 'file') { onPickFiles(); return; }
+        actions.addItem(type, customPreset, initialDay, backfill, boardTemplate);
       };
       for (const opt of buildSharedNewOptions(t, addFromMenu, allowedViews)) {
-        entries.push({
-          id: `shared:new:${opt.key}`,
-          group: 'new',
-          label: opt.label,
-          glyph: opt.icon,
-          run: opt.onSelect,
-          inCreate: opt.group === 'vault' && opt.key !== 'login',
-        });
+        const rows = opt.subpage ? opt.subpage.options.filter((s) => !s.searchOnly) : [opt];
+        for (const row of rows) {
+          entries.push({
+            id: `shared:new:${row.key}`, group: 'new', label: row.label, glyph: row.icon,
+            run: row.onSelect, inCreate: opt.group === 'vault' && row.key !== 'login',
+          });
+        }
       }
     }
 

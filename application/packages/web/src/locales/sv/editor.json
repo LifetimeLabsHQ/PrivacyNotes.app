@@ -171,6 +171,8 @@
     "deleteRow": "Radera rad",
     "deleteColumn": "Radera kolumn",
     "deleteTable": "Radera tabell",
+    "openSheet": "Öppna som kalkylark",
+    "sheetButton": "Blad",
     "insertFormula": "Infoga formel",
     "formulaNoMatch": "Ingen formel matchar",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "Konstanten tau",
       "PHI": "Gyllene snittet"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Verktyg för kalkylark",
+    "clearFill": "Ta bort cellfärg",
+    "selectedCell": "Markerad cell",
+    "formulaBarLabel": "Formelfält",
+    "formulaBarPlaceholder": "Värde eller =SUM(B2:B7)",
+    "dimensions": "{{rows}} rader × {{cols}} kolumner",
+    "addRow": "Lägg till rad",
+    "warnSoft": "Ett stort kalkylark ({{rows}} rader) kan göra anteckningen trög att redigera i dokumentvyn.",
+    "warnHigh": "Mycket stort kalkylark ({{rows}} rader, {{share}} % av synkgränsen på 1 MB). Överväg att dela upp det på två anteckningar.",
+    "warnLimit": "Synkgränsen på 1 MB har överskridits. Anteckningen stannar på den här enheten tills du kortar ner den eller delar upp den."
   },
   "find": {
     "previous": "Föregående träff",

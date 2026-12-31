@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Interlineado",
     "noteColorsTitle": "Colores de carpetas y etiquetas",
     "noteColorsPickerTitle": "Para todas las carpetas y etiquetas",
-    "noteColorsDesc": "Cómo muestra una nota el color de su carpeta o etiqueta: toda la nota, solo su icono o nada.",
+    "noteColorsDesc": "Cómo muestra una nota el color de su carpeta o etiqueta: toda la nota, solo su icono o nada. El color que eliges directamente en una nota o plantilla siempre rellena todo el fondo.",
     "noteColorsExampleTitle": "Fin de semana en Lisboa",
     "noteColorsExampleFolder": "Viajes, una carpeta verde",
     "noteColorsAccent": "Solo el icono",
     "noteColorsOff": "Desactivado",
     "checkboxesTitle": "Casillas",
     "taskConfettiTitle": "Efectos especiales al marcar",
-    "taskConfettiDesc": "Reproduce un efecto al marcar una casilla. Marca cualquiera abajo para previsualizarlo y añadirlo a tu mezcla.",
+    "taskConfettiDesc": "Reproduce un efecto al marcar una casilla.",
     "checkboxEffects": {
+      "pickerHint": "Marca cualquier efecto para probarlo y añadirlo a tu selección.",
+      "noneSelected": "No has seleccionado ningún efecto. Marca uno para verlo en acción.",
       "random": "Aleatorio (todos)",
       "searchPlaceholder": "Filtrar efectos...",
       "filterLabel": "Categorías de efectos",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Espacios",
     "spacesDesc": "Divide tu biblioteca en espacios separados y muestra uno a la vez.",
+    "spacesTabShared": "Compartidos y plazas",
     "lineSpacingDesc": "El espacio entre líneas y párrafos mientras escribes.",
     "lineSpacingTight": "Ajustado",
     "resetDefaults": "Restablecer valores predeterminados",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} nota en este dispositivo"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: activa la sincronización en Ajustes > Cuenta y sincronización > Opciones de sincronización para usar esta función en línea.",
+    "body": "{{feature}}: activa la sincronización en Ajustes > ID & Sync para usar esta función en línea.",
     "cta": "Ir a ID & Sync",
     "features": {
       "multiDevice": "Gestión de varios dispositivos",

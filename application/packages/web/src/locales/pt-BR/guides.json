@@ -2,10 +2,10 @@
   "page": {
     "importTitle": "Importar para o PrivacyNotes",
     "importSteps": [
-      "Abra o PrivacyNotes e vá em Configurações > Backup e armazenamento > Importar de outro app.",
+      "Abra o PrivacyNotes e acesse Configurações > Transferência > Importar.",
       "Escolha **{{app}}** como origem.",
       "Arraste o arquivo que você acabou de exportar, ou clique para procurar.",
-      "Veja o que a prévia anuncia e depois inicie a importação."
+      "Confira na prévia o que será importado e inicie a importação."
     ],
     "otherGuides": "Outros guias de importação"
   },
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Escolha **AliasVault** e selecione seu arquivo .avux ou .csv.",
         "Confira a prévia e os avisos, se houver, e inicie a importação.",
         "Depois de conferir seus itens, exclua o arquivo exportado sem criptografia e apague-o também da lixeira."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Em **Autenticadores**, escolha **Aegis Authenticator**. Selecione **Importar** e escolha o arquivo .json.",
         "Confira a prévia e eventuais entradas ignoradas. Confirme uma vez. Importar de novo cria logins separados.",
         "Abra o **Cofre** e mude o filtro de **Todos** para **Códigos 2FA**. Compare os novos códigos com o Aegis Authenticator. Mantenha o app original até conferir o acesso a todas as contas, inclusive eventuais entradas ignoradas."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Em **Autenticadores**, escolha **Bitwarden Authenticator**. Selecione **Importar** e escolha o arquivo .json.",
         "Confira a prévia e eventuais entradas ignoradas. Confirme uma vez. Importar de novo cria logins separados.",
         "Abra o **Cofre** e mude o filtro de **Todos** para **Códigos 2FA**. Compare os novos códigos com o Bitwarden Authenticator. Mantenha o app original até conferir o acesso a todas as contas, inclusive eventuais entradas ignoradas."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Em **Autenticadores**, escolha **Ente Auth**. Selecione **Importar** e escolha o arquivo .txt.",
         "Confira a prévia e eventuais entradas ignoradas. Confirme uma vez. Importar de novo cria logins separados.",
         "Abra o **Cofre** e mude o filtro de **Todos** para **Códigos 2FA**. Compare os novos códigos com o Ente Auth. Mantenha o app original até conferir o acesso a todas as contas, inclusive eventuais entradas ignoradas."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Em **Autenticadores**, escolha **Google Authenticator**. Selecione **Escanear QR codes**. Escaneie cada QR desta transferência, avançando no celular quando solicitado. Se você começar outra transferência, feche o leitor e abra-o de novo.",
         "Confira a prévia e eventuais entradas ignoradas. Confirme uma vez. Importar de novo cria logins separados.",
         "Abra o **Cofre** e mude o filtro de **Todos** para **Códigos 2FA**. Compare os novos códigos com o Google Authenticator. Mantenha o app original até conferir o acesso a todas as contas, inclusive eventuais entradas ignoradas."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, abra **Configurações > Backup e armazenamento > Importar de outro app**.",
+        "No PrivacyNotes, abra **Configurações > Transferência > Importar**.",
         "Em **Autenticadores**, escolha **Proton Authenticator**. Selecione **Importar** e escolha o arquivo .json.",
         "Confira a prévia e eventuais entradas ignoradas. Confirme uma vez. Importar de novo cria logins separados.",
         "Abra o **Cofre** e mude o filtro de **Todos** para **Códigos 2FA**. Compare os novos códigos com o Proton Authenticator. Mantenha o app original até conferir o acesso a todas as contas, inclusive eventuais entradas ignoradas."
@@ -290,7 +290,7 @@
       "metaTitle": "Como exportar seus tokens do 2FAS Auth - PrivacyNotes",
       "lead": "Exporte um backup .2fas sem senha. O PrivacyNotes cria um login separado no Cofre para cada token baseado em tempo. Abra o login para ver o código rotativo dele.",
       "importSteps": [
-        "No PrivacyNotes, vá em Configurações > Backup e armazenamento > Importar de outro app.",
+        "No PrivacyNotes, acesse Configurações > Transferência > Importar.",
         "Em **Autenticadores**, escolha **2FAS Auth**. Selecione **Importar** e escolha o arquivo .2fas.",
         "Confira a prévia para ver se houve tokens ignorados. Deixe **Adicionar a etiqueta #2fas a cada nota** ativada para encontrar os logins importados juntos e depois confirme a importação.",
         "Abra o **Cofre** na barra lateral. Cada token é um login separado. Para restringir a lista, mude o filtro de **Todos** para **Códigos 2FA**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, acesse Configurações > Backup e armazenamento > Importar de outro app.",
+        "No PrivacyNotes, acesse Configurações > Transferência > Importar.",
         "Em Telas, escolha Obsidian Canvas e selecione o arquivo .canvas ou o .zip do vault.",
         "Confira na prévia se falta alguma imagem e confirme a importação.",
         "Abra [Telas](/br/help/canvas) na barra lateral e procure o desenho pelo nome do arquivo."
@@ -773,9 +773,9 @@
           "steps": [
             "Abra o Evernote no Mac ou no Windows. A versão web e os apps de celular não conseguem gravar arquivos .enex.",
             "Clique com o botão direito no caderno da barra lateral e escolha \"Export notebook...\".",
-            "Marque \"ENEX format (.enex)\" e deixe ligadas todas as caixas de Export note attributes: são elas que carregam suas etiquetas, datas, lembretes e as URLs dos recortes da web.",
-            "Salve o arquivo. O Evernote dá a ele o nome do caderno, e esse nome vira a pasta aqui do lado de cá, então não mexa nele.",
-            "Solte esse .enex do jeito que está. Se você tem mais de um caderno, repita a exportação em cada um, depois junte os arquivos .enex num zip só e solte esse zip de uma vez."
+            "Escolha \"ENEX format (.enex)\" e mantenha todas as caixas de Export note attributes marcadas para incluir as etiquetas, datas, lembretes e URLs dos recortes da web.",
+            "Salve o arquivo. O Evernote usa o nome do caderno como nome do arquivo. Mantenha esse nome, pois ele será usado para a pasta de destino.",
+            "Solte o arquivo .enex como está. Se tiver vários cadernos, exporte um por vez, reúna os arquivos .enex em um único ZIP e solte o ZIP aqui."
           ]
         },
         {
@@ -787,28 +787,28 @@
           },
           "h": "Escolha ENEX, não as exportações em HTML ou PDF",
           "p": [
-            "Os outros três formatos não sobrevivem à viagem. As duas exportações em HTML incham cada nota com uma cópia da mesma folha de estilo e perdem o nome do arquivo e o link de download de todo anexo que não seja imagem, e a exportação em PDF funde o caderno num documento único, sem nenhuma divisão entre as notas. Solte um desses aqui por engano e a gente avisa, em vez de importar meio caderno.",
+            "Os outros três formatos perdem informações na transferência. As duas opções de HTML acrescentam uma cópia da mesma folha de estilos a cada nota e descartam o nome e o link de download dos anexos que não são imagens. Já o PDF reúne o caderno em um único documento, sem divisões entre as notas. Se você soltar um desses arquivos por engano, o app vai avisar para evitar uma importação incompleta.",
             "Deixe \"Split file size by\" desligado, a menos que o caderno guarde gigabytes de digitalizações."
           ]
         },
         {
           "h": "Um caderno por vez",
           "p": [
-            "Não existe exportação da conta inteira, e uma pilha não pode ser exportada como um bloco. Escolher notas na mão trava em 100 por exportação, então clicar com o botão direito no caderno é mais rápido e é o único jeito de furar esse limite. As pilhas também não vão para dentro do arquivo, então suas pastas chegam sem hierarquia.",
-            "Quem está no plano gratuito também consegue exportar, com um porém: o nível gratuito permite um único dispositivo conectado, e isso aqui exige o app de desktop."
+            "Não é possível exportar a conta inteira nem uma pilha de uma só vez. A seleção manual tem um limite de 100 notas por exportação. Clicar com o botão direito no caderno é mais rápido e é a única forma de ultrapassar esse limite. O arquivo também não registra as pilhas, então as pastas chegam sem hierarquia.",
+            "O plano gratuito permite exportar, mas só aceita um dispositivo conectado. Para exportar, você precisa do app para computador."
           ]
         },
         {
-          "h": "O que vem junto, e o que fica para trás",
+          "h": "O que é importado e o que fica de fora",
           "p": [
-            "Tabelas, blocos de código, destaques, sublinhado, cor do texto e fórmulas sobrevivem todos. [As listas de verificação viram listas de tarefas](/br/help/tasks), os lembretes de nota viram uma tarefa no topo da nota, anexos e imagens são recriptografados dentro do seu armazenamento, os recortes da web mantêm a URL de origem, e as notas de voz mantêm a transcrição. [Os links internos viram links entre notas](/br/help/note-links), casados pelo título da nota apontada, já que o Evernote não exporta nenhum id de nota.",
-            "As tarefas não vêm junto: no lugar de cada bloco de tarefas a exportação deixa um marcador \"Content not supported\", sem títulos, sem prazos e sem estado de conclusão para ler. Os blocos criptografados continuam criptografados, então descriptografe-os no Evernote antes. Fontes personalizadas, alinhamento do texto e hierarquia de etiquetas aninhadas são descartados."
+            "A importação preserva tabelas, blocos de código, destaques, sublinhado, cor do texto e fórmulas. [Listas com caixas de seleção viram listas de tarefas](/br/help/tasks) e lembretes viram uma tarefa no topo da nota. Anexos e imagens são criptografados de novo no seu armazenamento. Os recortes da web mantêm a URL de origem e as notas de voz mantêm a transcrição. [Os links internos viram links entre notas](/br/help/note-links). Como o Evernote não exporta os IDs das notas, o vínculo é feito pelo título da nota de destino.",
+            "Se o arquivo .enex incluir tarefas do Evernote, elas viram caixas de seleção e mantêm o estado de conclusão, os sinalizadores, os prazos, os lembretes e as repetições. Se o app não conseguir agendar uma regra de repetição ou um lembrete extra, ele mantém essa informação como texto e exibe um aviso. Se a exportação trouxer apenas um marcador no lugar dos dados de uma tarefa, você verá um aviso antes de importar. Os blocos criptografados continuam criptografados, então descriptografe-os primeiro no Evernote. A importação descarta as fontes personalizadas, o alinhamento do texto e a hierarquia das etiquetas aninhadas."
           ]
         },
         {
           "h": "Se a exportação parar no meio",
           "p": [
-            "O Evernote guarda suas notas nos servidores dele e vai baixando enquanto escreve a exportação, então um caderno grande pode parar em 13%, depois em 40%, e só então terminar. Rode a mesma exportação de novo: cada tentativa deixa mais coisa em cache local e vai mais longe que a anterior."
+            "O Evernote salva as notas nos servidores dele e as baixa durante a exportação. Com um caderno grande, o processo pode parar em 13%, depois em 40% e só então chegar ao fim. Repita a exportação. A cada tentativa, mais dados ficam no cache local e a exportação avança um pouco mais."
           ]
         }
       ]
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "No PrivacyNotes, acesse Configurações > Backup e armazenamento > Importar de outro app.",
+        "No PrivacyNotes, acesse Configurações > Transferência > Importar.",
         "Em Telas, escolha Excalidraw e selecione seu desenho ou arquivo .zip.",
         "Confira na prévia se algum desenho ou imagem foi ignorado e inicie a importação.",
         "Abra [Telas](/br/help/canvas) na barra lateral. Cada desenho recebe o nome do arquivo como título e mantém a subpasta que tinha no .zip."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Exportar favoritos de qualquer navegador - PrivacyNotes",
       "lead": "Todo navegador de computador exporta o mesmo arquivo de favoritos (.html), e o PrivacyNotes lê ele com as suas pastas e as suas datas intactas. O Safari embrulha esse arquivo num .zip, que você pode soltar sem abrir. Nenhum navegador de celular sabe exportar, então ligue a sincronização do seu navegador e exporte de um computador.",
       "importSteps": [
-        "Abra o PrivacyNotes e vá em Configurações > Backup e armazenamento > Importar de outro app.",
+        "Abra o PrivacyNotes e acesse Configurações > Transferência > Importar.",
         "Em **Marcadores**, escolha **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Para exportações do Opera, escolha **Chrome**.",
         "Escolha o arquivo que você exportou.",
         "Confira a prévia e depois inicie a importação."
@@ -1212,7 +1212,7 @@
         {
           "h": "Exportar do Firefox",
           "steps": [
-            "Pressione Ctrl+Shift+O, ou Cmd+Shift+O em um Mac, para abrir a janela Biblioteca.",
+            "Pressione Ctrl+Shift+O, ou Cmd+Shift+O em um Mac, para abrir a janela Library.",
             "Clique em \"Import and Backup\" na barra de ferramentas e escolha \"Export Bookmarks to HTML...\".",
             "Salve. O arquivo se chama bookmarks.html."
           ]
@@ -1242,7 +1242,7 @@
             "height": 1356
           },
           "p": [
-            "A mesma janela oferece History, Extensions, Credit Cards e Passwords. Deixe tudo isso desligado. O PrivacyNotes não lê nada do arquivo além dos favoritos, mas uma exportação que você depois precisa apagar é mais uma cópia em texto puro das suas senhas parada na pasta de downloads."
+            "A mesma janela oferece History, Extensions, Credit Cards e Passwords. Deixe tudo isso desligado. O PrivacyNotes só lê os favoritos do arquivo. Mesmo assim, se você exportar as senhas, terá mais uma cópia delas sem criptografia na pasta Downloads até excluir o arquivo."
           ]
         },
         {
@@ -1250,15 +1250,15 @@
           "p": [
             "Cada pasta que você tinha vem junto, aninhada do jeito que você deixou, dentro de uma pasta nova chamada Bookmarks. A barra de favoritos é a exceção: o conteúdo dela sobe um nível em vez de virar pasta, porque cada navegador chama essa barra de um jeito em cada idioma. O Safari não marca nada, então o Favorites dele chega mesmo como pasta.",
             "O dia em que você salvou cada favorito vem junto. O Safari é o único navegador que não escreve data nenhuma, então uma exportação do Safari chega com a data de hoje.",
-            "O Firefox também é o único navegador que salva etiquetas e uma palavra-chave da barra de endereços junto com o favorito. Quando o seu arquivo tiver, a prévia oferece uma caixa para mantê-las, e as duas chegam aqui como etiquetas.",
+            "Só o Firefox salva etiquetas e uma palavra-chave da barra de endereços junto com cada favorito. Se o arquivo incluir esses dados, a prévia oferece uma caixa de seleção para mantê-los. Tanto as etiquetas quanto a palavra-chave viram etiquetas no app.",
             "Três coisas ficam de fora de propósito. Os atalhos internos do navegador, como Most Visited, não são links de verdade: são contados e pulados. Os ícones dos sites também não são lidos do arquivo, porque a cópia guardada lá dentro envelhece; [o PrivacyNotes busca um novo](/br/help/bookmarks). E uma pasta que não tinha nenhum favorito não é recriada.",
             "Importar o mesmo arquivo duas vezes é seguro. Um marcador cujo endereço você já salvou é ignorado em vez de adicionado de novo, e a prévia diz quantos foram."
           ]
         },
         {
-          "h": "Levando de volta",
+          "h": "Como exportar seus marcadores",
           "p": [
-            "Vá em Configurações > Backup e armazenamento > Exporte seus dados e escolha \"Arquivo de marcadores (.html)\". Você recebe o mesmo arquivo padrão, com pastas e tudo, que qualquer navegador lê. Seus marcadores nunca ficam presos aqui."
+            "Acesse Configurações > Transferência > Exportar e escolha \"Arquivo de marcadores (.html)\". Você recebe um arquivo no mesmo formato padrão, com todas as pastas, que qualquer navegador consegue ler. Você sempre pode levar seus marcadores para outro navegador."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Exportar as senhas salvas no navegador - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox e Safari exportam as senhas salvas como um arquivo .csv comum, e o PrivacyNotes lê todos eles, um login por linha. O Safari embrulha o .csv dele num .zip, que você pode soltar sem abrir.",
       "importSteps": [
-        "Abra o PrivacyNotes e vá em Configurações > Backup e armazenamento > Importar de outro app.",
+        "Abra o PrivacyNotes e acesse Configurações > Transferência > Importar.",
         "Em **Senhas**, escolha **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Para exportações do Opera, escolha **Chrome**. Escolha **Apple Passwords** se você exportou pelo app Senhas.",
         "Escolha o arquivo que você exportou.",
         "Confira a prévia e depois inicie a importação."

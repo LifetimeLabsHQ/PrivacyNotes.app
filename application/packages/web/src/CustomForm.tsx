@@ -9,6 +9,7 @@ import {
   Globe,
   NotePencil,
   Paperclip,
+  Tag,
   TextAa,
 } from './icons';
 import { useCopyToClipboard, type CopyFn } from './clipboard';
@@ -163,7 +164,14 @@ export function CustomForm({
       }}
     />
   );
-  const addChips: VaultAddChip[] = [];
+  const addChips: VaultAddChip[] = [
+    {
+      key: 'field',
+      label: t('shell:repeat.custom'),
+      icon: <Tag />,
+      onAdd: () => onFieldsChange([...fields, newLoginField('hidden')]),
+    },
+  ];
   if (!websiteVisible) {
     addChips.push({
       key: 'website',
@@ -183,7 +191,7 @@ export function CustomForm({
   if (!showNotes && !data.notes) {
     addChips.push({
       key: 'notes',
-      label: t('common:cardForm.notes'),
+      label: t('notes:newMenu.note'),
       icon: <NotePencil />,
       onAdd: () => setShowNotes(true),
     });
@@ -191,16 +199,11 @@ export function CustomForm({
   if (files && !showFiles && !hasFiles) {
     addChips.push({
       key: 'files',
-      label: t('shell:tagsRail.files'),
+      label: t('shell:fileTypes.file'),
       icon: <Paperclip />,
       onAdd: () => setShowFiles(true),
     });
   }
-  addChips.push({
-    key: 'custom-field',
-    label: t('shell:vaultItem.customField'),
-    onAdd: () => onFieldsChange([...fields, newLoginField('hidden')]),
-  });
 
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">

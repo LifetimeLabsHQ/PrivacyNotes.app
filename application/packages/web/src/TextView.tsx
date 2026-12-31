@@ -171,6 +171,21 @@ export function TextView({ source, rich = false, filename = '', mime = '' }: {
   useEffect(() => {
     if (matches.length === 0) return;
     activeMarkRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    // Skip height-only resizes (e.g. mobile scroll chrome hiding/showing) so
+    // scrolling away from a search hit does not snap the reader back.
+    let lastWidth = window.innerWidth;
+    let lastHeight = window.innerHeight;
+    const recenter = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const heightOnly = w === lastWidth && h !== lastHeight;
+      lastWidth = w;
+      lastHeight = h;
+      if (heightOnly) return;
+      activeMarkRef.current?.scrollIntoView?.({ block: 'center' });
+    };
+    window.addEventListener('resize', recenter);
+    return () => window.removeEventListener('resize', recenter);
   }, [activeIndex, matches]);
 
   // Cmd/Ctrl+F focuses the in-file search field instead of opening browser find.
@@ -209,6 +224,7 @@ export function TextView({ source, rich = false, filename = '', mime = '' }: {
   const { doc } = state;
   const step = (delta: number) => {
     if (matches.length === 0) return;
+    if (matches.length === 1) return activeMarkRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     setActiveIndex((i) => (i + delta + matches.length) % matches.length);
   };
 
@@ -216,48 +232,52 @@ export function TextView({ source, rich = false, filename = '', mime = '' }: {
     <div data-backdrop="" className="h-full flex flex-col items-center px-3 sm:px-0 py-1 min-h-0">
       <article className="w-full max-w-4xl flex flex-col max-h-full min-h-0 rounded-lg bg-surface-2 text-pn border border-divider overflow-hidden select-text">
         {text && (
-          <div className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-b border-divider">
-            <ListSearchInput
-              inputRef={searchInputRef}
-              value={query}
-              onChange={setQuery}
-              placeholder={t('textView.findPlaceholder')}
-              ariaLabel={t('textView.findPlaceholder')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && matches.length > 0) {
-                  e.preventDefault();
-                  step(e.shiftKey ? -1 : 1);
-                }
-              }}
-            />
-            {trimmed && (
-              <>
-                <span className="text-small tabular-nums text-pn-muted whitespace-nowrap px-1">
-                  {matches.length === 0
-                    ? t('notes:empty.noMatches')
-                    : capped
-                      ? t('textView.matchCountCapped', { index: activeIndex + 1, count: matches.length })
-                      : t('viewer.position', { index: activeIndex + 1, count: matches.length })}
-                </span>
-                <IconButton
-                  label={t('viewer.previous')}
-                  position="below"
-                  disabled={matches.length === 0}
-                  onClick={() => step(-1)}
-                >
-                  <CaretUp aria-hidden="true" />
-                </IconButton>
-                <IconButton
-                  label={t('viewer.next')}
-                  position="below"
-                  disabled={matches.length === 0}
-                  onClick={() => step(1)}
-                >
-                  <CaretDown aria-hidden="true" />
-                </IconButton>
-              </>
-            )}
-            <CopyButton value={doc.text} label={t('copyText')} position="below-end" />
+          <div className="shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-divider">
+            <div className="min-w-[11rem] flex-1">
+              <ListSearchInput
+                inputRef={searchInputRef}
+                value={query}
+                onChange={setQuery}
+                placeholder={t('textView.findPlaceholder')}
+                ariaLabel={t('textView.findPlaceholder')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matches.length > 0) {
+                    e.preventDefault();
+                    step(e.shiftKey ? -1 : 1);
+                  }
+                }}
+              />
+            </div>
+            <div className="ms-auto flex max-w-full items-center gap-1.5">
+              {trimmed && (
+                <>
+                  <span className="min-w-0 text-small tabular-nums text-pn-muted text-end break-words px-1">
+                    {matches.length === 0
+                      ? t('notes:empty.noMatches')
+                      : capped
+                        ? t('textView.matchCountCapped', { index: activeIndex + 1, count: matches.length })
+                        : t('viewer.position', { index: activeIndex + 1, count: matches.length })}
+                  </span>
+                  <IconButton
+                    label={t('viewer.previous')}
+                    position="below"
+                    disabled={matches.length === 0}
+                    onClick={() => step(-1)}
+                  >
+                    <CaretUp aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label={t('viewer.next')}
+                    position="below"
+                    disabled={matches.length === 0}
+                    onClick={() => step(1)}
+                  >
+                    <CaretDown aria-hidden="true" />
+                  </IconButton>
+                </>
+              )}
+              <CopyButton value={doc.text} label={t('copyText')} position="below-end" />
+            </div>
           </div>
         )}
         {doc.rows === null && (

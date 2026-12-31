@@ -12,9 +12,9 @@
     <string name="widget_tasks">Задачи на сегодня</string>
     <string name="widget_no_tasks">На сегодня задач нет</string>
     <string name="widget_pinned_note">Закреплённая заметка</string>
-    <string name="widget_choose_note">Выберите заметку в разделе «Настройки &gt; Это устройство &gt; Система»</string>
+    <string name="widget_choose_note">Выберите заметку в разделе «Настройки &gt; Система»</string>
     <string name="widget_sign_in">Войдите в PrivacyNotes</string>
-    <string name="widget_enable">Включите в разделе «Настройки &gt; Это устройство &gt; Система»</string>
+    <string name="widget_enable">Включите в разделе «Настройки &gt; Система»</string>
     <string name="widget_locked">Сейф заблокирован</string>
     <string name="widget_blind_drop">Запись без разблокировки</string>
     <string name="widget_title">Заголовок (необязательно)</string>

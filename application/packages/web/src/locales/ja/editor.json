@@ -171,6 +171,8 @@
     "deleteRow": "行を削除",
     "deleteColumn": "列を削除",
     "deleteTable": "表を削除",
+    "openSheet": "スプレッドシートで開く",
+    "sheetButton": "シート",
     "insertFormula": "数式を挿入",
     "formulaNoMatch": "一致する数式がありません",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "円周率の2倍",
       "PHI": "黄金比"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "スプレッドシートの操作",
+    "clearFill": "セルの色をクリア",
+    "selectedCell": "選択中のセル",
+    "formulaBarLabel": "数式バー",
+    "formulaBarPlaceholder": "値または =SUM(B2:B7)",
+    "dimensions": "{{rows}}行 × {{cols}}列",
+    "addRow": "行を追加",
+    "warnSoft": "シートが大きいため({{rows}}行)、文書表示でこのノートを編集すると動作が遅くなることがあります。",
+    "warnHigh": "非常に大きなシートです({{rows}}行、同期上限1 MBの{{share}}%)。一部を別のノートに分けることをおすすめします。",
+    "warnLimit": "同期上限の1 MBを超えています。内容を減らすか分割するまで、このノートはこのデバイスにのみ保存されます。"
   },
   "find": {
     "previous": "前の一致",

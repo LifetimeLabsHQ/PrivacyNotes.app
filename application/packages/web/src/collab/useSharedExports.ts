@@ -60,6 +60,18 @@ export function useSharedExports(folders: readonly FolderDef[], onError?: (msg: 
       await ex.exportSingleDocx(cleanNoteForExport(note), null, [...folders], null, titleOnly, undefined, false);
     }), [folders, run]);
 
+  const exportSingleXlsx = useCallback((note: LocalNote) =>
+    run(async () => {
+      const ex = await loadExport();
+      await ex.exportSingleXlsx(cleanNoteForExport(note));
+    }), [run]);
+
+  const exportSingleCsv = useCallback((note: LocalNote) =>
+    run(async () => {
+      const ex = await loadExport();
+      await ex.exportSingleCsv(cleanNoteForExport(note));
+    }), [run]);
+
   const printNote = useCallback((note: LocalNote, titleOnly = false) =>
     run(async () => {
       const ex = await loadExport();
@@ -112,6 +124,8 @@ export function useSharedExports(folders: readonly FolderDef[], onError?: (msg: 
     exportSingleHtml,
     exportSingleImage,
     exportSingleDocx,
+    exportSingleXlsx,
+    exportSingleCsv,
     printNote,
     exportDrawing,
     exportCanvas,

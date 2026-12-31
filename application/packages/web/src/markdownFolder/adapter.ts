@@ -115,23 +115,25 @@ function headingTitle(body: string): string | null {
  * the input; A test pins that, including CRLF and trailing
  * whitespace that carries meaning. Rich saves put `frontMatterRaw` back (`scheduleSave`).
  */
-export function fileContents(raw: string) {
+export function splitFileText(raw: string) {
   const match = raw.match(FRONT_MATTER);
   const frontMatter = match ? (match[1] ?? '') : null;
   const body = match ? (match[2] ?? '') : raw;
   // The head of the file as bytes, never rebuilt from the parsed value. See
   // `frontMatterRaw` above for why re-serializing the fences is unsafe.
   const frontMatterRaw = raw.slice(0, raw.length - body.length);
+  return { body, frontMatter, frontMatterRaw };
+}
 
+export function fileContents(raw: string) {
+  const parts = splitFileText(raw);
   const tags = [
-    ...(frontMatter ? parseYamlTags(frontMatter) : []),
-    ...extractInlineTags(body),
+    ...(parts.frontMatter ? parseYamlTags(parts.frontMatter) : []),
+    ...extractInlineTags(parts.body),
   ];
 
   return {
-    body,
-    frontMatter,
-    frontMatterRaw,
+    ...parts,
     tags: [...new Set(tags)],
   };
 }

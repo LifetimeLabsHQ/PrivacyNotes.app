@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importer dans PrivacyNotes",
     "importSteps": [
-      "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+      "Ouvre PrivacyNotes et va dans Paramètres > Transfert > Importer.",
       "Choisis **{{app}}** comme source.",
       "Dépose le fichier que tu viens d'exporter, ou clique pour le sélectionner.",
       "Regarde ce que l'aperçu annonce, puis lance l'import."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Choisis **AliasVault** et sélectionne ton fichier .avux ou .csv.",
         "Vérifie l'aperçu et les éventuels avertissements, puis lance l'import.",
         "Après avoir vérifié tes éléments, supprime le fichier d'export non chiffré. Dans la corbeille, supprime-le définitivement."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Sous **Authentificateurs**, choisis **Aegis Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
         "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
         "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Aegis Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Sous **Authentificateurs**, choisis **Bitwarden Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
         "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
         "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Bitwarden Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Sous **Authentificateurs**, choisis **Ente Auth**. Sélectionne **Importer** et choisis le fichier .txt.",
         "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
         "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Ente Auth. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Sous **Authentificateurs**, choisis **Google Authenticator**. Sélectionne **Scanner des codes QR**. Scanne chaque QR de ce transfert en passant au suivant sur le téléphone quand c'est demandé. Si tu lances un autre transfert, ferme le scanner et rouvre-le.",
         "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
         "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Google Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Dans PrivacyNotes, ouvre **Paramètres > Transfert > Importer**.",
         "Sous **Authentificateurs**, choisis **Proton Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
         "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
         "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Proton Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
@@ -290,7 +290,7 @@
       "metaTitle": "Comment exporter des jetons 2FAS Auth - PrivacyNotes",
       "lead": "Exporte une sauvegarde .2fas sans mot de passe. PrivacyNotes crée un identifiant distinct dans le Coffre pour chaque jeton basé sur le temps. Ouvre l'identifiant pour voir son code rotatif.",
       "importSteps": [
-        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Dans PrivacyNotes, va dans Paramètres > Transfert > Importer.",
         "Sous **Authentificateurs**, choisis **2FAS Auth**. Sélectionne **Importer** et choisis ton fichier .2fas.",
         "Vérifie dans l'aperçu s'il y a des jetons ignorés. Laisse **Étiqueter chaque note #2fas** activé pour retrouver ensemble les identifiants importés, puis confirme l'import.",
         "Ouvre **Coffre** dans la barre latérale. Chaque jeton est un identifiant distinct. Pour filtrer la liste, passe le filtre de **Tous** à **Codes 2FA**.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Dans PrivacyNotes, va dans Paramètres > Transfert > Importer.",
         "Sous Canevas, choisis Obsidian Canvas et sélectionne le fichier .canvas ou le fichier .zip du coffre.",
         "Vérifie dans l'aperçu s'il manque des images, puis confirme l'import.",
         "Ouvre [Canevas](/fr/help/canvas) dans la barre latérale et cherche le dessin par son nom de fichier."
@@ -801,8 +801,8 @@
         {
           "h": "Ce qui fait le voyage, et ce qui reste",
           "p": [
-            "Tableaux, blocs de code, surlignages, souligné, couleur du texte et formules survivent tous. [Les checklists deviennent des listes de tâches](/fr/help/tasks), un rappel de note devient une tâche en haut de la note, les pièces jointes et les images sont rechiffrées dans ton stockage, les captures web gardent leur URL d'origine et les notes vocales gardent leur transcription. [Les liens internes deviennent des liens de note](/fr/help/note-links), rapprochés par le titre de la note visée, puisque Evernote n'exporte aucun identifiant de note.",
-            "Les tâches ne font pas le voyage : l'export laisse un espace réservé \"Content not supported\" là où se trouvait chaque bloc de tâches, sans titre, sans échéance ni état d'avancement à lire. Les blocs chiffrés restent chiffrés, déchiffre-les donc dans Evernote d'abord. Les polices personnalisées, l'alignement du texte et la hiérarchie imbriquée des étiquettes sont abandonnés."
+            "Tableaux, blocs de code, surlignages, souligné, couleur du texte et formules survivent tous. [Les listes de contrôle deviennent des listes de tâches](/fr/help/tasks), un rappel de note devient une tâche en haut de la note, les pièces jointes et les images sont rechiffrées dans ton stockage, les captures web gardent leur URL d'origine et les notes vocales gardent leur transcription. [Les liens internes deviennent des liens de note](/fr/help/note-links), rapprochés par le titre de la note visée, puisque Evernote n'exporte aucun identifiant de note.",
+            "Si ton fichier .enex contient des tâches Evernote, elles sont importées sous forme de cases à cocher. Elles conservent leur état d'avancement, leurs indicateurs, leurs échéances, leurs rappels et leurs répétitions. Si l'app ne peut pas programmer une règle de répétition ou un rappel supplémentaire, elle le conserve sous forme de texte et affiche un avertissement. Si l'export contient seulement un emplacement réservé à une tâche, sans les données de la tâche, l'app te prévient avant l'import. Les blocs chiffrés restent chiffrés. Déchiffre-les d'abord dans Evernote. Les polices personnalisées, l'alignement du texte et la hiérarchie des étiquettes imbriquées ne sont pas conservés."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Dans PrivacyNotes, va dans Paramètres > Transfert > Importer.",
         "Sous Canevas, choisis Excalidraw et sélectionne ton dessin ou ton fichier .zip.",
         "Vérifie dans l'aperçu quels dessins et images ont été ignorés, puis lance l'import.",
         "Ouvre [Canevas](/fr/help/canvas) dans la barre latérale. Chaque dessin prend le nom du fichier comme titre et conserve son sous-dossier de l'archive .zip."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Exporter les signets de n'importe quel navigateur - PrivacyNotes",
       "lead": "Tous les navigateurs de bureau exportent le même fichier de favoris (.html), et PrivacyNotes le lit avec tes dossiers et tes dates intacts. Safari enveloppe ce fichier dans un .zip, que tu peux déposer sans l’ouvrir. Aucun navigateur mobile ne sait exporter, alors active la synchronisation de ton navigateur et exporte depuis un ordinateur.",
       "importSteps": [
-        "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Ouvre PrivacyNotes et va dans Paramètres > Transfert > Importer.",
         "Sous **Signets**, choisis **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Pour les exports d'Opera, choisis **Chrome**.",
         "Choisis le fichier que tu as exporté.",
         "Vérifie l'aperçu, puis lance l'import."
@@ -1258,7 +1258,7 @@
         {
           "h": "Les récupérer",
           "p": [
-            "Va dans Paramètres > Sauvegarde et stockage > Exporter tes données et choisis \"Fichier de signets (.html)\". Tu obtiens le même fichier standard, dossiers compris, que tout navigateur sait lire. Tes signets ne sont jamais enfermés ici."
+            "Va dans Paramètres > Transfert > Exporter et choisis \"Fichier de signets (.html)\". Tu obtiens le même fichier standard, dossiers compris, que tout navigateur sait lire. Tes signets ne sont jamais enfermés ici."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Exporter les mots de passe enregistrés du navigateur - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox et Safari exportent tous leurs mots de passe enregistrés dans un simple fichier .csv, et PrivacyNotes les lit tous, un identifiant par ligne. Safari enveloppe son .csv dans un .zip, que tu peux déposer sans l’ouvrir.",
       "importSteps": [
-        "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Ouvre PrivacyNotes et va dans Paramètres > Transfert > Importer.",
         "Sous **Mots de passe**, choisis **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Pour les exports d'Opera, choisis **Chrome**. Choisis **Apple Passwords** si tu as exporté depuis l'app Mots de passe.",
         "Choisis le fichier que tu as exporté.",
         "Vérifie l'aperçu, puis lance l'import."

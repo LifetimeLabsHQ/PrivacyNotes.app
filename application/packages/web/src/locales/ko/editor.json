@@ -171,6 +171,8 @@
     "deleteRow": "행 삭제",
     "deleteColumn": "열 삭제",
     "deleteTable": "표 삭제",
+    "openSheet": "스프레드시트로 열기",
+    "sheetButton": "시트",
     "insertFormula": "수식 삽입",
     "formulaNoMatch": "일치하는 수식이 없어요",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "원주율의 두 배",
       "PHI": "황금비"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "스프레드시트 도구",
+    "clearFill": "셀 색상 지우기",
+    "selectedCell": "선택한 셀",
+    "formulaBarLabel": "수식 입력줄",
+    "formulaBarPlaceholder": "값 또는 =SUM(B2:B7)",
+    "dimensions": "{{rows}}행 × {{cols}}열",
+    "addRow": "행 추가",
+    "warnSoft": "시트가 커서({{rows}}행) 문서 보기에서 이 노트를 편집할 때 느려질 수 있어요.",
+    "warnHigh": "시트가 매우 커요({{rows}}행, 동기화 한도 1 MB의 {{share}}%). 다른 노트에 나눠 담아 보세요.",
+    "warnLimit": "동기화 한도 1 MB를 초과했어요. 내용을 줄이거나 나눌 때까지 이 노트는 이 기기에만 남아요."
   },
   "find": {
     "previous": "이전 결과",

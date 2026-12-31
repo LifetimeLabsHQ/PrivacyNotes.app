@@ -6,6 +6,7 @@
     "commandSaveNote": "Salva la pagina come nota",
     "commandLock": "Blocca la cassaforte",
     "commandGenerate": "Genera una password e copiala",
+    "commandNinja": "Apri Ninja per l'accesso rapido",
     "commandSaveBookmark": "Salva la pagina come segnalibro",
     "commandSaveTabs": "Salva le schede aperte come segnalibri",
     "commandNewNote": "Scrivi una nuova nota",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Collega questo browser",
     "step1": "Apri PrivacyNotes su questo computer o use.privacynotes.app.",
-    "step2": "Apri Impostazioni > App e plugin > Estensione del browser e scegli Crea un codice.",
+    "step2": "Apri Impostazioni > Browser e scegli Crea un codice.",
     "step3": "Incolla qui il codice.",
     "codeLabel": "Codice dall'app",
     "paste": "Incolla",
     "connect": "Collega",
     "badCode": "Questo codice non è completo. Copialo di nuovo dall'app.",
-    "usedCode": "Questo codice è già stato usato o ha più di 10 minuti. Creane uno nuovo nell'app. I tuoi browser collegati sono in Impostazioni > App e plugin > Estensione del browser.",
+    "usedCode": "Questo codice è già stato usato o ha più di 10 minuti. Creane uno nuovo nell'app. I tuoi browser collegati sono in Impostazioni > Browser.",
     "offline": "Impossibile raggiungere PrivacyNotes. Controlla la connessione e riprova.",
     "connected": "Collegato",
     "connectedClips": "Salvataggio di pagine web pronto.",
@@ -68,9 +69,16 @@
     "pick": "Scegli",
     "pickParts": "Scegli parti",
     "pickHelp": "Scegli le sezioni da conservare nell'ordine della pagina.",
+    "pickHint": "Fai clic sulle parti da tenere. Fai clic al loro interno per escludere singoli elementi.",
+    "pickCounts": "{{words}} parole · {{pictures}} immagini",
+    "pickTooBig": "Selezione troppo grande. Rimuovi una parte per salvare.",
+    "pickUnavailable": "Impossibile selezionare parti della pagina in questa scheda.",
     "capture": "Cattura",
     "screenshot": "Cattura area",
     "cropHelp": "Trascina per selezionare la parte dell'immagine da salvare.",
+    "shotDrag": "Trascina sull'area da tenere.",
+    "shotWhole": "Tutta la parte visibile",
+    "shotSaved": "Screenshot salvato.",
     "cropUnavailable": "Impossibile catturare questa scheda. Apri l'estensione sulla pagina e riprova.",
     "pageChanged": "La pagina è cambiata. Riapri l'anteprima di salvataggio.",
     "selection": "Selezione",
@@ -234,6 +242,9 @@
     "label": "Salva pagina web o Cassaforte",
     "clip": "Salva pagina web"
   },
+  "header": {
+    "popOut": "Apri in una nuova finestra"
+  },
   "notice": {
     "clearsIn": "Si cancella tra {{seconds}} s",
     "copyFailed": "Impossibile copiare",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Viene inviato quando sei online"
   },
   "fill": {
+    "filled": "Compilato",
     "notFilled": "Non compilato",
     "couldNot": "Impossibile compilare",
     "nothing": "Nessun campo di accesso in questa pagina",
@@ -379,5 +391,10 @@
     "savedButton_one": "{{count}} scheda salvata",
     "saveButton_one": "Salva {{count}} scheda",
     "collapsed_one": "{{count}} scheda aperta duplicata raggruppata"
+  },
+  "palette": {
+    "placeholder": "Cerca nella Cassaforte o esegui un'azione...",
+    "actionCross": "Compilazione bloccata. Il modulo invia le tue credenziali a un altro sito.",
+    "noAlias": "Prima configura un alias email nel generatore."
   }
 }

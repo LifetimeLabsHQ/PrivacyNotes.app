@@ -195,7 +195,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
               setFrom(next);
               if (next === to) setTo(next === 'en' ? languages.find((m) => m !== 'en')! : 'en');
             }}>
-            {from === null && <option value="">{unknown ? modelLanguageName(unknown, ui) : ''}</option>}
+            {from == null && <option value="">{unknown ? modelLanguageName(unknown, ui) : ''}</option>}
             {languages.map((m) => (
               <option key={m} value={m}>
                 {name(m)}
@@ -206,6 +206,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
         <div>
           <FieldLabel htmlFor={ids.to}>{t('translate.to')}</FieldLabel>
           <Select id={ids.to} value={to} disabled={from === undefined || nothing} onChange={(e) => setTo(e.target.value)}>
+            {!to && <option value="" disabled />}
             {languages
               .filter((m) => m !== from)
               .map((m) => (

@@ -84,7 +84,7 @@
     "appRestart": "App 重新啟動時"
   },
   "pinInfo": {
-    "body": "啟用後，這個項目開啟前會要求輸入 PIN 碼，除非你在「設定 > 隱私與安全性 > 應用程式鎖定」設定的時間內已輸入過 PIN 碼（預設為 5 分鐘，可自行更改）。適合用在你最敏感的項目。"
+    "body": "啟用後，這個項目開啟前會要求輸入 PIN 碼，除非你在「設定 > 安全性 > 鎖定」設定的時間內已輸入過 PIN 碼（預設為 5 分鐘，可自行更改）。適合用在你最敏感的項目。"
   },
   "removePinDialog": {
     "introWithBio": "輸入目前的 PIN 碼以確認移除。生物辨識解鎖仍會保持啟用，但之後唯一的備援就是你的復原助憶詞。",
@@ -242,8 +242,8 @@
     "pinLabel": "PrivacyNotes PIN 碼",
     "passcodeLabel": "PrivacyNotes 通行碼",
     "demoCallout": "登入正式帳號才能使用手機自動填入。",
-    "pinPromptEnable": "請輸入你在 PrivacyNotes 的「設定 > 隱私與安全性 > PIN 碼」中設定的 PIN 碼。",
-    "passcodePromptEnable": "請輸入你在 PrivacyNotes 的「設定 > 隱私與安全性 > PIN 碼」中設定的通行碼。",
+    "pinPromptEnable": "請輸入你在 PrivacyNotes 的「設定 > 安全性 > PIN 碼」中設定的 PIN 碼。",
+    "passcodePromptEnable": "請輸入你在 PrivacyNotes 的「設定 > 安全性 > PIN 碼」中設定的通行碼。",
     "pinPromptRestore": "輸入你的新 PIN 碼，以還原自動填入的 PIN 碼備用驗證。",
     "passcodePromptRestore": "輸入你的新通行碼，以還原自動填入的通行碼備用驗證。",
     "pinPromptBio": "輸入你的 PIN 碼，以開啟自動填入的生物辨識解鎖。",
@@ -313,7 +313,7 @@
   },
   "appLock": {
     "phraseNotSaved": "這台裝置無法儲存你的復原助憶詞，因此沒有任何變更。請再試一次。",
-    "phraseInMemoryOnly": "這個瀏覽器無法保護你的復原助憶詞，因此不會儲存在這台裝置上。重新整理或關閉這個分頁就會登出，請把復原助憶詞放在手邊。若要在這裡保持登入，請到「設定 > 隱私與安全性 > 應用程式鎖定」開啟應用程式鎖定。",
+    "phraseInMemoryOnly": "這個瀏覽器無法保護你的復原助憶詞，因此未將助憶詞儲存在這台裝置上。重新載入或關閉這個分頁就會登出，請把復原助憶詞放在手邊。若要保持登入，請到「設定 > 安全性 > 鎖定」開啟應用程式鎖定。",
     "untrustedSignIn": "你沒有信任這台裝置，因此你的登入狀態不會儲存在這台裝置上。關閉或重新整理應用程式就會登出，請把復原助憶詞放在手邊。",
     "presenceGateRemoved": "指紋或臉部解鎖已關閉：這個瀏覽器把它的金鑰存放在你的復原助憶詞旁邊。你的 PIN 碼或通行碼仍然可以解鎖應用程式。"
   },
@@ -544,7 +544,7 @@
     "backupWarning": "這就是 QR 碼中的金鑰。你可以手動輸入這把金鑰，也可以在遺失驗證器應用程式時用它來復原驗證碼。請存放在 PrivacyNotes 以外的安全位置。",
     "savedAcknowledgment": "我已保存備份金鑰。",
     "confirmBackup": "再次輸入上一步的備份金鑰，然後輸入應用程式中的代碼。",
-    "disconnectsConnections": "開啟 2FA 會中斷瀏覽器擴充功能與命令列的連結。請到「設定 > 應用程式與外掛 > 瀏覽器擴充功能」重新連結擴充功能，並到「設定 > 應用程式與外掛 > CLI」重新連結命令列。",
+    "disconnectsConnections": "開啟 2FA 會中斷瀏覽器擴充功能與命令列的連結。請到「設定 > 瀏覽器」重新連結擴充功能，並到「設定 > CLI」重新連結命令列。",
     "codeLabel": "應用程式中的代碼",
     "cancelSetup": "取消",
     "enabled": "2FA 已開啟",
@@ -563,8 +563,7 @@
   },
   "accountTabs": {
     "overview": "總覽",
-    "keyCustody": "金鑰保管",
-    "accounts": "帳號"
+    "keyCustody": "金鑰保管"
   },
   "demoTeaser": {
     "accounts": "建立帳號，即可將 Google、Apple 或 GitHub 連結至你的保險庫。",
@@ -574,7 +573,7 @@
   },
   "phraseChange": {
     "lengthGroup": "助憶詞長度",
-    "lengthLater": "你之後可以在「設定 > 隱私與安全性 > 助憶詞」更改長度或更換助憶詞。",
+    "lengthLater": "你之後可以在「設定 > 安全性 > 助憶詞」更改長度或更換助憶詞。",
     "badgeMargin": "額外餘裕",
     "rowWrite": "抄寫",
     "write12": "手抄很快。",
@@ -617,7 +616,7 @@
     "doneTitle": "你的帳號現在使用新的助憶詞",
     "doneBackground": "較舊的資料會在背景重新加密。",
     "doneConnect": "請重新連結你的瀏覽器和命令列。",
-    "doneDevices": "請在「設定 > 帳號與同步 > 已註冊裝置」中檢查是否有你不認得的裝置。",
+    "doneDevices": "請在「設定 > 帳號 > 已註冊裝置」中檢查是否有你不認得的裝置。",
     "doneTwoFactor": "2FA 已關閉。請將它開啟，這樣得知這組助憶詞的人還需要你的手機。",
     "unknownTitle": "沒有收到回應",
     "unknownBody": "更換可能已經完成。關閉這個視窗前，請再檢查一次。",
@@ -631,10 +630,10 @@
     "failedTwoFactor": "2FA 代碼未被接受。請再試一次。",
     "failedKeyRing": "這台裝置沒有先前助憶詞的金鑰。請在擁有這些金鑰的裝置上進行更換。",
     "failedBiometric": "你的指紋或臉部是這台裝置唯一的鎖定方式。請先驗證它，才能進行更換。",
-    "failedCannotBind": "你的指紋或臉部是這台裝置唯一的鎖定方式，而在這台裝置上它無法保護新的助憶詞。請先到「設定 > 隱私與安全性 > PIN 碼」設定 PIN 碼或通行碼，再進行更換。",
+    "failedCannotBind": "這台裝置只用指紋或臉部辨識來鎖定，無法用這種方式保護新的助憶詞。請先到「設定 > 安全性 > PIN 碼」設定 PIN 碼或通行碼，再更換助憶詞。",
     "failedUnsynced": "這台裝置上有些設定尚未同步。請稍候片刻再試一次。",
     "failedStorageMoved": "同時有另一台裝置變更了你的自有儲存空間設定。請再試一次。",
-    "failedStorageUnreadable": "這台裝置無法開啟你的自有儲存空間設定，因此無法更換助憶詞。請在可以開啟這些設定的裝置上進行更換；如果沒有任何裝置打得開，請到「設定 > 備份與儲存空間 > 儲存空間 > 自有儲存空間」將它移除。",
+    "failedStorageUnreadable": "這台裝置無法開啟你的自有儲存空間設定，因此無法更換助憶詞。請改用能開啟這些設定的裝置來更換助憶詞。如果所有裝置都無法開啟，請到「設定 > 儲存空間 > 自有儲存空間」移除這些設定。",
     "failedOffline": "伺服器目前無法處理這項更換。請檢查網路連線後再試一次。",
     "signInPasskeysReset_other": "你的 {{count}} 個登入用密碼金鑰將無法使用。更換完成後請重新新增。"
   },

@@ -172,6 +172,8 @@
     "deleteRow": "Zeile löschen",
     "deleteColumn": "Spalte löschen",
     "deleteTable": "Tabelle löschen",
+    "openSheet": "Als Tabellenblatt öffnen",
+    "sheetButton": "Blatt",
     "insertFormula": "Formel einfügen",
     "formulaNoMatch": "Keine passende Formel",
     "formula": {
@@ -196,6 +198,18 @@
       "TAU": "Zweimal die Kreiszahl",
       "PHI": "Der goldene Schnitt"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Werkzeuge für das Tabellenblatt",
+    "clearFill": "Zellfarbe entfernen",
+    "selectedCell": "Ausgewählte Zelle",
+    "formulaBarLabel": "Formelleiste",
+    "formulaBarPlaceholder": "Wert oder =SUM(B2:B7)",
+    "dimensions": "{{rows}} Zeilen × {{cols}} Spalten",
+    "addRow": "Zeile hinzufügen",
+    "warnSoft": "Bei einem großen Tabellenblatt ({{rows}} Zeilen) kann die Bearbeitung dieser Notiz in der Dokumentansicht langsamer werden.",
+    "warnHigh": "Sehr großes Tabellenblatt ({{rows}} Zeilen, {{share}} % des Sync-Limits von 1 MB). Überlege, ob du einen Teil in eine zweite Notiz verschiebst.",
+    "warnLimit": "Das Sync-Limit von 1 MB ist überschritten. Diese Notiz bleibt auf diesem Gerät, bis du sie kürzt oder aufteilst."
   },
   "find": {
     "previous": "Vorheriger Treffer",

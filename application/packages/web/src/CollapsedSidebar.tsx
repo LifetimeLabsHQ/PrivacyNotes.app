@@ -397,7 +397,7 @@ export function CollapsedSidebar({
                   : sharedNav.syncState === 'offline'
                     ? t('settings:syncStatus.offline')
                     : t('collab:workspace.statusReconnecting')
-            } · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`}
+            }`}
             position="end"
           >
             <button

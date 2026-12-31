@@ -12,9 +12,9 @@
     <string name="widget_tasks">Bugünkü görevler</string>
     <string name="widget_no_tasks">Bugüne ait görev yok</string>
     <string name="widget_pinned_note">Sabitlenmiş not</string>
-    <string name="widget_choose_note">Ayarlar &gt; Bu cihaz &gt; Sistem bölümünden bir not seçin</string>
+    <string name="widget_choose_note">Ayarlar &gt; Sistem bölümünden bir not seçin</string>
     <string name="widget_sign_in">PrivacyNotes\'a giriş yapın</string>
-    <string name="widget_enable">Ayarlar &gt; Bu cihaz &gt; Sistem bölümünden etkinleştirin</string>
+    <string name="widget_enable">Ayarlar &gt; Sistem bölümünden etkinleştirin</string>
     <string name="widget_locked">Kasa kilitli</string>
     <string name="widget_blind_drop">Kilitliyken ekle</string>
     <string name="widget_title">Başlık (isteğe bağlı)</string>

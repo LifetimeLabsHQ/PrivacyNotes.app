@@ -858,6 +858,11 @@ export async function runReencryptPass(opts: ReencryptOptions): Promise<Reencryp
         return outcome('left');
       }
       await rewriteSettings(opts, epoch, t, at, breaker);
+      const collabState = await (await import('./collab/collabVaultState')).rewriteCollabVaultState({
+        supabase: opts.supabase, pubkey: opts.pubkey, syncKey: opts.syncKey, epoch, isCurrent: opts.isCurrent,
+      });
+      if (collabState === 'phrase_replaced') throw new Stop();
+      if (collabState === 'left') t.left++;
       await rewriteFiles(opts, epoch, files, done, t);
       // Every overwrite refused, several times over: something refuses them
       // all, and downloading every file again in ten minutes would not help.

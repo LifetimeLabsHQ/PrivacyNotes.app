@@ -84,7 +84,7 @@
     "appRestart": "När appen startas om"
   },
   "pinInfo": {
-    "body": "När det är på frågar det här objektet efter din PIN innan det öppnas, om du inte har angett PIN-koden inom den tid som är inställd i Inställningar > Integritet och säkerhet > Applås (5 minuter om du inte ändrar det). Använd det för dina mest känsliga objekt."
+    "body": "Med skyddet på behöver du ange din PIN-kod för att öppna objektet, om du inte redan har angett den inom den tid du valt under Inställningar > Säkerhet > Lås (5 minuter som standard). Använd skyddet för dina känsligaste objekt."
   },
   "removePinDialog": {
     "introWithBio": "Ange din nuvarande PIN för att bekräfta borttagningen. Biometrisk upplåsning förblir aktiv, men din enda reserv blir din återställningsfras.",
@@ -244,8 +244,8 @@
     "pinLabel": "PIN-kod för PrivacyNotes",
     "passcodeLabel": "Lösenkod för PrivacyNotes",
     "demoCallout": "Logga in på ett riktigt konto för att använda Autofyll på telefonen.",
-    "pinPromptEnable": "Ange PIN-koden du ställde in i PrivacyNotes under Inställningar > Integritet och säkerhet > PIN.",
-    "passcodePromptEnable": "Ange lösenkoden du ställde in i PrivacyNotes under Inställningar > Integritet och säkerhet > PIN.",
+    "pinPromptEnable": "Ange PIN-koden du ställde in i PrivacyNotes under Inställningar > Säkerhet > PIN.",
+    "passcodePromptEnable": "Ange lösenkoden du ställde in i PrivacyNotes under Inställningar > Säkerhet > PIN.",
     "pinPromptRestore": "Ange din nya PIN för att återställa PIN som reserv för autofyll.",
     "passcodePromptRestore": "Ange din nya lösenkod för att återställa lösenkod som reserv för autofyll.",
     "pinPromptBio": "Ange din PIN för att slå på biometrisk upplåsning för autofyll.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Den här enheten kunde inte spara din återställningsfras, så inget ändrades. Försök igen.",
-    "phraseInMemoryOnly": "Den här webbläsaren kunde inte skydda din återställningsfras, så den sparas inte på den här enheten. Om du laddar om eller stänger den här fliken loggas du ut, så ha din återställningsfras till hands. Slå på applåset i Inställningar > Integritet och säkerhet > Applås för att förbli inloggad här.",
+    "phraseInMemoryOnly": "Den här webbläsaren kunde inte skydda din återställningsfras, så den sparas inte på den här enheten. Om du laddar om eller stänger den här fliken loggas du ut, så ha din återställningsfras till hands. Slå på applåset i Inställningar > Säkerhet > Lås för att förbli inloggad här.",
     "untrustedSignIn": "Du litade inte på den här enheten, så din inloggning sparas inte på den. Om du stänger eller laddar om appen loggas du ut, så ha din återställningsfras till hands.",
     "presenceGateRemoved": "Upplåsning med fingeravtryck eller ansikte är avstängd: den här webbläsaren förvarade dess nyckel bredvid din återställningsfras. Din PIN-kod eller lösenkod låser fortfarande upp appen."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "Det här är samma nyckel som i QR-koden. Du kan ange den manuellt eller använda den för att få tillbaka dina koder om du förlorar din autentiseringsapp. Förvara nyckeln på ett säkert ställe utanför PrivacyNotes.",
     "savedAcknowledgment": "Jag har sparat reservnyckeln.",
     "confirmBackup": "Skriv in reservnyckeln från förra steget igen och ange sedan koden från din app.",
-    "disconnectsConnections": "När du slår på 2FA kopplas webbläsartillägget och kommandoraden bort. Anslut tillägget igen under Inställningar > Appar och plugins > Webbläsartillägg, och kommandoraden under Inställningar > Appar och plugins > CLI.",
+    "disconnectsConnections": "När du slår på 2FA kopplas webbläsartillägget och kommandoraden bort. Anslut tillägget igen under Inställningar > Webbläsare. Anslut kommandoraden igen under Inställningar > CLI.",
     "codeLabel": "Kod från din app",
     "cancelSetup": "Avbryt",
     "enabled": "2FA är på",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Översikt",
-    "keyCustody": "Nyckelförvaring",
-    "accounts": "Konton"
+    "keyCustody": "Nyckelförvaring"
   },
   "demoTeaser": {
     "accounts": "Skapa ett konto för att ansluta Google, Apple eller GitHub till ditt valv.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Frasens längd",
-    "lengthLater": "Du kan ändra längden eller frasen senare under Inställningar > Integritet och säkerhet > Fras.",
+    "lengthLater": "Du kan ändra längden eller frasen senare under Inställningar > Säkerhet > Fras.",
     "badgeMargin": "Extra marginal",
     "rowWrite": "Att skriva ner",
     "write12": "Snabb att skriva av för hand.",
@@ -624,7 +623,7 @@
     "doneTitle": "Ditt konto använder nu den nya frasen",
     "doneBackground": "Äldre data krypteras igen i bakgrunden.",
     "doneConnect": "Anslut dina webbläsare och kommandoraden igen.",
-    "doneDevices": "Titta under Inställningar > Konto och synk > ”Registrerade enheter” efter en enhet som du inte känner igen.",
+    "doneDevices": "Kontrollera om det finns någon enhet du inte känner igen under Inställningar > Konto > ”Registrerade enheter”.",
     "doneTwoFactor": "2FA är av. Aktivera det, så att någon som får veta den här frasen också behöver din telefon.",
     "unknownTitle": "Svaret kom inte fram",
     "unknownBody": "Bytet kan vara klart. Kontrollera igen innan du stänger det här fönstret.",
@@ -638,10 +637,10 @@
     "failedTwoFactor": "2FA-koden godtogs inte. Försök igen.",
     "failedKeyRing": "Den här enheten har inte nycklarna till en tidigare fras. Gör bytet på en enhet som har dem.",
     "failedBiometric": "Ditt fingeravtryck eller ansikte är det enda låset på den här enheten. Bekräfta det för att göra bytet.",
-    "failedCannotBind": "Ditt fingeravtryck eller ansikte är det enda låset på den här enheten, och på den här enheten kan det inte skydda den nya frasen. Ställ först in en PIN-kod eller lösenkod i Inställningar > Integritet och säkerhet > PIN och gör sedan bytet.",
+    "failedCannotBind": "Fingeravtryck eller ansiktsigenkänning är det enda låset på den här enheten och kan inte skydda den nya frasen här. Ställ först in en PIN-kod eller lösenkod under Inställningar > Säkerhet > PIN och byt sedan fras.",
     "failedUnsynced": "Vissa inställningar på den här enheten är inte synkade än. Vänta en stund och försök sedan igen.",
     "failedStorageMoved": "Dina inställningar för egen lagring ändrades på en annan enhet under tiden. Försök igen.",
-    "failedStorageUnreadable": "Den här enheten kan inte öppna dina inställningar för egen lagring, så den kan inte byta frasen. Gör bytet på en enhet som kan öppna dem, eller, om ingen kan det, ta bort dem under Inställningar > Säkerhetskopiering och lagring > Lagringsutrymme > Egen lagring.",
+    "failedStorageUnreadable": "Den här enheten kan inte öppna inställningarna för din egen lagring och kan därför inte byta fras. Byt fras på en enhet som kan öppna inställningarna. Om ingen enhet kan det tar du bort inställningarna under Inställningar > Lagring > Egen lagring.",
     "failedOffline": "Servern kunde inte ta emot bytet just nu. Kontrollera anslutningen och försök igen.",
     "signInPasskeysReset_other": "Dina {{count}} passkeys för inloggning slutar fungera. Lägg till dem igen efter bytet.",
     "signInPasskeysReset_one": "Din passkey för inloggning slutar fungera. Lägg till den igen efter bytet.",

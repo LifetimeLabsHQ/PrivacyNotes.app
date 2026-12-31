@@ -129,7 +129,7 @@
     "diarium": "在 Diarium 中选择 Export，选择 JSON 并开启 Attachments，然后保存到本地存储。拖入 .zip，或不含附件的 .json。条目会保留评分（作为心情）、标签、人物、追踪项目、地点和附件。",
     "googleJournal": "在 Pixel 上的 Journal 中，开启 Settings > Back up your journal。然后在 Google Takeout 中选择 Journal，并拖入它发送的 .zip。条目会保留日期、标题、正文、照片和视频。",
     "excalidraw": "从 excalidraw.com 保存的绘图：单个 .excalidraw 文件，或多个文件打包成的 zip。Obsidian 的 Excalidraw 插件中的绘图也可以，格式为 .excalidraw.md 文件。绘图中的图片会一并导入。",
-    "evernote": "单个 .enex，或多个打包成 zip。保留格式、标签、附件、笔记链接和笔记本。Evernote 不会把任务写入 .enex。",
+    "evernote": "可导入单个 .enex 文件，也可将多个文件打包成 zip。保留格式、标签、任务、附件、笔记链接和笔记本。",
     "samsungNotes": "导出为 Word (.docx) 或 Text (.txt)。批量导入时请把多个文件打包成 zip。",
     "simplenote": "从 Simplenote 导出（Settings -> Tools -> Export Notes）。拖入 .zip。",
     "standardNotes": "来自 Standard Notes 的已解密 .zip 或 .txt 备份（Account settings > Backups > Data backups > Decrypted）。",
@@ -233,7 +233,7 @@
   },
   "restoreGate": {
     "wait": "恢复会等到此设备联网并完成一次同步后再开始，这样备份会与账户中已有的笔记匹配，而不会重复添加。",
-    "paused": "恢复需要先同步，这样备份才能与账户中已有的笔记匹配，但此设备已暂停同步：在“设置 > 账户与同步 > 同步选项”中关闭“暂停同步”。",
+    "paused": "恢复前需要先同步，才能将备份与账户中已有的笔记匹配。此设备已暂停同步，请在“设置 > ID & Sync”中关闭“暂停同步”。",
     "belowFloor": "恢复需要先同步，这样备份才能与账户中已有的笔记匹配，但此版本的 App 太旧，无法同步：请先更新 App。"
   },
   "encryptedBackupLabel": "加密备份",

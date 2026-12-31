@@ -150,18 +150,15 @@ export function useCopyToClipboard(setInlineFailure?: (failed: boolean) => void)
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const copy: CopyFn = useCallback((text: string, label: string, opts?: { secret?: boolean }) => {
-    const write = opts?.secret ? copySecretText(text) : navigator.clipboard.writeText(text);
-    write.then(() => {
-      if (opts?.secret) {
-        setInlineFailure?.(false);
-        dismissFailure();
-      }
-      setCopied(label);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-      feedbackTimer.current = setTimeout(() => setCopied(null), 2000);
-    }).catch(() => {
-      if (opts?.secret && clearClipboardSupported()) {
+  const copy = useCallback<CopyFn>(async (text, label, opts) => {
+    try {
+      if (opts?.secret) await copySecretText(text);
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      if (!opts?.secret) {
+        setCopied(null);
+        setInlineFailure?.(true);
+      } else if (clearClipboardSupported()) {
         setCopied(null);
         if (setInlineFailure) {
           setInlineFailure(true);
@@ -171,7 +168,13 @@ export function useCopyToClipboard(setInlineFailure?: (failed: boolean) => void)
         failureTimer = setTimeout(dismissFailure, 3000);
         secretFailure.notify();
       }
-    });
+      return;
+    }
+    setInlineFailure?.(false);
+    if (opts?.secret) dismissFailure();
+    setCopied(label);
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setCopied(null), 2000);
   }, [setInlineFailure]);
 
   useEffect(() => () => {

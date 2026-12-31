@@ -84,7 +84,7 @@
     "appRestart": "Při restartu aplikace"
   },
   "pinInfo": {
-    "body": "Když je tohle zapnuté, položka se před otevřením zeptá na PIN, pokud PIN nebyl zadán během doby nastavené v Nastavení > Soukromí a zabezpečení > Zámek aplikace (5 minut, pokud ji nezměníš). Použij to u svých nejcitlivějších položek."
+    "body": "Když tuto ochranu zapneš, položka si před otevřením vyžádá PIN. Znovu ho zadávat nemusíš, dokud od posledního zadání neuplyne doba nastavená v Nastavení > Zabezpečení > Zámek (ve výchozím nastavení 5 minut). Ochranu použij u nejcitlivějších položek."
   },
   "removePinDialog": {
     "introWithBio": "Zadej svůj současný PIN a potvrď odstranění. Biometrické odemknutí zůstane aktivní, ale tvoje jediná záložní cesta pak bude obnovovací fráze.",
@@ -246,8 +246,8 @@
     "pinLabel": "PIN aplikace PrivacyNotes",
     "passcodeLabel": "Přístupový kód aplikace PrivacyNotes",
     "demoCallout": "Pro používání automatického vyplňování v telefonu se přihlas ke skutečnému účtu.",
-    "pinPromptEnable": "Zadej PIN, který máš v PrivacyNotes nastavený v části Nastavení > Soukromí a zabezpečení > PIN.",
-    "passcodePromptEnable": "Zadej přístupový kód, který máš v PrivacyNotes nastavený v části Nastavení > Soukromí a zabezpečení > PIN.",
+    "pinPromptEnable": "Zadej PIN nastavený v PrivacyNotes v části Nastavení > Zabezpečení > PIN.",
+    "passcodePromptEnable": "Zadej přístupový kód nastavený v PrivacyNotes v části Nastavení > Zabezpečení > PIN.",
     "pinPromptRestore": "Zadej svůj nový PIN pro obnovení záložního ověření PINem při automatickém vyplňování.",
     "passcodePromptRestore": "Zadej svůj nový přístupový kód pro obnovení záložního ověření přístupovým kódem při automatickém vyplňování.",
     "pinPromptBio": "Zadej svůj PIN pro zapnutí biometrického odemknutí při automatickém vyplňování.",
@@ -321,7 +321,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Toto zařízení nemohlo uložit tvou obnovovací frázi, takže se nic nezměnilo. Zkus to znovu.",
-    "phraseInMemoryOnly": "Tento prohlížeč nemohl ochránit tvou obnovovací frázi, takže v tomto zařízení uložená není. Když tuto kartu znovu načteš nebo zavřeš, odhlásí tě to, takže měj obnovovací frázi po ruce. Aby tě to tu neodhlašovalo, zapni zámek aplikace v Nastavení > Soukromí a zabezpečení > Zámek aplikace.",
+    "phraseInMemoryOnly": "Tento prohlížeč nedokázal ochránit tvou obnovovací frázi, takže se na tomto zařízení neuložila. Když tuto kartu znovu načteš nebo zavřeš, odhlásíš se. Měj proto obnovovací frázi po ruce. Aby přihlášení vydrželo, zapni zámek aplikace v Nastavení > Zabezpečení > Zámek.",
     "untrustedSignIn": "Tomuto zařízení nevěříš, takže tvé přihlášení se v něm neukládá. Zavřením nebo znovunačtením aplikace se odhlásíš, takže měj obnovovací frázi po ruce.",
     "presenceGateRemoved": "Odemknutí otiskem prstu nebo obličejem je vypnuté: tento prohlížeč uchovával jeho klíč vedle tvé obnovovací fráze. Tvůj PIN nebo přístupový kód aplikaci odemyká dál."
   },
@@ -558,7 +558,7 @@
     "backupWarning": "Je to stejný klíč jako v QR kódu. Můžeš ho zadat ručně nebo s jeho pomocí obnovit kódy, pokud přijdeš o aplikaci autentizátoru. Ulož si ho na bezpečné místo mimo PrivacyNotes.",
     "savedAcknowledgment": "Záložní klíč mám uložený.",
     "confirmBackup": "Znovu napiš záložní klíč z předchozího kroku a pak zadej kód z aplikace.",
-    "disconnectsConnections": "Zapnutí 2FA odpojí rozšíření prohlížeče i příkazový řádek. Rozšíření znovu připoj v Nastavení > Aplikace a pluginy > Rozšíření prohlížeče; příkazový řádek v Nastavení > Aplikace a pluginy > CLI.",
+    "disconnectsConnections": "Zapnutím 2FA odpojíš rozšíření prohlížeče i příkazový řádek. Rozšíření znovu připoj v Nastavení > Prohlížeč. Příkazový řádek připoj v Nastavení > CLI.",
     "codeLabel": "Kód z aplikace",
     "cancelSetup": "Zrušit",
     "enabled": "2FA je zapnuté",
@@ -577,8 +577,7 @@
   },
   "accountTabs": {
     "overview": "Přehled",
-    "keyCustody": "Správa klíče",
-    "accounts": "Účty"
+    "keyCustody": "Správa klíče"
   },
   "demoTeaser": {
     "accounts": "Vytvoř si účet a propoj svůj trezor s Google, Apple nebo GitHub.",
@@ -588,7 +587,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Délka fráze",
-    "lengthLater": "Délku nebo frázi můžeš později změnit v Nastavení > Soukromí a zabezpečení > Fráze.",
+    "lengthLater": "Délku i samotnou frázi můžeš později změnit v Nastavení > Zabezpečení > Fráze.",
     "badgeMargin": "Rezerva navíc",
     "rowWrite": "Na zapsání",
     "write12": "Rychle se opíše ručně.",
@@ -637,7 +636,7 @@
     "doneTitle": "Tvůj účet teď používá novou frázi",
     "doneBackground": "Starší data se na pozadí znovu šifrují.",
     "doneConnect": "Znovu připoj své prohlížeče a příkazový řádek.",
-    "doneDevices": "V Nastavení > Účet a synchronizace > „Registrovaná zařízení“ zkontroluj, jestli tam není zařízení, které neznáš.",
+    "doneDevices": "V Nastavení > Účet > „Registrovaná zařízení“ zkontroluj, jestli tam není zařízení, které neznáš.",
     "doneTwoFactor": "2FA je vypnuté. Zapni ho, aby kdokoli, kdo se tuto frázi dozví, potřeboval i tvůj telefon.",
     "unknownTitle": "Odpověď nedorazila",
     "unknownBody": "Změna možná proběhla. Než toto okno zavřeš, zkontroluj to znovu.",
@@ -651,10 +650,10 @@
     "failedTwoFactor": "Kód 2FA nebyl přijat. Zkus to znovu.",
     "failedKeyRing": "Toto zařízení nemá klíče některé dřívější fráze. Proveď změnu na zařízení, které je má.",
     "failedBiometric": "Tvůj otisk prstu nebo obličej je jediný zámek tohoto zařízení. Potvrď ho, aby se změna provedla.",
-    "failedCannotBind": "Tvůj otisk prstu nebo obličej je jediný zámek tohoto zařízení a na tomto zařízení novou frázi ochránit neumí. Nejdřív si nastav PIN nebo přístupový kód v Nastavení > Soukromí a zabezpečení > PIN a pak změnu proveď.",
+    "failedCannotBind": "Toto zařízení odemykáš jen otiskem prstu nebo obličejem. Novou frázi tu ale biometrika nedokáže ochránit. Nejdřív si v Nastavení > Zabezpečení > PIN nastav PIN nebo přístupový kód a potom frázi změň.",
     "failedUnsynced": "Některá nastavení na tomto zařízení ještě nejsou synchronizovaná. Chvíli počkej a zkus to znovu.",
     "failedStorageMoved": "Nastavení tvého vlastního úložiště se mezitím změnilo na jiném zařízení. Zkus to znovu.",
-    "failedStorageUnreadable": "Toto zařízení nemůže otevřít nastavení tvého vlastního úložiště, takže nemůže změnit frázi. Proveď změnu na zařízení, které ho otevřít dokáže, nebo - pokud to neumí žádné - ho odeber v Nastavení > Záloha a úložiště > Místo v úložišti > Vlastní úložiště.",
+    "failedStorageUnreadable": "Toto zařízení nedokáže otevřít nastavení tvého vlastního úložiště, a proto nemůže změnit frázi. Změň ji na zařízení, které toto nastavení otevře. Pokud to žádné nedokáže, odeber nastavení v části Nastavení > Úložiště > Vlastní úložiště.",
     "failedOffline": "Server teď změnu nemohl přijmout. Zkontroluj připojení a zkus to znovu.",
     "signInPasskeysReset_one": "Tvůj přístupový klíč pro přihlášení přestane fungovat. Po změně ho přidej znovu.",
     "signInPasskeysReset_few": "Tvoje {{count}} přístupové klíče pro přihlášení přestanou fungovat. Po změně je přidej znovu.",

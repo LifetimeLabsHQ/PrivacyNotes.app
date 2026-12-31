@@ -84,7 +84,7 @@
     "appRestart": "Au redémarrage de l'app"
   },
   "pinInfo": {
-    "body": "Une fois activé, cet élément demande ton PIN avant de s'ouvrir, sauf si tu as saisi le PIN dans le délai défini dans Paramètres > Confidentialité et sécurité > Verrouillage de l'app (5 minutes, sauf si tu le modifies). Utilise-le pour tes éléments les plus sensibles."
+    "body": "Si tu actives cette option, l'ouverture de cet élément exige ton PIN, sauf si tu l'as déjà saisi dans le délai défini dans Paramètres > Sécurité > Verrou (5 minutes par défaut). Utilise cette option pour tes éléments les plus sensibles."
   },
   "removePinDialog": {
     "introWithBio": "Saisis ton PIN actuel pour confirmer la suppression. Le déverrouillage biométrique reste actif, mais ton seul recours sera ta phrase de récupération.",
@@ -244,8 +244,8 @@
     "pinLabel": "PIN de PrivacyNotes",
     "passcodeLabel": "Code d'accès de PrivacyNotes",
     "demoCallout": "Connecte-toi à un vrai compte pour utiliser le remplissage automatique sur téléphone.",
-    "pinPromptEnable": "Saisis le PIN défini dans PrivacyNotes sous Paramètres > Confidentialité et sécurité > PIN.",
-    "passcodePromptEnable": "Saisis le code d'accès défini dans PrivacyNotes sous Paramètres > Confidentialité et sécurité > PIN.",
+    "pinPromptEnable": "Saisis le PIN défini dans PrivacyNotes sous Paramètres > Sécurité > PIN.",
+    "passcodePromptEnable": "Saisis le code d'accès défini dans PrivacyNotes sous Paramètres > Sécurité > PIN.",
     "pinPromptRestore": "Saisis ton nouveau PIN pour rétablir le secours par PIN du remplissage automatique.",
     "passcodePromptRestore": "Saisis ton nouveau code d'accès pour rétablir le secours par code d'accès du remplissage automatique.",
     "pinPromptBio": "Saisis ton PIN pour activer le déverrouillage biométrique du remplissage automatique.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Cet appareil n'a pas pu enregistrer ta phrase de récupération, donc rien n'a été modifié. Réessaie.",
-    "phraseInMemoryOnly": "Ce navigateur n'a pas pu protéger ta phrase de récupération, elle n'est donc pas enregistrée sur cet appareil. Recharger ou fermer cet onglet te déconnecte, alors garde ta phrase de récupération à portée de main. Pour rester connecté ici, active le verrouillage de l'app dans Paramètres > Confidentialité et sécurité > Verrouillage de l'app.",
+    "phraseInMemoryOnly": "Ce navigateur n'a pas pu protéger ta phrase de récupération, elle n'est donc pas enregistrée sur cet appareil. Recharger ou fermer cet onglet te déconnecte, alors garde ta phrase de récupération à portée de main. Pour rester connecté ici, active le verrouillage de l'app dans Paramètres > Sécurité > Verrou.",
     "untrustedSignIn": "Tu n'as pas fait confiance à cet appareil, ta connexion n'y est donc pas enregistrée. Fermer ou recharger l'app te déconnecte, alors garde ta phrase de récupération à portée de main.",
     "presenceGateRemoved": "Le déverrouillage par empreinte ou par visage est désactivé : ce navigateur gardait sa clé à côté de ta phrase de récupération. Ton PIN ou ton code d'accès déverrouille toujours l'app."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "C’est la même clé que dans le QR code. Tu peux la saisir manuellement ou t’en servir pour retrouver tes codes si tu perds l’accès à ton application d’authentification. Garde-la en lieu sûr, en dehors de PrivacyNotes.",
     "savedAcknowledgment": "J’ai enregistré la clé de secours.",
     "confirmBackup": "Saisis à nouveau ta clé de secours de l’étape précédente, puis le code de ton application.",
-    "disconnectsConnections": "Activer la 2FA déconnecte l'extension de navigateur et la ligne de commande. Reconnecte l'extension dans Paramètres > Apps et plugins > Extension de navigateur, et la ligne de commande dans Paramètres > Apps et plugins > CLI.",
+    "disconnectsConnections": "Activer la 2FA déconnecte l'extension de navigateur et la ligne de commande. Reconnecte l'extension dans Paramètres > Navigateur, et la ligne de commande dans Paramètres > CLI.",
     "codeLabel": "Code de ton application",
     "cancelSetup": "Annuler",
     "enabled": "La 2FA est activée",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Vue d’ensemble",
-    "keyCustody": "Gestion des clés",
-    "accounts": "Comptes"
+    "keyCustody": "Gestion des clés"
   },
   "demoTeaser": {
     "accounts": "Crée un compte pour associer Google, Apple ou GitHub à ton coffre.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Longueur de la phrase",
-    "lengthLater": "Tu peux changer la longueur ou la phrase plus tard dans Paramètres > Confidentialité et sécurité > Phrase.",
+    "lengthLater": "Tu peux changer la longueur ou la phrase plus tard dans Paramètres > Sécurité > Phrase.",
     "badgeMargin": "Marge supplémentaire",
     "rowWrite": "À noter",
     "write12": "Rapide à recopier à la main.",
@@ -627,7 +626,7 @@
     "doneTitle": "Ton compte utilise maintenant la nouvelle phrase",
     "doneBackground": "Les données plus anciennes sont chiffrées à nouveau en arrière-plan.",
     "doneConnect": "Reconnecte tes navigateurs et la ligne de commande.",
-    "doneDevices": "Vérifie dans Paramètres > Compte et synchro > \"Appareils enregistrés\" qu'aucun appareil inconnu n'y figure.",
+    "doneDevices": "Dans Paramètres > Compte > « Appareils enregistrés », vérifie que tu reconnais tous les appareils.",
     "doneTwoFactor": "La 2FA est désactivée. Active-la, pour qu'une personne qui apprend cette phrase ait aussi besoin de ton téléphone.",
     "unknownTitle": "La réponse n'est pas arrivée",
     "unknownBody": "Le changement a peut-être eu lieu. Vérifie à nouveau avant de fermer cette fenêtre.",
@@ -641,10 +640,10 @@
     "failedTwoFactor": "Le code 2FA n'a pas été accepté. Réessaie.",
     "failedKeyRing": "Cet appareil ne détient pas les clés d'une phrase précédente. Fais le changement sur un appareil qui les détient.",
     "failedBiometric": "Ton empreinte digitale ou ton visage est le seul verrou de cet appareil. Confirme-le pour faire le changement.",
-    "failedCannotBind": "Ton empreinte digitale ou ton visage est le seul verrou de cet appareil, et sur cet appareil il ne peut pas protéger la nouvelle phrase. Définis d'abord un PIN ou un code d'accès dans Paramètres > Confidentialité et sécurité > PIN, puis fais le changement.",
+    "failedCannotBind": "Ton empreinte digitale ou ton visage est le seul moyen de déverrouiller cet appareil et ne peut pas y protéger la nouvelle phrase. Définis d'abord un PIN ou un code d'accès dans Paramètres > Sécurité > PIN, puis change de phrase.",
     "failedUnsynced": "Certains paramètres de cet appareil ne sont pas encore synchronisés. Attends un instant, puis réessaie.",
     "failedStorageMoved": "Les paramètres de ton propre stockage ont été modifiés sur un autre appareil entre-temps. Réessaie.",
-    "failedStorageUnreadable": "Cet appareil ne peut pas ouvrir les paramètres de ton propre stockage, donc il ne peut pas changer la phrase. Fais le changement sur un appareil qui peut les ouvrir ou, si aucun ne le peut, retire-les dans Paramètres > Sauvegarde et stockage > Espace de stockage > Ton propre stockage.",
+    "failedStorageUnreadable": "Cet appareil ne peut pas ouvrir les paramètres de ton propre stockage, donc il ne peut pas changer la phrase. Fais le changement sur un appareil qui peut les ouvrir ou, si aucun ne le peut, retire-les dans Paramètres > Stockage > Ton propre stockage.",
     "failedOffline": "Le serveur n'a pas pu prendre en compte le changement pour l'instant. Vérifie ta connexion et réessaie.",
     "signInPasskeysReset_one": "Ta passkey de connexion cesse de fonctionner. Ajoute-la de nouveau après le changement.",
     "signInPasskeysReset_other": "Tes {{count}} passkeys de connexion cessent de fonctionner. Ajoute-les de nouveau après le changement."

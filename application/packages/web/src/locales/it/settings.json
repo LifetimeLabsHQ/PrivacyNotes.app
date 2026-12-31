@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Interlinea",
     "noteColorsTitle": "Colori di cartelle e tag",
     "noteColorsPickerTitle": "Per tutte le cartelle e i tag",
-    "noteColorsDesc": "Come una nota mostra il colore della sua cartella o del suo tag: tutta la nota, solo la sua icona o per niente.",
+    "noteColorsDesc": "Come una nota mostra il colore della sua cartella o del suo tag: tutta la nota, solo la sua icona o per niente. Il colore che scegli direttamente per una nota o un modello ne riempie sempre lo sfondo.",
     "noteColorsExampleTitle": "Weekend a Lisbona",
     "noteColorsExampleFolder": "Viaggi, una cartella verde",
     "noteColorsAccent": "Solo icona",
     "noteColorsOff": "Disattivo",
     "checkboxesTitle": "Caselle di controllo",
     "taskConfettiTitle": "Effetti speciali alla spunta",
-    "taskConfettiDesc": "Riproduce un effetto quando spunti una casella. Seleziona quelli qui sotto per vederne l'anteprima e aggiungerli al tuo mix.",
+    "taskConfettiDesc": "Riproduce un effetto quando spunti una casella.",
     "checkboxEffects": {
+      "pickerHint": "Seleziona gli effetti qui sotto per vederli in anteprima e aggiungerli al tuo mix.",
+      "noneSelected": "Nessun effetto selezionato. Scegline uno qui sotto per provarlo.",
       "random": "Casuale (Tutti)",
       "searchPlaceholder": "Filtra effetti...",
       "filterLabel": "Categorie di effetti",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Spazi",
     "spacesDesc": "Dividi la tua libreria in spazi separati e mostrane uno alla volta.",
+    "spacesTabShared": "Condivisi e posti",
     "lineSpacingDesc": "Lo spazio tra le righe e i paragrafi mentre scrivi.",
     "lineSpacingTight": "Stretta",
     "resetDefaults": "Ripristina i valori predefiniti",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} nota su questo dispositivo"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: attiva la sincronizzazione in Impostazioni > Account e sincronizzazione > Opzioni di sincronizzazione per usare questa funzione online.",
+    "body": "{{feature}}: attiva la sincronizzazione in Impostazioni > ID & Sync per usare questa funzione online.",
     "cta": "Vai a ID & Sync",
     "features": {
       "multiDevice": "Gestione di più dispositivi",

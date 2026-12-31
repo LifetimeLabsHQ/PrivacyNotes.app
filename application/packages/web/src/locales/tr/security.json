@@ -84,7 +84,7 @@
     "appRestart": "Uygulama yeniden başlayınca"
   },
   "pinInfo": {
-    "body": "Bu açıkken, bu öğe açılmadan önce PIN'inizi ister; PIN'i Ayarlar > Gizlilik ve güvenlik > Uygulama kilidi bölümünde belirlenen süre içinde (siz değiştirmedikçe 5 dakika) girdiyseniz istemez. En hassas öğeleriniz için kullanın."
+    "body": "Bu seçenek açıkken öğeyi açmak için PIN'iniz istenir. Ayarlar > Güvenlik > Kilit bölümünde belirlenen süre içinde PIN'inizi girdiyseniz tekrar sorulmaz. Siz değiştirmedikçe bu süre 5 dakikadır. Bu seçeneği en hassas öğeleriniz için kullanın."
   },
   "removePinDialog": {
     "introWithBio": "Kaldırmayı onaylamak için mevcut PIN'inizi girin. Biyometrik kilit açma etkin kalır, ancak tek yedek yönteminiz kurtarma ifadeniz olur.",
@@ -244,8 +244,8 @@
     "pinLabel": "PrivacyNotes PIN'i",
     "passcodeLabel": "PrivacyNotes geçiş kodu",
     "demoCallout": "Telefonda otomatik doldurmayı kullanmak için gerçek bir hesapla giriş yapın.",
-    "pinPromptEnable": "PrivacyNotes'ta Ayarlar > Gizlilik ve güvenlik > PIN bölümünde belirlediğiniz PIN'i girin.",
-    "passcodePromptEnable": "PrivacyNotes'ta Ayarlar > Gizlilik ve güvenlik > PIN bölümünde belirlediğiniz geçiş kodunu girin.",
+    "pinPromptEnable": "PrivacyNotes'ta Ayarlar > Güvenlik > PIN bölümünde belirlediğiniz PIN'i girin.",
+    "passcodePromptEnable": "PrivacyNotes'ta Ayarlar > Güvenlik > PIN bölümünde belirlediğiniz geçiş kodunu girin.",
     "pinPromptRestore": "Otomatik doldurma için PIN yedeğini geri yüklemek üzere yeni PIN'inizi girin.",
     "passcodePromptRestore": "Otomatik doldurma için geçiş kodu yedeğini geri yüklemek üzere yeni geçiş kodunuzu girin.",
     "pinPromptBio": "Otomatik doldurma için biyometrik kilit açmayı açmak üzere PIN'inizi girin.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Bu cihaz kurtarma ifadenizi kaydedemedi, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.",
-    "phraseInMemoryOnly": "Bu tarayıcı kurtarma ifadenizi koruyamadı, bu yüzden ifade bu cihaza kaydedilmedi. Bu sekmeyi yeniden yüklerseniz veya kapatırsanız çıkış yapılır, bu yüzden kurtarma ifadenizi elinizin altında tutun. Burada oturumunuzun açık kalması için Ayarlar > Gizlilik ve güvenlik > Uygulama kilidi bölümünde uygulama kilidini açın.",
+    "phraseInMemoryOnly": "Bu tarayıcı kurtarma ifadenizi koruyamadığı için ifade bu cihaza kaydedilmedi. Sekmeyi yeniden yüklerseniz veya kapatırsanız oturumunuz kapanır. Bu yüzden kurtarma ifadenizi elinizin altında tutun. Oturumunuzun burada açık kalması için Ayarlar > Güvenlik > Kilit bölümünden uygulama kilidini açın.",
     "untrustedSignIn": "Bu cihaza güvenmediniz, bu yüzden girişiniz bu cihaza kaydedilmiyor. Uygulamayı kapatırsanız veya yeniden yüklerseniz çıkış yapılır, bu yüzden kurtarma ifadenizi elinizin altında tutun.",
     "presenceGateRemoved": "Parmak izi veya yüzle kilit açma kapalı: bu tarayıcı onun anahtarını kurtarma ifadenizin yanında tutuyordu. PIN'iniz veya geçiş kodunuz uygulamanın kilidini açmaya devam ediyor."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "Bu anahtar QR kodundakiyle aynıdır. Elle girebilir veya doğrulama uygulamanıza erişimi kaybederseniz kodlarınızı geri getirmek için kullanabilirsiniz. PrivacyNotes dışında güvenli bir yerde saklayın.",
     "savedAcknowledgment": "Yedek anahtarı kaydettim.",
     "confirmBackup": "Önceki adımdaki yedek anahtarınızı tekrar yazın, ardından uygulamanızdaki kodu girin.",
-    "disconnectsConnections": "2FA'yı açmak tarayıcı uzantısının ve komut satırının bağlantısını keser. Uzantıyı Ayarlar > Uygulamalar ve eklentiler > Tarayıcı uzantısı bölümünden, komut satırını da Ayarlar > Uygulamalar ve eklentiler > CLI bölümünden yeniden bağlayın.",
+    "disconnectsConnections": "2FA'yı açmak tarayıcı uzantısının ve komut satırının bağlantısını keser. Uzantıyı Ayarlar > Tarayıcı bölümünden, komut satırını da Ayarlar > CLI bölümünden yeniden bağlayın.",
     "codeLabel": "Uygulamanızdaki kod",
     "cancelSetup": "İptal",
     "enabled": "2FA açık",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Genel bakış",
-    "keyCustody": "Anahtar saklama",
-    "accounts": "Hesaplar"
+    "keyCustody": "Anahtar saklama"
   },
   "demoTeaser": {
     "accounts": "Kasanıza Google, Apple veya GitHub bağlamak için bir hesap oluşturun.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "İfade uzunluğu",
-    "lengthLater": "Uzunluğu veya ifadeyi daha sonra Ayarlar > Gizlilik ve güvenlik > İfade bölümünde değiştirebilirsiniz.",
+    "lengthLater": "İfadenizi veya uzunluğunu daha sonra Ayarlar > Güvenlik > İfade bölümünden değiştirebilirsiniz.",
     "badgeMargin": "Ek pay",
     "rowWrite": "Yazıp saklamak",
     "write12": "Elle kopyalaması hızlı.",
@@ -624,7 +623,7 @@
     "doneTitle": "Hesabınız artık yeni ifadeyi kullanıyor",
     "doneBackground": "Eski veriler arka planda yeniden şifrelenir.",
     "doneConnect": "Tarayıcılarınızı ve komut satırını yeniden bağlayın.",
-    "doneDevices": "Tanımadığınız bir cihaz için Ayarlar > Hesap ve eşitleme > “Kayıtlı cihazlar” bölümünü kontrol edin.",
+    "doneDevices": "Ayarlar > Hesap > “Kayıtlı cihazlar” bölümünde tanımadığınız bir cihaz olup olmadığını kontrol edin.",
     "doneTwoFactor": "2FA kapalı. Açın; böylece bu ifadeyi öğrenen biri telefonunuza da ihtiyaç duyar.",
     "unknownTitle": "Yanıt gelmedi",
     "unknownBody": "Değişiklik tamamlanmış olabilir. Bu pencereyi kapatmadan önce tekrar kontrol edin.",
@@ -638,10 +637,10 @@
     "failedTwoFactor": "2FA kodu kabul edilmedi. Tekrar deneyin.",
     "failedKeyRing": "Bu cihaz önceki bir ifadenin anahtarlarını tutmuyor. Değişikliği bunları tutan bir cihazda yapın.",
     "failedBiometric": "Bu cihazın tek kilidi parmak iziniz veya yüzünüz. Değişikliği yapmak için onaylayın.",
-    "failedCannotBind": "Bu cihazın tek kilidi parmak iziniz veya yüzünüz ve bu cihazda yeni ifadeyi koruyamıyor. Önce Ayarlar > Gizlilik ve güvenlik > PIN bölümünde bir PIN veya geçiş kodu belirleyin, ardından değişikliği yapın.",
+    "failedCannotBind": "Bu cihazda tek kilit yöntemi parmak izi veya yüz tanıma. Bu yöntem bu cihazda yeni ifadeyi koruyamıyor. Önce Ayarlar > Güvenlik > PIN bölümünde bir PIN veya geçiş kodu belirleyin, ardından değişikliği yapın.",
     "failedUnsynced": "Bu cihazdaki bazı ayarlar henüz eşitlenmedi. Biraz bekleyin, ardından tekrar deneyin.",
     "failedStorageMoved": "Bu sırada başka bir cihazda kendi depolama ayarlarınız değişti. Tekrar deneyin.",
-    "failedStorageUnreadable": "Bu cihaz kendi depolama ayarlarınızı açamıyor, bu yüzden ifadeyi değiştiremiyor. Değişikliği bunları açabilen bir cihazda yapın ya da hiçbiri açamıyorsa Ayarlar > Yedekleme ve depolama > Depolama alanı > Kendi depolamanız altından kaldırın.",
+    "failedStorageUnreadable": "Bu cihaz kendi depolama ayarlarınızı açamadığı için ifadeyi değiştiremiyor. Değişikliği bu ayarları açabilen bir cihazda yapın. Hiçbir cihaz açamıyorsa ayarları Ayarlar > Depolama > Kendi depolamanız bölümünden kaldırın.",
     "failedOffline": "Sunucu değişikliği şu anda alamadı. Bağlantınızı kontrol edip tekrar deneyin.",
     "signInPasskeysReset_other": "Giriş için kullandığınız {{count}} geçiş anahtarı çalışmayı bırakır. Değişiklikten sonra onları yeniden ekleyin.",
     "signInPasskeysReset_one": "Giriş için kullandığınız geçiş anahtarı çalışmayı bırakır. Değişiklikten sonra onu yeniden ekleyin.",

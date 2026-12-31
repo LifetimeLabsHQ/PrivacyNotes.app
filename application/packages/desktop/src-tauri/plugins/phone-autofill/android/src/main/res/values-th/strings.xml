@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">หยุดการกรอกอัตโนมัติชั่วคราว</string>
     <string name="pn_af_phrase_suspended_body">เปิด PrivacyNotes เพื่อเปลี่ยนวลีกู้คืนให้เสร็จและเปิดการกรอกอัตโนมัติอีกครั้ง</string>
     <string name="pn_af_not_set_up_title">ตั้งค่าใน PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">เปิด PrivacyNotes &gt; การตั้งค่า &gt; อุปกรณ์นี้ &gt; กรอกอัตโนมัติบนโทรศัพท์ เพื่อเปิดใช้กรอกอัตโนมัติบนโทรศัพท์</string>
+    <string name="pn_af_not_set_up_body">เปิด PrivacyNotes &gt; การตั้งค่า &gt; กรอกอัตโนมัติบนโทรศัพท์ เพื่อเปิดใช้กรอกอัตโนมัติบนโทรศัพท์</string>
     <string name="pn_af_unencrypted_page">หน้า HTTP ที่ไม่เข้ารหัส ค้นหาเพื่อกรอกล็อกอินหรือรหัส</string>
     <string name="pn_af_for_this_site">สำหรับเว็บไซต์นี้</string>
     <string name="pn_af_all_matches">รายการที่ตรงกันทั้งหมด</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">ผูกใบรับรองการลงนามของ {{package}} กับ \"{{name}}\" เพื่อให้จับคู่โดยอัตโนมัติในครั้งถัดไป</string>
     <string name="pn_af_pin_app_confirm_button">กรอกและเชื่อมโยงแอป</string>
     <string name="pn_af_config_title">การกรอกอัตโนมัติของ PrivacyNotes</string>
-    <string name="pn_af_config_body">จัดการกรอกอัตโนมัติบนโทรศัพท์ ไบโอเมตริก และคำแนะนำบนแป้นพิมพ์ใน PrivacyNotes &gt; การตั้งค่า &gt; อุปกรณ์นี้ &gt; กรอกอัตโนมัติบนโทรศัพท์</string>
+    <string name="pn_af_config_body">จัดการกรอกอัตโนมัติบนโทรศัพท์ ไบโอเมตริก และคำแนะนำบนแป้นพิมพ์ใน PrivacyNotes &gt; การตั้งค่า &gt; กรอกอัตโนมัติบนโทรศัพท์</string>
     <string name="pn_af_biometric_prompt_reason">ปลดล็อก PrivacyNotes เพื่อกรอกข้อมูลรับรองของคุณ</string>
     <string name="pn_af_cxp_export_account_sub">ล็อกอินและพาสคีย์ที่บันทึกไว้</string>
     <string name="pn_af_cxp_export_title">ส่งออกไปยัง {{app}} หรือไม่?</string>

@@ -1,10 +1,12 @@
-import { UUID_SHAPE } from '@notes/shared';
+import { deriveEncryptionKey, phraseToSeed, UUID_SHAPE } from '@notes/shared';
+import { deriveVaultCollabIdentity } from '@notes/shared/collab';
 import { COPY_VERSION, spaceLoginFingerprint, isAppBoundLogin, parseInboxLoginEdit, validWebUrl, type AutofillSpace, type LoginCopyEntry } from '@notes/shared/extension';
 import * as Y from 'yjs';
 import { AUTOFILL_CHANGED, loginDestination, loginFolders } from '../security/autofillSpaces';
 import { loadLocalSettings } from '../userSettings';
 import { db } from '../db';
 import { isDemoMode } from '../demo';
+import { ringKeyCopies } from '../keyRing';
 import { buildInboxLoginTrackers, editableLogin, editedLoginBody, editedLoginTrackers, parseLogin } from '../extensionSync/vaultEdits';
 import { parseLoginBody, serializeLoginBody } from '../loginBody';
 import { loginExtrasOf, withLoginExtras } from '../loginExtras';
@@ -61,15 +63,52 @@ export function sharedLoginRows(doc: Y.Doc, id: string): LoginCopyEntry[] {
   return rows;
 }
 
-export async function sharedAutofillCopy() {
+export async function sharedAutofillCopy(account?: string, phrase?: string) {
   const spaces: AutofillSpace[] = [];
   const items: LoginCopyEntry[] = [];
   if (isDemoMode() || !collabEnabled() || !canPersistCollab()) return { spaces, items };
   const opted = readSharedSpaceList().filter(s => s.autofillDevice && UUID_SHAPE.test(s.spaceId));
   if (!opted.length) return { spaces, items };
-  const deviceId = await storedCollabDeviceId();
+  const candidateIds = new Set<string>();
+  const legacyId = await storedCollabDeviceId();
+  if (legacyId) candidateIds.add(legacyId);
+  if (live) candidateIds.add(live.device.deviceId);
+  if (phrase) {
+    const seed = await phraseToSeed(phrase);
+    const syncKey = deriveEncryptionKey(seed);
+    try {
+      const primary = await deriveVaultCollabIdentity(syncKey);
+      candidateIds.add(primary.deviceId);
+      primary.signSecret.fill(0);
+      primary.boxSecret.fill(0);
+    } finally {
+      syncKey.fill(0);
+      seed.fill(0);
+    }
+  }
+  const priorMap = account ? ringKeyCopies(account) : null;
+  if (priorMap) {
+    try {
+      for (const entry of priorMap.values()) {
+        try {
+          const prior = await deriveVaultCollabIdentity(entry.sync);
+          candidateIds.add(prior.deviceId);
+          prior.signSecret.fill(0);
+          prior.boxSecret.fill(0);
+        } catch {
+          /* skip invalid ring key */
+        }
+      }
+    } finally {
+      for (const entry of priorMap.values()) {
+        entry.sync.fill(0);
+        entry.local.fill(0);
+        entry.inbox.fill(0);
+      }
+    }
+  }
   for (const s of opted) {
-    if (s.autofillDevice !== deviceId) continue;
+    if (!s.autofillDevice || !candidateIds.has(s.autofillDevice)) continue;
     const id = 'shared:' + s.spaceId;
     const session = live?.spaceId === s.spaceId ? live : undefined;
     if (session) {

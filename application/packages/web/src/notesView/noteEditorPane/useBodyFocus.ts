@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { MarkdownSourceHandle } from '../../MarkdownSourceEditor';
 import type { useEditorSession } from '../../useNoteEditing';
 import { APP_KEYS, matchesKey } from '../../shortcutMatch';
@@ -9,7 +9,7 @@ import type { useTextViews } from './useTextViews';
 
 /**
  * Where the keys go: the Markdown source handle, Tab from the title or the tag row into the body or the first
- * field, Mod+Shift+M, and the save that runs before the "..." menu reads the note.
+ * field, Mod+Shift+M, and the saves before Share and the "..." menu read the note.
  */
 export function useBodyFocus(args: Pick<NoteEditorPaneProps,
     'selectedEditorMode' | 'selected' | 'editorRevision' | 'showNoteOptions'
@@ -95,15 +95,14 @@ export function useBodyFocus(args: Pick<NoteEditorPaneProps,
     () => (canSwitchEditorMode && !idle ? registerEditorCommand('markdownView', () => markdownKeyRef.current?.()) : undefined),
     [canSwitchEditorMode, idle],
   );
-  // The "..." menu reads the typed text from the session. Its "last edited"
-  // stamp waits in the keystroke buffer with the text, so opening the menu
-  // writes the editor's save delay and empties the buffer: Details shows the
-  // stamp the row holds, and the write that lands after it brings the new one.
-  useEffect(() => {
-    if (!showNoteOptions) return;
+  // Share needs the latest table before paint. Only Details also needs the
+  // buffered edit timestamp in the notes list.
+  useLayoutEffect(() => {
+    if (!showNoteOptions && !props.showShareMenu) return;
     editorRef.current?.flushPendingSave();
-    session.flush();
-  }, [showNoteOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (props.showShareMenu) sourceRef.current?.flushPendingSave();
+    if (showNoteOptions) session.flush();
+  }, [showNoteOptions, props.showShareMenu]); // eslint-disable-line react-hooks/exhaustive-deps
   return {
     idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
   };

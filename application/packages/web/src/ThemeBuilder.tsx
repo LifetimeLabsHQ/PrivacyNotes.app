@@ -358,7 +358,7 @@ export function ThemeBuilder({
       role="dialog"
       aria-label={title}
       style={pinned}
-      className="fixed z-50 inset-x-2 bottom-2 max-h-[70dvh] sm:inset-x-auto sm:bottom-4 sm:end-4 sm:w-[364px] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-2 text-pn shadow-xl"
+      className="fixed z-50 inset-x-2 bottom-2 max-h-[70dvh] sm:inset-x-auto sm:bottom-4 sm:end-4 sm:w-[364px] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden max-sm:[@media(max-height:500px)]:block max-sm:[@media(max-height:500px)]:overflow-y-auto rounded-xl border border-divider bg-surface-2 text-pn shadow-xl"
     >
       {/* Header */}
       <div className="shrink-0 border-b border-divider px-4 py-3">
@@ -600,7 +600,7 @@ export function ThemeBuilder({
         </div>
       </div>
 
-      {/* Sticky footer: Name, Credit, and full-width Cancel / Save actions */}
+      {/* On a short phone the footer and fields scroll together so the actions stay reachable. */}
       <div className="shrink-0 border-t border-divider bg-surface-2 px-4 py-3">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2">
           <label htmlFor="pn-theme-name" className="text-small font-medium text-pn-muted">

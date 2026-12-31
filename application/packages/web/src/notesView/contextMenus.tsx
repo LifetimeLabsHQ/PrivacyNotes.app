@@ -17,6 +17,7 @@ import { PERSONAS_OFFERED } from '../personaLaunch';
 import i18n from '../i18n';
 import { NinjaIcon } from '../NinjaIcon';
 import { keyText } from '../shortcutMatch';
+import { hasMarkdownTable } from '../spreadsheet/spreadsheetLayout';
 import { canSaveIdentityAsContact } from '../identityBody';
 import { shortcutNoun } from '../noteShortcut';
 import { isUuid } from '../uuid';
@@ -48,6 +49,7 @@ export type ContextMenuDeps = {
 
   // Pro gate
   isPro: boolean;
+  isNoteLocked?: (n: LocalNote) => boolean;
   // Zen is Pro-gated but unlocked in the public demo; isPro still drives the
   // teaser badge, zenUnlocked drives whether the action fires.
   zenUnlocked: boolean;
@@ -66,7 +68,7 @@ export type ContextMenuDeps = {
   onResetPaneWidths: () => void;
 
   // Creation + app shell
-  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix') => Promise<unknown> | void;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix' | 'spreadsheet') => Promise<unknown> | void;
   onNewCanvas?: (kind: CanvasItemKind) => void;
   /** Switch to Files and open the OS file picker (upload flow). */
   onNewFile: () => void;
@@ -168,6 +170,8 @@ export type ContextMenuDeps = {
   exportSingleHtml: (n: LocalNote) => Promise<void> | void;
   exportSingleImage: (n: LocalNote, format: 'png' | 'jpg', titleOnly?: boolean) => Promise<void> | void;
   exportSingleDocx: (n: LocalNote) => Promise<void> | void;
+  exportSingleXlsx?: (n: LocalNote) => Promise<void> | void;
+  exportSingleCsv?: (n: LocalNote) => Promise<void> | void;
   printNote: (n: LocalNote) => Promise<void> | void;
   imageStoreRef: MutableRefObject<ImageStore | null>;
 };
@@ -299,6 +303,14 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   const buildNewList = (scope?: 'vaultKinds'): ContextMenuItem[] => scope ? vaultKinds : [
     quickAdd,
     newEntries.all,
+    {
+      label: i18n.t('shell:fileTypes.spreadsheet'),
+      icon: <NEW_GLYPHS.spreadsheet size={14} />,
+      onSelect: () => {
+        void deps.handleSelectView('all');
+        void deps.handleNew(undefined, 'all', undefined, undefined, 'spreadsheet');
+      },
+    },
     newEntries.tasks,
     {
       label: i18n.t('shell:contextMenu.newKanban'),
@@ -731,6 +743,22 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
                   shortcut: '.docx',
                   onSelect: () => void deps.exportSingleDocx(s.note),
                 },
+                ...(!deps.isNoteLocked?.(s.note) && hasMarkdownTable(s.note.body ?? '') && deps.exportSingleXlsx && deps.exportSingleCsv
+                  ? [
+                      {
+                        label: i18n.t('shell:fileTypes.spreadsheet'),
+                        icon: <EXPORT_GLYPHS.xlsx aria-hidden="true" />,
+                        shortcut: '.xlsx',
+                        onSelect: () => void deps.exportSingleXlsx!(s.note),
+                      },
+                      {
+                        label: i18n.t('notes:share.formatCsv'),
+                        icon: <EXPORT_GLYPHS.csv aria-hidden="true" />,
+                        shortcut: '.csv',
+                        onSelect: () => void deps.exportSingleCsv!(s.note),
+                      },
+                    ]
+                  : []),
                 { type: 'separator' },
                 {
                   label: i18n.t('notes:share.printTitle'),

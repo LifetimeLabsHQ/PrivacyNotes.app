@@ -18,6 +18,7 @@ type ViewFilter = { folder: string | null; tag: string | null };
 
 const lists = new Map<string, ListPlace>();
 const selections = new Map<string, string | null>();
+const spaceSelections = new Map<string, string | null>();
 const viewFilters = new Map<string, ViewFilter>();
 const anchors = new Map<string, ViewAnchor>();
 type ItemSize = { width: number; height: number };
@@ -52,6 +53,16 @@ export function rememberedSelection(scope: string): string | null | undefined {
   return selections.get(scope);
 }
 
+/** The active item last open in a space; null when the person closed the editor there. */
+export function rememberSpaceSelection(space: string, id: string | null): void {
+  spaceSelections.set(space, id);
+}
+
+/** Undefined when this space has no remembered active item yet. */
+export function rememberedSpaceSelection(space: string): string | null | undefined {
+  return spaceSelections.get(space);
+}
+
 export function rememberViewFilter(space: string | null, view: string, filter: ViewFilter): void {
   viewFilters.set(`${space ?? ''}:${view}`, filter);
 }
@@ -82,6 +93,7 @@ export function noteAnchor(id: string): ViewAnchor | null {
 export function clearPlaces(): void {
   lists.clear();
   selections.clear();
+  spaceSelections.clear();
   viewFilters.clear();
   anchors.clear();
   itemSizes.clear();

@@ -94,35 +94,35 @@
     "import-from-other-apps": {
       "q": "How do I move my notes in from another app?",
       "a": [
-        "Open Settings > Backup & storage > Import from another app, search for your app, and pick it. The list holds note apps such as Apple Notes, Evernote, Notion, OneNote and Obsidian, journals such as Day One, task apps such as Todoist, [your browser's bookmarks](/help/bookmarks), and password managers such as Bitwarden and 1Password, whose logins [land in the Vault](/help/vault). Most apps there have a Guide button with the export steps, like the [Notion guide](/help/import/notion). [Word documents](/help/import-documents) and [spreadsheets](/help/import-spreadsheets) have rows of their own, and when your app is not listed, [the Markdown importer](/help/import/markdown) takes any folder of .md files.",
+        "Open Settings > Transfer > Import, search for your app, and pick it. The list holds note apps such as Apple Notes, Evernote, Notion, OneNote and Obsidian, journals such as Day One, task apps such as Todoist, [your browser's bookmarks](/help/bookmarks), and password managers such as Bitwarden and 1Password, whose logins [land in the Vault](/help/vault). Most apps there have a Guide button with the export steps, like the [Notion guide](/help/import/notion). [Word documents](/help/import-documents) and [spreadsheets](/help/import-spreadsheets) have rows of their own, and when your app is not listed, [the Markdown importer](/help/import/markdown) takes any folder of .md files.",
         "Imports run entirely on your device: your exported files are parsed, encrypted, and stored locally, nothing is uploaded for processing. Each imported note is tagged with its source so you can review the batch afterwards, and Google Keep checklists even convert to native task lists."
       ]
     },
     "import-documents": {
       "q": "Can I import Word (.docx) or Google Docs files?",
       "a": [
-        "Yes, free on every account. Open Settings > Backup & storage > Import from another app > \"Document files\" and drop .docx or .odt files, or a .zip of them, from Word, Google Docs, LibreOffice, OpenOffice or Apple Pages, including a Google Drive Takeout archive. Each document becomes a note named after its file, with its headings, formatting, lists, links, tables and images, and the folders inside a .zip come along.",
+        "Yes, free on every account. Open Settings > Transfer > Import > \"Document files\" and drop .docx or .odt files, or a .zip of them, from Word, Google Docs, LibreOffice, OpenOffice or Apple Pages, including a Google Drive Takeout archive. Each document becomes a note named after its file, with its headings, formatting, lists, links, tables and images, and the folders inside a .zip come along.",
         "A Google Doc or a Pages document needs downloading or exporting as .docx first. An old .doc file or a password-protected document will not open: save it as .docx or .odt without a password and import it again. Like [every import](/help/import-from-other-apps), it runs on your device."
       ]
     },
     "import-spreadsheets": {
       "q": "Can I import an Excel, Google Sheets or CSV spreadsheet?",
       "a": [
-        "Yes, free on every account. Open Settings > Backup & storage > Import from another app > \"Spreadsheets\" and drop .xlsx, .ods, .csv or .tsv files, or a .zip of them, from Excel, Google Sheets, LibreOffice, OpenOffice or Apple Numbers. Each sheet becomes a note with a table. A workbook with several sheets becomes a folder named after the file, with one note per sheet.",
+        "Yes, free on every account. Open Settings > Transfer > Import > \"Spreadsheets\" and drop .xlsx, .ods, .csv or .tsv files, or a .zip of them, from Excel, Google Sheets, LibreOffice, OpenOffice or Apple Numbers. Each sheet becomes a note with a table. A workbook with several sheets becomes a folder named after the file, with one note per sheet.",
         "Formulas the editor can work out stay live as [table formulas](/help/table-formulas), and the rest keep the result the sheet last saved, so the numbers match the sheet as you saved it. Cell background colors are matched to the editor's palette. A Google Sheet or a Numbers file needs downloading or exporting as .xlsx or .csv first. An old .xls file or a password-protected sheet will not open: save it as .xlsx or .csv without a password and import it again."
       ]
     },
     "import-bear": {
       "q": "How do I move my notes from Bear to PrivacyNotes?",
       "a": [
-        "Make a Bear backup and import it. In Bear's File menu, choose Backup Notes... and save the .bear2bk file. Then open Settings > Backup & storage > Import from another app, pick Bear and drop the file in. The backup holds your whole library, so archived and trashed notes come along, and pinned and read-only notes keep that state.",
+        "Make a Bear backup and import it. In Bear's File menu, choose Backup Notes... and save the .bear2bk file. Then open Settings > Transfer > Import, pick Bear and drop the file in. The backup holds your whole library, so archived and trashed notes come along, and pinned and read-only notes keep that state.",
         "Your tags come across as tags, and nested tags such as #work/projects are also rebuilt as folders. Highlights keep their Bear colors, [links between notes become note-links](/help/note-links), and images and attached files are imported into your storage. The [Bear import guide](/help/import/bear) shows every step."
       ]
     },
     "import-joplin": {
       "q": "How do I import my notes from Joplin?",
       "a": [
-        "Export a JEX file from Joplin and import it. In Joplin, choose File > Export all > \"JEX - Joplin Export File\" and save the file. Then open Settings > Backup & storage > Import from another app, pick Joplin and drop the .jex file in. The newest file from Tools > Create backup works the same way.",
+        "Export a JEX file from Joplin and import it. In Joplin, choose File > Export all > \"JEX - Joplin Export File\" and save the file. Then open Settings > Transfer > Import, pick Joplin and drop the .jex file in. The newest file from Tools > Create backup works the same way.",
         "Notebooks become folders, nested as deep as in Joplin, and every note keeps its tags and its dates. [To-dos become tasks](/help/tasks), [links between notes become note-links](/help/note-links), and attachments are imported into your storage. Joplin leaves its trash out of every export, so restore any note you want from the trash before you export. The [Joplin import guide](/help/import/joplin) shows every step."
       ]
     },
@@ -136,7 +136,7 @@
     "what-can-you-see": {
       "q": "What can PrivacyNotes see about my notes?",
       "a": [
-        "Notes, titles, tags, and attachments are always encrypted, on your device and on the way to the server. [Under self-custody](/help/threat-model-levels), which every phrase sign-up starts with, no decryption key exists on our side. Signing up with Google, Apple, or GitHub asks where your key lives and starts on \"Keep it simple & convenient\", which stores your phrase on our server, encrypted under a key of ours. In that mode, our server can decrypt the phrase and therefore your notes. Settings > Account & sync > Key custody shows your current mode and lets you switch.",
+        "Notes, titles, tags, and attachments are always encrypted, on your device and on the way to the server. [Under self-custody](/help/threat-model-levels), which every phrase sign-up starts with, no decryption key exists on our side. Signing up with Google, Apple, or GitHub asks where your key lives and starts on \"Keep it simple & convenient\", which stores your phrase on our server, encrypted under a key of ours. In that mode, our server can decrypt the phrase and therefore your notes. Settings > Account > Key custody shows your current mode and lets you switch.",
         "What we can see is the information needed to run the service: the public key your phrase makes, how many items and how much encrypted storage you hold, how many devices you have linked, for each device its kind, app version and when it was last online, the order ids of your purchases, and sync timestamps. [SECURITY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/SECURITY.md#what-we-measure) lists it all. Our rate limits also see the IP address of each request, which we do not write into your account. If you use only your phrase and [have not connected a Google, Apple, or GitHub account](/help/connected-logins), we do not know your email address."
       ]
     },
@@ -145,7 +145,7 @@
       "a": [
         "Your notes are encrypted on your device, and with [self-custody](/help/threat-model-levels) the server holds nothing that opens them. What you write reaches it only as ciphertext, so a legal order in any country gets only ciphertext, wherever the company is registered. Check it: the code is [open source on GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), and your browser's network tab shows your words leave only as ciphertext.",
         "Lifetime Labs LLC is a US company because that was the quickest way to put our projects under one name. Nobody on the team lives in the US, and your synced notes are stored in Zurich, Switzerland.",
-        "What the law can reach is the data the service needs: your public key, sync timestamps, storage size, for each device its kind, app version and when it was last online, the order ids of your purchases, short-lived server logs and, if you connect Google, Apple or GitHub, that email. With \"Keep it simple & convenient\", your recovery phrase is stored on our server too, and it opens your notes. Settings > Account & sync > Key custody switches you to self-custody. [What PrivacyNotes can see](/help/what-can-you-see) lists more."
+        "What the law can reach is the data the service needs: your public key, sync timestamps, storage size, for each device its kind, app version and when it was last online, the order ids of your purchases, short-lived server logs and, if you connect Google, Apple or GitHub, that email. With \"Keep it simple & convenient\", your recovery phrase is stored on our server too, and it opens your notes. Settings > Account > Key custody switches you to self-custody. [What PrivacyNotes can see](/help/what-can-you-see) lists more."
       ]
     },
     "app-privacy-label": {
@@ -153,7 +153,7 @@
       "a": [
         "Because Apple asks for one label that covers everything that can reach our server, even when it arrives encrypted and even when only some accounts send it. Linked to you means attached to an account, and the account behind a phrase sign-up is a key, not a name. Nothing is used for tracking, and the app carries no ads, no crash reporting and no analytics of what you write. Each line on the label means one thing:",
         "- **User Content**: your notes and files, encrypted on your device. [With self-custody](/help/threat-model-levels), the server holds nothing that opens them.\n- **Identifiers**: a public key derived from your recovery phrase, and a device hash computed on your device that only enforces [the free device limit](/help/device-limit).\n- **Contact Info**: an email address, only if you sign in with Google, Apple, or GitHub.\n- **Purchases**: whether your account has Pro. Apple handles the payment, and we never see your card.\n- **Health & Fitness**: optional, read-only [Apple Health sync](/help/health-sync) into your daily journal trackers. It is off by default and never requested unless you turn it on; anything you sync is encrypted on your device like your notes.\n- **Location**: an optional place you attach to a note, encrypted on your device like your notes. On a phone, GPS is read only when you choose to add your current location or turn on automatic location for new notes.",
-        "To keep that list as short as possible for your own account, [sign up with a recovery phrase](/help/signup-options) instead of a Google, Apple, or GitHub login, and keep self-custody. Settings > Account & sync > Key custody shows your current mode. [What PrivacyNotes can see](/help/what-can-you-see) covers the rest."
+        "To keep that list as short as possible for your own account, [sign up with a recovery phrase](/help/signup-options) instead of a Google, Apple, or GitHub login, and keep self-custody. Settings > Account > Key custody shows your current mode. [What PrivacyNotes can see](/help/what-can-you-see) covers the rest."
       ]
     },
     "phrase-vs-password": {
@@ -161,7 +161,7 @@
       "a": [
         "Your device generates [12 or 24 random words](/help/twelve-word-phrase) and uses them to derive the keys that encrypt your notes. You can sign in with the phrase alone. You do not need an email address or a password you might reuse elsewhere.",
         "With [self-custody](/help/threat-model-levels), the server cannot reset your phrase. On synced accounts, App Lock with a PIN or passcode can store a copy of your phrase in the encrypted settings synced to our server. A sign-in passkey stores a separate encrypted copy.",
-        "Keep your phrase on paper or in a separate password manager. To find it, open **Settings > Privacy & security > Phrase**. You can also [sign up with Google, Apple, or GitHub](/help/signup-options) and choose who holds the key."
+        "Keep your phrase on paper or in a separate password manager. To find it, open **Settings > Security > Phrase**. You can also [sign up with Google, Apple, or GitHub](/help/signup-options) and choose who holds the key."
       ]
     },
     "threat-model-levels": {
@@ -169,7 +169,7 @@
       "a": [
         "Yes. If you [sign up with Google, Apple, or GitHub](/help/signup-options), you can choose either mode. **Keep it simple & convenient** is preselected. In this custodial mode, our server holds an encrypted copy of your phrase and the key to open it, so it can decrypt your notes. Sign in with the provider on a new device and enter [your authenticator code](/help/enable-2fa) if required.",
         "Choose **Maximum security & privacy** for self-custody. We still know the email for a connected login, but our server cannot decrypt your notes. You can also start with a phrase alone, without an email address. Save your phrase outside PrivacyNotes. [Check your recovery options](/help/lost-phrase) before switching devices.",
-        "You can switch under **Settings > Account & sync > Key custody**. [Connecting a provider](/help/connected-logins) is a separate step. Switching to self-custody removes the custodial copy. Encrypted copies for App Lock or a sign-in passkey can remain."
+        "You can switch under **Settings > Account > Key custody**. [Connecting a provider](/help/connected-logins) is a separate step. Switching to self-custody removes the custodial copy. Encrypted copies for App Lock or a sign-in passkey can remain."
       ]
     },
     "stored-phrase": {
@@ -177,14 +177,14 @@
       "a": [
         "Because our server holds the key to that encryption. With \"Keep it simple & convenient\", your recovery phrase is stored on our server, encrypted under a key the server keeps. That is what makes one-click sign-in work: when you sign in with Google, Apple or GitHub on a new device, the server opens the phrase and sends it to that device.",
         "The encryption keeps the phrase unreadable to anyone with only a copy of the database. But the server can open it, and the phrase opens your notes, so a legal order or a breach of the server could reach them. Every service, encrypted or not, has to follow valid legal orders where it is based. What differs is what its server can hand over.",
-        "For a setup where nothing on our side can open your notes, switch to self-custody in Settings > Account & sync > Key custody. That deletes the copy on our server, and your phrase stays only with you, so [keep it somewhere safe](/help/lost-phrase) first. [The privacy ladder](/help/threat-model-levels) compares both modes."
+        "For a setup where nothing on our side can open your notes, switch to self-custody in Settings > Account > Key custody. That deletes the copy on our server, and your phrase stays only with you, so [keep it somewhere safe](/help/lost-phrase) first. [The privacy ladder](/help/threat-model-levels) compares both modes."
       ]
     },
     "twelve-word-phrase": {
       "q": "Is a 12-word recovery phrase secure enough? Why not 24 words like Bitcoin wallets?",
       "a": [
         "Yes, 12 words is enough, and 24 words is there if you want extra margin. [A 12-word BIP-39 phrase](/help/bip39-wordlist) encodes 128 bits of entropy. Brute-forcing 128 bits is not a \"needs a bigger computer\" problem, it is a \"more energy than humanity produces\" problem. There is no realistic attack that breaks 128 bits but fails at 256.",
-        "A 24-word phrase encodes 256 bits. It doubles what you write down and type, so it suits a phrase you keep in a separate password manager rather than on paper. Pick it when you create your account with \"Use 24 words instead\", or switch later in Settings > Privacy & security > Phrase: every other device then asks for the new phrase once.",
+        "A 24-word phrase encodes 256 bits. It doubles what you write down and type, so it suits a phrase you keep in a separate password manager rather than on paper. Choose the \"24 words\" tile when you create your account, or switch later in Settings > Security > Phrase: every other device then asks for the new phrase once.",
         "What matters most is where you keep the phrase, not how many words it has. Keep it on paper or in a separate password manager (not inside PrivacyNotes' Vault), type it nowhere else, and either length will outlive all of us."
       ]
     },
@@ -206,8 +206,8 @@
     "enable-2fa": {
       "q": "How do I turn on two-factor authentication (2FA)?",
       "a": [
-        "Turn on optional two-factor sign-in in Settings > Privacy & security > 2FA. The second factor is a 6-digit code from an authenticator app (TOTP). A physical security key is not a second factor: it can hold a [sign-in passkey](/help/passkey-sign-in), which takes the place of typing your recovery phrase, and 2FA still asks for its code after it. Scan the QR code with an authenticator app, or enter the setup key manually. Save the 2FA backup key outside PrivacyNotes, confirm the saved copy, then enter a current code to finish.",
-        "After setup, a new server session needs your phrase or [a connected provider](/help/connected-logins), followed by an authenticator code. Turning 2FA on disconnects the browser extension and the command line, so connect the extension again in Settings > Apps & plugins > Browser extension, and the command line in Settings > Apps & plugins > CLI. Self-custody users still need their phrase to decrypt notes. Manage provider accounts in Settings > Account & sync > Connected accounts; connecting one [does not change key custody](/help/threat-model-levels).",
+        "Turn on optional two-factor sign-in in Settings > Security > 2FA. The second factor is a 6-digit code from an authenticator app (TOTP). A physical security key is not a second factor: it can hold a [sign-in passkey](/help/passkey-sign-in), which takes the place of typing your recovery phrase, and 2FA still asks for its code after it. Scan the QR code with an authenticator app, or enter the setup key manually. Save the 2FA backup key outside PrivacyNotes, confirm the saved copy, then enter a current code to finish.",
+        "After setup, a new server session needs your phrase or [a connected provider](/help/connected-logins), followed by an authenticator code. Turning 2FA on disconnects the browser extension and the command line, so connect the extension again in Settings > Browser, and the command line in Settings > CLI. Self-custody users still need their phrase to decrypt notes. Manage provider accounts in Settings > Account > OAuth; connecting one [does not change key custody](/help/threat-model-levels).",
         "[If you lose the authenticator](/help/lost-2fa), add the saved 2FA backup key to another authenticator app. Losing both means we cannot restore server access. Notes already unlocked on a device remain readable and exportable. Two-factor sign-in does not add encryption or protect an already unlocked device."
       ]
     },
@@ -222,7 +222,7 @@
     "post-quantum": {
       "q": "Is PrivacyNotes protected against quantum computers (post-quantum)?",
       "a": [
-        "Your notes, files, and Vault items are already protected against harvest-now-decrypt-later attacks. Under [self-custody](/help/threat-model-levels), everything is encrypted on your device with 256-bit symmetric encryption (XChaCha20-Poly1305) derived directly from your recovery phrase, with no public-key wrapping to break later. Both phrase lengths are safe against quantum computers. A quantum computer could only speed up guessing your phrase, and even with that speedup a 12-word phrase would take far too long to guess. A [24-word recovery phrase](/help/twelve-word-phrase) adds an extra safety margin; pick it at sign-up or switch in Settings > Privacy & security > Phrase.",
+        "Your notes, files, and Vault items are already protected against harvest-now-decrypt-later attacks. Under [self-custody](/help/threat-model-levels), everything is encrypted on your device with 256-bit symmetric encryption (XChaCha20-Poly1305) derived directly from your recovery phrase, with no public-key wrapping to break later. Both phrase lengths are safe against quantum computers. A quantum computer could only speed up guessing your phrase, and even with that speedup a 12-word phrase would take far too long to guess. A [24-word recovery phrase](/help/twelve-word-phrase) adds an extra safety margin; pick it at sign-up or switch in Settings > Security > Phrase.",
         "The public-key signatures that authenticate requests (Ed25519) never encrypt your notes and cannot be reversed to reach your encryption key. Breaking them requires a live quantum computer in real time rather than recorded traffic, so post-quantum signatures can be added later without re-encrypting stored data.",
         "Items sent through the [browser extension](/help/browser-extension-security) or [command line](/help/cli-security) use a separate inbox key while waiting for an app to adopt them. A hybrid post-quantum format (X25519 with ML-KEM-768) is built for that inbox and activates once every client reads it."
       ]
@@ -238,14 +238,14 @@
       "q": "Does PrivacyNotes look up website icons, and what does that send?",
       "a": [
         "Yes, to show a site's logo next to your links and vault logins, and each lookup sends only the site's domain. It goes to our own server, which fetches the icon for you, so the icon services never see your device, your IP address or the rest of the link. No account, cookie or note content travels with it, and our server keeps no log of which domain it was asked for.",
-        "Once an icon is on your device, it stays there, encrypted with the rest of the app's local data, so the same site is not looked up again each time. To stop lookups, switch off **Website icons** in Settings > Privacy & security: links and logins then show a letter tile instead. The switch applies to that device only, so turn it off on each device where you want it off."
+        "Once an icon is on your device, it stays there, encrypted with the rest of the app's local data, so the same site is not looked up again each time. To stop lookups, switch off **Website icons** in Settings > Security > Privacy: links and logins then show a letter tile instead. The switch applies to that device only, so turn it off on each device where you want it off."
       ]
     },
     "no-ai": {
       "q": "Does PrivacyNotes use AI on my notes?",
       "a": [
         "No AI reads your notes unless you turn it on, and nothing you write ever goes to an AI service. There is no chatbot, no AI on our servers and no training on your content. Ninja and search match your words on your device. If you turn on Smart connections, they can also find notes by meaning. [Your notes are always encrypted, on your device and on the way to the server](/help/what-can-you-see), and a cloud AI would take them out of that encryption, so no note ever goes to one.",
-        "The exceptions are optional plugins in Settings > Apps & plugins > Manage plugins, and they run only on your device. Smart connections finds notes with the same meaning, Text in pictures reads the words in pictures, scans and PDFs, Translate notes translates a note, Voice to text turns a recording into text, and Remove noise cleans it up. Voice to text is free; the others need Pro. Each downloads once or uses your device's own engine, then works offline. You decide what to add to a note. If you also turn on [Search inside files](/help/search-notes), the app keeps an encrypted index of text from eligible files on this device. Turning that setting off deletes the index."
+        "The exceptions are optional plugins in Settings > Plugins, and they run only on your device. Smart connections finds notes with the same meaning, Text in pictures reads the words in pictures, scans and PDFs, Translate notes translates a note, Voice to text turns a recording into text, and Remove noise cleans it up. Voice to text is free; the others need Pro. Each downloads once or uses your device's own engine, then works offline. You decide what to add to a note. If you also turn on [Search inside files](/help/search-notes), the app keeps an encrypted index of text from eligible files on this device. Turning that setting off deletes the index."
       ]
     },
     "how-we-build": {
@@ -262,7 +262,7 @@
     "app-lock": {
       "q": "How do I make PrivacyNotes ask for a PIN or fingerprint when it opens?",
       "a": [
-        "Turn on the app lock. Set a PIN or passcode in Settings > Privacy & security > PIN, then open Settings > Privacy & security > App lock, turn on \"Lock the app\" and enter your PIN once to confirm. From then on this device asks for it each time PrivacyNotes opens, and again after it sits idle for the time you pick under \"Lock again after\". The app lock is free.",
+        "Turn on the app lock. Set a PIN or passcode in Settings > Security > PIN, then open Settings > Security > Lock and turn on \"Lock the app\". If prompted, enter your PIN or passcode to confirm. From then on this device asks for it each time PrivacyNotes opens, and again after it sits idle for the time you pick under \"Lock again after\". The app lock is free.",
         "To open it with your fingerprint or face, choose \"Enable biometric unlock\" in the same tab, where your device supports it; in a browser that [makes a passkey](/help/passkey-unlock). The lock belongs to each device, so turn it on wherever you want it, and choose **Lock app** in the footer to lock at once. It needs \"Trust this device\", which you tick when you sign in. A forgotten PIN [clears with your recovery phrase](/help/forgot-pin)."
       ]
     },
@@ -291,7 +291,7 @@
     "lost-phrase": {
       "q": "I lost my recovery phrase. Can you recover my account?",
       "a": [
-        "We cannot reset your phrase. If you have a signed-in device you can access, open **Settings > Privacy & security** and choose **Phrase** under **Security**. Save the words on paper or in a separate password manager.",
+        "We cannot reset your phrase. If you have a signed-in device you can access, open **Settings > Security > Phrase**. Save the words on paper or in a separate password manager.",
         "Without that device, [your options depend on key custody](/help/threat-model-levels). For a custodial account, sign in with your connected provider. For self-custody, use a [sign-in passkey](/help/passkey-sign-in) you added in a supported browser. Enter its passkey password if you set one. Without the phrase, an accessible device or a usable passkey, you cannot recover self-custody notes.",
         "On synced accounts, App Lock with a PIN or passcode can store a copy of your phrase in the encrypted settings synced to our server. That copy only unlocks the app. A sign-in passkey stores a separate encrypted copy. You can [cancel a storage add-on](/help/manage-storage-addon) even if you cannot sign in."
       ]
@@ -301,13 +301,13 @@
       "a": [
         "Add your 2FA backup key to any authenticator app, then enter the code it shows when PrivacyNotes asks for one. The backup key is [the one you saved when you turned on 2FA](/help/enable-2fa), and it works every time you need it.",
         "If you lost both your authenticator app and the backup key, we do not reset 2FA, and our support cannot help with it. The notes already on your devices stay readable.",
-        "To keep them, go to Settings > Backup & storage > Create a backup on a device that still has them. Choose \"Everything, encrypted (.pnbackupz)\" if you have your recovery phrase, which Settings > Privacy & security > Phrase shows on that device, or \"Everything, not encrypted (.zip)\", which needs no phrase. Then create a new vault and [restore the file there](/help/restore-backup): an encrypted one asks for your old recovery phrase."
+        "To keep them, go to Settings > Backup > Manual on a device that still has them. Choose \"Everything, encrypted (.pnbackupz)\" if you have your recovery phrase, which Settings > Security > Phrase shows on that device, or \"Everything, not encrypted (.zip)\", which needs no phrase. Then create a new vault and [restore the file there](/help/restore-backup): an encrypted one asks for your old recovery phrase."
       ]
     },
     "oauth-recovery": {
       "q": "I sign in with Google, Apple, or GitHub. What if I lose access to that account?",
       "a": [
-        "You still have a recovery phrase under the hood, and [the phrase alone signs you in on any device](/help/add-second-device) - no Google, Apple, or GitHub account required. Open Settings > Privacy & security > Phrase and save it on paper or in a separate password manager.",
+        "You still have a recovery phrase under the hood, and [the phrase alone signs you in on any device](/help/add-second-device) - no Google, Apple, or GitHub account required. Open Settings > Security > Phrase and save it on paper or in a separate password manager.",
         "Do that once and losing that account costs you nothing: just sign in with the phrase instead."
       ]
     },
@@ -315,7 +315,7 @@
       "q": "I forgot my PIN or passcode. How do I get back in?",
       "a": [
         "Nothing is lost, and you can clear the PIN or passcode yourself with your recovery phrase. It is a screen gate rather than an encryption key: your notes are encrypted with keys derived from the phrase, so the phrase is what opens them. Tying encryption to the PIN would mean a forgotten PIN destroyed data, and it never does here.",
-        "Wherever the app asks for it, choose **Forgot your PIN?** or **Forgot your passcode?** and type your recovery phrase. It is on the lock screen, [on a protected note](/help/locked-vs-protected), and in **Settings > Privacy & security > PIN**. It clears on every device, and you can set a new one straight away. [Biometric unlock is not affected](/help/biometric-unlock). A device with an older version of the app asks for 4 digits even after you set a passcode; **Forgot your PIN?** there works the same way."
+        "On the lock screen, choose **Reset your PIN** or **Reset your passcode**. If you're [on a protected note](/help/locked-vs-protected) or in **Settings > Security > PIN**, choose **Forgot your PIN?** or **Forgot your passcode?** Then enter your recovery phrase to remove your PIN or passcode from all your devices. You can set a new one right away. [Biometric unlock is not affected](/help/biometric-unlock). Older versions of the app ask for 4 digits even after you set a passcode. **Forgot your PIN?** works the same way there."
       ]
     },
     "pin-lockout": {
@@ -328,7 +328,7 @@
     "delete-account": {
       "q": "How do I delete my account?",
       "a": [
-        "[Export your data](/help/export) and check your copy before deleting anything. [Cancel an active storage add-on](/help/manage-storage-addon) first. A cancellation already scheduled is enough. In the app or at [use.privacynotes.app](https://use.privacynotes.app), open **Settings > Account & sync > Plan & billing > Delete account & data...**. Choose **Delete cloud data & account**, type DELETE and choose **Delete permanently**. If you use 2FA, enter a fresh authenticator code.",
+        "[Export your data](/help/export) and check your copy before deleting anything. [Cancel an active storage add-on](/help/manage-storage-addon) first. A cancellation already scheduled is enough. In the app or at [use.privacynotes.app](https://use.privacynotes.app), open **Settings > Account > Delete account & data...**. Choose **Delete cloud data & account**, type DELETE and choose **Delete permanently**. If you use 2FA, enter a fresh authenticator code.",
         "This erases the local data on this device and deletes your account, Pro status, synced content, history, settings, devices, connected logins and any custodial phrase. You cannot undo it. Files you delete individually can remain for up to 30 days in file trash and 35 days in the EU backup. After account deletion, locked file trash can remain for up to 30 days. An upload in progress at deletion can leave an encrypted copy for up to 37 days.",
         "Database backups and logs expire after seven days. A minimal identifier used to reject old sign-ins and storage billing records have no automatic expiry. Payment providers retain their own records. See the [privacy policy](https://lifetimelabs.dev/privacy/) for deletion requests."
       ]
@@ -336,14 +336,14 @@
     "what-syncs": {
       "q": "What exactly syncs across my devices, and what stays local?",
       "a": [
-        "Sync carries your notes, tasks, journal entries, calendar events, contacts, bookmarks, drawings and canvases, passwords and other [Vault](/help/vault) items and uploaded [files](/help/files) across devices. Your data is encrypted on your device. [Shared Spaces](/help/shared-spaces) sync separately, each under its own Space key. [Each new device needs approval](/help/shared-space-devices) to open a Shared Space.",
+        "Sync carries your notes, tasks, journal entries, calendar events, contacts, bookmarks, drawings and canvases, passwords and other [Vault](/help/vault) items and uploaded [files](/help/files) across devices. Your data is encrypted on your device. [Shared Spaces](/help/shared-spaces) sync separately, each under its own Space key. When you sign in on [another device](/help/shared-space-devices) using the latest version of the app, your Shared Spaces open automatically.",
         "Your favorite tags, sorting preferences, color theme, tracker and medication settings and [Trash schedule](/help/trash-auto-delete) follow your account. Each device keeps its own light or dark mode, biometric unlock, [app lock](/help/app-lock), lock timing, current Space and installed offline [plugins](/help/plugins)."
       ]
     },
     "sync-status": {
       "q": "Why does PrivacyNotes say \"Not synced\" or \"Not backed up\"?",
       "a": [
-        "Because this device and the server do not match yet, and sync catches up by itself once the cause is gone. Click the sync icon in the footer to open Settings > Account & sync > Sync options. There, \"Not backed up\" lists each note or file that could not upload, with its reason, and \"Not synced\" means this device has not finished downloading from the server; \"Sync now\" tries again at once.",
+        "Because this device and the server do not match yet, and sync catches up by itself once the cause is gone. Click the sync icon in the footer to open Settings > ID & Sync. There, \"Not backed up\" lists each note or file that could not upload, with its reason, and \"Not synced\" means this device has not finished downloading from the server; \"Sync now\" tries again at once.",
         "- \"Over the 1 MB limit\" beside a note: [split the note](/help/note-size-limit).\n- \"Could not be uploaded\" or \"Doesn't fit in your storage\" beside a file: [why an upload fails](/help/upload-failed).\n- \"Storage full\": [free up space or add storage](/help/over-quota).\n- \"Waiting for wifi\": files wait for wifi, notes still sync ([why](/help/wifi-only)).\n- \"Sync off\" or \"Local only\": [sync is paused](/help/pause-sync), or [the vault stays on this device](/help/local-only).\n- \"Offline\" or \"Update required\": reconnect, or update the app, and sync resumes by itself."
       ]
     },
@@ -358,9 +358,9 @@
       "a": [
         "Open the desktop or mobile app (macOS, Windows, Linux, iOS, or Android), choose \"Generate a phrase\" on the sign-in screen, and leave \"Sync across devices\" unchecked, the default. That creates an encrypted vault on your device with no server registration, so it works offline from the start.",
         "**How local-only mode works:**",
-        "- **Offline by default:** notes, tasks, journals, vault items, files, images, PIN and biometric lock, search, and [automatic backups](/help/automatic-backups) all work on your device with no account.\n- **Back up your vault:** because nothing reaches our servers, losing the device or uninstalling the app removes your notes. Turn on [automatic backups](/help/automatic-backups) in Settings > Backup & storage > Automatic backups, or export a manual copy in Settings > Backup & storage > Create a backup.\n- **Turn on sync or upgrade later:** open Settings > Account & sync > Sync options and choose \"Turn on sync\" anytime. You can also upgrade to Pro while keeping sync off: checkout registers an Account ID for Pro while your notes stay local.\n- **Restore backups from another device:** open Settings > Backup & storage > Restore from a backup and choose \"Encrypted backup (.pnbackup, .pnbackupz)\". If the file came from another vault, the app asks for that backup's recovery phrase (typed or QR) and imports everything under your local vault's key.",
+        "- **Offline by default:** notes, tasks, journals, vault items, files, images, PIN and biometric lock, search, and [automatic backups](/help/automatic-backups) all work on your device with no account.\n- **Back up your vault:** because nothing reaches our servers, losing the device or uninstalling the app removes your notes. Turn on [automatic backups](/help/automatic-backups) in Settings > Backup > Automatic, or export a manual copy in Settings > Backup > Manual.\n- **Turn on sync or upgrade later:** open Settings > ID & Sync and choose \"Turn on sync\" anytime. You can also upgrade to Pro while keeping sync off: checkout registers an Account ID for Pro while your notes stay local.\n- **Restore backups from another device:** open Settings > Backup > Restore and choose \"Encrypted backup (.pnbackup, .pnbackupz)\". If the file came from another vault, the app asks for that backup's recovery phrase (typed or QR) and imports everything under your local vault's key.",
         "**Already have a synced account?** Choose the steps for your plan:",
-        "- **Free account.** In **Settings > Backup & storage > Create a backup**, save **Everything, encrypted (.pnbackupz)** and keep your recovery phrase separately. Check you can [restore the backup](/help/restore-backup) before you [delete your cloud account](/help/delete-account). In the desktop or mobile app, choose **Generate a phrase** to start a local vault. Restore using your old phrase.\n- **Pro account.** To stop syncing and keep Pro, turn on [Pause sync](/help/pause-sync) in **Settings > Account & sync > Sync options**. Deleting the account removes Pro.\n- **Pro account with existing cloud notes.** To clear synced notes too, first check you can restore your encrypted backup. While sync is on, delete all notes, empty Trash, press **Sync now** and wait for **Synced**. Turn on **Pause sync**. Before closing the app, open **Settings > Backup & storage > Restore from a backup**. Restoring gives the local notes new IDs.",
+        "- **Free account.** In **Settings > Backup > Manual**, save **Everything, encrypted (.pnbackupz)** and keep your recovery phrase separately. Check you can [restore the backup](/help/restore-backup) before you [delete your cloud account](/help/delete-account). In the desktop or mobile app, choose **Generate a phrase** to start a local vault. Restore using your old phrase.\n- **Pro account.** To stop syncing and keep Pro, turn on [Pause sync](/help/pause-sync) in **Settings > ID & Sync**. Deleting the account removes Pro.\n- **Pro account with existing cloud notes.** To clear synced notes too, first check you can restore your encrypted backup. While sync is on, delete all notes, empty Trash, press **Sync now** and wait for **Synced**. Turn on **Pause sync**. Before closing the app, open **Settings > Backup > Restore**. Restoring gives the local notes new IDs.",
         "A syncing device can move files to file trash earlier than the nightly cleanup, which handles files queued for deletion for at least five days. Files you delete individually can remain for up to 30 days in file trash and 35 days in the EU backup."
       ]
     },
@@ -381,7 +381,7 @@
     "remove-device": {
       "q": "How do I remove a device I no longer use?",
       "a": [
-        "Open Settings > Account & sync > Registered devices. Remove the device you are retiring: the slot frees up immediately (useful on [the free 2-device plan](/help/device-limit)), and the removed device is signed out the next time it tries to sync. It stays visible under \"Recently removed\" for 72 hours so you can confirm it is gone.",
+        "Open Settings > Account > Registered devices. Remove the device you are retiring: the slot frees up immediately (useful on [the free 2-device plan](/help/device-limit)), and the removed device is signed out the next time it tries to sync. It stays visible under \"Recently removed\" for 72 hours so you can confirm it is gone.",
         "Removal frees the slot and signs that device out; the phrase is what controls access. Anyone holding your phrase can sign in again, so [if a device was lost or stolen](/help/lost-device), protect the phrase first and keep the app lock (PIN or biometrics) on. That is what keeps a found device from being an open door."
       ]
     },
@@ -399,8 +399,8 @@
       "a": [
         "In one folder per install, inside your account's app-data area. Where that folder is depends on the platform:",
         "- **macOS**: `~/Library/WebKit/app.privacynotes/WebsiteData/`\n- **Windows**: `%LOCALAPPDATA%\\app.privacynotes`\n- **Linux**: `~/.local/share/app.privacynotes`, or `app.privacynotes.appimage` for the AppImage, which bundles its own web engine and so keeps its own profile\n- **Android, iOS**: the app's private storage, which no other app can open\n- **Browser**: your browser profile, under `use.privacynotes.app`",
-        "Each note there is one sealed blob holding the title, body and tags, opened by a key derived from your recovery phrase when you unlock. Only what the local index needs stays in the clear: ids, timestamps, the kind of item, and flags such as pinned or deleted. Your settings are sealed there too, except what the lock screen needs before you unlock, such as the app lock switch and the colors and name of the theme you use. The folder also keeps your recovery phrase, so the app opens without asking for it. If someone could copy that folder, turn on the app lock in Settings > Privacy & security > App lock, which then keeps the phrase only behind the lock.",
-        "To move your notes to another device, or to keep a copy of your own, use **Settings > Backup & storage > Create a backup** and pick \"Everything, encrypted (.pnbackupz)\". It holds your notes, files and settings (note History and your app lock PIN stay out), it is encrypted with your phrase key, and [it restores with your phrase on any device](/help/restore-backup). [More on backups](/help/backup-strategy)."
+        "Each note there is one sealed blob holding the title, body and tags, opened by a key derived from your recovery phrase when you unlock. Only what the local index needs stays in the clear: ids, timestamps, the kind of item, and flags such as pinned or deleted. Your settings are sealed there too, except what the lock screen needs before you unlock, such as the app lock switch and the colors and name of the theme you use. The folder also keeps your recovery phrase, so the app opens without asking for it. If someone could copy that folder, turn on the app lock in Settings > Security > Lock, which then keeps the phrase only behind the lock.",
+        "To move your notes to another device, or to keep a copy of your own, use **Settings > Backup > Manual** and pick \"Everything, encrypted (.pnbackupz)\". It holds your notes, files and settings (note History and your app lock PIN stay out), it is encrypted with your phrase key, and [it restores with your phrase on any device](/help/restore-backup). [More on backups](/help/backup-strategy)."
       ]
     },
     "restore-from-trash": {
@@ -413,7 +413,7 @@
     "export": {
       "q": "Can I export my notes, or am I locked in?",
       "a": [
-        "Use Settings > Backup & storage > Create a backup for a [restorable copy](/help/restore-backup). Choose **Everything, encrypted (.pnbackupz)** or **Everything, not encrypted (.zip)** for all item types, Trash, available files, folders and [settings](/help/trackers-in-backup). Both omit app lock PIN, history and devices. **Text only (.pnbackup)** omits pictures and files.",
+        "Use Settings > Backup > Manual for a [restorable copy](/help/restore-backup). Choose **Everything, encrypted (.pnbackupz)** or **Everything, not encrypted (.zip)** for all item types, Trash, available files, folders and [settings](/help/trackers-in-backup). Both omit app lock PIN, history and devices. **Text only, encrypted (.pnbackup)** omits pictures and files.",
         "For large attachments, protect a plain ZIP and keep it unchanged. It can carry files up to 5 GB each. Encrypted backups can leave out files around 200 MB or larger. Check the missing files list.",
         "Under **Export your data**, portable files are unencrypted. Options include Markdown notes with attachments, HTML or Word archives, JSON text, [Vault](/help/vault) credentials for Bitwarden or [Credential Exchange](/help/credential-exchange), bookmarks, contacts, calendars, drawings and tracks. Some include passwords in plain text. For one note, open Share / Export."
       ]
@@ -472,20 +472,20 @@
       "a": [
         "Yes. The Vault holds your logins with their passkeys and 2FA keys, your cards, identities, SSH keys and Wi-Fi networks, encrypted on your device. The free [browser extension](/help/browser-extension) offers a login only on the site it belongs to, and [phone autofill](/help/phone-autofill) fills passwords and passkeys on iPhone and Android. Bitwarden, 1Password, KeePass and other password managers [move over from their export](/help/import-from-other-apps), and Apple Passwords [with Credential Exchange](/help/credential-exchange).",
         "Your [recovery phrase](/help/phrase-vs-password) is the master key, not your PIN. The PIN or passcode locks a device where you are already signed in. The extension has its own PIN or passcode, separate from the app's, and 10 wrong tries within 30 days disconnect that browser.",
-        "For the strongest lock, choose a passcode instead of a 4-digit PIN in Settings > Privacy & security > PIN, and for the extension too. Keep your computer's disk encryption and screen lock on. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "For the strongest lock, choose a passcode instead of a 4-digit PIN in Settings > Security > PIN, and for the extension too. Keep your computer's disk encryption and screen lock on. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "credential-exchange": {
       "q": "How do I move my passwords and passkeys from Apple Passwords?",
       "a": [
         "On iOS 26 or later, use Credential Exchange to transfer passwords and passkeys from Apple Passwords for free. In Passwords, export to another app and pick PrivacyNotes. Review the preview before importing. On a Mac, [export a CSV](/help/import/browser-passwords) for passwords alone.",
-        "On Android, open Settings > Backup & storage > Import from another app > Credential Exchange > Transfer from another app. On any device, the Credential Exchange option also accepts a `.json` file. To move credentials out, open Settings > Backup & storage > Export your data and choose **Credential Exchange (.json)**. The exported file is unencrypted, so keep it private and delete it after the transfer."
+        "On Android, open Settings > Transfer > Import > Credential Exchange > Transfer from another app. On any device, the Credential Exchange option also accepts a `.json` file. To move credentials out, open Settings > Transfer > Export and choose **Credential Exchange (.json)**. The exported file is unencrypted, so keep it private and delete it after the transfer."
       ]
     },
     "phone-autofill": {
       "q": "How do I autofill my passwords on my iPhone or Android phone?",
       "a": [
-        "Turn on \"Autofill with PrivacyNotes\" in Settings > This device > Phone autofill in the app, even if you already picked PrivacyNotes in your phone settings. Add an app PIN if prompted. Autofill is free and works offline for passwords, passkeys and 2FA codes. PIN-protected items stay out. Android and iOS 26.2 or later also [offer to save new logins](/help/save-new-logins).",
+        "Turn on \"Autofill with PrivacyNotes\" in Settings > Phone autofill in the app, even if you already picked PrivacyNotes in your phone settings. Add an app PIN if prompted. Autofill is free and works offline for passwords, passkeys and 2FA codes. PIN-protected items stay out. Android and iOS 26.2 or later also [offer to save new logins](/help/save-new-logins).",
         "With Pro, open a Shared Space and turn on \"Use this Space for autofill\" in Space settings on each device. Open the Space on your phone to refresh shared passwords and finish pending saves. On desktop or web, choose which paired browsers can use the Space. The extension can fill online with both apps closed. Reopen the Space in the app that approved the browser to refresh passwords and finish pending saves within 14 days.",
         "All matches shows passwords from enabled Spaces. Filtering does not change where new logins go. They start in Personal. Choose a Shared Space and confirm to share. You can move a simple password while editing. Moving it back to a private Space cannot take back copies others already have.",
         "On iPhone, tap \"Open iOS Settings\" and allow PrivacyNotes when prompted, or turn it on under General > AutoFill & Passwords. For keyboard suggestions, leave \"Show suggestions above the keyboard\" on in PrivacyNotes. On Android, tap \"Open Android Settings\" and choose PrivacyNotes as your preferred service. Chrome, Brave and Vivaldi each have [one more switch](/help/autofill-chrome-android). Unlock with your app PIN, passcode or biometrics when you fill."
@@ -494,7 +494,7 @@
     "autofill-chrome-android": {
       "q": "Why isn't autofill working in Chrome, Brave or Vivaldi on Android?",
       "a": [
-        "Chrome, Brave and Vivaldi each have their own switch for Android autofill. First [turn on Phone autofill](/help/phone-autofill) in PrivacyNotes and choose PrivacyNotes as your preferred service in Android. Then open Settings > This device > Phone autofill in PrivacyNotes and tap the settings button for each browser you use.",
+        "Chrome, Brave and Vivaldi each have their own switch for Android autofill. First [turn on Phone autofill](/help/phone-autofill) in PrivacyNotes and choose PrivacyNotes as your preferred service in Android. Then open Settings > Phone autofill in PrivacyNotes and tap the settings button for each browser you use.",
         "If no button appears, open the browser’s settings directly. In Chrome or Brave, open Autofill and passwords, then Autofill settings or Autofill services. Choose \"Autofill using another service\". In Vivaldi, open Autofill services and turn on \"Use Android autofill services\". Restart the browser, reopen the login page and tap the password field. Look for \"Unlock PrivacyNotes\" before you see your logins."
       ]
     },
@@ -553,7 +553,7 @@
     "pro-price": {
       "q": "How much does PrivacyNotes Pro cost?",
       "a": [
-        "The [pricing page](https://privacynotes.app/#pricing) and the Upgrade window show an estimated card price for a lifetime license. Your billing country determines the final price at checkout. Open Settings > Account & sync > Plan & billing and choose **Upgrade to Pro**. App Store and Google Play builds show their store's price.",
+        "The [pricing page](https://privacynotes.app/#pricing) and the Upgrade window show an estimated card price for a lifetime license. Your billing country determines the final price at checkout. Open Settings > Account and choose **Upgrade to Pro**. App Store and Google Play builds show their store's price.",
         "Free has no time limit, and a single Pro payment covers your account on every platform, including unlimited devices, 1 GB of sync storage and [Shared Spaces](/help/shared-spaces). See [what each plan includes](/help/free-vs-pro). Only optional [extra storage](/help/storage-addons) renews yearly.",
         "Outside the app stores, you can pay by card, PayPal, Apple Pay, Google Pay or [crypto](/help/pay-with-crypto). Card payments have a [30-day refund period](/help/refunds). Crypto payments are final."
       ]
@@ -562,7 +562,7 @@
       "q": "Can I pay for someone else's Pro access and reuse the seat?",
       "a": [
         "Yes. If you have Pro, you can buy a reusable seat at the regular [lifetime price](/help/pro-price) for someone on Free. The seat upgrades their free account to Pro with 1 GB of storage so they can join [Shared Spaces](/help/shared-spaces). Paying for a seat gives you no access to their private notes.",
-        "Open Settings > Account & sync > Plan & billing to buy a seat. Choose **Include 1 spare Pro seat** when inviting someone, or send a one-use seat link or QR code that expires in seven days. Choose **Reclaim seat** to assign it to someone else. The previous holder keeps their account and any [personal Pro license](/help/convert-pro-license) they bought themselves."
+        "Open Settings > Spaces > Shared & seats to buy a seat. Choose **Include 1 spare Pro seat** when inviting someone, or send a one-use seat link or QR code that expires in seven days. To reuse the seat, select the trash icon (**Reclaim to move**) beside the seat holder, then select **Reclaim?** to confirm. The previous holder keeps their account and any [personal Pro license](/help/convert-pro-license) they bought themselves."
       ]
     },
     "convert-pro-license": {
@@ -612,7 +612,7 @@
       "q": "How do storage add-ons work?",
       "a": [
         "Pro includes 1 GB of encrypted sync storage. If you need more, add-on packages stack on top: 10 GB for $18 per year, 50 GB for $48, or 100 GB for $84, up to 101 GB in total. Add-ons are the only recurring purchase in the product, because storage is the only thing that costs us money every month you use it.",
-        "Everything is managed under Settings > Backup & storage > Storage space: switch to a bigger package (you pay only the prorated difference) or [cancel anytime](/help/manage-storage-addon) and keep the space until the period you paid for ends. Pro itself is yours forever either way."
+        "Everything is managed under Settings > Storage: switch to a bigger package (you pay only the prorated difference) or [cancel anytime](/help/manage-storage-addon) and keep the space until the period you paid for ends. Pro itself is yours forever either way."
       ]
     },
     "refunds": {
@@ -657,7 +657,7 @@
       "q": "Can I open a file on my computer without importing it?",
       "a": [
         "Yes. Open a file with the desktop app to preview a PDF, read a saved email (.eml) or see CSV and TSV files as tables. You can also read text from Word (.docx), OpenDocument (.odt) and RTF files. Open Markdown or plain text files to edit them in place.",
-        "To use PrivacyNotes automatically for certain file types, open Settings > This device > System. Where available, use **Open with PrivacyNotes** to select a file type and check which app opens it by default."
+        "To use PrivacyNotes automatically for certain file types, open Settings > System. Where available, use **Open with PrivacyNotes** to select a file type and check which app opens it by default."
       ]
     },
     "feature-requests": {
@@ -690,7 +690,7 @@
     "languages": {
       "q": "Which languages does the app speak?",
       "a": [
-        "English, German, French, Italian, Spanish, Dutch, Polish, Czech, Slovak, Catalan, Turkish, Swedish, Ukrainian, Russian, Japanese, Korean, Simplified Chinese, Traditional Chinese, Thai, Arabic, and Portuguese in both European and Brazilian variants. The app follows your system language by default, or you can pin one explicitly under Settings > This device > Language on each device.",
+        "English, German, French, Italian, Spanish, Dutch, Polish, Czech, Slovak, Catalan, Turkish, Swedish, Ukrainian, Russian, Japanese, Korean, Simplified Chinese, Traditional Chinese, Thai, Arabic, and Portuguese in both European and Brazilian variants. The app follows your system language by default, or you can pin one explicitly under Settings > Language on each device.",
         "The [app interface](/help/translation-quality) is free in every supported language. You can mix scripts in the same note. Paragraphs and Markdown lines automatically switch to right-to-left direction when you write in Arabic, even with the interface set to English."
       ]
     },
@@ -705,7 +705,7 @@
       "q": "How do I report a bug or contact PrivacyNotes support?",
       "a": [
         "Open Help, the question mark at the bottom of the sidebar, and choose Feedback. \"Report a bug\" opens a GitHub bug report with your app version already filled in, and the GitHub row takes feature requests and translation fixes. Questions belong on [Reddit](https://www.reddit.com/r/PrivacyNotes/). A [security vulnerability](/help/report-vulnerability) goes to the private contact instead, never to a public issue.",
-        "When sync or sign-in misbehaves, add a support report: open Settings > Account & sync > Sync options and press \"Support report\" under Account ID. It copies a short text with a shortened Account ID, your device and app version, what is waiting to upload, and recent sync and sign-in events. It holds no note titles, no text and no file names, so it is safe to paste into a public issue. Small fixes [usually land in the next release](/help/feature-requests)."
+        "When sync or sign-in misbehaves, add a support report: open Settings > ID & Sync and press \"Support report\" under Account ID. It copies a short text with a shortened Account ID, your device and app version, what is waiting to upload, and recent sync and sign-in events. It holds no note titles, no text and no file names, so it is safe to paste into a public issue. Small fixes [usually land in the next release](/help/feature-requests)."
       ]
     },
     "markdown-syntax": {
@@ -761,7 +761,7 @@
     "bookmarks": {
       "q": "Can I save my browser bookmarks in PrivacyNotes?",
       "a": [
-        "Yes. Export a bookmarks `.html` file from your browser and drop it into Settings > Backup & storage > Import from another app > Browser bookmarks. Your folders and dates come with it. You can drop in Safari's `.zip` unopened. [Importing bookmarks](/help/import/browser-bookmarks) is free.",
+        "Yes. Export a bookmarks `.html` file from your browser and drop it into Settings > Transfer > Import > Browser bookmarks. Your folders and dates come with it. You can drop in Safari's `.zip` unopened. [Importing bookmarks](/help/import/browser-bookmarks) is free.",
         "To save one link, paste it into the quick-add bar in **Bookmarks** or after `+` in [Ninja](/help/ninja). Bookmarks also lists links already mentioned in your notes, so you can jump to the source or save one without copying it. Saving a bookmark doesn't fetch the page itself. You can turn off [site icons](/help/website-icons) separately or choose [Save as note](/help/save-page-as-note) to keep the page."
       ]
     },
@@ -776,17 +776,17 @@
     "command-line": {
       "q": "Can I use PrivacyNotes from the command line (CLI) or an AI agent?",
       "a": [
-        "You can write notes in the app for free, and Pro adds the `privacynotes` command line interface (CLI) for scripts and AI agents. Install [Node.js](https://nodejs.org/en/download) 20 or newer. In the desktop app, open Settings > Apps & plugins > CLI. Choose **Turn on**, **Install**, then **Make a code**. Run `privacynotes login` in a new terminal, paste the code and try this command.",
+        "You can write notes in the app for free, and Pro adds the `privacynotes` command line interface (CLI) for scripts and AI agents. Install [Node.js](https://nodejs.org/en/download) 20 or newer. In the desktop app, open Settings > CLI. Choose **Turn on**, **Install**, then **Make a code**. Run `privacynotes login` in a new terminal, paste the code and try this command.",
         "`echo \"# Hello\" | privacynotes save`",
         "The cloud inbox accepts new notes while the app is closed. They appear in your Agent folder on the next sync. For [local access](/help/cli-security), turn on **Read and manage notes on this computer** in the same settings and pick the folders and actions to allow. Keep the desktop app open and unlocked. Vault items, PIN-protected notes and protected sections stay private. Add `--json` for scripts.",
-        "- `privacynotes login` connects this computer's cloud inbox with a one-time code from Settings > Apps & plugins > CLI. Paste the code, or pipe it in.\n- `privacynotes save note.md` adds a note from a file, and `privacynotes save` alone reads Markdown piped in. `--title` sets the title, `--tag work,ideas` adds tags, `--folder Work` picks a folder, and `--attach shot.png` attaches a local picture with Local access, Pictures and Edit notes on.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` and `privacynotes tags` browse and read notes in your local access scope.\n- `privacynotes task create \"Buy milk\"` adds a standalone task to [Inbox](/help/tasks) through the unlocked app. `privacynotes ls --type taskItem` lists open tasks. `--type task` lists task documents. Use the revision from `privacynotes cat ID --json` with `privacynotes task complete ID --base REV`.\n- `privacynotes mv ID... --to F`, `privacynotes tag ID... --add a,b --remove c`, and `privacynotes folders create|rename|rm` organize notes and folders (deleting a folder works only when it is empty).\n- `privacynotes attach ID file.png` and `privacynotes image ID IMAGE_ID -o out.png` attach local PNG, JPEG, GIF or WebP pictures to a note and read pictures already in a note. Turn on Pictures to read them and Edit notes too to attach them.\n- `privacynotes edit ID --base REV [FILE]` replaces a note body only if its revision still matches (or `--append` adds to the end). Edits are refused while the note is open in PrivacyNotes, and the pre-edit text is kept in the note's History.\n- `privacynotes rm ID...` and `privacynotes restore ID...` move notes to or out of the trash.\n- `privacynotes status` shows both your cloud connection and local access status (runs without `privacynotes login`).\n- `privacynotes logout` disconnects this computer's cloud inbox token.\n- `privacynotes mcp` runs the command as an MCP server for an AI app with no terminal, see [MCP](/help/mcp).\n- `privacynotes help` (or `privacynotes --help`) lists every command and option, and `privacynotes --version` prints the version.",
+        "- `privacynotes login` connects this computer's cloud inbox with a one-time code from Settings > CLI. Paste the code, or pipe it in.\n- `privacynotes save note.md` adds a note from a file, and `privacynotes save` alone reads Markdown piped in. `--title` sets the title, `--tag work,ideas` adds tags, `--folder Work` picks a folder, and `--attach shot.png` attaches a local picture with **Read and manage notes on this computer**, Pictures and Edit notes on.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` and `privacynotes tags` browse and read notes in your local access scope.\n- `privacynotes task create \"Buy milk\"` adds a standalone task to [Inbox](/help/tasks) through the unlocked app. `privacynotes ls --type taskItem` lists open tasks. `--type task` lists task documents. Use the revision from `privacynotes cat ID --json` with `privacynotes task complete ID --base REV`.\n- `privacynotes mv ID... --to F`, `privacynotes tag ID... --add a,b --remove c`, and `privacynotes folders create|rename|rm` organize notes and folders (deleting a folder works only when it is empty).\n- `privacynotes attach ID file.png` and `privacynotes image ID IMAGE_ID -o out.png` attach local PNG, JPEG, GIF or WebP pictures to a note and read pictures already in a note. Turn on Pictures to read them and Edit notes too to attach them.\n- `privacynotes edit ID --base REV [FILE]` replaces a note body only if its revision still matches (or `--append` adds to the end). Edits are refused while the note is open in PrivacyNotes, and the pre-edit text is kept in the note's History.\n- `privacynotes rm ID...` and `privacynotes restore ID...` move notes to or out of the trash.\n- `privacynotes status` shows both your cloud connection and local access status (runs without `privacynotes login`).\n- `privacynotes logout` disconnects this computer's cloud inbox token.\n- `privacynotes mcp` runs the command as an MCP server for an AI app with no terminal, see [MCP](/help/mcp).\n- `privacynotes help` (or `privacynotes --help`) lists every command and option, and `privacynotes --version` prints the version.",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` saves your latest commits.\n- `pbpaste | privacynotes save --tag inbox` saves what you copied, on a Mac.\n- `privacynotes save --tag daily report.md` in a nightly job saves a generated report.\n- A key you pick in your system's settings can run `privacynotes save` too, see [Can I add a note with a keyboard shortcut, without opening the app?](/help/quick-note-shortcut)\n- A note holds up to 700 KB of Markdown, 20 tags and a 200-character title. A cloud save expires if no app picks it up within 90 days or you remove the computer first.\n- Exit codes are 0 for success, 1 for refusal, 2 for bad input, 3 for no connection or an unreachable app, 4 for timeout or no network and 5 for a conflict or a note open in the app."
       ]
     },
     "quick-note-shortcut": {
       "q": "Can I add a note with a keyboard shortcut, without opening the app?",
       "a": [
-        "Yes. On a computer where PrivacyNotes runs, press the Ninja hotkey, then Ctrl+N (Cmd+N on a Mac). With [the command line tool](/help/command-line) connected (Settings > Apps & plugins > CLI), your system can also run a small script on a key you pick, while the app is closed. It asks for the text and saves it to your Agent folder. The Ninja hotkey is free, and the command line tool is part of Pro. The note is encrypted on your computer, and it shows in your apps at their next sync.",
+        "Yes. On a computer where PrivacyNotes runs, press the Ninja hotkey, then Ctrl+N (Cmd+N on a Mac). With [the command line tool](/help/command-line) connected (Settings > CLI), your system can also run a small script on a key you pick, while the app is closed. It asks for the text and saves it to your Agent folder. The Ninja hotkey is free, and the command line tool is part of Pro. The note is encrypted on your computer, and it shows in your apps at their next sync.",
         "You set up the key once, in your system's own settings. Each script hands the text you type to `privacynotes save`:",
         "- **macOS**: in the Shortcuts app, choose Shortcuts, then Settings, open Advanced and turn on \"Allow Running Scripts\". Make a new shortcut. Add \"Ask for Input\" (Text, with Allow Multiple Lines on). Add \"Run Shell Script\", set Pass Input to \"to stdin\", and type `~/.local/bin/privacynotes save`. Open the shortcut's details and choose Add Keyboard Shortcut.\n- **Windows**: save this as `quick-note.ps1` in your Documents folder: `$OutputEncoding = New-Object Text.UTF8Encoding $false; Add-Type -AssemblyName Microsoft.VisualBasic; $t = [Microsoft.VisualBasic.Interaction]::InputBox('New note', 'PrivacyNotes'); if ($t) { $t | privacynotes save }`. Make a desktop shortcut to `powershell -WindowStyle Hidden -File \"%USERPROFILE%\\Documents\\quick-note.ps1\"`. In its Properties, click in Shortcut key and press your keys. The input box takes one line; for more lines, use `privacynotes` in a terminal.\n- **Linux**: in GNOME, open Settings, then Keyboard, then View and Customize Shortcuts, then Custom Shortcuts, add one with the command `sh -c 'zenity --text-info --editable --title=PrivacyNotes | ~/.local/bin/privacynotes save'` and set the key. In KDE, open System Settings, then Shortcuts, and choose Add New, then Command or Script, with the same command. Both need `zenity` (`sudo apt install zenity`).",
         "The script saves only with a network connection: offline, `privacynotes` exits with 4 and the text is not kept. The Ninja hotkey saves offline too, and the note goes out at the next sync."
@@ -795,7 +795,7 @@
     "mcp": {
       "q": "Can an AI app work with PrivacyNotes over MCP?",
       "a": [
-        "Yes. You can paste a chat into a note for free, or connect your AI app directly with Pro. The `privacynotes` command runs as a local Model Context Protocol (MCP) server. [Install the CLI](/help/command-line) from Settings > Apps & plugins > CLI. Add this entry under `mcpServers` in your AI app's MCP settings and restart it.",
+        "Yes. You can paste a chat into a note for free, or connect your AI app directly with Pro. The `privacynotes` command runs as a local Model Context Protocol (MCP) server. [Install the CLI](/help/command-line) from Settings > CLI. Add this entry under `mcpServers` in your AI app's MCP settings and restart it.",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
         "Run `privacynotes login` for an add-only cloud connection. The `save_note` tool can then send notes to your Agent folder while PrivacyNotes is closed. For more tools, turn on **Local access** and unlock the desktop app. [Limit access](/help/cli-security) to folders and actions you trust the AI app to use. It may send text it reads to its provider.",
         "- Browse with `list_notes`, `search_notes`, `read_note`, `list_folders` and `list_tags`. Vault items, PIN-protected notes and protected sections stay private.\n- Manage notes with `move_notes`, `tag_notes`, `create_folder`, `rename_folder`, `delete_folder`, `edit_note`, `trash_notes` and `restore_notes`.\n- For standalone [tasks](/help/tasks), use `list_notes` with type `taskItem`, `read_note`, `create_task` or `complete_task`. Completion uses the current revision and requires Edit notes.\n- Use `read_note_image` or `attach_image` for pictures. To attach one, put it directly in `Pictures/PrivacyNotes` in your home folder and turn on Pictures and Edit notes.\n- If the app can't start `privacynotes`, use the full path from `which privacynotes` or `where privacynotes` on Windows. Use [Node.js](https://nodejs.org/en/download) 20 or newer."
@@ -805,27 +805,27 @@
       "q": "Is there a PrivacyNotes browser extension?",
       "a": [
         "Yes, for Chromium and Firefox-based browsers on a computer, and it is free. It saves the page you are reading as a note or a bookmark, writes a new note of your own, and shows the logins, cards, identities, SSH keys and bookmarks for the site you are on. Pick a login from the menu on the sign-in field, copy a value with one click, or choose **Autofill** (Control+Shift+L on Mac, Alt+Shift+L elsewhere). \"Autofill on page load\" in its settings fills as the page opens; it is off by default.",
-        "Open Settings > Apps & plugins > Browser extension, add the extension from your browser's store, pick what it may do, then choose Make a code. Copy the one-time code and paste it into the extension. To remove it, choose Remove next to it under Browser extensions on the same page. An extension does not use one of your device slots. A free account connects one browser; Pro connects up to 10. [How it keeps your notes safe](/help/browser-extension-security)."
+        "Open Settings > Browser, add the extension from your browser's store, pick what it may do, then choose Make a code. Copy the one-time code and paste it into the extension. To remove it, choose Remove next to it under Browser extensions on the same page. An extension does not use one of your device slots. A free account connects one browser; Pro connects up to 10. [How it keeps your notes safe](/help/browser-extension-security)."
       ]
     },
     "plugins": {
       "q": "How do I install or remove offline plugins?",
       "a": [
-        "Open Settings > Apps & plugins > Manage plugins on each device where you want to use a plugin. [Voice to text](/help/voice-notes) is free, and the other plugins require Pro. Check the download size and turn on the ones you need. Once installed, they process your content offline on that device.",
+        "Open Settings > Plugins on each device where you want to use a plugin. [Voice to text](/help/voice-notes) is free, and the other plugins require Pro. Check the download size and turn on the ones you need. Once installed, they process your content offline on that device.",
         "You can keep working in the app while a recording is transcribed or [text is read from a scan](/help/ocr). Reopen the result when it's ready. Turning off a plugin keeps its files for later. Remove the download to free up space."
       ]
     },
     "smart-connections": {
       "q": "How do I find a note if I can't remember the exact words?",
       "a": [
-        "[Word search](/help/search-notes) is free, and Smart connections with Pro also finds notes by meaning, even across languages. Turn on **Smart connections** in Settings > Apps & plugins > Manage plugins. Search the list or [Ninja](/help/ninja) for an idea and look below the word matches for related passages.",
+        "[Word search](/help/search-notes) is free, and Smart connections with Pro also finds notes by meaning, even across languages. Turn on **Smart connections** in Settings > Plugins. Search the list or [Ninja](/help/ninja) for an idea and look below the word matches for related passages.",
         "Choose **Exact** to see only word matches. To organize what you find, turn on **Tag and folder suggestions** in the same plugin. It compares similar notes on your device and suggests tags or a folder. You choose which suggestions to apply."
       ]
     },
     "translate-notes": {
       "q": "How do I translate a note offline without changing the original?",
       "a": [
-        "Changing the [app language](/help/languages) is free, and Pro lets you translate a note offline and save it as a separate note. Open Settings > Apps & plugins > Manage plugins. Under **Translate notes**, choose **Add a language** and download the languages you need.",
+        "Changing the [app language](/help/languages) is free, and Pro lets you translate a note offline and save it as a separate note. Open Settings > Plugins. Under **Translate notes**, choose **Add a language** and download the languages you need.",
         "Open the note's options and choose **Translate**. Set **From** and **To**, then review the result and choose **Save as new note**. To translate between two languages other than English, install both language packs. The plugin translates through English on your device."
       ]
     },
@@ -833,8 +833,8 @@
       "q": "Can the command line tool or an AI agent read my notes?",
       "a": [
         "Not by default. With only the cloud connection on, `privacynotes` holds an add-only token and a public key that can only seal a note for your account, never the key that opens your notes. A note is encrypted on the computer that runs it and waits on the server, sealed, until one of your apps opens it and files it in the Agent folder.",
-        "On a desktop computer, you can optionally turn on **Local access** in Settings > Apps & plugins > CLI (off by default, per computer, never synced). While it is on and PrivacyNotes is open and unlocked (including in the tray), `privacynotes` can list, search, read, organize (including creating, renaming and deleting empty folders), edit or trash notes in the folders and actions you allow by asking the desktop app over a local socket restricted to your user account. If you also turn on the optional **Pictures** switch (off by default), it can read pictures inside shared notes. Turn on **Edit notes** too to attach local PNG, JPEG, GIF or WebP files. MCP reads attachments only from `Pictures/PrivacyNotes` in your home folder. Agents cannot delete pictures or insert web image links. `privacynotes` still holds no key that opens notes and stores no note. Vault items, notes behind a PIN and protected sections are never shared, and the trash cannot be emptied.",
-        "While local access is on, any program running under your user account on that computer can use it, and an AI app that reads a note may send its text to the company that runs it. Turn it off at any time in Settings > Apps & plugins > CLI, or remove a cloud-connected computer there. The full security boundaries are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "On a desktop computer, you can optionally turn on **Read and manage notes on this computer** in Settings > CLI (off by default, per computer, never synced). While it is on and PrivacyNotes is open and unlocked (including in the tray), `privacynotes` can list, search, read, organize (including creating, renaming and deleting empty folders), edit or trash notes in the folders and actions you allow by asking the desktop app over a local socket restricted to your user account. If you also turn on the optional **Pictures** switch (off by default), it can read pictures inside shared notes. Turn on **Edit notes** too to attach local PNG, JPEG, GIF or WebP files. MCP reads attachments only from `Pictures/PrivacyNotes` in your home folder. Agents cannot delete pictures or insert web image links. `privacynotes` still holds no key that opens notes and stores no note. Vault items, notes behind a PIN and protected sections are never shared, and the trash cannot be emptied.",
+        "While local access is on, any program running under your user account on that computer can use it, and an AI app that reads a note may send its text to the company that runs it. Turn it off at any time in Settings > CLI, or remove a cloud-connected computer there. The full security boundaries are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -855,7 +855,7 @@
       "q": "Can I keep an address book in PrivacyNotes?",
       "a": [
         "Yes. Open **Contacts** in the sidebar to save phone numbers, emails, addresses, websites, dates, work details and notes for free. Labeled birthdays and anniversaries appear on the [calendar](/help/calendar) each year, with the person's age on birthdays if you include a birth year. To link two people, edit a contact, choose Add field > Related name and pick another contact.",
-        "To bring yours across, [export a vCard (.vcf)](/help/import/contacts) from your phone, Mac or Google Contacts, then drop it into Settings > Backup & storage > Import from another app > Contacts (vCard). Importing the same file again skips matching contacts. Extra fields stay under **Also in this file**. When you export a vCard, it includes those fields and the names you saved under **Related**."
+        "To bring yours across, [export a vCard (.vcf)](/help/import/contacts) from your phone, Mac or Google Contacts, then drop it into Settings > Transfer > Import > Contacts (vCard). Importing the same file again skips matching contacts. Extra fields stay under **Also in this file**. When you export a vCard, it includes those fields and the names you saved under **Related**."
       ]
     },
     "what-to-keep": {
@@ -869,7 +869,7 @@
     "keyboard-shortcuts": {
       "q": "What keyboard shortcuts are there?",
       "a": [
-        "Press ? anywhere in the app for the built-in cheat sheet, also available under Settings > This device > Hotkeys. Press Cmd+K or Ctrl+K for [Ninja](/help/ninja), which opens anything and runs any command, and Q to add an item in plain words. Shortcuts cover navigation, note actions, formatting, and views - and on Windows and Linux, every Cmd reads as Ctrl and Option as Alt.",
+        "Press ? anywhere in the app for the built-in cheat sheet, also available under Settings > Hotkeys. Press Cmd+K or Ctrl+K for [Ninja](/help/ninja), which opens anything and runs any command, and Q to add an item in plain words. Shortcuts cover navigation, note actions, formatting, and views - and on Windows and Linux, every Cmd reads as Ctrl and Option as Alt.",
         "The [printable cheat sheet](/help/keyboard-shortcuts/cheat-sheet) lists every shortcut on a single A4 page, for a Mac or for Windows and Linux, and for the browser or the desktop apps. It is built from the same list the app shows, so it always matches the version you run."
       ]
     },
@@ -877,7 +877,7 @@
       "q": "Is there a printable cheat sheet of the shortcuts?",
       "a": [
         "Yes. The [printable cheat sheet](/help/keyboard-shortcuts/cheat-sheet) lays every shortcut out on a single A4 page in two columns, ready to pin next to your screen. It is generated from the same list the app itself shows, so it can never lag behind a release.",
-        "Open it and press the Print button (or Cmd+P / Ctrl+P). To keep a file instead of paper, choose PDF as the destination in the print dialog. The sheet is also linked above and below [the in-app shortcut list](/help/keyboard-shortcuts) under Settings > This device > Hotkeys, and in the footer of this site."
+        "Open it and press the Print button (or Cmd+P / Ctrl+P). To keep a file instead of paper, choose PDF as the destination in the print dialog. The sheet is also linked above and below [the in-app shortcut list](/help/keyboard-shortcuts) under Settings > Hotkeys, and in the footer of this site."
       ]
     },
     "vim-mode": {
@@ -885,7 +885,7 @@
       "a": [
         "Vim mode is a different way to type and edit in a note's Markdown view, borrowed from Vim, a text editor many programmers have used for decades. Instead of reaching for the mouse or holding down shortcut combinations, you move around and edit with plain letter keys. It stays off until you turn it on, so nothing changes for anyone who does not want it. Vim mode is part of Pro on desktop and in the browser, and the [demo](https://try.privacynotes.app) lets you try it without an account.",
         "The trick is that your keyboard has two modes. In Insert mode, keys type text, just like they do now. In Normal mode, the same keys become commands: `h`, `j`, `k` and `l` move the cursor, `dd` deletes a whole line, `u` undoes, and `]]` jumps to the next heading. Press `i` to start typing and Escape to go back to commands. While you type, the bar at the bottom says `-- INSERT --`.",
-        "To turn it on, open a note and switch on **Vim** in its note options menu, click **Vim** next to **Show formatted** at the bottom of the Markdown view, or press Cmd+K (Ctrl+K on Windows and Linux) and run **Turn on Vim keys** in [Ninja](/help/ninja). Settings > This device > Hotkeys > Vim lists the keys worth learning first and holds your vimrc, the settings file Vim users carry from editor to editor."
+        "To turn it on, open a note and switch on **Vim** in its note options menu, click **Vim** next to **Show formatted** at the bottom of the Markdown view, or press Cmd+K (Ctrl+K on Windows and Linux) and run **Turn on Vim keys** in [Ninja](/help/ninja). Settings > Hotkeys > Vim lists the keys worth learning first and holds your vimrc, the settings file Vim users carry from editor to editor."
       ]
     },
     "ask-an-ai": {
@@ -899,7 +899,7 @@
     "locked-vs-protected": {
       "q": "What is the difference between read-only and PIN-protected notes?",
       "a": [
-        "\"Read-only\" (in the note options menu, Pro) locks a note against edits so a finished document cannot be mangled by accident; it hides nothing. \"Protect\" (same menu, Pro) hides a note's contents behind your PIN or [biometric unlock](/help/biometric-unlock), for the things you would rather not have visible on a screen others sometimes see. Its title stays visible in the list, so keep the secret out of the title. One unlock opens every protected note for the time you set in Settings > Privacy & security > App lock. To shut the open one sooner, choose **Lock** above its text or **Lock now** in its options menu; it stays shut until you unlock it again.",
+        "\"Read-only\" (in the note options menu, Pro) locks a note against edits so a finished document cannot be mangled by accident; it hides nothing. \"Protect\" (same menu, Pro) hides a note's contents behind your PIN or [biometric unlock](/help/biometric-unlock), for the things you would rather not have visible on a screen others sometimes see. Its title stays visible in the list, so keep the secret out of the title. One unlock opens every protected note for the time you set in Settings > Security > Lock. To shut the open one sooner, choose **Lock** above its text or **Lock now** in its options menu; it stays shut until you unlock it again.",
         "Both are on-screen gates rather than a second layer of encryption. The flags travel inside the note's own encrypted data, and the note is deliberately not re-encrypted with your PIN, so [a forgotten PIN can never destroy data](/help/forgot-pin). The phrase stays the real boundary: protect it first, and use these gates for the screen that other people sometimes see."
       ]
     },
@@ -907,14 +907,14 @@
       "q": "Can I lock only the Vault, or another section, with my PIN?",
       "a": [
         "Yes, and it is free. Right-click the Vault in the sidebar, or long-press it on a phone, and choose **Protect Vault**. Notes, Tasks, [Canvas](/help/canvas), Files, Journals, Calendar, Contacts, Bookmarks and Trash work the same way. If you have no PIN yet, the app asks you to set one first. You open the section with your PIN or [biometric unlock](/help/biometric-unlock).",
-        "While a section is locked, its items do not show anywhere else either: not in All, Home, search or Trash. One unlock opens every protected section and [every protected note](/help/locked-vs-protected) for the time you set in Settings > Privacy & security > App lock > \"Ask for the PIN again after\". To lock a section sooner, click the open lock beside its name, or choose **Lock now** in its menu.",
+        "While a section is locked, its items do not show anywhere else either: not in All, Home, search or Trash. One unlock opens every protected section and [every protected note](/help/locked-vs-protected) for the time you set in Settings > Security > Lock > \"Ask for the PIN again after\". To lock a section sooner, click the open lock beside its name, or choose **Lock now** in its menu.",
         "The [browser extension](/help/browser-extension-security) has its own unlock, so it still fills your logins. Items you delete from a locked section still follow [Trash auto-delete](/help/trash-auto-delete), and **Empty** in the Trash asks for your PIN first."
       ]
     },
     "lock-reload": {
       "q": "Why does the page reload when PrivacyNotes locks?",
       "a": [
-        "Because the reload is how a locked app lets go of your notes. With [the app lock](/help/app-lock) on, locking saves your last edit and then starts the app again behind the lock screen, so the locked app no longer holds your recovery phrase, its keys or the notes you had open. It happens when you choose **Lock app**, and when the app locks by itself after the time you set in Settings > Privacy & security > App lock > \"Lock again after\".",
+        "Because the reload is how a locked app lets go of your notes. With [the app lock](/help/app-lock) on, locking saves your last edit and then starts the app again behind the lock screen, so the locked app no longer holds your recovery phrase, its keys or the notes you had open. It happens when you choose **Lock app**, and when the app locks by itself after the time you set in Settings > Security > Lock > \"Lock again after\".",
         "Unlock as usual with your PIN, passcode or [biometric unlock](/help/biometric-unlock), and the note you had open comes back. Nothing you wrote is lost. [Reminders](/help/reminders) still ring while the app is locked, as \"Reminder\" and the time."
       ]
     },
@@ -922,14 +922,14 @@
       "q": "Can I set a duress PIN that wipes the app if I am forced to unlock it?",
       "a": [
         "Yes. A duress PIN is a backup PIN for situations where someone forces you to unlock your device (such as at a border, under pressure or during a theft). Typed on the lock screen or on a protected note instead of your real PIN, it silently signs you out and removes PrivacyNotes data from this device. Your synced notes stay on the server, and they come back when you later sign in with your recovery phrase or your login. It is free, and with a passcode it is a duress passcode.",
-        "Set a PIN or passcode first, then open Settings > Privacy & security > PIN and choose \"Set up duress PIN\". It belongs to the device where you set it, and it needs sync turned on, so your notes can come back, and \"Trust this device\" at sign-in. Turn on \"Lock the app\" in Settings > Privacy & security > App lock, so [the lock screen](/help/app-lock) asks on every open, and turn off biometric unlock, because a fingerprint or face opens the app without the duress PIN."
+        "Set a PIN or passcode first, then open Settings > Security > PIN and choose \"Set up duress PIN\". It belongs to the device where you set it, and it needs sync turned on, so your notes can come back, and \"Trust this device\" at sign-in. Turn on \"Lock the app\" in Settings > Security > Lock, so [the lock screen](/help/app-lock) asks on every open, and turn off biometric unlock, because a fingerprint or face opens the app without the duress PIN."
       ]
     },
     "passkey-unlock": {
       "q": "Can I unlock PrivacyNotes with a passkey?",
       "a": [
         "Yes. In a browser, biometric unlock is a passkey. A passkey is a key that your device or your password manager keeps for one website and uses only after your fingerprint, face or device password. When you turn on biometric unlock, PrivacyNotes makes a passkey for itself, and that passkey confirms it is you each time you open the app. The passkey also holds the key of the biometric unlock; where your passkey app cannot do that, biometric unlock does not turn on. With the app lock on and biometric unlock tied to your passkey, a copy of the browser's storage then needs the passkey or your PIN or passcode, so choose a passcode: a 4-digit PIN can be guessed.",
-        "To turn it on, open Settings > Privacy & security > App lock and choose \"Enable biometric unlock\". Your browser or password manager asks for your fingerprint, face or device password and saves the passkey, and the tab says \"Biometric unlock is tied to your passkey.\" Set it up in each browser where you want it: even when the passkey syncs to your other devices, it unlocks only the browsers where you turned it on. Your PIN, passcode and recovery phrase keep working beside it. If you turn it off, the passkey stays in your passkey app until you delete it there.",
+        "To turn it on, open Settings > Security > Lock. Choose \"Enable biometric unlock\" if you have a PIN or passcode, or \"Biometrics\" if you don't. Your browser or password manager asks for your fingerprint, face or device password and saves the passkey, and the tab says \"Biometric unlock is tied to your passkey.\" Set it up in each browser where you want it: even when the passkey syncs to your other devices, it unlocks only the browsers where you turned it on. Your PIN, passcode and recovery phrase keep working beside it. If you turn it off, the passkey stays in your passkey app until you delete it there.",
         "The browser extension's biometric unlock is a passkey too. It is made for the extension alone and opens only your logins there. The apps for iPhone, Android and Mac use the device's own secure hardware instead of a passkey, and the Windows app uses Windows Hello, with the same switch in the same place."
       ]
     },
@@ -937,7 +937,7 @@
       "q": "Can I sign in to PrivacyNotes with a passkey?",
       "a": [
         "Yes. In your browser at [use.privacynotes.app](https://use.privacynotes.app), a passkey can take the place of typing your [recovery phrase](/help/phrase-vs-password) on a new device. Choose \"Phrase login\", then \"Sign in with a passkey\". Your passkey app asks for your fingerprint, face or device password, then the sign-in goes on as for a typed phrase, so [two-factor sign-in](/help/enable-2fa) still asks for its code.",
-        "Add the passkey first, in a browser where you are signed in: open Settings > Privacy & security > 2FA and choose \"Add a passkey\". It asks for your PIN or passcode if you set one, and for a current 2FA code if 2FA is on. Save it outside PrivacyNotes (on your device, a security key, or another passkey app) - the PrivacyNotes browser extension skips use.privacynotes.app so you cannot lock your sign-in passkey inside your own Vault. You can add up to 10. Your phrase keeps working.",
+        "Add the passkey first, in a browser where you are signed in: open Settings > Security > 2FA and choose \"Add a passkey\". It asks for your PIN or passcode if you set one, and for a current 2FA code if 2FA is on. Save it outside PrivacyNotes (on your device, a security key, or another passkey app) - the PrivacyNotes browser extension skips use.privacynotes.app so you cannot lock your sign-in passkey inside your own Vault. You can add up to 10. Your phrase keeps working.",
         "Passkey apps that support the WebAuthn PRF extension sign in with one click. Passkey apps without PRF support ask you to set a passkey password once when adding the passkey, and enter it after touching your passkey on a new device. There is no reset for a passkey password: if you forget it, sign in with your recovery phrase, remove that passkey, and add a new one.",
         "In both modes, your phrase is encrypted on your device under secrets stored only in your passkey app (plus your passkey password when set). Neither secret leaves your device. Keep the passkey and any passkey password somewhere only you can open."
       ]
@@ -954,42 +954,42 @@
       "q": "Biometric unlock stopped working. What can I do?",
       "a": [
         "You are never locked out. The lock screen always offers a fallback: [the field for your PIN](/help/forgot-pin) (or your passcode, if you set one) right on the screen, or \"Sign in with recovery phrase\". Biometric unlock only opens the copy of your recovery phrase stored on this device, and your notes are encrypted with keys from the phrase itself, so they are untouched either way.",
-        "Then set it up again. If the lock screen says \"Biometric unlock could not open your notes\", unlock another way first. Enrollment is per-device, so a new phone, a fresh browser profile, or a reinstall needs re-enrolling: Settings > Privacy & security > App lock > \"Lock\", disable, then \"Enable biometric unlock\" again. It also requires \"Trust this device\" (untrusted sessions clear when the tab closes) and hardware with a platform authenticator (Touch ID, Face ID, Windows Hello). If a password manager like Bitwarden or 1Password pops up instead of the system prompt, dismiss it and retry, or turn off its passkey capture for the site - the app requests the built-in authenticator, but some managers intercept anyway."
+        "Then set it up again. If the lock screen says \"Biometric unlock could not open your notes\", unlock another way first. Set up biometric unlock on each device, in each browser profile and after reinstalling the app. Open Settings > Security > Lock. If biometric unlock is already on, select \"Disable biometric unlock\" first. Then select \"Enable biometric unlock\" if you have a PIN or passcode, or \"Biometrics\" if you don't. It also requires \"Trust this device\" (untrusted sessions clear when the tab closes) and hardware with a platform authenticator (Touch ID, Face ID, Windows Hello). If a password manager like Bitwarden or 1Password pops up instead of the system prompt, dismiss it and retry, or turn off its passkey capture for the site - the app requests the built-in authenticator, but some managers intercept anyway."
       ]
     },
     "phrase-compromised": {
       "q": "My recovery phrase leaked. What do I do?",
       "a": [
-        "Change it at once in Settings > Privacy & security > Phrase with \"Change phrase\". The app makes a new phrase, the leaked one stops working everywhere, and your notes, files, history, Pro and Account ID stay. Every other device asks for the new phrase once, and connected browsers and the command line connect again.",
-        "In the first step, untick any connected login or 2FA factor you do not recognize: it is removed in the change. Then [turn on 2FA](/help/enable-2fa) if it is off, because somebody who holds the leaked phrase could otherwise change it first, and with 2FA on they also need your phone. Check Settings > Account & sync > \"Registered devices\" and [remove a device](/help/remove-device) you do not know.",
+        "Change it at once in Settings > Security > Phrase with \"Change phrase\". The app makes a new phrase, the leaked one stops working everywhere, and your notes, files, history, Pro and Account ID stay. Every other device asks for the new phrase once, and connected browsers and the command line connect again.",
+        "In the first step, untick any connected login or 2FA factor you do not recognize: it is removed in the change. Then [turn on 2FA](/help/enable-2fa) if it is off, because somebody who holds the leaked phrase could otherwise change it first, and with 2FA on they also need your phone. Check Settings > Account > \"Registered devices\" and [remove a device](/help/remove-device) you do not know.",
         "Data written before the change is encrypted again in the background, on each of your devices that holds the new phrase. Keep the new phrase on paper or in a separate password manager and nowhere else."
       ]
     },
     "lost-device": {
       "q": "I lost a device. How do I protect my notes?",
       "a": [
-        "From any signed-in device, open Settings > Account & sync > \"Registered devices\" and [remove the lost one](/help/remove-device). The next time that device comes online it is signed out and its local data is wiped, within about a minute of its next use. It stays listed under \"Recently removed\" for 72 hours so you can confirm it is gone.",
+        "From any signed-in device, open Settings > Account > \"Registered devices\" and [remove the lost one](/help/remove-device). The next time that device comes online it is signed out and its local data is wiped, within about a minute of its next use. It stays listed under \"Recently removed\" for 72 hours so you can confirm it is gone.",
         "Set [the app lock](/help/app-lock) (PIN or biometric) on anything portable, and keep your OS screen lock on. A device wipes when it next reconnects, so those local gates are what stand between a lost phone and your notes until then. The phrase is the real key: anyone holding it can sign in again, so if you suspect the phrase itself leaked, follow the [phrase leak playbook](/help/phrase-compromised) instead."
       ]
     },
     "shared-space-devices": {
-      "q": "Why can't I open a Shared Space on my new device?",
+      "q": "How do Shared Spaces work across my devices?",
       "a": [
-        "Each device needs separate approval to open a [Shared Space](/help/shared-spaces). Signing in or using your recovery phrase restores access to your personal account alone. Open the Space on the new device and choose **Request approval on another device**.",
-        "On a device that already has access, open the Space's member list and find the pending request. Compare the four words on both devices before approving. If you lost all your approved devices, ask the Space Owner or a Backup Admin to verify the words with you and approve the request."
+        "[Shared Spaces](/help/shared-spaces) follow your vault automatically. When you sign in on another phone, computer or browser with your recovery phrase or connected login, your Shared Spaces open there without approving each device.",
+        "If a Space was created on an older version of the app before vault-bound sharing, open it once on a device that already has access (updated to the latest version) to upgrade it for your whole vault. After that one-time upgrade, every device signed into your account opens it automatically."
       ]
     },
     "own-storage-lost-device": {
       "q": "I lost a device that used my own storage. What do I do?",
       "a": [
-        "[Remove the device](/help/lost-device) as for any lost device. Then make a new key or password at your storage provider, delete the old key there, and choose \"Use a new key\" or \"Use a new password\" on your storage's card in Settings > Backup & storage > Storage space > Own storage. The lost device kept your storage secret, and only a new one at the provider shuts it out of your storage.",
+        "[Remove the device](/help/lost-device) as for any lost device. Then make a new key or password at your storage provider, delete the old key there, and choose \"Use a new key\" or \"Use a new password\" on your storage's card in Settings > Storage > Own storage. The lost device kept your storage secret, and only a new one at the provider shuts it out of your storage.",
         "A phrase change alone would not do this, since the storage secret never reaches our server. Notes, pictures and files still waiting on the lost device to go up are lost with it, for example on a phone that was away from a NAS you reach only at home. What is already in your storage stays there."
       ]
     },
     "device-limit": {
       "q": "What does \"Device limit reached\" mean?",
       "a": [
-        "Free accounts sync on up to 2 devices, and this dialog appears when a third tries to register. Remove a device you no longer use directly in the dialog, or on an existing device under Settings > Account & sync > Registered devices ([how removal works](/help/remove-device)). The slot frees immediately, and the removed device stays visible under \"Recently removed\" for 72 hours. [Pro lifts the cap entirely](/help/free-vs-pro).",
+        "Free accounts sync on up to 2 devices, and this dialog appears when a third tries to register. Remove a device you no longer use directly in the dialog, or on an existing device under Settings > Account > Registered devices ([how removal works](/help/remove-device)). The slot frees immediately, and the removed device stays visible under \"Recently removed\" for 72 hours. [Pro lifts the cap entirely](/help/free-vs-pro).",
         "Several browsers on one computer count as a single device: they are grouped using privacy-preserving hashes of coarse machine signals, computed on your device with a per-account secret. A major browser update, or a hardened browser like Brave or Tor that randomizes those signals, can land the same machine in a new slot. Remove the stale entry and carry on. You are never locked out."
       ]
     },
@@ -997,29 +997,29 @@
       "q": "What happens when I go over my storage limit?",
       "a": [
         "Nothing is ever deleted. When new changes stop fitting, sync says so: \"Storage full. Some notes couldn't sync.\" Existing data keeps syncing, new growth does not. If you stay over the cap, a 90-day countdown starts, shown as an amber banner. Reading, editing things smaller, deleting, and exporting all keep working the entire time.",
-        "After 90 days over cap, sync pauses: the banner turns red (\"Sync paused. You've been over your storage limit for 90+ days.\"). The app still works fully on every device; changes just stay local until you are back under. Recovery is instant and self-serve: [free up space](/help/storage-usage) - emptying the trash counts - or [add storage](/help/storage-addons) under Settings > Backup & storage > Storage space, and sync resumes on its own. This is the deliberate opposite of services that auto-delete over-quota data."
+        "After 90 days over cap, sync pauses: the banner turns red (\"Sync paused. You've been over your storage limit for 90+ days.\"). The app still works fully on every device; changes just stay local until you are back under. Recovery is instant and self-serve: [free up space](/help/storage-usage) - emptying the trash counts - or [add storage](/help/storage-addons) under Settings > Storage, and sync resumes on its own. This is the deliberate opposite of services that auto-delete over-quota data."
       ]
     },
     "backup-strategy": {
       "q": "What is the best way to back up my notes?",
       "a": [
-        "Turn on [automatic backups](/help/automatic-backups) in Settings > Backup & storage > Automatic backups. Pick a folder and how often. Keep a separate copy of large files. Encrypted backups can leave out attachments around 200 MB or larger. Check the list and protect a [plain ZIP](/help/export) if needed.",
-        "Pick a folder that your cloud drive or NAS syncs, and the copy also leaves your device. The file is encrypted with your phrase key, so [it is safe in a cloud folder](/help/backup-cloud-folder). To make one copy by hand, use Settings > Backup & storage > Create a backup > \"Everything, encrypted (.pnbackupz)\".",
+        "Turn on [automatic backups](/help/automatic-backups) in Settings > Backup > Automatic. Pick a folder and how often. Keep a separate copy of large files. Encrypted backups can leave out attachments around 200 MB or larger. Check the list and protect a [plain ZIP](/help/export) if needed.",
+        "Pick a folder that your cloud drive or NAS syncs, and the copy also leaves your device. The file is encrypted with your phrase key, so [it is safe in a cloud folder](/help/backup-cloud-folder). To make one copy by hand, use Settings > Backup > Manual > \"Everything, encrypted (.pnbackupz)\".",
         "A backup made before you [change your phrase](/help/phrase-compromised) still restores after the change, with no extra step. [Sync is not a backup](/help/sync-not-backup), because it copies a deletion to every device."
       ]
     },
     "settings-backup": {
       "q": "Can I back up my settings without copying my notes?",
       "a": [
-        "Yes. Open Settings > Backup & storage > Create a backup and choose **Settings backup**. This plain JSON file includes your layout, sidebar, toolbar, editor preferences, Home layout and custom themes. It leaves out notes, files, PINs and private calendar links.",
-        "On the other device, open Settings > Backup & storage > Restore from a backup and choose **Settings only (.json)**. Account preferences sync to your other devices. The import keeps stricter privacy choices and longer Trash retention. To restore defaults instead, choose **Reset all settings** for this device or all synced devices."
+        "Yes. Open Settings > Backup > Manual and choose **Settings backup**. This plain JSON file includes your layout, sidebar, toolbar, editor preferences, Home layout and custom themes. It leaves out notes, files, PINs and private calendar links.",
+        "On the other device, open Settings > Backup > Restore and choose **Settings only (.json)**. Account preferences sync to your other devices. The import keeps stricter privacy choices and longer Trash retention. To restore defaults instead, choose **Reset all settings** for this device or all synced devices."
       ]
     },
     "automatic-backups": {
       "q": "How do automatic backups work?",
       "a": [
         "You pick a folder and how often: every day, every week or every month. When a backup is due, PrivacyNotes writes a new \"Everything, encrypted (.pnbackupz)\" file into that folder, with no click. It keeps the number of copies you choose and deletes only older copies that this device made. Automatic backups are free. Check for missing files, especially ones around 200 MB or larger.",
-        "Turn them on in Settings > Backup & storage > Automatic backups: choose a folder, pick how often, then press \"Turn on and back up now\". The first backup runs at once, so [you see that the folder works](/help/backup-checked). The setting belongs to this device only. Each device that should make backups needs its own setup, [and each app works a little differently](/help/automatic-backup-apps)."
+        "Turn them on in Settings > Backup > Automatic: choose a folder, pick how often, then press \"Turn on and back up now\". The first backup runs at once, so [you see that the folder works](/help/backup-checked). The setting belongs to this device only. Each device that should make backups needs its own setup, [and each app works a little differently](/help/automatic-backup-apps)."
       ]
     },
     "automatic-backup-apps": {
@@ -1032,7 +1032,7 @@
     "backup-app-closed": {
       "q": "Does an automatic backup run when PrivacyNotes is closed?",
       "a": [
-        "On a computer, it runs while the app is open, and also while the window is closed to the tray. Turn that on in Settings > This device > System > \"Keep running in the tray\". If a backup came due while the app was fully closed, it runs about a minute after you open it again, with or without internet. Only a device that has not synced yet since it was signed in waits for that first sync.",
+        "On a computer, it runs while the app is open, and also while the window is closed to the tray. Turn that on in Settings > System > \"Keep running in the tray\". If a backup came due while the app was fully closed, it runs about a minute after you open it again, with or without internet. Only a device that has not synced yet since it was signed in waits for that first sync.",
         "A phone does not let an app run in the background for this, so on Android and iPhone the backup runs a few seconds after you open the app, when one is due. If you have not opened the app for a while, a phone notification tells you that a backup is overdue. In the browser, a backup runs only while PrivacyNotes is open in a tab."
       ]
     },
@@ -1046,7 +1046,7 @@
     "own-storage-backup": {
       "q": "Does PrivacyNotes back up my own storage?",
       "a": [
-        "No. The second copy PrivacyNotes keeps for managed storage does not cover your own bucket or folder. Keep an independent backup. Under Settings > Backup & storage > Storage space > Own storage, choose **Check my storage** to find missing items and see which copies this device can send again.",
+        "No. The second copy PrivacyNotes keeps for managed storage does not cover your own bucket or folder. Keep an independent backup. Under Settings > Storage > Own storage, choose **Check my storage** to find missing items and see which copies this device can send again.",
         "Large uploads may have no complete copy on this device. Keep the originals and check [automatic backups](/help/automatic-backups) for skipped files. For large attachments, use the [plain ZIP export](/help/export) and protect it like the original files. Provider version history or trash may retain deleted or replaced files, including after a phrase change."
       ]
     },
@@ -1061,20 +1061,20 @@
       "q": "Can someone open my backup file without my recovery phrase?",
       "a": [
         "No, not an encrypted one. A \"Everything, encrypted (.pnbackupz)\" or \"Text only, encrypted (.pnbackup)\" file is encrypted with your phrase key, so [it opens only with your recovery phrase](/help/backup-lost-phrase). Someone who finds the file sees its name, its size and the date, and nothing inside.",
-        "A \"Everything, not encrypted (.zip)\" from Settings > Backup & storage > Create a backup is the exception: it opens on any computer, with no phrase. Automatic backups never make that type ([why not](/help/backup-unencrypted))."
+        "A \"Everything, not encrypted (.zip)\" from Settings > Backup > Manual is the exception: it opens on any computer, with no phrase. Automatic backups never make that type ([why not](/help/backup-unencrypted))."
       ]
     },
     "backup-unencrypted": {
       "q": "Can automatic backups be unencrypted?",
       "a": [
         "No. Automatic backups always make an encrypted file: \"Everything, encrypted (.pnbackupz)\" or \"Text only, encrypted (.pnbackup)\". A copy of your whole vault, passwords included, that lands in a folder every day with nobody watching should be one that only you can open.",
-        "You can still make an unencrypted copy by hand at any time: Settings > Backup & storage > Create a backup > \"Everything, not encrypted (.zip)\". Store it somewhere you trust, or [in an encrypted folder](/help/backup-cloud-folder)."
+        "You can still make an unencrypted copy by hand at any time: Settings > Backup > Manual > \"Everything, not encrypted (.zip)\". Store it somewhere you trust, or [in an encrypted folder](/help/backup-cloud-folder)."
       ]
     },
     "backup-checked": {
       "q": "How do I know an automatic backup worked?",
       "a": [
-        "Look at \"Recent backups\" in Settings > Backup & storage > Automatic backups. A good backup has a green tick and the word \"Checked\": PrivacyNotes opened the file again with your key before it saved it, and then read the saved copy back from the folder to make sure it matches byte for byte.",
+        "Look at \"Recent backups\" in Settings > Backup > Automatic. A good backup has a green tick and the word \"Checked\": PrivacyNotes opened the file again with your key before it saved it, and then read the saved copy back from the folder to make sure it matches byte for byte.",
         "A backup that fails a check is not kept, your older copies stay, and the app tells you why, for example that the folder is not there. \"No changes, nothing written\" means [nothing changed since the last backup](/help/backup-no-changes), so no new file was needed. To test a file yourself, [restore it](/help/restore-backup): a restore into the same account changes nothing as long as you have not trashed or deleted anything since that backup."
       ]
     },
@@ -1082,7 +1082,7 @@
       "q": "Why does my automatic backup say \"No changes, nothing written\"?",
       "a": [
         "Because nothing in your vault changed since the last backup. The file from last time already holds everything, so PrivacyNotes does not write the same copy again. Your folder keeps more days of history this way, because an identical file never pushes out an older one. It counts as a good backup, and the next one is due one period later.",
-        "PrivacyNotes compares the number of items, the items in the trash, the edit time of every item, the settings a backup holds (such as your folders, themes and trackers), the backup type and the folder. If any of them changed, or if the last backup file is no longer in the folder, it writes a new file. \"Back up now\" checks the same way, so pressing it twice never fills the folder with copies of one day. To get a new file anyway, for example for a USB stick, use Settings > Backup & storage > Create a backup > \"Everything, encrypted (.pnbackupz)\"."
+        "PrivacyNotes compares the number of items, the items in the trash, the edit time of every item, the settings a backup holds (such as your folders, themes and trackers), the backup type and the folder. If any of them changed, or if the last backup file is no longer in the folder, it writes a new file. \"Back up now\" checks the same way, so pressing it twice never fills the folder with copies of one day. To get a new file anyway, for example for a USB stick, use Settings > Backup > Manual > \"Everything, encrypted (.pnbackupz)\"."
       ]
     },
     "backup-time-name": {
@@ -1110,7 +1110,7 @@
       "q": "How do I restore an automatic backup on a new device?",
       "a": [
         "Sign in on the new device with the same recovery phrase, or the same Google, Apple or GitHub login, and wait until [the footer says \"Synced\"](/help/sync-status). Most of your notes are already back at that point, through sync.",
-        "Then open Settings > Backup & storage > Restore from a backup, choose \"Encrypted backup (.pnbackup, .pnbackupz)\", and pick the newest file from [your backup folder](/help/automatic-backups). The restore adds what the account is missing and keeps what is already there ([how a restore works](/help/restore-backup)). A backup from another account asks for that account's recovery phrase first."
+        "Then open Settings > Backup > Restore, choose \"Encrypted backup (.pnbackup, .pnbackupz)\", and pick the newest file from [your backup folder](/help/automatic-backups). The restore adds what the account is missing and keeps what is already there ([how a restore works](/help/restore-backup)). A backup from another account asks for that account's recovery phrase first."
       ]
     },
     "restore-own-storage": {
@@ -1118,7 +1118,7 @@
       "a": [
         "In the desktop apps (macOS, Windows and Linux) or the iPhone and Android apps, on the start screen of a device with no account, choose \"Restore from my storage\". It needs your recovery phrase, your storage's address and its secret, nothing of ours: the app only reads from your storage and asks our servers nothing.",
         "The app asks for the secret in its own window, which names your storage and no account: read the address before you type. The vault stays on that device until you sign in. If you used a PIN, set it again: it is not in your storage. History stays in your storage, unread.",
-        "The app skips and counts missing or unreadable notes. After a phrase change, a restore needs a device of yours to have synced since. The Account ID in Settings > Account & sync > Sync options only skips the search for your folder and opens nothing your phrase does not."
+        "The app skips and counts missing or unreadable notes. After a phrase change, a restore needs a device of yours to have synced since. The Account ID in Settings > ID & Sync only skips the search for your folder and opens nothing your phrase does not."
       ]
     },
     "backup-lost-phrase": {
@@ -1131,7 +1131,7 @@
     "restore-backup": {
       "q": "How do I restore a backup?",
       "a": [
-        "Open Settings > Backup & storage > Restore from a backup. Choose **Full backup (.zip)** or **Encrypted backup (.pnbackup, .pnbackupz)**. Restore runs free on your device. An encrypted backup from another account needs its recovery phrase.",
+        "Open Settings > Backup > Restore. Choose **Full backup (.zip)** or **Encrypted backup (.pnbackup, .pnbackupz)**. Restore runs free on your device. An encrypted backup from another account needs its recovery phrase.",
         "A restore matches notes by id and updates a match only if the backup is newer. A newer edit stays in place. Restored notes can leave Trash. A regular note without an id is added as new. If the vault has no saved Account ID, restoring again may add another copy of an edited note.",
         "Keep the [original ZIP](/help/export). PrivacyNotes restores its uncompressed attachments up to 5 GB each if your device has room. Recompressing a file limits it to 100 MB. You can also [restore from your own storage](/help/restore-own-storage)."
       ]
@@ -1140,20 +1140,20 @@
       "q": "Does PrivacyNotes change or compress my images?",
       "a": [
         "Yes. Both settings are on by default because we love our users: we want you to [save storage space](/help/storage-usage) and keep your privacy. Space saver shrinks a large image and saves it as JPEG: Standard (default) fits 2048 pixels at 85% quality, Small fits 1280 pixels at 75%, and Tiny fits 1024 pixels at 60% for the smallest files. Remove location data strips the EXIF metadata a camera writes into a photo, including the GPS location, before the image is saved. Both apply to every picture the app can read: pasted into a note, added as a file, or imported. A picture it cannot read, such as AVIF, SVG or one that does not open, is stored as it arrived when you add it as a file or import it, location data included. Two exceptions: a GIF keeps its size so its animation still plays, and a file attached to a Vault item is kept exactly as it was.",
-        "Turn either off under **Settings > Backup & storage > Images**, where contact photos have a third switch that keeps them at 512 pixels. The settings apply to new images only; files that are not images are stored exactly as they are. HEIC and TIFF images are converted to JPEG, because only Safari can show them. [A backup you restore](/help/restore-backup) is written back byte for byte."
+        "Turn either off under **Settings > Storage > Images**, where contact photos have a third switch that keeps them at 512 pixels. The settings apply to new images only; files that are not images are stored exactly as they are. HEIC and TIFF images are converted to JPEG, because only Safari can show them. [A backup you restore](/help/restore-backup) is written back byte for byte."
       ]
     },
     "paste-screenshots": {
       "q": "Are pasted screenshots compressed too?",
       "a": [
         "Yes. Screenshots and images you copy and paste straight into a note go through the same [Space saver compression](/help/image-quality) as attached files, dragged pictures, and imports. Regular opaque screenshots are resized to fit your chosen preset and saved as JPEG, which cuts a typical screenshot to a fraction of its original size and helps stretch your [storage quota](/help/storage-usage).",
-        "Choose between Standard (2048 pixels at 85% quality), Small (1280 pixels at 75%), and Tiny (1024 pixels at 60%) under Settings > Backup & storage > Images, or turn Space saver off to keep originals. A screenshot with transparent edges, such as a window capture with a drop shadow, is still resized to your chosen limit and saved as PNG to keep its transparency."
+        "Choose between Standard (2048 pixels at 85% quality), Small (1280 pixels at 75%), and Tiny (1024 pixels at 60%) under Settings > Storage > Images, or turn Space saver off to keep originals. A screenshot with transparent edges, such as a window capture with a drop shadow, is still resized to your chosen limit and saved as PNG to keep its transparency."
       ]
     },
     "storage-usage": {
       "q": "What counts against my storage, and how do I free space?",
       "a": [
-        "Everything you sync, at its encrypted size: note text, images, audio recordings, and file attachments. The bar under Settings > Backup & storage > Storage space shows the total; each note's own footprint is listed in its note options as \"Storage used\". [Trashed notes still count until the trash is emptied](/help/trash-auto-delete).",
+        "Everything you sync, at its encrypted size: note text, images, audio recordings, and file attachments. The bar under Settings > Storage shows the total; each note's own footprint is listed in its note options as \"Storage used\". [Trashed notes still count until the trash is emptied](/help/trash-auto-delete).",
         "To free space fast, open Files, sort by Size, and [delete the biggest items](/help/storage-after-delete) - attachments dwarf text in almost every account. Then empty the trash: the Trash view shows how much space \"Empty\" will free. Free accounts hold up to 100,000 synced items and Pro accounts hold up to 250,000, the Trash included: notes, tasks, logins and every other kind (offline-only mode has no item cap). Text alone almost never fills the bytes."
       ]
     },
@@ -1167,7 +1167,7 @@
     "upload-failed": {
       "q": "Why did my file upload fail?",
       "a": [
-        "Check the [per-file limit](/help/attachment-limits), the space left on your device and your storage connection. For PrivacyNotes storage, check Settings > Backup & storage > Storage space. For [your own storage](/help/own-storage), check the provider’s free space, write access and upload limits. Buying more PrivacyNotes storage will not increase space at your provider.",
+        "Check the [per-file limit](/help/attachment-limits), the space left on your device and your storage connection. For PrivacyNotes storage, check Settings > Storage. For [your own storage](/help/own-storage), check the provider’s free space, write access and upload limits. Buying more PrivacyNotes storage will not increase space at your provider.",
         "If the app says it kept a local copy, keep this device signed in while sync retries. For an interrupted large upload, keep the original file. Resume in the upload window, or open **Files**, choose **+ (Upload)** and select the same unchanged file on the same device. The app checks saved progress before reusing it. Canceling the upload discards that progress."
       ]
     },
@@ -1183,21 +1183,21 @@
       "a": [
         "Only the copy on the server. When the switch is on and none of your devices goes online, and no connected browser extension or command line is used, for the period you chose, anywhere from 1 month to 5 years, the server deletes your encrypted notes, their history, your files and your settings. It waits two more weeks after the period ends before it deletes anything (rarely up to three weeks, when many accounts are due at once), as a safety margin: a device that goes online during that time still stops the deletion. Your account stays, so your recovery phrase still signs you in, and Pro stays. A storage subscription stays too, and keeps renewing. There is no email warning, and the deletion cannot be undone. Encrypted copies of the deleted files can stay in our file trash and backups for up to 40 days.",
         "Your devices keep their notes. When a device comes back online after a deletion, it stops syncing and asks you first: download a backup of everything it holds, which you can [restore](/help/restore-backup) later, then remove the notes from that device. It signs out, and the next sign-in starts in the empty account. A file that this device never opened can already be gone from the server, and the backup then lists it as missing. Keep the app updated on every device, because an older version cannot ask first.",
-        "Turn it on in Settings > Account & sync > \"Dead man's switch\" and choose the period. Opening the app online on any of your devices, or using a connected browser extension or command line, starts the time again, so remove a command line that saves by itself or the switch waits for it. The \"Deletes on\" date in that tab shows the earliest day the deletion can happen, with the two weeks included. Turn the switch off at any time to stop it."
+        "Turn it on in Settings > ID & Sync > \"Dead man's switch\" and choose the period. Opening the app online on any of your devices, or using a connected browser extension or command line, starts the time again, so remove a command line that saves by itself or the switch waits for it. The \"Deletes on\" date in that tab shows the earliest day the deletion can happen, with the two weeks included. Turn the switch off at any time to stop it."
       ]
     },
     "own-storage-dead-mans-switch": {
       "q": "What does the dead man's switch do to my own storage?",
       "a": [
         "It empties it, through your devices. Our server cannot reach your storage, so when the switch fires it deletes its own side, and the first of your devices online afterwards deletes this account's notes, history, settings and files in your storage. A device does that only when its own settings say you turned the switch on while your notes were there, and our server cannot write those settings. If no device of yours comes online, your encrypted content stays in your storage.",
-        "So turn the switch on in a desktop app (macOS, Windows or Linux) or the iPhone or Android app: a device that cannot reach your storage cannot set that up. If you turned it on before your notes moved, Settings > Account & sync > \"Dead man's switch\" asks you to turn it off and on again. Each device still offers a backup of its own copy before it removes it, as for [what the switch deletes](/help/dead-mans-switch)."
+        "So turn the switch on in a desktop app (macOS, Windows or Linux) or the iPhone or Android app: a device that cannot reach your storage cannot set that up. If you turned it on before your notes moved, Settings > ID & Sync > \"Dead man's switch\" asks you to turn it off and on again. Each device still offers a backup of its own copy before it removes it, as for [what the switch deletes](/help/dead-mans-switch)."
       ]
     },
     "leaving": {
       "q": "How do I leave PrivacyNotes completely?",
       "a": [
-        "Open **Settings > Backup & storage**. Under **Create a backup**, choose **Everything, not encrypted (.zip)** for a full copy and keep it somewhere private. Under **Export your data**, you can [export notes](/help/export) as Markdown or HTML and Vault items as Bitwarden JSON, Bitwarden ZIP (with attached files), or Credential Exchange JSON.",
-        "Check that your export opens and includes what you want to keep. [Cancel any active storage add-on](/help/manage-storage-addon). In **Settings > Account & sync > Plan & billing**, choose **Delete account & data...** and [follow the permanent deletion steps](/help/delete-account).",
+        "Open **Settings > Backup > Manual** and choose **Everything, not encrypted (.zip)** for a full copy and keep it somewhere private. Under **Settings > Transfer > Export**, you can [export notes](/help/export) as Markdown or HTML and Vault items as Bitwarden JSON, Bitwarden ZIP (with attached files), or Credential Exchange JSON.",
+        "Check that your export opens and includes what you want to keep. [Cancel any active storage add-on](/help/manage-storage-addon). In **Settings > Account**, choose **Delete account & data...** and [follow the permanent deletion steps](/help/delete-account).",
         "Files you delete individually can remain for up to 30 days in file trash and 35 days in the EU backup. After account deletion, locked file trash can remain for up to 30 days. An upload in progress at deletion can leave an encrypted copy for up to 37 days."
       ]
     },
@@ -1205,7 +1205,7 @@
       "q": "How does PrivacyNotes handle GDPR and my data rights?",
       "a": [
         "Mostly by holding as little as possible. Sign up with a phrase and there is no name, email, or identity on file to request: your data is ciphertext under a random public key, [hosted in Zurich, Switzerland, and the EU](/help/data-location). Sign in with Google, Apple, or GitHub and that login's email and account ID are linked to that key. Payment details stay with [Paddle](https://www.paddle.com), Apple or Google; we keep the order and subscription records needed to grant and restore purchases.",
-        "Most rights are self-serve, no request form needed: access and portability are Settings > Backup & storage > Export your data ([full export in open formats](/help/export)), erasure is Settings > Account & sync > Plan & billing > \"Delete account & data...\" (some billing and security records remain, [see what deletion removes](/help/delete-account)), and rectification is editing your notes. The formal version, including how to reach us for anything the app cannot do itself, lives in the [privacy policy](https://lifetimelabs.dev/privacy/)."
+        "Most rights are self-serve, no request form needed: access and portability are Settings > Transfer > Export ([full export in open formats](/help/export)), erasure is Settings > Account > \"Delete account & data...\" (some billing and security records remain, [see what deletion removes](/help/delete-account)), and rectification is editing your notes. The formal version, including how to reach us for anything the app cannot do itself, lives in the [privacy policy](https://lifetimelabs.dev/privacy/)."
       ]
     },
     "referral-links": {
@@ -1220,13 +1220,13 @@
       "q": "I paid for Pro but it is not active. What now?",
       "a": [
         "Give it a minute, then reload the app. After checkout the app polls for about 20 seconds and unlocks by itself, and a reload re-checks Pro status on launch. A [crypto payment](/help/pay-with-crypto) takes longer, and a banner shows where it stands. If the payment landed but activation lags, a banner says \"Payment received but Pro activation is taking longer than usual\" - that state resolves itself in nearly all cases. [In store builds](/help/store-purchases), a purchase that fails to validate retries when you restart the app, and on Android a purchase that never activates is refunded by Google Play automatically within 3 days.",
-        "Still locked? It is almost always an account mismatch: Pro attaches to the account that was signed in at purchase, so a different phrase - or a Google, Apple, or GitHub login instead of your phrase vault - is a different account. Compare the Account ID under Settings > Account & sync > Sync options on the device that bought it. If it is genuinely stuck, [report it](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) and include that Account ID: it identifies the purchase and reveals nothing about your notes."
+        "Still locked? It is almost always an account mismatch: Pro attaches to the account that was signed in at purchase, so a different phrase - or a Google, Apple, or GitHub login instead of your phrase vault - is a different account. Compare the Account ID under Settings > ID & Sync on the device that bought it. If it is genuinely stuck, [report it](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) and include that Account ID: it identifies the purchase and reveals nothing about your notes."
       ]
     },
     "manage-storage-addon": {
       "q": "How do I change or cancel my storage add-on?",
       "a": [
-        "Settings > Backup & storage > Storage space is the control panel. Upgrading to a bigger package applies immediately. On the web, the confirmation shows the exact prorated amount charged today before you commit, and the renewal date does not move; in the Play Store and the App Store the store's own sheet shows the charge, and Apple refunds the unused part of your current year and starts a new one. \"Cancel storage\" keeps your extra space until the end of the period you already paid for. To move to a smaller package, cancel the current one and buy the smaller one when the period ends.",
+        "Settings > Storage is the control panel. Upgrading to a bigger package applies immediately. On the web, the confirmation shows the exact prorated amount charged today before you commit, and the renewal date does not move; in the Play Store and the App Store the store's own sheet shows the charge, and Apple refunds the unused part of your current year and starts a new one. \"Cancel storage\" keeps your extra space until the end of the period you already paid for. To move to a smaller package, cancel the current one and buy the smaller one when the period ends.",
         "If your data still fits the remaining cap after expiry, that is the end of it; if not, nothing is deleted and the [90-day over-quota lifecycle](/help/over-quota) begins. A failed renewal shows a banner with an \"Update card\" link to fix payment in Paddle.",
         "Canceling from outside the app works too, which is the answer when you cannot sign in. [Paddle is our merchant of record](/help/paddle-privacy) and bills you directly: use the \"Manage Subscription\" link in your receipt email, or the support chat at [paddle.net](https://paddle.net). [A store build is the same idea](/help/store-purchases), so cancel there in the store's own subscription settings."
       ]
@@ -1234,8 +1234,8 @@
     "store-purchases": {
       "q": "Do purchases carry over between the web, Google Play, and the App Store?",
       "a": [
-        "Yes. Pro and storage attach to your account, not to a platform or store. Buy on the web and every app you sign into is Pro, including store builds; buy inside a store build and the web and desktop apps unlock the same way. Signing in is the restore, because the entitlement follows the account. A store build carries a **Restore purchases** button under Settings > Account & sync > Plan & billing as well, which asks Apple or Google what you own and unlocks it again after a reinstall.",
-        "The one difference is who bills you. Web purchases run through Paddle and are [managed in the app](/help/manage-storage-addon) under Settings > Backup & storage > Storage space. Purchases made inside a store build (the App Store and [Google Play](/help/play-vs-apk)) are billed by that store: recurring storage is canceled in the store's subscription settings, and refunds follow the store's process. Either way it is the same account and the same Pro everywhere - including platforms that do not exist yet."
+        "Yes. Pro and storage attach to your account, not to a platform or store. Buy on the web and every app you sign into is Pro, including store builds; buy inside a store build and the web and desktop apps unlock the same way. Signing in is the restore, because the entitlement follows the account. A store build carries a **Restore purchases** button under Settings > Account as well, which asks Apple or Google what you own and unlocks it again after a reinstall.",
+        "The one difference is who bills you. Web purchases run through Paddle and are [managed in the app](/help/manage-storage-addon) under Settings > Storage. Purchases made inside a store build (the App Store and [Google Play](/help/play-vs-apk)) are billed by that store: recurring storage is canceled in the store's subscription settings, and refunds follow the store's process. Either way it is the same account and the same Pro everywhere - including platforms that do not exist yet."
       ]
     },
     "play-vs-apk": {
@@ -1256,7 +1256,7 @@
       "q": "Can I open a Markdown folder on my phone?",
       "a": [
         "No. [The Markdown folder](/help/markdown-folder) runs in the desktop app on macOS, Windows and Linux, and in Chrome, Edge or Opera on a computer, because a desktop hands the app a real folder it can read and write directly. Android and iOS do not expose a folder the same way: every file reaches an app through the system's own document layer, one grant at a time, so live folder sync is desktop-only.",
-        "On a phone you can bring the same files in as copies: Settings > Backup & storage > Import from another app > \"Markdown files\" takes .md and .txt one at a time or as a .zip, and [a zipped folder keeps its subfolders, images and attachments](/help/import/markdown). They arrive as encrypted notes that sync to your other devices, and Export writes clean .md back out. The originals stay on your disk exactly where they are."
+        "On a phone you can bring the same files in as copies: Settings > Transfer > Import > \"Markdown files\" takes .md and .txt one at a time or as a .zip, and [a zipped folder keeps its subfolders, images and attachments](/help/import/markdown). They arrive as encrypted notes that sync to your other devices, and Export writes clean .md back out. The originals stay on your disk exactly where they are."
       ]
     },
     "folders": {
@@ -1283,16 +1283,16 @@
     "spaces": {
       "q": "How do spaces work?",
       "a": [
-        "Spaces [split your library into separate views](/help/organize). Personal and Work are always ready, and you can add up to four more custom spaces (up to six total) and give each one its own name and icon in **Settings > Lists > Spaces** or from **+ New space** in the sidebar space menu. Picking **All spaces** shows every item, while picking a space filters the lists, calendar, tags and [graph](/help/graph-view) to that space. Each device keeps its own active space and optional per-space color theme, and opening a link to an item in another space switches to it. Once a second space holds a folder, [Ninja](/help/ninja) shows your spaces as tabs above its search field: click one, or type `@` and a name, to switch without closing the box. Spaces are a view filter only: every item still syncs to every device and goes into every backup.",
-        "A top-level folder belongs to one space with everything inside it, and the menu of any folder or item lets you move it to another active space. An item in no folder belongs to Personal (the first default space), and anything created in All spaces lands in Personal as well. In a [quick add](/help/ninja-quick-add), `@` and a space's name files the new item there, wherever you are: `+Buy flour @Recipes`. A name of several words is typed with no blanks (`@SideGig`). You can hide any extra space in Settings without deleting its folders or items (they appear under Personal until you turn that space back on), or switch **Spaces** off in Settings > Lists > Spaces to show everything together again. Spaces need Pro."
+        "Spaces [split your library into separate views](/help/organize). Personal and Work are always ready, and you can add up to four more custom spaces (up to six total) and give each one its own name and icon in **Settings > Spaces** or from **+ New space** in the sidebar space menu. Picking **All spaces** shows every item, while picking a space filters the lists, calendar, tags and [graph](/help/graph-view) to that space. Each device keeps its own active space and optional per-space color theme, and opening a link to an item in another space switches to it. Once a second space holds a folder, [Ninja](/help/ninja) shows your spaces as tabs above its search field: click one, or type `@` and a name, to switch without closing the box. Spaces are a view filter only: every item still syncs to every device and goes into every backup.",
+        "A top-level folder belongs to one space with everything inside it, and the menu of any folder or item lets you move it to another active space. An item in no folder belongs to Personal (the first default space), and anything created in All spaces lands in Personal as well. In a [quick add](/help/ninja-quick-add), `@` and a space's name files the new item there, wherever you are: `+Buy flour @Recipes`. A name of several words is typed with no blanks (`@SideGig`). You can hide any extra space in Settings without deleting its folders or items (they appear under Personal until you turn that space back on), or switch **Spaces** off in Settings > Spaces to show everything together again. Spaces need Pro."
       ]
     },
     "shared-spaces": {
       "q": "How do Shared Spaces and live collaboration work?",
       "a": [
         "Shared Spaces let Pro users collaborate live on notes, checklists, logins, cards, Wi-Fi networks, IDs, SSH keys, contacts, bookmarks, calendar events, journals, drawings, canvases, files and folders, encrypted on your device. Open the sidebar space menu, choose **New space**, and switch to **Shared** to create one, or choose **Join shared space** to accept a one-use sharing link. Every collaborator needs Pro (either their own Pro license or an optional reusable Pro seat paid for by an organizer at the regular Pro price).",
-        "Each Shared Space uses its own encryption key and separate local and server storage, keeping it isolated from everyone's private vault and backups. Each installation generates its own device-bound sharing keys, so signing in or recovering a personal account alone never opens Shared Spaces. Inviting someone uses a single-use 7-day sharing link or QR code separate from sign-in QR codes, and both people compare 4 verification words before the Space key is wrapped to the new device. Paying for someone's reusable seat grants Pro and 1 GB of storage only, never access to their private notes.",
-        "Edits are encrypted on your device, sync live, and merge automatically after editing offline. If someone new joined while you were offline, the app pauses upload and shows who joined before syncing your pending edits. Removing a member closes their live connection and rotates the Space key so they receive no future updates (copies already saved on their device stay there). New phones require approval from an already-approved device, or from the Space Owner or Backup Admin if all devices were lost. Any active member can export a plain copy of a Shared Space at any time."
+        "Each Shared Space uses its own encryption key and separate local and server storage, keeping it isolated from everyone's private vault and backups. Your sharing keys are derived from your recovery phrase, so every device signed into your vault opens your Shared Spaces automatically. Inviting someone uses a single-use 7-day sharing link or QR code separate from sign-in QR codes, and both people compare 4 verification words before the Space key is wrapped to the invited member. Paying for someone's reusable seat grants Pro and 1 GB of storage only, never access to their private notes.",
+        "Edits are encrypted on your device, sync live, and merge automatically after editing offline. If someone new joined while you were offline, the app pauses upload and shows who joined before syncing your pending edits. Removing a member closes their live connection and rotates the Space key so they receive no future updates (copies already saved on their device stay there). Members can set their display name inside the Space, and the Space Owner can rename anyone in the member list. Any active member can export a plain copy of a Shared Space at any time."
       ]
     },
     "hide-sections": {
@@ -1316,7 +1316,7 @@
         "Type in the search field at the top of the list, or press / to jump there. Every word you type must appear in an item's title, text, tags or place, in any order, and capital letters and accents do not matter. A word also finds longer words that start with it, so \"garden\" finds \"gardening\". Put words in quotes, such as \"rent increase\", to find that exact phrase. In All the search covers every kind of item, and in a section, folder or tag only that list.",
         "In the notes list or [Ninja](/help/ninja), try `tag:work invoice -is:archived` to find invoices tagged work outside the archive. Click a filter below the list search to remove it. Typing a date in the list, such as 2026-10-14, also finds items dated that day. If a word looks misspelled and nothing matches, the list and Ninja can suggest a close spelling.",
         "[Word search works offline](/help/search-local) and is free. While a [PIN-protected note](/help/locked-vs-protected) is locked, search finds it by its title and tags only. With **Smart connections** (Pro) on, **Smart** can add results by meaning below your word matches. Choose **Exact** to turn off matches by meaning. To search one open note, use [find in note](/help/find-in-note).",
-        "To search PDFs already on this device, turn on **Search inside files** in Settings > Apps & plugins > Manage plugins. It reads the text layer of local PDFs up to 15 MB, through page 300. It also includes text you extract from pictures, scans and recordings attached to notes while the setting is on. Vault items, PIN-protected notes and protected sections are excluded. The index is encrypted on this device. Turning the setting off deletes it."
+        "To search PDFs already on this device, turn on **Search inside files** in Settings > Plugins. It reads the text layer of local PDFs up to 15 MB, through page 300. It also includes text you extract from pictures, scans and recordings attached to notes while the setting is on. Vault items, PIN-protected notes and protected sections are excluded. The index is encrypted on this device. Turning the setting off deletes it."
       ]
     },
     "smart-views": {
@@ -1329,7 +1329,7 @@
     "duplicate-finder": {
       "q": "How do I find duplicate notes and bookmarks?",
       "a": [
-        "You can search for matching words for free, or use [Smart connections](/help/smart-connections) with Pro to find duplicate bookmarks and notes that say nearly the same thing. Open Settings > Apps & plugins > Manage plugins. Turn on **Smart connections** and wait for it to finish reading your notes. Then choose **Find duplicates**.",
+        "You can search for matching words for free, or use [Smart connections](/help/smart-connections) with Pro to find duplicate bookmarks and notes that say nearly the same thing. Open Settings > Plugins. Turn on **Smart connections** and wait for it to finish reading your notes. Then choose **Find duplicates**.",
         "Choose **Open both** to compare a pair before deciding what to keep. If two drafts look alike but you need both, choose **Not duplicates** to dismiss the pair without deleting either draft."
       ]
     },
@@ -1406,22 +1406,22 @@
     "add-second-device": {
       "q": "How do I sign in on a second device?",
       "a": [
-        "On the device you already use, open Settings > Privacy & security > Phrase. It shows the words of your phrase and a sign-in QR code. On the new device, choose \"Phrase login\", then \"Scan QR\", upload a photo of the QR, or type the words in. Your notes arrive within seconds. Use the app's own scanner: a phone's camera app does not sign in with this QR. A QR you saved earlier still works here, but an older one is a link that a camera app can open, so choose **Save QR** again and delete the old image. If the scanner does not read the QR, update the app or type the words.",
+        "On the device you already use, open Settings > Security > Phrase. Choose \"Show my phrase\", then \"Show QR code\". On the new device, choose \"Phrase login\", then use the \"QR\" button (\"Scan QR\") to scan the code. You can also upload a photo of the code or type the words. Your notes arrive within seconds. Use the app's own scanner: a phone's camera app does not sign in with this QR. A QR you saved earlier still works here, but an older one is a link that a camera app can open, so choose **Save QR** again and delete the old image. If the scanner does not read the QR, update the app or type the words.",
         "[A free account covers 2 devices](/help/device-limit) and Pro covers as many as you like, and two browsers on one computer count as a single device. Treat the QR exactly like the phrase it carries: show it to nobody, and never let it land in a photo library that syncs to somebody else's cloud."
       ]
     },
     "pause-sync": {
       "q": "Can I stop a device from syncing without signing out?",
       "a": [
-        "Yes. Open Settings > Account & sync > Sync options and press \"Pause sync\". That device stops sending anything to the server: notes, settings and files alike. You keep writing exactly as before, everything queues locally, and the moment you resume it all goes up.",
+        "Yes. Open Settings > ID & Sync and press \"Pause sync\". That device stops sending anything to the server: notes, settings and files alike. You keep writing exactly as before, everything queues locally, and the moment you resume it all goes up.",
         "The pause belongs to that device alone. It does not travel to your other devices and it never clears itself, because a switch that keeps your notes on this device must not be undone by anything except you. One thing keeps running on purpose: the small heartbeat that lets a removed device learn it was removed, which is how a [lost device](/help/lost-device) still wipes itself.",
-        "A new account starts this way when \"Sync across devices\" stays off at sign-up, the default for an account made with a phrase alone. Until you turn sync on, your notes exist only on that device: if you lose it or clear its browser data, neither your phrase nor your login can bring them back, so export a backup now and then. Manual exports in Settings > Backup & storage > Create a backup work anytime while paused, and [automatic backups](/help/automatic-backups) keep running offline once a device has completed one initial sync; in-app [backup restore](/help/restore-backup) waits for a sync pull in the current session so it cannot duplicate synced notes (only a [local-only vault](/help/local-only) restores offline permanently)."
+        "A new account starts this way when \"Sync across devices\" stays off at sign-up, the default for an account made with a phrase alone. Until you turn sync on, your notes exist only on that device: if you lose it or clear its browser data, neither your phrase nor your login can bring them back, so export a backup now and then. Manual exports in Settings > Backup > Manual work anytime while paused, and [automatic backups](/help/automatic-backups) keep running offline once a device has completed one initial sync; in-app [backup restore](/help/restore-backup) waits for a sync pull in the current session so it cannot duplicate synced notes (only a [local-only vault](/help/local-only) restores offline permanently)."
       ]
     },
     "wifi-only": {
       "q": "Can I stop the app from uploading files over mobile data?",
       "a": [
-        "On Android, yes. Open Settings > Account & sync > Sync options and turn on \"Files on wifi only\". Your notes keep syncing on any connection, because text is tiny. Only images and attachments wait, and they go up the moment wifi comes back rather than sitting out the next retry.",
+        "On Android, yes. Open Settings > ID & Sync and turn on \"Files on wifi only\". Your notes keep syncing on any connection, because text is tiny. Only images and attachments wait, and they go up the moment wifi comes back rather than sitting out the next retry.",
         "Android is where the switch lives, because Android is the one platform whose app view reports wifi against cellular reliably, and a switch that guesses is worse than no switch. On a metered connection anywhere else, [\"Pause sync\"](/help/pause-sync) does the same job with a bigger hammer and works everywhere."
       ]
     },
@@ -1443,7 +1443,7 @@
       "q": "Why does a banner say reloading or closing this tab signs me out?",
       "a": [
         "Because this browser could not protect your recovery phrase, so PrivacyNotes did not save it on this device. The app does not store the phrase unprotected, so it keeps it only in the open tab, and a reload or a closed tab ends the sign-in. Your notes are safe: everything that synced comes back when you sign in again.",
-        "To stay signed in, turn on the app lock in Settings > Privacy & security > App lock. Your PIN or passcode then protects the phrase, the banner goes away, and the next visit shows the lock screen instead of the sign-in. Until then, keep [your recovery phrase](/help/lost-phrase) at hand. [The desktop and mobile apps](/help/platforms) protect the phrase with the device itself."
+        "To stay signed in, turn on the app lock in Settings > Security > Lock. Your PIN or passcode then protects the phrase, the banner goes away, and the next visit shows the lock screen instead of the sign-in. Until then, keep [your recovery phrase](/help/lost-phrase) at hand. [The desktop and mobile apps](/help/platforms) protect the phrase with the device itself."
       ]
     },
     "shared-computer": {
@@ -1457,7 +1457,7 @@
       "q": "Are my notes included in my Android phone backup?",
       "a": [
         "No. The Android app keeps its data out of the phone's cloud backup, so none of it reaches Google Drive. The reason is the key, not the notes: where you chose **Trust this device**, your recovery phrase is held on that device to keep you signed in, and a cloud backup is no place for the key that decrypts your notes.",
-        "A new phone therefore starts empty: install the app, [sign in with your phrase](/help/add-second-device), and everything that synced arrives. Restore waits for that first sync, so a backup you bring is matched to what the account holds rather than added twice. What never synced lives only on the old phone, so check the footer reads \"Synced\" first, or carry a \"Everything, not encrypted (.zip)\" from Settings > Backup & storage > Create a backup ([which backup to make](/help/backup-strategy)).",
+        "A new phone therefore starts empty: install the app, [sign in with your phrase](/help/add-second-device), and everything that synced arrives. Restore waits for that first sync, so a backup you bring is matched to what the account holds rather than added twice. What never synced lives only on the old phone, so check the footer reads \"Synced\" first, or carry a \"Everything, not encrypted (.zip)\" from Settings > Backup > Manual ([which backup to make](/help/backup-strategy)).",
         "A direct phone-to-phone transfer at setup is different: some phones move app data across, and Android gives an app no dependable way to refuse. That copy never leaves your two devices, so wipe the old phone afterwards."
       ]
     },
@@ -1465,7 +1465,7 @@
       "q": "Are my notes included in my iPhone backup?",
       "a": [
         "No. The iPhone app keeps its data out of the phone's backups, so none of it reaches iCloud Backup or a backup you make on a computer. That includes items you shared into the app that it has not taken in yet. The reason is the key, not the notes: where you chose **Trust this device**, your recovery phrase is held on that device to keep you signed in, and a backup is no place for the key that decrypts your notes.",
-        "A new iPhone therefore starts empty: install the app, [sign in with your phrase](/help/add-second-device), and everything that synced arrives. What never synced lives only on the old phone, so check the footer reads \"Synced\" first, or carry a \"Everything, not encrypted (.zip)\" from Settings > Backup & storage > Create a backup ([which backup to make](/help/backup-strategy))."
+        "A new iPhone therefore starts empty: install the app, [sign in with your phrase](/help/add-second-device), and everything that synced arrives. What never synced lives only on the old phone, so check the footer reads \"Synced\" first, or carry a \"Everything, not encrypted (.zip)\" from Settings > Backup > Manual ([which backup to make](/help/backup-strategy))."
       ]
     },
     "print": {
@@ -1486,7 +1486,7 @@
     "vault-totp": {
       "q": "Can the Vault store my 2FA authenticator keys (TOTP / MFA codes)?",
       "a": [
-        "Yes. You can import 2FA codes for free under Settings > Backup & storage > Import from another app. Import an unencrypted export from 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth or Proton Authenticator. You can also scan Google Authenticator transfer QR codes or import plain OTPAuth files. Password manager imports from [Bitwarden](/help/import/bitwarden), 1Password and Proton Pass also bring over saved authenticator keys.",
+        "Yes. You can import 2FA codes for free under Settings > Transfer > Import. Import an unencrypted export from 2FAS Auth, Aegis, Bitwarden Authenticator, Ente Auth or Proton Authenticator. You can also scan Google Authenticator transfer QR codes or import plain OTPAuth files. Password manager imports from [Bitwarden](/help/import/bitwarden), 1Password and Proton Pass also bring over saved authenticator keys.",
         "For one login, use **Authenticator key (2FA)** to scan a setup QR code, upload a screenshot or paste the secret. The [Vault](/help/vault) generates rotating codes on each login and inside the **2FA codes** filter list for one-tap copy, and can fill them in supported browsers and on phones. If you keep the password and code together, an unlocked Vault gives access to both. Keep the code in a separate authenticator if you want the two factors apart."
       ]
     },
@@ -1515,7 +1515,7 @@
     "pro-after-leak": {
       "q": "My recovery phrase leaked. Do I lose Pro?",
       "a": [
-        "No. Change the phrase in Settings > Privacy & security > Phrase with \"Change phrase\", and Pro stays, because it belongs to your account, not to the words. Your notes, files, storage add-ons and Account ID stay as well.",
+        "No. Change the phrase in Settings > Security > Phrase with \"Change phrase\", and Pro stays, because it belongs to your account, not to the words. Your notes, files, storage add-ons and Account ID stay as well.",
         "The steps and what to check afterwards are in [what to do when your phrase leaks](/help/phrase-compromised). Turn on [2FA](/help/enable-2fa) after the change, and keep the new phrase on paper or in a separate password manager, typed nowhere else."
       ]
     },
@@ -1531,7 +1531,7 @@
       "a": [
         "Choose Google, Apple or GitHub for a familiar sign-in, or choose **Generate a phrase** to create an account without a name or email. Your notes are encrypted on your device either way.",
         "Provider sign-up starts on **Keep it simple & convenient**. The server stores your encrypted recovery phrase and can decrypt your notes. A new device needs your provider login and, if enabled, [two-factor sign-in](/help/enable-2fa). Choose **Maximum security & privacy** for [self-custody](/help/threat-model-levels). A new device then needs your phrase or [a QR scan](/help/add-second-device) from a signed-in device.",
-        "Phrase-only accounts use self-custody. Save your phrase because losing it and all unlocked devices means losing access. To switch to server custody, [connect a provider](/help/connected-logins) under Settings > Account & sync > Connected accounts. Then open Settings > Account & sync > Key custody to change the setting."
+        "Phrase-only accounts use self-custody. Save your phrase because losing it and all unlocked devices means losing access. To switch to server custody, [connect a provider](/help/connected-logins) under Settings > Account > OAuth. Then open Settings > Account > Key custody to change the setting."
       ]
     },
     "storage-after-delete": {
@@ -1544,7 +1544,7 @@
     "own-storage": {
       "q": "Can I keep my notes and files in my own S3 bucket or WebDAV folder?",
       "a": [
-        "Yes. Pro includes [compatible S3 buckets and WebDAV folders](/help/own-storage-supported) in the desktop and mobile apps. Go to Settings > Backup & storage > Storage space > Own storage. The app moves notes, history, settings, pictures and files. Your notes are encrypted on your device. PrivacyNotes still handles sign-in, sync and updates, and [some information stays with PrivacyNotes](/help/own-storage-what-moves).",
+        "Yes. Pro includes [compatible S3 buckets and WebDAV folders](/help/own-storage-supported) in the desktop and mobile apps. Go to Settings > Storage > Own storage. The app moves notes, history, settings, pictures and files. Your notes are encrypted on your device. PrivacyNotes still handles sign-in, sync and updates, and [some information stays with PrivacyNotes](/help/own-storage-what-moves).",
         "Start with an empty bucket or folder, [dedicated credentials](/help/own-storage-providers) with permission to read, write, list and delete, and an HTTPS address with [a public certificate](/help/own-storage-certificate). The app connects directly, without a system proxy. Setup checks the destination before switching. Some existing large files can block a move to WebDAV to protect older devices. If the move stops, keep your current storage connected."
       ]
     },
@@ -1574,7 +1574,7 @@
       "q": "Where should I keep my own storage's secret key or password?",
       "a": [
         "Somewhere safe outside PrivacyNotes, such as on paper or in a separate password manager (not inside PrivacyNotes' Vault). We never get it. Each device asks for it once and keeps it locally, so every new device asks again, and we cannot give it back.",
-        "If you lose it, make a new key or password at your provider. Then, on your storage's card in Settings > Backup & storage > Storage space > Own storage, choose \"Use a new key\" or \"Use a new password\". Each other device confirms the change and asks for it once. With S3, a new key comes with a new key ID.",
+        "If you lose it, make a new key or password at your provider. Then, on your storage's card in Settings > Storage > Own storage, choose \"Use a new key\" or \"Use a new password\". Each other device confirms the change and asks for it once. With S3, a new key comes with a new key ID.",
         "The app asks for the secret only in a window of its own, which names your storage and your account: read the address before you type. Anything else asking for your storage secret, a box inside the page included, is not the app."
       ]
     },
@@ -1688,7 +1688,7 @@
     "screen-capture": {
       "q": "Can I hide my notes from screenshots and screen sharing?",
       "a": [
-        "Yes, in the apps for Android, iPhone and iPad, Mac and Windows. Open Settings > Privacy & security > App lock and turn on **Hide from screen capture**. Screenshots, screen recordings and screen sharing then show a blank window instead of your notes, as far as the device allows. On a phone it also hides your notes in the app switcher.",
+        "Yes, in the apps for Android, iPhone and iPad, Mac and Windows. Open Settings > Security > Lock and turn on **Hide from screen capture**. Screenshots, screen recordings and screen sharing then show a blank window instead of your notes, as far as the device allows. On a phone it also hides your notes in the app switcher.",
         "The switch is off by default, applies only to the device you turn it on for, and is free. Browsers and Linux give an app no way to block a capture, so the switch does not appear there. It works on its own and needs no app lock or PIN."
       ]
     },
@@ -1712,7 +1712,7 @@
         "Yes. Type `=SUM(B2:B4)` in a table cell to add the amounts in B2 through B4. The header is row 1. For an open range, `=SUM(B2:B)` adds everything in column B from row 2 to the last row and skips its own cell. Formulas are free. With Pro, type `=` to pick a function from the menu.",
         "References adjust when you insert or delete rows or columns. Add a row just below row 4 and `=SUM(B2:B4)` grows to `=SUM(B2:B5)`. If the formulas in row 4 only use that row, the new row gets its own copies. For example, `=B4*C4` becomes `=B5*C5`.",
         "Amounts with `$`, `€`, `£` or `¥` pass their symbol on to totals and averages. For example, two items at `$15` each give `$30`. Mixing symbols leaves the result as a plain number.",
-        "To try everything at once, download the example note, then open Settings > Backup & storage > Import from another app, choose **Markdown files** and pick the file.",
+        "To try everything at once, download the example note, then open Settings > Transfer > Import, choose **Markdown files** and pick the file.",
         "[Example note (.md)](/help/table-formulas-examples.md)",
         "These are the functions, and they combine with `+`, `-`, `*`, `/`, `^` for a power, and brackets:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` and `COUNT` work across a range, as in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` and `LOG` work on one value, as in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` and `PHI` are constants, and `RAND` gives a random number\n- `=B7-B2` subtracts one cell from another, and `=SUM(B2:B10)*0.2` takes a percentage of a total",
@@ -1743,8 +1743,8 @@
     "gpx-tracks": {
       "q": "Can I add GPS tracks, routes, or GPX files to a note?",
       "a": [
-        "Yes. Drag a `.gpx`, `.kml`, `.kmz` or `.geojson` file straight into a note, or pick **Map / GPS track** from the toolbar's Insert menu and switch to **Track / route**. For bulk archives from Strava, Google Maps, Organic Maps or a folder of GPX files, open Settings > Backup & storage > Import from another app.",
-        "To try every supported chart and stat at once, download the example GPX file and drop it into a note (or import it under Settings > Backup & storage > Import from another app).",
+        "Yes. Drag a `.gpx`, `.kml`, `.kmz` or `.geojson` file straight into a note, or pick **Map / GPS track** from the toolbar's Insert menu and switch to **Track / route**. For bulk archives from Strava, Google Maps, Organic Maps or a folder of GPX files, open Settings > Transfer > Import.",
+        "To try every supported chart and stat at once, download the example GPX file and drop it into a note (or import it under Settings > Transfer > Import).",
         "[Example GPX track (.gpx)](/help/gpx-track-example.gpx)",
         "PrivacyNotes draws the route on a self-hosted map (`maps.privacynotes.app`) and shows only the stats and charts present in your file:",
         "- Distance, moving and elapsed time, average and max pace or speed, and ascent and descent\n- Interactive charts you can hover or drag across to move a live dot along the trail: Elevation, Pace / Speed, Heart rate, and Power\n- Per-kilometer or per-mile Splits that highlight each segment on the map when clicked\n- Cadence, ambient temperature, calories, and named waypoint chips when present in the file",
@@ -1769,13 +1769,13 @@
       "q": "How do I record a voice note and turn it into text?",
       "a": [
         "Choose **Record audio** in a note, allow microphone access and choose **Stop recording** when you finish. Play the recording in the note or drag the playback slider to skip ahead. Recording and offline transcription are free.",
-        "Open Settings > Apps & plugins > Manage plugins and turn on **Voice to text**. On iPhone or iPad, use the installed app with iOS or iPadOS 26 or later. Choose **Transcribe** on a recording up to an hour long. Keep the app open while you work, then review the transcript and choose **Copy text** or **Add text to note**."
+        "Open Settings > Plugins and turn on **Voice to text**. On iPhone or iPad, use the installed app with iOS or iPadOS 26 or later. Choose **Transcribe** on a recording up to an hour long. Keep the app open while you work, then review the transcript and choose **Copy text** or **Add text to note**."
       ]
     },
     "remove-noise": {
       "q": "How do I remove background noise from a voice recording?",
       "a": [
-        "You can [record and transcribe audio](/help/voice-notes) for free, and the Pro plugin **Remove noise** reduces background hum on your device. Open Settings > Apps & plugins > Manage plugins and turn it on. It appears on devices that support the audio encoding it needs.",
+        "You can [record and transcribe audio](/help/voice-notes) for free, and the Pro plugin **Remove noise** reduces background hum on your device. Open Settings > Plugins and turn it on. It appears on devices that support the audio encoding it needs.",
         "Open the note and choose **Remove noise** on the recording. Listen to the result as soon as it’s ready. If the voice sounded clearer before, choose **Undo** within 10 seconds to bring back the original recording."
       ]
     },
@@ -1790,7 +1790,7 @@
     "ocr": {
       "q": "Can PrivacyNotes read text from pictures, scans, or PDFs (OCR)?",
       "a": [
-        "Yes, with the optional **Text in pictures** plugin (Pro). Turn it on in Settings > Apps & plugins > Manage plugins: the iOS and macOS apps use Apple Vision built into your device with no download, and Windows, Linux, Android, and the web app download the offline OCR model once. Everything runs on your device and works without a connection, so nothing leaves your device ([how plugins work](/help/no-ai)).",
+        "Yes, with the optional **Text in pictures** plugin (Pro). Turn it on in Settings > Plugins: the iOS and macOS apps use Apple Vision built into your device with no download, and Windows, Linux, Android, and the web app download the offline OCR model once. Everything runs on your device and works without a connection, so nothing leaves your device ([how plugins work](/help/no-ai)).",
         "To extract text, click **Text** on any picture or PDF in a note and choose **Copy text** or **Add text to note**, or pick **Insert as text** while [scanning a document](/help/scan-documents). For PDFs, PrivacyNotes reads embedded text first and runs OCR on scanned pages, up to 50 pages per run. You see and edit the recognized text first before choosing **Copy** or **Add text to note**; printed text works best. To rotate, merge or compress a PDF instead, use [Edit PDF](/help/edit-pdf)."
       ]
     },
@@ -1839,8 +1839,8 @@
     "spell-check": {
       "q": "How do I turn off spell check, or change its language?",
       "a": [
-        "Spell check comes from your device: your browser or operating system draws the red underlines and picks their language. To turn them off, open Settings > This device > Language and switch off **Device spell check**. To turn them off in one note only, switch off **Spell check** in that note's \"...\" menu. Both are free and stay on the device you set them on.",
-        "To check another language, add or choose it in the spelling or keyboard settings of your browser or system, because that is where the dictionary lives. The language you pick for the app in Settings > This device > Language changes its menus, not the underlines. If your device keeps checking a language you do not write in, turning spell check off is the quickest fix."
+        "Spell check comes from your device: your browser or operating system draws the red underlines and picks their language. To turn them off, open Settings > Language and switch off **Device spell check**. To turn them off in one note only, switch off **Spell check** in that note's \"...\" menu. Both are free and stay on the device you set them on.",
+        "To check another language, add or choose it in the spelling or keyboard settings of your browser or system, because that is where the dictionary lives. The language you pick for the app in Settings > Language changes its menus, not the underlines. If your device keeps checking a language you do not write in, turning spell check off is the quickest fix."
       ]
     },
     "window-zoom": {
@@ -1853,7 +1853,7 @@
     "app-icon": {
       "q": "Can I change the app icon to something discreet?",
       "a": [
-        "Yes, in the apps for Mac, Windows, Linux, iPhone, iPad and Android. Open Settings > This device > System > App icon and pick one: beside the PrivacyNotes styles, **Discreet and neutral** holds Plain Page, Minimal Fold, Journal, Weather, Utilities and Camera, which look like an ordinary app. The desktop apps add theme icons as well. The icon applies to the device you pick it on, and it is free.",
+        "Yes, in the apps for Mac, Windows, Linux, iPhone, iPad and Android. Open Settings > System > App icon and pick one: beside the PrivacyNotes styles, **Discreet and neutral** holds Plain Page, Minimal Fold, Journal, Weather, Utilities and Camera, which look like an ordinary app. The desktop apps add theme icons as well. The icon applies to the device you pick it on, and it is free.",
         "On a computer the name stays PrivacyNotes in search and on hover. On Android, Journal, Weather, Utilities and Camera also change the name under the icon, while notifications and system settings still say PrivacyNotes. An iPhone or iPad keeps the name under the icon and asks you to confirm each change, so move the app to the dock to show it without a name. To keep notes private on screen as well, [lock the app](/help/app-lock) and [hide it from screen capture](/help/screen-capture)."
       ]
     },
@@ -1896,7 +1896,7 @@
     "connected-logins": {
       "q": "Can I connect more than one login to my account?",
       "a": [
-        "Yes. Open Settings > Account & sync > Connected accounts and connect Google, Apple or GitHub to add a login that opens the same vault. You can connect several, even two accounts from one provider, and [your recovery phrase keeps working alongside them](/help/oauth-recovery). Connecting or disconnecting an account leaves your notes and your encryption unchanged.",
+        "Yes. Open Settings > Account > OAuth and connect Google, Apple or GitHub to add a login that opens the same vault. You can connect several, even two accounts from one provider, and [your recovery phrase keeps working alongside them](/help/oauth-recovery). Connecting or disconnecting an account leaves your notes and your encryption unchanged.",
         "A login that already belongs to another vault cannot be connected, because vaults are never merged. **Disconnect** asks for your recovery phrase first. If we keep your phrase for you, the last connected account stays until you connect another one or save your phrase and [switch to self-custody](/help/threat-model-levels). With self-custody, a new device still asks for your phrase."
       ]
     },
@@ -1940,7 +1940,7 @@
       "q": "Can I subscribe to a Google, iCloud or Nextcloud calendar?",
       "a": [
         "Yes. Open Settings > Calendar > General > Subscribed calendars, paste the calendar's address and click Subscribe. Your calendar app gives you the address: in Google Calendar it is \"Secret address in iCal format\", in iCloud you share the calendar as a Public Calendar, and in Nextcloud you copy its subscription link. The events show in your [calendar](/help/calendar), read-only and with no reminders, and each device checks for changes when the app opens, then every hour while it is open.",
-        "To hide one for a while, turn off its switch (Pause calendar), there or under the Calendars globe at the top of the calendar. To stop it, click the trash beside it and confirm; its events leave all your devices. Subscribed events are not saved as notes, so they take no storage and are not in search or backups; for copies you can edit, use Settings > Backup & storage > Import from another app > Webcal. You can subscribe to up to 20 calendars, free. Your address is kept in your encrypted settings, and in the web app our server downloads the calendar for you and keeps nothing."
+        "To hide one for a while, turn off its switch (Pause calendar), there or under the Calendars globe at the top of the calendar. To stop it, click the trash beside it and confirm; its events leave all your devices. Subscribed events are not saved as notes, so they take no storage and are not in search or backups; for copies you can edit, use Settings > Transfer > Import > Webcal. You can subscribe to up to 20 calendars, free. Your address is kept in your encrypted settings, and in the web app our server downloads the calendar for you and keeps nothing."
       ]
     },
     "daily-check-in": {
@@ -2072,21 +2072,21 @@
     "doctor-pdf": {
       "q": "What is in the Doctor PDF?",
       "a": [
-        "The Doctor PDF is a printable Pro report to take to an appointment, made on your device from **Doctor PDF** in Settings > Backup & storage > Export your tracker data, for the range you pick. It holds an overview of the period, your mood day by day with a 7-day average, a row for each tracker, your mood on the days with and without each factor, and [the patterns the app found](/help/what-moves-mood).",
+        "The Doctor PDF is a printable Pro report to take to an appointment, made on your device from **Doctor PDF** in Settings > Transfer > Trackers, for the range you pick. It holds an overview of the period, your mood day by day with a 7-day average, a row for each tracker, your mood on the days with and without each factor, and [the patterns the app found](/help/what-moves-mood).",
         "For each medication it lists the scheduled doses taken, such as \"Vitamin D: 10 of 12 scheduled doses taken\", a calendar of the days, and [every dose change with its date and your mood around it](/help/dose-lens). The file leaves your device only when you save or send it yourself."
       ]
     },
     "tracker-json-csv": {
       "q": "What is the difference between the JSON and CSV tracker downloads?",
       "a": [
-        "Both are free, live in Settings > Backup & storage > Export your tracker data and cover the range you pick. **Download CSV** gives one row per day with tracker data and one column per tracker with a value in the range. Each medication column shows the day's status where you logged a dose. A cell stays blank when no dose was logged for that medication, even if an unmarked dose counts toward adherence.",
+        "Both are free, live in Settings > Transfer > Trackers and cover the range you pick. **Download CSV** gives one row per day with tracker data and one column per tracker with a value in the range. Each medication column shows the day's status where you logged a dose. A cell stays blank when no dose was logged for that medication, even if an unmarked dose counts toward adherence.",
         "**Download JSON** carries every tracker value with its date and definition, for another app or your own analysis. It is the complete record: each medication's schedule and its changes, its refills, and every dose with its time and [skip reason](/help/skip-dose). Both files are made on your device."
       ]
     },
     "ai-prompt": {
       "q": "How does the tracker AI prompt work, and what does it send?",
       "a": [
-        "It sends nothing. **Show & copy AI prompt** in Settings > Backup & storage > Export your tracker data writes a summary of your trackers for the range you pick, shows it on screen and copies it to your clipboard. You paste it into the chatbot of your choice yourself. It is part of Pro.",
+        "It sends nothing. **Show & copy AI prompt** in Settings > Transfer > Trackers writes a summary of your trackers for the range you pick, shows it on screen and copies it to your clipboard. You paste it into the chatbot of your choice yourself. It is part of Pro.",
         "The prompt holds your averages, your mood day by day, medication adherence and dose changes, the patterns the app found, and instructions for the chatbot: lead with the findings that matter most, keep the data apart from guesses, suggest small changes to try, and point out what is worth bringing to a doctor without diagnosing. Read it before you paste it, and remove anything you would rather keep to yourself."
       ]
     },
@@ -2094,27 +2094,27 @@
       "q": "Who can read my tracker and medication data?",
       "a": [
         "Your tracker values live inside your journal entries, which are encrypted on your device and stay encrypted when they sync. If you turn on [Apple Health or Health Connect sync](/help/health-sync) on your phone, readings are fetched read-only on your device with no third-party health cloud and saved inside those same encrypted entries. Your medication list and custom trackers live in your settings. They sync encrypted like your notes, and the copy this device keeps is sealed under a key from your phrase, as your notes are. Statistics, [the Doctor PDF](/help/doctor-pdf), [the AI prompt](/help/ai-prompt) and both downloads are computed on your device.",
-        "[With self-custody](/help/threat-model-levels), the server holds nothing that opens them. If you signed up with Google, Apple or GitHub and chose \"Keep it simple & convenient\", your phrase is stored on our server under a key of ours; Settings > Account & sync > Key custody shows your mode and lets you switch. More in [what PrivacyNotes can see](/help/what-can-you-see)."
+        "[With self-custody](/help/threat-model-levels), the server holds nothing that opens them. If you signed up with Google, Apple or GitHub and chose \"Keep it simple & convenient\", your phrase is stored on our server under a key of ours; Settings > Account > Key custody shows your mode and lets you switch. More in [what PrivacyNotes can see](/help/what-can-you-see)."
       ]
     },
     "trackers-in-backup": {
       "q": "What does a full backup include?",
       "a": [
         "Everything you made: notes, journal entries with every value you logged, tasks, events, vault items, bookmarks, contacts, drawings, pictures, audio and files, also the ones in the trash. It also holds what you set up by hand: folders and their colors, pinned tags, custom themes, your medications, custom trackers, factors and habit questions, the trackers you turned on and their units, subscribed calendars and your Home layout.",
-        "It leaves out your app lock PIN, Note history, the list of your devices, and how the app looks, such as the theme and the text size. A [restore](/help/restore-backup) adds what your account is missing and keeps your later edits. A note you moved to the Trash or deleted after the backup comes back. To keep your trackers in a file you can open, use **Download JSON** in Settings > Backup & storage > Export your tracker data ([tracker files](/help/tracker-json-csv))."
+        "It leaves out your app lock PIN, Note history, the list of your devices, and how the app looks, such as the theme and the text size. A [restore](/help/restore-backup) adds what your account is missing and keeps your later edits. A note you moved to the Trash or deleted after the backup comes back. To keep your trackers in a file you can open, use **Download JSON** in Settings > Transfer > Trackers ([tracker files](/help/tracker-json-csv))."
       ]
     },
     "leak-check": {
       "q": "Does the leak check send my password?",
       "a": [
         "No. Your device turns the password into a SHA-1 hash and sends only the first 5 characters of it to [Have I Been Pwned](https://haveibeenpwned.com). The service answers with every leaked hash that starts with those characters, padded with decoys, and your device looks for the match itself. Have I Been Pwned sees your IP address and those 5 characters, which thousands of passwords share, never the password or the rest of its hash. PrivacyNotes sees nothing, because the request goes straight from your device to the service.",
-        "Checking for leaks is Pro. Open a login and press **Check for leaks** under Password strength, or check every login at once from the Vault's type filter with **Check all logins for leaks**. Logins behind the PIN are skipped, and the demo never checks. Settings > Privacy & security > Leak checks > \"Ask before a leak check\" brings back the window that asks first."
+        "Checking for leaks is Pro. Open a login and press **Check for leaks** under Password strength, or check every login at once from the Vault's type filter with **Check all logins for leaks**. Logins behind the PIN are skipped, and the demo never checks. Settings > Security > Privacy > Leak checks > \"Ask before a leak check\" brings back the window that asks first."
       ]
     },
     "clear-clipboard": {
       "q": "Does PrivacyNotes clear copied passwords from my clipboard?",
       "a": [
-        "Yes, in the desktop and phone apps, and it is free. A password, key, card number or 2FA code you copy is cleared after 1 minute if nothing else replaced it, and it is marked sensitive for clipboard managers. Change the time, or turn it off, in Settings > Privacy & security > App lock > \"Clear copied secrets after\"; the choice applies to that device only.",
+        "Yes, in the desktop and phone apps, and it is free. A password, key, card number or 2FA code you copy is cleared after 1 minute if nothing else replaced it, and it is marked sensitive for clipboard managers. Change the time, or turn it off, in Settings > Security > Lock > \"Clear copied secrets after\"; the choice applies to that device only.",
         "The [browser extension](/help/browser-extension) clears what you copy from it too, after the time set under \"Clear clipboard\" in its settings (1 minute unless you change it). The web app copies like any other web page, so there a secret stays on the clipboard until you copy something else."
       ]
     }

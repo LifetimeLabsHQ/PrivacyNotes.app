@@ -237,7 +237,7 @@ export function SharedSpaceListPane({
   onOpenSettings: () => void;
   onOpenInvite: () => void;
   onOpenGenerator: (mode?: GeneratorTab) => void;
-  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => void;
+  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix' | 'spreadsheet', customPreset?: CustomPresetId) => void;
   onCreateEvent: (day?: string) => void;
   onBackfillDate: (isoDate: string) => void;
   onAddQuickTask: (text: string, visible: LocalNote[]) => void;
@@ -648,7 +648,7 @@ export function SharedSpaceListPane({
   }, [onSelectView]);
 
   const handleNewAction = useCallback(
-    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => {
+    (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix' | 'spreadsheet', customPreset?: CustomPresetId) => {
       if (!vaultType && (overrideView === 'files' || (!overrideView && view === 'files'))) {
         onPickFiles();
         return;

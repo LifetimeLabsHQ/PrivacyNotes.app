@@ -7,7 +7,7 @@ title: Taşınma
 
 Dört tür şeyi buraya getirebilirsiniz: notlar, günlük kayıtları, yer imleri ve parolalar.
 
-**Ayarlar > Yedekleme ve depolama** bölümünü açın ve **Başka bir uygulamadan içe aktar** seçeneğini seçin.
+**Ayarlar > Aktarım** bölümünü açın ve **İçe aktar** seçeneğini seçin.
 
 ## Neleri getirebilirsiniz
 
@@ -41,7 +41,7 @@ Bir günlük kaydı metinden fazlasını tutar. Yazma alanının üstünde takip
 ## Yer imleri
 
 - [ ] Tarayıcınızın yer imlerini `.html` dosyası olarak dışa aktarın
-- [ ] O dosyayı içe aktarın: **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar > Tarayıcı yer imleri**
+- [ ] Dosyayı **Ayarlar > Aktarım > İçe aktar > Tarayıcı yer imleri** bölümünden içe aktarın
 
 Boş bir nota bağlantı da yapıştırabilirsiniz. Başlık ve site simgesi kendiliğinden gelir: [privacynotes.app/tr/help/import/browser-bookmarks](https://privacynotes.app/tr/help/import/browser-bookmarks)
 

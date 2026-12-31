@@ -184,7 +184,7 @@ export function useEditorInstance({
   cachedDoc,
   value,
   readOnly,
-  isMobile,
+  mobileTabIndex,
   placeholder,
   spellcheck,
   longPress,
@@ -219,7 +219,7 @@ export function useEditorInstance({
   cachedDoc: JSONContent | undefined;
   value: string;
   readOnly: boolean;
-  isMobile: boolean;
+  mobileTabIndex: -1 | undefined;
   placeholder: EditorProps['placeholder'];
   spellcheck: boolean;
   longPress: ReturnType<typeof createLongPressGuard>;
@@ -531,11 +531,7 @@ export function useEditorInstance({
       attributes: {
         class:
           'prose prose-pn max-w-none focus:outline-none min-h-[40vh] sm:min-h-[60vh] text-[length:var(--pn-editor-body)] prose-p:text-[length:var(--pn-editor-body)] prose-li:text-[length:var(--pn-editor-body)] prose-blockquote:text-[length:var(--pn-editor-body)]',
-        // On mobile, remove the editor from the tab order so iOS Safari
-        // doesn't show the prev/next form-assistant toolbar above the
-        // keyboard. Users still tap to focus - only the automatic chain
-        // is broken.
-        ...(isMobile ? { tabindex: '-1' } : {}),
+        ...(mobileTabIndex !== undefined ? { tabindex: String(mobileTabIndex) } : {}),
         ...(placeholder ? { 'data-custom-placeholder': 'true' } : {}),
         // spellcheck is inherited, so one attribute on the root covers every
         // block type. Emitted ONLY in the off case: with spell check on we leave

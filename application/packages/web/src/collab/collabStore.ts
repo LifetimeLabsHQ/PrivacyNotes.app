@@ -107,8 +107,22 @@ export interface StoredApprovalApproverSas {
   expiresAt: number;
 }
 
+export interface StoredJoinWaitSas {
+  kind: 'join-wait';
+  inviteId: string;
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviterCommit: string;
+  inviteeNonce: string;
+  words?: [string, string, string, string];
+  includesSeat: boolean;
+  expiresAt: number;
+}
+
 export type StoredCollabSasRecord =
   | StoredInviteSas
+  | StoredJoinWaitSas
   | StoredApprovalRequesterSas
   | StoredApprovalApproverSas;
 
@@ -323,6 +337,46 @@ export async function storedCollabDeviceId(): Promise<string | undefined> {
   return (await withStore(async db => (await db.device.get('self'))?.deviceId)) ?? undefined;
 }
 
+/** Read-only loader for a legacy V1 per-installation keypair; never generates a new key. */
+export async function loadLegacyCollabDevice(): Promise<CollabDeviceIdentity | null> {
+  return withStore(async (db, gen) => {
+    const existing = await db.device.get('self');
+    requireSession(gen);
+    if (!existing) return null;
+    const { deviceId, signPublic, boxPublic, boxPublicHex, sealedSecrets } = existing;
+    const pair = openAtRest(`device:${deviceId}`, sealedSecrets);
+    try {
+      if (pair.length !== 64) return null;
+      return { deviceId, signPublic, boxPublic, boxPublicHex, signSecret: pair.slice(0, 32), boxSecret: pair.slice(32) };
+    } finally {
+      pair.fill(0);
+    }
+  });
+}
+
+const VAULT_STATE_META_ID = '__vault_state_meta_v2__';
+
+/** Monotonic version pin stored in sealed db.trust without bumping Dexie schema version. */
+export async function loadMaxVaultStateVersion(): Promise<number> {
+  const row = await withStore((db) => db.trust.get(VAULT_STATE_META_ID));
+  if (!row) return 0;
+  try {
+    const parsed = JSON.parse(dec.decode(openAtRest(`trust:${VAULT_STATE_META_ID}`, row.sealed))) as { maxVersion?: unknown };
+    return typeof parsed?.maxVersion === 'number' && Number.isSafeInteger(parsed.maxVersion) && parsed.maxVersion > 0
+      ? parsed.maxVersion
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function saveMaxVaultStateVersion(version: number): Promise<void> {
+  if (!Number.isSafeInteger(version) || version < 1) return;
+  const prior = await loadMaxVaultStateVersion();
+  if (version <= prior) return;
+  await withStore((db) => db.trust.put(sealSpaceRow(VAULT_STATE_META_ID, 'trust', { maxVersion: version, updatedAt: Date.now() })));
+}
+
 export async function loadOrCreateCollabDevice(): Promise<CollabDeviceIdentity> {
   requireSession(collabWriteGen);
   if (deviceLoadPromise) return deviceLoadPromise;
@@ -462,7 +516,8 @@ function collabSasKey(kind: StoredCollabSasRecord['kind'], id: string): string {
 }
 
 export async function saveCollabSas(record: StoredCollabSasRecord): Promise<void> {
-  const id = collabSasKey(record.kind, record.kind === 'invite' ? record.inviteId : record.approvalId);
+  const entityId = record.kind === 'invite' || record.kind === 'join-wait' ? record.inviteId : record.approvalId;
+  const id = collabSasKey(record.kind, entityId);
   const saved = await withStore((db) => db.sas.put({
     id, spaceId: record.spaceId, expiresAt: record.expiresAt,
     sealed: sealAtRest(`sas:${id}`, enc.encode(JSON.stringify(record))),

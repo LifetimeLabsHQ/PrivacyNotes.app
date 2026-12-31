@@ -279,7 +279,7 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
               body: <ArrowsClockwise size={size} className="text-success" />,
               label: t('collab:workspace.statusLive'),
             };
-    const sharedTip = `${sharedState.label} · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`;
+    const sharedTip = sharedState.label;
     return (
       <HoverLabel label={sharedTip} position={tipPosition} className={tipHostClassName}>
         <button

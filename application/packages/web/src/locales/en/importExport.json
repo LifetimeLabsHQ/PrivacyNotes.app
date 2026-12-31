@@ -133,7 +133,7 @@
     "diarium": "In Diarium choose Export, pick JSON with Attachments on, and save to local storage. Drop the .zip, or a .json without attachments. Entries keep their rating as mood, tags, people, trackers, place and attachments.",
     "googleJournal": "In Journal on your Pixel, turn on Settings > Back up your journal. Then choose Journal in Google Takeout and drop the .zip it sends. Entries keep their day, title, text, photos and videos.",
     "excalidraw": "Drawings saved from excalidraw.com: one .excalidraw file, or several zipped together. Drawings from Obsidian's Excalidraw plugin work too, as .excalidraw.md files. Pictures inside a drawing come along.",
-    "evernote": "One .enex on its own, or several zipped together. Keeps formatting, tags, attachments, note links, and notebooks. Evernote leaves tasks out of .enex.",
+    "evernote": "One .enex on its own, or several zipped together. Keeps formatting, tags, tasks, attachments, note links, and notebooks.",
     "samsungNotes": "Export as Word (.docx) or Text (.txt). Zip multiple files for bulk import.",
     "simplenote": "Export from Simplenote (Settings -> Tools -> Export Notes). Drop the .zip.",
     "standardNotes": "Decrypted .zip or .txt backup from Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Restore waits until this device is online and has completed a sync, so your backup is matched to the notes already in your account instead of adding them twice.",
-    "paused": "Restore waits for sync, so your backup is matched to the notes already in your account, and sync is paused on this device: turn off Pause sync in Settings > Account & sync > Sync options.",
+    "paused": "Restore waits for sync, so your backup is matched to the notes already in your account, and sync is paused on this device: turn off Pause sync in Settings > ID & Sync.",
     "belowFloor": "Restore waits for sync, so your backup is matched to the notes already in your account, and this version of the app is too old to sync: update the app first."
   },
   "encryptedBackupLabel": "Encrypted backup",

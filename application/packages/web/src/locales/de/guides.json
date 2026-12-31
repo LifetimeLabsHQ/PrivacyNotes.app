@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "In PrivacyNotes importieren",
     "importSteps": [
-      "Öffne PrivacyNotes und geh zu Einstellungen > Backup & Speicher > Aus anderer App importieren.",
+      "Öffne PrivacyNotes und geh zu Einstellungen > Transfer > Import.",
       "Wähle **{{app}}** als Quelle.",
       "Zieh die eben exportierte Datei hinein, oder klick zum Auswählen.",
       "Sieh in der Vorschau nach, was ankommt, und starte dann den Import."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
         "Wähle **AliasVault** und dann deine .avux- oder .csv-Datei aus.",
         "Prüfe die Vorschau und alle Warnungen und starte dann den Import.",
         "Nachdem du deine Einträge geprüft hast, lösche die unverschlüsselte Exportdatei und entferne sie auch aus dem Papierkorb."
@@ -105,8 +105,8 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
-        "Wähle unter **Authenticator-Apps** die Option **Aegis Authenticator**. Wähle **Importieren** und wähle die .json-Datei aus.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
+        "Wähle unter **Authenticator-Apps** die Option **Aegis Authenticator**. Klicke auf **Importieren** und wähle die .json-Datei aus.",
         "Prüfe die Vorschau und eventuell übersprungene Einträge. Bestätige einmal. Ein erneuter Import erstellt separate Logins.",
         "Öffne **Tresor** und stelle den Filter von **Alle** auf **2FA-Codes** um. Vergleiche die neuen Codes mit Aegis Authenticator. Behalte die ursprüngliche App, bis du den Zugriff auf jedes Konto geprüft hast, einschließlich eventuell übersprungener Einträge."
       ]
@@ -131,8 +131,8 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
-        "Wähle unter **Authenticator-Apps** die Option **Bitwarden Authenticator**. Wähle **Importieren** und wähle die .json-Datei aus.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
+        "Wähle unter **Authenticator-Apps** die Option **Bitwarden Authenticator**. Klicke auf **Importieren** und wähle die .json-Datei aus.",
         "Prüfe die Vorschau und eventuell übersprungene Einträge. Bestätige einmal. Ein erneuter Import erstellt separate Logins.",
         "Öffne **Tresor** und stelle den Filter von **Alle** auf **2FA-Codes** um. Vergleiche die neuen Codes mit Bitwarden Authenticator. Behalte die ursprüngliche App, bis du den Zugriff auf jedes Konto geprüft hast, einschließlich eventuell übersprungener Einträge."
       ]
@@ -157,8 +157,8 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
-        "Wähle unter **Authenticator-Apps** die Option **Ente Auth**. Wähle **Importieren** und wähle die .txt-Datei aus.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
+        "Wähle unter **Authenticator-Apps** die Option **Ente Auth**. Klicke auf **Importieren** und wähle die .txt-Datei aus.",
         "Prüfe die Vorschau und eventuell übersprungene Einträge. Bestätige einmal. Ein erneuter Import erstellt separate Logins.",
         "Öffne **Tresor** und stelle den Filter von **Alle** auf **2FA-Codes** um. Vergleiche die neuen Codes mit Ente Auth. Behalte die ursprüngliche App, bis du den Zugriff auf jedes Konto geprüft hast, einschließlich eventuell übersprungener Einträge."
       ]
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
         "Wähle unter **Authenticator-Apps** die Option **Google Authenticator**. Wähle **QR-Codes scannen**. Scanne jeden QR-Code dieser Übertragung und geh auf dem Handy weiter, sobald du dazu aufgefordert wirst. Wenn du eine andere Übertragung startest, schließe den Scanner und öffne ihn erneut.",
         "Prüfe die Vorschau und eventuell übersprungene Einträge. Bestätige einmal. Ein erneuter Import erstellt separate Logins.",
         "Öffne **Tresor** und stelle den Filter von **Alle** auf **2FA-Codes** um. Vergleiche die neuen Codes mit Google Authenticator. Behalte die ursprüngliche App, bis du den Zugriff auf jedes Konto geprüft hast, einschließlich eventuell übersprungener Einträge."
@@ -213,8 +213,8 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes **Einstellungen > Backup & Speicher > Aus anderer App importieren**.",
-        "Wähle unter **Authenticator-Apps** die Option **Proton Authenticator**. Wähle **Importieren** und wähle die .json-Datei aus.",
+        "Öffne in PrivacyNotes **Einstellungen > Transfer > Import**.",
+        "Wähle unter **Authenticator-Apps** die Option **Proton Authenticator**. Klicke auf **Importieren** und wähle die .json-Datei aus.",
         "Prüfe die Vorschau und eventuell übersprungene Einträge. Bestätige einmal. Ein erneuter Import erstellt separate Logins.",
         "Öffne **Tresor** und stelle den Filter von **Alle** auf **2FA-Codes** um. Vergleiche die neuen Codes mit Proton Authenticator. Behalte die ursprüngliche App, bis du den Zugriff auf jedes Konto geprüft hast, einschließlich eventuell übersprungener Einträge."
       ]
@@ -290,8 +290,8 @@
       "metaTitle": "Deine 2FAS-Auth-Tokens exportieren - PrivacyNotes",
       "lead": "Exportiere ein .2fas-Backup ohne Passwort. PrivacyNotes erstellt für jeden zeitbasierten Token einen eigenen Login im Tresor. Öffne den Login, um seinen rotierenden Code zu sehen.",
       "importSteps": [
-        "Gehe in PrivacyNotes zu Einstellungen > Backup & Speicher > Aus anderer App importieren.",
-        "Wähle unter **Authenticator-Apps** die Option **2FAS Auth**. Wähle **Importieren** und wähle deine .2fas-Datei aus.",
+        "Gehe in PrivacyNotes zu Einstellungen > Transfer > Import.",
+        "Wähle unter **Authenticator-Apps** die Option **2FAS Auth**. Klicke auf **Importieren** und wähle deine .2fas-Datei aus.",
         "Prüfe die Vorschau auf übersprungene Tokens. Lass **Jede Notiz mit #2fas taggen** eingeschaltet, um die importierten Logins zusammen wiederzufinden, und bestätige dann den Import.",
         "Öffne **Tresor** in der Seitenleiste. Jeder Token ist ein eigener Login. Um die Liste einzugrenzen, stelle den Filter von **Alle** auf **2FA-Codes** um.",
         "Öffne den neuen Login mit dem Dienstnamen, den du in 2FAS Auth verwendet hast. Vergleiche seinen **2FA-Code** mit dem in 2FAS Auth. Nutze **Code kopieren**, um dich anzumelden."
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes Einstellungen > Backup & Speicher > Aus anderer App importieren.",
+        "Öffne in PrivacyNotes Einstellungen > Transfer > Import.",
         "Wähle unter Canvas zuerst Obsidian Canvas und dann die .canvas-Datei oder die .zip-Datei deines Vaults.",
         "Prüfe in der Vorschau, ob Bilder fehlen, und bestätige dann den Import.",
         "Öffne [Canvas](/de/help/canvas) in der Seitenleiste und suche die Zeichnung anhand ihres Dateinamens."
@@ -802,7 +802,7 @@
           "h": "Was mitkommt und was nicht",
           "p": [
             "Tabellen, Codeblöcke, Hervorhebungen, Unterstreichungen, Textfarbe und Formeln überleben alle. [Checklisten werden zu Aufgabenlisten](/de/help/tasks), Notiz-Erinnerungen werden zu einer Aufgabe am Anfang der Notiz, Anhänge und Bilder werden neu verschlüsselt in deinen Speicher gelegt, Web-Clips behalten ihre Quell-URL, und Sprachnotizen behalten ihr Transkript. [Interne Verknüpfungen werden zu Notiz-Links](/de/help/note-links), zugeordnet über den Titel der verlinkten Notiz, denn Evernote exportiert keine Notiz-IDs.",
-            "Aufgaben kommen nicht mit: Der Export hinterlässt dort, wo ein Aufgabenblock stand, einen Platzhalter \"Content not supported\", ohne Titel, Fälligkeitsdaten oder Erledigt-Status zum Auslesen. Verschlüsselte Blöcke bleiben verschlüsselt, entschlüssele sie also vorher in Evernote. Eigene Schriftarten, Textausrichtung und verschachtelte Tag-Hierarchien fallen weg."
+            "Enthält deine .enex-Datei Evernote-Aufgaben, werden sie als Checkboxen übernommen. Erledigt-Status, Markierungen, Fälligkeitstermine, Erinnerungen und Wiederholungen bleiben erhalten. Lässt sich eine Wiederholungsregel oder eine zusätzliche Erinnerung in der App nicht einrichten, bleibt sie als Text erhalten und du siehst eine Warnung. Enthält der Export nur einen Platzhalter ohne Aufgabendaten, warnen wir dich vor dem Import. Verschlüsselte Blöcke bleiben verschlüsselt. Entschlüssle sie daher zuerst in Evernote. Eigene Schriftarten, Textausrichtung und verschachtelte Tag-Hierarchien fallen weg."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "Öffne in PrivacyNotes Einstellungen > Backup & Speicher > Aus anderer App importieren.",
+        "Öffne in PrivacyNotes Einstellungen > Transfer > Import.",
         "Wähle unter Canvas zuerst Excalidraw und dann deine Zeichnung oder die .zip-Datei.",
         "Prüfe in der Vorschau, ob Zeichnungen oder Bilder übersprungen wurden, und starte dann den Import.",
         "Öffne [Canvas](/de/help/canvas) in der Seitenleiste. Jede Zeichnung bekommt den Dateinamen als Titel und behält ihren Unterordner aus der .zip-Datei."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Lesezeichen aus jedem Browser exportieren - PrivacyNotes",
       "lead": "Jeder Desktop-Browser exportiert dieselbe Lesezeichen-Datei (.html), und PrivacyNotes liest sie mitsamt deinen Ordnern und Daten. Safari packt diese Datei in eine .zip, die du ungeöffnet ablegen kannst. Auf dem Handy kann kein Browser exportieren, schalte dort also die Synchronisierung deines Browsers ein und exportiere am Computer.",
       "importSteps": [
-        "Öffne PrivacyNotes und gehe zu Einstellungen > Backup & Speicher > Aus anderer App importieren.",
+        "Öffne PrivacyNotes und gehe zu Einstellungen > Transfer > Import.",
         "Wähle unter **Lesezeichen** entweder **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** oder **Vivaldi**. Für Opera-Exporte wähle **Chrome**.",
         "Wähle die Datei, die du exportiert hast.",
         "Prüfe die Vorschau und starte dann den Import."
@@ -1258,7 +1258,7 @@
         {
           "h": "Wieder herausholen",
           "p": [
-            "Geh zu Einstellungen > Backup & Speicher > Deine Daten exportieren und wähle \"Lesezeichen-Datei (.html)\". Du bekommst dieselbe Standarddatei mitsamt Ordnern, die jeder Browser liest. Deine Lesezeichen sind hier nie eingesperrt."
+            "Geh zu Einstellungen > Transfer > Export und wähle \"Lesezeichen-Datei (.html)\". Du erhältst deine Lesezeichen samt Ordnern im selben Standardformat, das jeder Browser lesen kann. So kannst du sie jederzeit wieder mitnehmen."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Gespeicherte Browser-Passwörter exportieren - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox und Safari exportieren ihre gespeicherten Passwörter alle als einfache .csv-Datei, und PrivacyNotes liest jede davon, eine Zeile pro Login. Safari packt seine .csv in eine .zip, die du ungeöffnet ablegen kannst.",
       "importSteps": [
-        "Öffne PrivacyNotes und gehe zu Einstellungen > Backup & Speicher > Aus anderer App importieren.",
+        "Öffne PrivacyNotes und gehe zu Einstellungen > Transfer > Import.",
         "Wähle unter **Passwörter** entweder **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** oder **Vivaldi**. Für Opera-Exporte wähle **Chrome**. Wähle **Apple Passwords**, wenn du aus der Passwörter-App exportiert hast.",
         "Wähle die Datei, die du exportiert hast.",
         "Prüfe die Vorschau und starte dann den Import."

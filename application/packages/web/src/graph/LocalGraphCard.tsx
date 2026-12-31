@@ -51,7 +51,7 @@ export interface LocalGraphCardProps {
   pinned: boolean;
   pinnedTitle: string | null;
   onTogglePin: () => void;
-  onOpenFullGraph: () => void;
+  onOpenFullGraph?: () => void;
   onSelectNeighbor: (id: string) => void;
   dark: boolean;
   labels: LocalGraphLabels;
@@ -636,13 +636,15 @@ export function LocalGraphCard({
           >
             <PushPin weight={pinned ? 'fill' : 'bold'} aria-hidden="true" />
           </IconButton>
-          <IconButton
-            label={labels.fullGraph}
-            position="below-end"
-            onClick={onOpenFullGraph}
-          >
-            <ArrowsOutSimple aria-hidden="true" />
-          </IconButton>
+          {onOpenFullGraph && (
+            <IconButton
+              label={labels.fullGraph}
+              position="below-end"
+              onClick={onOpenFullGraph}
+            >
+              <ArrowsOutSimple aria-hidden="true" />
+            </IconButton>
+          )}
         </CanvasControlBar>
       </div>
 

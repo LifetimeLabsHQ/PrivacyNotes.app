@@ -378,15 +378,17 @@
     "lineSpacingTitle": "行間",
     "noteColorsTitle": "フォルダとタグの色",
     "noteColorsPickerTitle": "すべてのフォルダとタグに適用",
-    "noteColorsDesc": "ノートにフォルダやタグの色をどう表示するか：ノート全体、アイコンのみ、または表示しない。",
+    "noteColorsDesc": "ノートにフォルダやタグの色をどう表示するか：ノート全体、アイコンのみ、または表示しない。ノートやテンプレートに直接指定した色は、常に背景全体に適用されます。",
     "noteColorsExampleTitle": "リスボンの週末",
     "noteColorsExampleFolder": "旅行、緑のフォルダ",
     "noteColorsAccent": "アイコンのみ",
     "noteColorsOff": "オフ",
     "checkboxesTitle": "チェックボックス",
     "taskConfettiTitle": "チェック時のエフェクト",
-    "taskConfettiDesc": "チェックボックスにチェックを入れるとエフェクトを再生します。下からチェックを入れるとプレビューでき、ランダム再生の候補に追加されます。",
+    "taskConfettiDesc": "チェックを入れるとエフェクトを再生します。",
     "checkboxEffects": {
+      "pickerHint": "下でチェックを入れると、プレビューが再生され、ランダム再生の候補に加わります。",
+      "noneSelected": "エフェクトが選択されていません。下でチェックを入れると再生されます。",
       "random": "ランダム(すべて)",
       "searchPlaceholder": "エフェクトを絞り込み...",
       "filterLabel": "エフェクトのカテゴリ",
@@ -650,6 +652,7 @@
     },
     "spacesTitle": "スペース",
     "spacesDesc": "ライブラリを別々のスペースに分けて、一度にひとつを表示します。",
+    "spacesTabShared": "共有とシート",
     "lineSpacingDesc": "執筆中の行と段落の間隔。",
     "lineSpacingTight": "狭め",
     "resetDefaults": "標準に戻す",
@@ -994,7 +997,7 @@
     "localOnlyAccountIdHint": "まだ私たちのサーバーに登録されていません。"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: このオンライン機能を使うには、設定 > アカウントと同期 > 同期オプションで同期をオンにしてください。",
+    "body": "{{feature}}: このオンライン機能を使うには、設定 > ID & Syncで同期をオンにしてください。",
     "cta": "ID & Syncへ移動",
     "features": {
       "multiDevice": "複数デバイスの管理",

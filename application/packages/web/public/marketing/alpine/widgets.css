@@ -47,6 +47,10 @@
   .ex-foot, .ex-subtitle { font-size: .8125rem; }
   .ex-action { padding-inline: 9px; }
 }
+@container (max-width: 300px) {
+  .ex-foot { flex-wrap: wrap; gap: 8px; }
+  .ex-action { max-width: 100%; }
+}
 
 .ex-map { position: relative; height: 15.5rem; }
 .ex-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--rule-2); stroke-width: 2; pointer-events: none; }
@@ -538,7 +542,7 @@
 .ex-mode-main p { margin-block: 6px; font-size: .9em; opacity: .88; }
 .ex-mode-link { font-size: .86em; font-weight: 650; text-decoration: underline; }
 
-.ex-multi-lines { display: grid; gap: 8px; }
+.ex-multi-lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ex-multi-line { display: flex; align-items: center; gap: 8px; }
 .ex-multi-line input { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed var(--rule-2); background: transparent; color: var(--ink); font: inherit; padding: 5px 0; }
 .ex-multi-line input:focus { border-color: var(--tint); outline: none; }
@@ -728,6 +732,7 @@
 .ex-dock-stage[data-dock="full"] .ex-dock-main { display: none; }
 .ex-dock-panel { display: grid; gap: 6px; align-content: start; font-size: .88em; }
 .ex-dock-panel .ex-badge { justify-self: start; }
+@container (max-width: 300px) { .ex-dock-stage .ex-note { padding-inline: 9px; } }
 
 .ex-seal samp {
   display: block; margin-block-start: 8px; font-size: .78em;
@@ -1045,6 +1050,7 @@
 .ex-pmap-pin { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; border: 1px solid var(--rule-2); border-radius: 20px; padding: 6px 9px; background: var(--sheet); color: var(--ink); font-size: .82em; font-weight: 600; }
 .ex-pmap-pin b { display: inline-grid; place-items: center; border-radius: 50%; min-width: 1.6em; height: 1.6em; padding-inline: .25em; margin-inline-start: 3px; background: var(--tint); color: var(--on-tint); }
 .ex-pmap-pin:hover { border-color: var(--tint); }
+@container (max-width: 300px) { .ex-pmap-pin { padding-inline: 3px; } }
 .ex-pmap-map .ex-btn-sm { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; background: var(--sheet); }
 .ex-pmap:dir(rtl) .ex-pmap-map .ex-btn-sm { inset-inline: 6px auto; }
 .ex-pmap .ex-rows > div { display: flex; justify-content: space-between; gap: 8px; padding-block: 6px; }

@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Otvor PrivacyNotes a synchronizuj čakajúce položky";
 "blindDropTooLong" = "Skráť názov alebo text a skús to znova.";
 "tasksTitle" = "Dnešné úlohy";
-"pinnedNoteEmptyWidget" = "Vyber poznámku v časti Nastavenia > Toto zariadenie > Systém";
+"pinnedNoteEmptyWidget" = "Vyber poznámku v časti Nastavenia > Systém";
 "stateLocked" = "Trezor je zamknutý";
 "stateLockedSub" = "Odomkni trezor a zobrazia sa widgety";
-"stateEnable" = "Zapni v časti Nastavenia > Toto zariadenie > Systém";
+"stateEnable" = "Zapni v časti Nastavenia > Systém";
 "stateSignIn" = "Prihlás sa do PrivacyNotes";
 "mood1" = "Hrozne";
 "mood3" = "Zle";

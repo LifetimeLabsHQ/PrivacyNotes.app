@@ -129,7 +129,7 @@
     "diarium": "Diariumで Export を選び、JSON を Attachments をオンにして選んで、ローカルストレージに保存してください。その.zip、または添付ファイルなしの.jsonをドロップします。エントリーは評価を気分として保持し、タグ、人物、トラッカー、場所、添付ファイルも保持します。",
     "googleJournal": "PixelのJournalで Settings > Back up your journal をオンにしてください。次にGoogle TakeoutでJournalを選び、届いた.zipをドロップします。エントリーは日付、タイトル、本文、写真、動画を保持します。",
     "excalidraw": "excalidraw.com から保存したドローイング。.excalidrawファイル1つでも、複数をzipにまとめてでも読み込めます。ObsidianのExcalidrawプラグインのドローイング(.excalidraw.mdファイル)にも対応しています。ドローイング内の画像も一緒に読み込まれます。",
-    "evernote": ".enexが1つでも、複数をzipにまとめてでも読み込めます。書式、タグ、添付ファイル、ノートリンク、ノートブックを保持します。タスクはEvernoteが.enexに含めません。",
+    "evernote": ".enexファイル1つでも、複数をzipにまとめてでも読み込めます。書式、タグ、タスク、添付ファイル、ノートリンク、ノートブックを保持します。",
     "samsungNotes": "Word(.docx)またはテキスト(.txt)として書き出してください。複数ファイルはzipにまとめると一括で読み込めます。",
     "simplenote": "Simplenoteから書き出して(Settings -> Tools -> Export Notes)、その.zipをドロップしてください。",
     "standardNotes": "Standard Notesの復号済み.zipまたは.txtバックアップ(Account settings > Backups > Data backups > Decrypted)。",
@@ -233,7 +233,7 @@
   },
   "restoreGate": {
     "wait": "復元は、このデバイスがオンラインになり、同期が完了するまで待機します。バックアップをアカウントにすでにあるノートと照合し、ノートを二重に追加しないためです。",
-    "paused": "復元は同期が完了するまで待機します。バックアップをアカウントにすでにあるノートと照合するためです。このデバイスでは同期が一時停止されているため、設定 > アカウントと同期 > 同期オプションで「同期を一時停止」をオフにしてください。",
+    "paused": "復元は同期が完了するまで待機します。バックアップをアカウントにすでにあるノートと照合するためです。このデバイスでは同期が一時停止されているため、設定 > ID & Syncで「同期を一時停止」をオフにしてください。",
     "belowFloor": "復元は同期が完了するまで待機します。バックアップをアカウントにすでにあるノートと照合するためです。このバージョンのアプリは古いため同期できません。先にアプリをアップデートしてください。"
   },
   "encryptedBackupLabel": "暗号化バックアップ",

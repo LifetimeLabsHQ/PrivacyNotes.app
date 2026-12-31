@@ -135,6 +135,16 @@ function mountLanguageSuggest() {
   });
 }
 
+if (isBetaHost()) {
+  const params = new URLSearchParams(location.search);
+  if (params.get('demo') === '1') {
+    params.delete('demo');
+    const qs = params.toString();
+    const safeHash = location.hash === '#ui-catalog' ? '#ui-catalog' : '';
+    location.replace(`/demo${qs ? `?${qs}` : ''}${safeHash}`);
+  }
+}
+
 const banner = document.querySelector<HTMLElement>('[data-announcement]');
 const announcement = ANNOUNCEMENTS.find(a => a.id === banner?.dataset.announcement && a.surface !== 'app');
 if (banner && announcement) {

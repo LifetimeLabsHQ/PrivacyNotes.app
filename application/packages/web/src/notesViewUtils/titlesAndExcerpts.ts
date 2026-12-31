@@ -290,7 +290,7 @@ export function deriveExcerpt(n: LocalNote & { sharedFileMime?: string }, long =
     const t = line.trim();
     // A table's dash row and its marker lines say nothing, and with column
     // widths the dash row can run to dozens of dashes.
-    if (!t || FENCE_LINE.test(t) || isDelimiterRow(t) || isTableMarker(t)) continue;
+    if (!t || FENCE_LINE.test(t) || isDelimiterRow(t) || isTableMarker(t) || /^\|(?:\s*\|)+$/.test(t)) continue;
     if (!skipped) {
       skipped = true;
       continue;

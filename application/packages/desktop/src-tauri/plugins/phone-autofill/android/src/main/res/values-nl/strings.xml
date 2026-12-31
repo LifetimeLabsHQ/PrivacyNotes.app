@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Automatisch invullen gepauzeerd</string>
     <string name="pn_af_phrase_suspended_body">Open PrivacyNotes om het wijzigen van je herstelzin af te ronden en automatisch invullen weer aan te zetten.</string>
     <string name="pn_af_not_set_up_title">Instellen in PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Open PrivacyNotes &gt; Instellingen &gt; Dit apparaat &gt; Automatisch invullen op telefoon om Automatisch invullen op telefoon aan te zetten.</string>
+    <string name="pn_af_not_set_up_body">Ga naar PrivacyNotes &gt; Instellingen &gt; Automatisch invullen op telefoon om deze functie aan te zetten.</string>
     <string name="pn_af_unencrypted_page">Onversleutelde HTTP-pagina. Zoek om een login of code in te vullen.</string>
     <string name="pn_af_for_this_site">Voor deze site</string>
     <string name="pn_af_all_matches">Alle resultaten</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Koppel het ondertekeningscertificaat van {{package}} aan \"{{name}}\" zodat het de volgende keer automatisch overeenkomt.</string>
     <string name="pn_af_pin_app_confirm_button">Invullen &amp; app koppelen</string>
     <string name="pn_af_config_title">PrivacyNotes Automatisch invullen</string>
-    <string name="pn_af_config_body">Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes &gt; Instellingen &gt; Dit apparaat &gt; Automatisch invullen op telefoon.</string>
+    <string name="pn_af_config_body">Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes &gt; Instellingen &gt; Automatisch invullen op telefoon.</string>
     <string name="pn_af_biometric_prompt_reason">Ontgrendel PrivacyNotes om je gegevens in te vullen</string>
     <string name="pn_af_cxp_export_account_sub">Opgeslagen logins en passkeys</string>
     <string name="pn_af_cxp_export_title">Exporteren naar {{app}}?</string>

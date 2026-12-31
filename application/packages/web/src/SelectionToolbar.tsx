@@ -52,6 +52,7 @@ type Props = {
   foldersUnlocked: boolean;
   onExport: () => void;
   onDelete: () => void;
+  deleteLabel?: string;
   onRestore: () => void;
   onDeleteForever: () => void;
   /** Optional context-specific actions prepended to the normal bar (e.g. Merge PDF / Make PDF in Files). */
@@ -105,6 +106,7 @@ export function SelectionToolbar({
   foldersUnlocked,
   onExport,
   onDelete,
+  deleteLabel,
   onRestore,
   onDeleteForever,
   extraActions,
@@ -146,7 +148,7 @@ export function SelectionToolbar({
             icon: <Folder />,
           },
           ...(extraActions ?? []),
-          { key: 'delete', label: t('common:actions.delete'), tone: 'danger', onClick: onDelete, icon: <Trash /> },
+          { key: 'delete', label: deleteLabel ?? t('common:actions.delete'), tone: 'danger', onClick: onDelete, icon: <Trash /> },
         ]
       : [
           {

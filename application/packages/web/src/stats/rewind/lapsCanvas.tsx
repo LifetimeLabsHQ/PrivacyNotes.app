@@ -158,7 +158,7 @@ export function RewindLapsCanvas({
         onTouchStart={(e) => e.stopPropagation()}
         onPointerDown={(e) => pickAt(e)}
         onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons > 0) pickAt(e); }}
-        onPointerLeave={() => { if (hovered !== null) { setHovered(null); onHoverSegment?.(null); } }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse' && hovered !== null) { setHovered(null); onHoverSegment?.(null); } }}
       >
         <canvas ref={canvasRef} aria-hidden="true" style={{ width: '100%', height: '100%', display: 'block' }} />
         <div

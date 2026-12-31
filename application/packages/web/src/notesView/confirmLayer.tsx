@@ -11,6 +11,7 @@ import { Kbd, Checkbox } from '../ui';
 import { ReadOnlySkipNotice } from '../readOnlyNotice';
 import { deleteCheckedTasksInNote } from '../tasks';
 import type { UserSettings } from '../userSettings';
+import type { View } from '../views';
 import type { useFolderActions } from './useFolderActions';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
@@ -201,6 +202,7 @@ function bulkTrashAsk(personas: readonly unknown[], pending: { checked?: boolean
 }
 
 export function renderBulkTrash(args: {
+  view: View;
   bulkTrashPending: { ids: string[]; skipped: number; hidden?: number; checked?: boolean; } | null;
   t: TFunction<"notes", undefined>;
   setSkipTrashConfirm: Dispatch<SetStateAction<boolean>>;
@@ -213,7 +215,7 @@ export function renderBulkTrash(args: {
   personaLines: { id: string; name: string; logins: number; gatedLogins: number; gated: boolean; titles: string[]; more: number }[];
 }) {
   const {
-    bulkTrashPending, t, setSkipTrashConfirm, executeBulkDeleteForever, skipTrashConfirm, mutateSettings, executeBulkTrash,
+    view, bulkTrashPending, t, setSkipTrashConfirm, executeBulkDeleteForever, skipTrashConfirm, mutateSettings, executeBulkTrash,
     dismissBulkTrash, personaLines,
   } = args;
   return bulkTrashPending && bulkTrashPending.ids.length > 0 && (
@@ -254,6 +256,7 @@ export function renderBulkTrash(args: {
         values={{ count: bulkTrashPending.ids.length }}
         components={{ highlight: <span className="font-medium text-pn" /> }}
       />
+      {view === 'files' && <p className="mt-3">{t('bulkTrash.fromFiles', { count: bulkTrashPending.ids.length })}</p>}
       {!!bulkTrashPending.hidden && <p className="mt-3">{t('bulkTrash.hidden', { count: bulkTrashPending.hidden })}</p>}
       <ReadOnlySkipNotice count={bulkTrashPending.skipped} />
       {personaLines.map((p) => (

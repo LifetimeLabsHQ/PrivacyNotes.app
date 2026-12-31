@@ -133,7 +133,7 @@
     "diarium": "Wähle in Diarium Export, wähle JSON mit eingeschalteten Attachments und speichere im lokalen Speicher. Lege die .zip ab, oder eine .json ohne Anhänge. Einträge behalten ihre Bewertung als Stimmung, ihre Tags, Personen, Tracker, ihren Ort und ihre Anhänge.",
     "googleJournal": "Schalte in Journal auf deinem Pixel Settings > Back up your journal ein. Wähle dann in Google Takeout Journal aus und lege die .zip ab, die du bekommst. Einträge behalten ihren Tag, Titel, Text, ihre Fotos und Videos.",
     "excalidraw": "Zeichnungen, gespeichert auf excalidraw.com: eine .excalidraw-Datei oder mehrere zusammen in einer Zip. Zeichnungen aus dem Excalidraw-Plugin von Obsidian funktionieren auch, als .excalidraw.md-Dateien. Bilder in einer Zeichnung kommen mit.",
-    "evernote": "Eine einzelne .enex oder mehrere zusammen in einer Zip. Behält Formatierung, Tags, Anhänge, Notiz-Links und Notizbücher. Aufgaben legt Evernote nicht in die .enex.",
+    "evernote": "Eine einzelne .enex-Datei oder mehrere zusammen in einer ZIP-Datei. Formatierung, Tags, Aufgaben, Anhänge, Notiz-Links und Notizbücher bleiben erhalten.",
     "samsungNotes": "Exportiere als Word (.docx) oder Text (.txt). Packe mehrere Dateien in ein Zip für den Massenimport.",
     "simplenote": "Exportiere aus Simplenote (Einstellungen -> Tools -> Notizen exportieren). Lege die .zip ab.",
     "standardNotes": "Entschlüsseltes .zip- oder .txt-Backup aus Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Die Wiederherstellung wartet, bis dieses Gerät online ist und eine Synchronisierung abgeschlossen hat, damit dein Backup mit den Notizen abgeglichen wird, die schon in deinem Konto sind, und sie nicht doppelt angelegt werden.",
-    "paused": "Die Wiederherstellung wartet auf die Synchronisierung, damit dein Backup mit den Notizen abgeglichen wird, die schon in deinem Konto sind, und auf diesem Gerät ist die Synchronisierung pausiert: Schalte „Synchronisierung pausieren“ unter Einstellungen > Konto & Sync > Sync-Optionen aus.",
+    "paused": "Die Wiederherstellung wartet auf die Synchronisierung, um dein Backup mit den Notizen in deinem Konto abzugleichen. Auf diesem Gerät ist die Synchronisierung pausiert. Schalte „Synchronisierung pausieren“ unter Einstellungen > ID & Sync aus.",
     "belowFloor": "Die Wiederherstellung wartet auf die Synchronisierung, damit dein Backup mit den Notizen abgeglichen wird, die schon in deinem Konto sind. Diese Version der App ist zu alt, um zu synchronisieren: Aktualisiere zuerst die App."
   },
   "encryptedBackupLabel": "Verschlüsseltes Backup",

@@ -133,7 +133,7 @@
     "diarium": "Dans Diarium, choisis Export, prends JSON avec Attachments activé, et enregistre dans le stockage local. Dépose le .zip, ou un .json sans pièces jointes. Les entrées gardent leur évaluation comme humeur, leurs étiquettes, leurs personnes, leurs suivis, leur lieu et leurs pièces jointes.",
     "googleJournal": "Dans Journal sur ton Pixel, active Settings > Back up your journal. Choisis ensuite Journal dans Google Takeout et dépose le .zip qu'il envoie. Les entrées gardent leur jour, leur titre, leur texte, leurs photos et leurs vidéos.",
     "excalidraw": "Les dessins enregistrés depuis excalidraw.com : un seul fichier .excalidraw, ou plusieurs regroupés dans un zip. Les dessins du plugin Excalidraw d'Obsidian fonctionnent aussi, en fichiers .excalidraw.md. Les images contenues dans un dessin suivent.",
-    "evernote": "Un seul .enex, ou plusieurs regroupés dans un zip. Conserve la mise en forme, les étiquettes, les pièces jointes, les liens entre notes et les carnets. Evernote laisse les tâches hors du .enex.",
+    "evernote": "Un seul fichier .enex ou plusieurs regroupés dans un zip. Conserve la mise en forme, les étiquettes, les tâches, les pièces jointes, les liens de note et les carnets.",
     "samsungNotes": "Exporte en Word (.docx) ou Texte (.txt). Compresse plusieurs fichiers pour un import groupé.",
     "simplenote": "Exporte depuis Simplenote (Réglages -> Outils -> Exporter les notes). Dépose le .zip.",
     "standardNotes": "Sauvegarde .zip ou .txt déchiffrée depuis Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "La restauration attend que cet appareil soit en ligne et ait terminé une synchronisation, pour que ta sauvegarde soit mise en correspondance avec les notes déjà présentes dans ton compte au lieu de les ajouter en double.",
-    "paused": "La restauration attend la synchronisation, pour que ta sauvegarde soit mise en correspondance avec les notes déjà présentes dans ton compte, et la synchronisation est en pause sur cet appareil : désactive « Mettre en pause » dans Paramètres > Compte et synchro > Options de synchronisation.",
+    "paused": "La restauration attend la synchronisation pour associer ta sauvegarde aux notes déjà présentes dans ton compte. La synchronisation est en pause sur cet appareil. Désactive « Mettre en pause » dans Paramètres > ID & Sync.",
     "belowFloor": "La restauration attend la synchronisation, pour que ta sauvegarde soit mise en correspondance avec les notes déjà présentes dans ton compte, et cette version de l'application est trop ancienne pour synchroniser : mets d'abord l'application à jour."
   },
   "encryptedBackupLabel": "Sauvegarde chiffrée",

@@ -7,7 +7,7 @@ title: La mudança
 
 Pots portar quatre menes de coses: notes, entrades de diari, marcadors i contrasenyes.
 
-Obre **Configuració > Còpia de seguretat i emmagatzematge** i tria **Importa d'una altra app**.
+Obre **Configuració > Transferència** i tria **Importa**.
 
 ## Què pots portar
 
@@ -41,7 +41,7 @@ Una entrada de diari conté més que text. Sobre l'àrea d'escriptura hi ha els 
 ## Marcadors
 
 - [ ] Exporta els marcadors del navegador com a fitxer `.html`
-- [ ] Importa aquest fitxer: **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app > Marcadors del navegador**
+- [ ] Importa aquest fitxer: **Configuració > Transferència > Importa > Marcadors del navegador**
 
 També pots enganxar un enllaç en una nota buida. El títol i la icona del lloc arriben sols: [privacynotes.app/ca/help/import/browser-bookmarks](https://privacynotes.app/ca/help/import/browser-bookmarks)
 

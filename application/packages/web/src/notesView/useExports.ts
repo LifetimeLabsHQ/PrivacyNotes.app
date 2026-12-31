@@ -188,6 +188,17 @@ export function useExports({
         ex.describeMissing,
       );
     });
+  // Spreadsheet (.xlsx / .csv) export of tables in a note.
+  const exportSingleXlsx = (n: LocalNote) =>
+    runExport(null, async () => {
+      const ex = await loadExport();
+      await ex.exportSingleXlsx(n);
+    });
+  const exportSingleCsv = (n: LocalNote) =>
+    runExport(null, async () => {
+      const ex = await loadExport();
+      await ex.exportSingleCsv(n);
+    });
   // A drawing leaves as a .excalidraw file, PNG, or SVG, with its pictures.
   const exportDrawing = (n: LocalNote, format: DrawingExportFormat, options?: DrawingExportOptions) =>
     runExport('drawing', async () => {
@@ -515,6 +526,8 @@ export function useExports({
     exportSingleHtml,
     exportSingleImage,
     exportSingleDocx,
+    exportSingleXlsx,
+    exportSingleCsv,
     exportDrawing,
     exportCanvas,
     exportDoodle,

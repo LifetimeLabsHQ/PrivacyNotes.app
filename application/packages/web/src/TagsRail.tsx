@@ -113,7 +113,7 @@ export interface TagsRailProps {
    *  a decision the rail cannot make on its own. Shared with the Appearance
    *  table so the two surfaces cannot drift.
    *  Moves the user to All first, so the row leaves at once. */
-  onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
+  onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View, explain?: (message: string) => void) => void;
   /** Section lock: each row's state, "Lock now", and the row menu. Owned by
    *  NotesView, which holds the gate. */
   onOpenViewTab?: (view: View) => void;
@@ -216,8 +216,10 @@ export function TagsRail(props: TagsRailProps) {
   const splitActive = !markdownRail && !viewsCollapsed;
   // A phone keyboard takes half the drawer, and the only fields here are in
   // the tags and folders part (a new folder, a rename), so the Content part
-  // steps aside while it is up instead of squeezing that field to a sliver.
-  const keyboardUp = useKeyboardOpen() && !markdownRail && !split.folded;
+  // and the drawer footer step aside while it is up instead of squeezing that
+  // field to a sliver (#1469).
+  const rawKeyboardUp = useKeyboardOpen();
+  const keyboardUp = rawKeyboardUp && !markdownRail && !split.folded;
 
   // The two sidebar option menus: the eye beside the Content caption (which
   // rows the rail draws) and the funnel in the All row (which item types the
@@ -399,7 +401,7 @@ export function TagsRail(props: TagsRailProps) {
       {sharedNav && (
         <div className="shrink-0 flex items-center justify-between gap-1.5 px-3 py-1.5 border-b border-divider bg-accent/10">
           <HoverLabel
-            label={`${sharedStatusLabel} · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`}
+            label={sharedStatusLabel}
             position="below-start"
             className="min-w-0 flex-1 flex"
           >
@@ -438,7 +440,7 @@ export function TagsRail(props: TagsRailProps) {
                 <UsersThree size={15} className="shrink-0 text-accent" aria-hidden="true" />
               )}
               <span className="truncate tabular-nums">
-                {t('collab:workspace.deviceCount', { count: sharedNav.memberCount })}
+                {t('collab:workspace.memberCount', { count: sharedNav.memberCount })}
               </span>
             </button>
           </HoverLabel>
@@ -554,7 +556,7 @@ export function TagsRail(props: TagsRailProps) {
                   title={t('tagsRail.showInSidebar')}
                   anchorRef={viewsMenuBtnRef}
                   onClose={() => setViewsMenuOpen(false)}
-                  onToggle={(key) => onToggleHidden('hiddenViews', key)}
+                  onToggle={(key, explain) => onToggleHidden('hiddenViews', key, explain)}
                   options={sidebarOptionRows.map((r) => ({
                     ...r,
                     checked: !activeHiddenViews.includes(r.key),
@@ -714,7 +716,7 @@ export function TagsRail(props: TagsRailProps) {
       </HoverLabel>
       {/* Browse toggle (Tags | Folders) + sort popover - pinned (shrink-0)
          above the scrollable list so its height is always reserved. */}
-      <div className="shrink-0 relative px-3 pt-3">
+      <div className={`shrink-0 relative px-3 ${keyboardUp ? 'pt-1.5' : 'pt-3'}`}>
         <div className="flex items-center gap-1.5 mb-1">
           {!sharedNav && (
             <BrowseSortButton
@@ -801,8 +803,10 @@ export function TagsRail(props: TagsRailProps) {
 
       {/* The footer row of icons. From lg up the desktop footer draws it
           under the sidebar, so this copy shows only in the phone drawer and
-          in a window too short for that footer (pn-sb-foot in index.css). */}
-      <div className="pn-sb-foot shrink-0 border-t border-divider">
+          in a window too short for that footer (pn-sb-foot in index.css).
+          Hidden while the soft keyboard is up so inline tag/folder inputs keep
+          vertical room above the keyboard (#1469). */}
+      <div className={`pn-sb-foot shrink-0 border-t border-divider${rawKeyboardUp ? ' max-lg:!hidden' : ''}`}>
         {footer}
       </div>
     </div>

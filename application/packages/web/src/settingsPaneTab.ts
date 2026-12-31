@@ -1,10 +1,8 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 
 /**
- * The tab each settings pane has open, kept by the settings window. A resize
- * across the phone breakpoint swaps the window's layout and remounts the pane,
- * which would drop a plain `useState` back to the first tab. The window clears
- * it on a search landing, so a result still opens on its own tab.
+ * The settings window remembers tabs when returning to a pane. It clears
+ * this memory on a search landing so the result opens on its own tab.
  */
 const PaneTabs = createContext<Map<string, string> | null>(null);
 export const PaneTabMemory = PaneTabs.Provider;

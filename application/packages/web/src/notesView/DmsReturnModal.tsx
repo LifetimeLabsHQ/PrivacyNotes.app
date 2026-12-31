@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useAuth } from '../auth';
 import { NO_TEXT_ASSIST } from '../formFields';
 import { countLocalNotes, getDmsWipe, subscribeDmsWipe } from '../dms';
+import { appRootPath } from '../hosts';
 import { Download, Hourglass } from '../icons';
 import { formatInstant } from '../intlFormat';
 import { describeOnlyHere, useOnlyOnThisDevice } from '../neverBackedUp';
@@ -72,7 +73,7 @@ export function DmsReturnModal({ onBackup, hidden }: { onBackup: () => void; hid
       const { wipeThisDevice } = await import('../DangerZone');
       await wipeThisDevice(authed, supabase);
     } finally {
-      window.location.replace('/');
+      window.location.replace(appRootPath());
     }
   }
 

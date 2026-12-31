@@ -192,9 +192,18 @@ export function buildPhraseSignIn(deps: {
       // a message: the sign-in screens react to it by mounting the
       // Turnstile widget, and matching on error text would break the
       // moment the server rewords itself.
+      const message = (err as Error).message;
+      if (message === 'share_inbox_not_cleared') {
+        console.warn('[auth] sign-in failure:', message);
+        return {
+          ok: false as const,
+          error: i18n.t('auth:signIn.failedUnexpectedly'),
+          captchaRequired: false,
+        };
+      }
       return {
         ok: false as const,
-        error: (err as Error).message,
+        error: message,
         captchaRequired: err instanceof CaptchaRequiredError,
       };
     } finally {

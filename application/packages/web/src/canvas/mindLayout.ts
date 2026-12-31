@@ -53,8 +53,8 @@ function estimateMindNodeSize(node: MindTreeNode, depth: number): { width: numbe
   const text = node.label.trim() || 'Idea';
   const rawLines = text.split(/\r?\n/);
   const maxCharsInLine = rawLines.reduce((m, l) => Math.max(m, l.length), 0);
-  const width = Math.min(maxW, Math.max(minW, Math.round(maxCharsInLine * charW + padX)));
-  const charsPerLine = Math.max(8, Math.floor((width - padX) / charW));
+  const width = Math.min(maxW, Math.max(minW, Math.ceil(maxCharsInLine * charW + padX)));
+  const charsPerLine = Math.max(8, Math.floor((width - padX) / charW + 1e-9));
 
   let wrappedLines = 0;
   for (const line of rawLines) {

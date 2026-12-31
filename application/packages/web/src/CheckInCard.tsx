@@ -331,13 +331,13 @@ export function CheckInCard(p: Props) {
   // Another day: step back/forward one day in a tap, click the date chip to
   // pick any day from the month grid, or hit X to return to today.
   const dayChip = !isToday && (
-    <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full border border-accent/50 ps-2 pe-1 h-7 text-small font-medium text-accent whitespace-nowrap">
+    <span className="min-w-0 inline-flex items-center gap-0.5 rounded-full border border-accent/50 ps-2 pe-1 h-7 text-small font-medium text-accent whitespace-nowrap">
       <button
         type="button"
         onClick={() => setCalOpen((o) => !o)}
         aria-expanded={calOpen}
         aria-label={t('checkIn.anotherDay')}
-        className="px-0.5 rounded hover:underline"
+        className="min-w-0 truncate px-0.5 rounded hover:underline"
       >
         {dayLabel}
       </button>
@@ -345,7 +345,7 @@ export function CheckInCard(p: Props) {
         type="button"
         onClick={() => { setDay(today); fold(); }}
         aria-label={t('checkIn.backToToday')}
-        className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-accent/15"
+        className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-accent/15"
       >
         <X size={11} aria-hidden="true" />
       </button>
@@ -353,7 +353,7 @@ export function CheckInCard(p: Props) {
   );
 
   const dayControls = (
-    <span className="shrink-0 inline-flex items-center gap-0.5">
+    <span className="min-w-0 inline-flex items-center gap-0.5">
       <IconButton label={t('calendar.previousDay')} position="below" onClick={() => stepDay(-1)}>
         <CaretLeft aria-hidden="true" />
       </IconButton>
@@ -458,16 +458,16 @@ export function CheckInCard(p: Props) {
               )}
               <CheckCircle size={streak ? 22 : 16} weight="fill" aria-hidden="true" key={popKey} className={`shrink-0 text-success ${popKey ? 'pn-pop' : ''}`} />
             </button>
-            <span className="ms-auto flex shrink-0 items-center gap-0.5">
-              {!streak && (
-                <IconButton
-                  label={t('common:actions.edit')}
-                  position="below-end"
-                  onClick={() => setFlowMode('edit')}
-                >
-                  <PencilSimple aria-hidden="true" />
-                </IconButton>
-              )}
+            {!streak && (
+              <IconButton
+                label={t('common:actions.edit')}
+                position="below-end"
+                onClick={() => setFlowMode('edit')}
+              >
+                <PencilSimple aria-hidden="true" />
+              </IconButton>
+            )}
+            <span className="ms-auto flex max-w-full items-center gap-0.5">
               {!streak && dayControls}
               {gear}
             </span>

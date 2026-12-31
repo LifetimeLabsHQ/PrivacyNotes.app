@@ -25,9 +25,10 @@ interface PopoverPositionOptions {
    * scrolling, keep it on the side with more room and return a `maxHeight`
    * for that room, instead of sliding it over the trigger. With an on-screen
    * keyboard up the viewport is short, and a menu laid over its own button
-   * hides the toolbar it belongs to.
+   * hides the toolbar it belongs to. Use 'field' to keep a text input visible
+   * even when the full menu would fit by covering it.
    */
-  shrink?: boolean;
+  shrink?: boolean | 'field';
   /**
    * Optional key (e.g. a multi-view menu's active view) whose change triggers
    * a synchronous recompute before paint, even if an active `maxHeight` keeps
@@ -40,8 +41,9 @@ interface PopoverPositionOptions {
    * 'vertical' (default): open below/above the trigger, falling back to beside it.
    * 'side': open beside the trigger (to its inline-end edge, flipping to inline-start
    * when room runs out), aligned with its top and clamped inside the viewport.
+   * 'list': beside the list pane when it fits, otherwise at the trigger.
    */
-  placement?: 'vertical' | 'side';
+  placement?: 'vertical' | 'side' | 'list';
 }
 
 /** A dismissing tap can click the control underneath. Pass the pointer ID
@@ -168,11 +170,34 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
 
     const sideLeft = a.left - gap - p.width;
     const sideRight = a.right + gap;
-    const fitsLeft = sideLeft >= margin;
-    const fitsRight = sideRight + p.width <= vw - margin;
+    // An anchor can sit outside either edge while its strip scrolls on resize.
+    const fitsBeside = (x: number) => x >= margin && x + p.width <= vw - margin;
+    const fitsLeft = fitsBeside(sideLeft);
+    const fitsRight = fitsBeside(sideRight);
     // A shrinking popover is measured at its full content height, because the
     // height it renders at is the room it was given last time.
     const height = shrink ? pop.scrollHeight + (p.height - pop.clientHeight) : p.height;
+
+    if (placement === 'list') {
+      const pane = anchor.closest<HTMLElement>('.pn-list-panel');
+      const rect = pane?.getBoundingClientRect();
+      if (pane && rect?.width) {
+        const rtl = getComputedStyle(pane).direction === 'rtl';
+        const left = rtl ? rect.left - margin - p.width : rect.right + margin;
+        if (left >= margin && left + p.width <= vw - margin) {
+          // Keep the rows in sight as their settings change. On a short
+          // screen lift the panel before shrinking it below 240px.
+          const top = Math.max(minTop, Math.min(a.top, maxBottom - 240));
+          const maxHeight = maxBottom - top;
+          setPos((prev) =>
+            prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight
+              ? prev
+              : { top, left, maxHeight },
+          );
+          return;
+        }
+      }
+    }
 
     if (placement === 'side') {
       const rtl = document.documentElement.dir === 'rtl';
@@ -230,7 +255,7 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
     if (maxHeight === undefined && top + height > maxBottom) {
       if (above >= minTop) {
         top = above;
-      } else if (height <= availH) {
+      } else if (height <= availH && (shrink !== 'field' || sideX !== null)) {
         // Fits in the viewport, just not purely above or below a mid-screen
         // trigger (GitHub #1047). Place beside the trigger when horizontal
         // room allows so the trigger stays uncovered; otherwise slide
@@ -288,6 +313,8 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
     if (typeof ResizeObserver !== 'undefined' && popoverRef.current) {
       ro = new ResizeObserver(() => compute());
       ro.observe(popoverRef.current);
+      const pane = placement === 'list' && anchorRef.current?.closest('.pn-list-panel');
+      if (pane) ro.observe(pane);
     }
     return () => {
       window.removeEventListener('resize', compute);
@@ -296,7 +323,7 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
       vv?.removeEventListener('scroll', compute);
       ro?.disconnect();
     };
-  }, [open, compute, popoverRef, contentKey]);
+  }, [open, compute, popoverRef, contentKey, placement, anchorRef]);
 
   return pos;
 }

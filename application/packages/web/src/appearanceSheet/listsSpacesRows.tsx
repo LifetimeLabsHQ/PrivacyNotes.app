@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { HelpChip } from '../HelpChip';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import { proUnlocked } from '../demo';
-import { Check, PencilSimple, UserSwitch, Eye, EyeSlash, Heartbeat, Stack, SquaresFour, UsersThree } from '../icons';
+import { Check, PencilSimple, QrCode, UserSwitch, Eye, EyeSlash, Heartbeat, Stack, SquaresFour, UsersThree } from '../icons';
 import { SharedSpaceGlyph, SpaceGlyph, SpaceIconPicker } from '../SpaceSwitch';
 import type { SharedSpaceSummary } from '../collab/sharedSpacesIndex';
 import { isSpaceSection, isSpareSpaceId, SPACE_NAME_MAX, SPACE_SECTIONS, SPACE_SLOTS, type ResolvedSpace, type SpaceSection, type SpareSpaceId } from '../spaces';
@@ -15,12 +16,12 @@ import type { SheetT, ShellT, SpacesApi, SheetSettings, SpaceEdit } from './type
 import type { ThemePreviewGuard } from './useThemePreviewGuard';
 
 /**
- * Settings > Lists > Spaces: the switch, the live spaces with rename, icon
- * and hide, and the hidden spaces.
+ * Settings > Spaces > Private: the switch, the live private spaces with
+ * rename, icon and hide, per-space section toggles, and hidden spaces.
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
-export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, settings, spaceEdit, guard, sharedSpaces }: {
+export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, settings, spaceEdit, guard, hasSharedSpaces = false }: {
   t: SheetT;
   tShell: ShellT;
   isPro: boolean;
@@ -29,10 +30,7 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
   settings: SheetSettings;
   spaceEdit: SpaceEdit;
   guard: ThemePreviewGuard;
-  sharedSpaces?: {
-    spaces: readonly SharedSpaceSummary[];
-    onOpenSpace: (spaceId: string) => void;
-  };
+  hasSharedSpaces?: boolean;
 }) {
   const { liveSpaces, spaceName, hiddenSpaces, liveRootCounts, storedFeedCounts, emptyOffSlot, setSpaceOn, removeSpace, clearHiddenSpace, openCreateSpace, isSpaceTrackersOn, setSpaceTrackers, isSpaceSectionOn, setSpaceSection, setSpaceHiddenSections, spaceHiddenSections } = spacesApi;
   const { spaces, onSpacesChange } = settings;
@@ -174,7 +172,7 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
             </div>
             {emptyOffSlot !== null ? (
               <DashedAddButton fullWidth onClick={() => openCreateSpace('private')}>
-                {sharedSpaces ? tShell('spaces.newPrivateSpace') : tShell('spaces.newSpace')}
+                {hasSharedSpaces ? tShell('spaces.newPrivateSpace') : tShell('spaces.newSpace')}
               </DashedAddButton>
             ) : (
               <p className={SETTINGS_HELP}>
@@ -182,42 +180,6 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
               </p>
             )}
           </div>
-
-          {sharedSpaces && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <SectionEyebrow icon={UsersThree}>{tShell('spaces.sharedSpaces')}</SectionEyebrow>
-                <span className="text-meta text-pn-muted tabular-nums">
-                  {sharedSpaces.spaces.length > 0
-                    ? `${sharedSpaces.spaces.length} \u00b7 ${tShell('spaces.separateLimitShort')}`
-                    : tShell('spaces.separateLimitShort')}
-                </span>
-              </div>
-              {sharedSpaces.spaces.length > 0 && (
-                <div className={SETTINGS_GROUP}>
-                  {sharedSpaces.spaces.map((sp) => (
-                    <div key={sp.spaceId} className="flex items-center gap-3 px-3 py-2.5">
-                      <GlyphTile size={36} color="var(--color-accent)">
-                        <SharedSpaceGlyph icon={sp.icon} size={18} />
-                      </GlyphTile>
-                      <div className="min-w-0 flex-1">
-                        <span dir="auto" className="block truncate text-body font-medium text-pn">{sp.name}</span>
-                        <span className={`block truncate ${SETTINGS_HELP}`}>
-                          {t('collab:workspace.deviceCount', { count: sp.memberCount, defaultValue: `${sp.memberCount}` })}
-                        </span>
-                      </div>
-                      <Button action="open" onClick={() => sharedSpaces.onOpenSpace(sp.spaceId)}>
-                        {tShell('contacts.open')}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <DashedAddButton fullWidth onClick={() => openCreateSpace('shared')}>
-                {tShell('spaces.newSharedSpace')}
-              </DashedAddButton>
-            </div>
-          )}
 
           {selectedSpace && (
             <div data-setting="appearance.spaceTrackers" className="space-y-3">
@@ -365,6 +327,67 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
     </>
   );
   return spacesRows;
+}
+
+function SharedSpaceMemberCount({ count }: { count: number }) {
+  // Subscribes to collab bundle arrival (loaded by SharedSeatsSectionLazy) without adding an effect.
+  const { t } = useTranslation('collab', { useSuspense: false });
+  return <>{t('workspace.memberCount', { count, defaultValue: `${count}` })}</>;
+}
+
+/**
+ * Settings > Spaces > Shared & seats: active Shared Spaces list, create/join
+ * actions, and the Reusable Pro seats block directly below.
+ */
+export function sharedSpacesListRows({ tShell, spaces, onOpenSpace, onNewSpace, onJoinSpace }: {
+  tShell: ShellT;
+  spaces: readonly SharedSpaceSummary[];
+  onOpenSpace: (spaceId: string) => void;
+  onNewSpace: () => void;
+  onJoinSpace: () => void;
+}) {
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionEyebrow icon={UsersThree}>{tShell('spaces.sharedSpaces')}</SectionEyebrow>
+        <span className="text-meta text-pn-muted tabular-nums">
+          {spaces.length > 0
+            ? `${spaces.length} \u00b7 ${tShell('spaces.separateLimitShort')}`
+            : tShell('spaces.separateLimitShort')}
+        </span>
+      </div>
+      {spaces.length > 0 && (
+        <div className={SETTINGS_GROUP}>
+          {spaces.map((sp) => (
+            <div key={sp.spaceId} className="flex items-center gap-3 px-3 py-2.5">
+              <GlyphTile size={36} color="var(--color-accent)">
+                <SharedSpaceGlyph icon={sp.icon} size={18} />
+              </GlyphTile>
+              <div className="min-w-0 flex-1">
+                <span dir="auto" className="block truncate text-body font-medium text-pn">{sp.name}</span>
+                <span className={`block truncate ${SETTINGS_HELP}`}>
+                  <SharedSpaceMemberCount count={sp.memberCount} />
+                </span>
+              </div>
+              <Button action="open" onClick={() => onOpenSpace(sp.spaceId)}>
+                {tShell('contacts.open')}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="min-w-[12rem] flex-1">
+          <DashedAddButton fullWidth onClick={onNewSpace}>
+            {tShell('spaces.newSharedSpace')}
+          </DashedAddButton>
+        </div>
+        <Button variant="secondary" icon={<QrCode aria-hidden="true" />} onClick={onJoinSpace}>
+          {tShell('spaces.joinSharedSpace')}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** The confirm for hiding a space. A render function like the rows above. */

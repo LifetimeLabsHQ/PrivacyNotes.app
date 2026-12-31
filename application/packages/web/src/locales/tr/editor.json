@@ -171,6 +171,8 @@
     "deleteRow": "Satırı sil",
     "deleteColumn": "Sütunu sil",
     "deleteTable": "Tabloyu sil",
+    "openSheet": "E-tablo olarak aç",
+    "sheetButton": "E-tablo",
     "insertFormula": "Formül ekle",
     "formulaNoMatch": "Eşleşen formül yok",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "Tau sabiti",
       "PHI": "Altın oran"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "E-tablo denetimleri",
+    "clearFill": "Hücre rengini temizle",
+    "selectedCell": "Seçili hücre",
+    "formulaBarLabel": "Formül çubuğu",
+    "formulaBarPlaceholder": "Değer veya =SUM(B2:B7)",
+    "dimensions": "{{rows}} satır × {{cols}} sütun",
+    "addRow": "Satır ekle",
+    "warnSoft": "Bu e-tablo büyük ({{rows}} satır). Belge görünümünde notu düzenlemeyi yavaşlatabilir.",
+    "warnHigh": "E-tablo çok büyük ({{rows}} satır). 1 MB eşitleme sınırının %{{share}} kadarını kullanıyor. Bir kısmını ikinci bir nota taşımayı düşünebilirsiniz.",
+    "warnLimit": "1 MB eşitleme sınırı aşıldı. Notu kısaltana veya bölene kadar yalnızca bu cihazda kalır."
   },
   "find": {
     "previous": "Önceki eşleşme",

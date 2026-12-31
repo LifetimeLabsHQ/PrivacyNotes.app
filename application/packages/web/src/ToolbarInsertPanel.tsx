@@ -273,7 +273,7 @@ export function ToolbarInsertPanel({
                       type="button"
                       aria-disabled={item.disabled || undefined}
                       {...press(() => runItem(item))}
-                      className={`min-h-[42px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-small font-medium transition ${
+                      className={`min-h-[42px] min-w-0 flex items-center gap-1.5 rounded-lg px-2 py-2 text-start text-small font-medium transition ${
                         item.disabled
                           ? 'bg-track/50 text-pn-soft opacity-40 cursor-not-allowed'
                           : item.active
@@ -282,7 +282,7 @@ export function ToolbarInsertPanel({
                       }`}
                     >
                       <item.Icon size={TB_ICON} className="shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      <span className="min-w-0 flex-1 leading-snug hyphens-auto [overflow-wrap:anywhere]">{item.label}</span>
                     </button>
                   ))}
                 </div>

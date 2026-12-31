@@ -12,9 +12,9 @@
     <string name="widget_tasks">今日任務</string>
     <string name="widget_no_tasks">今天沒有到期的任務</string>
     <string name="widget_pinned_note">已釘選的筆記</string>
-    <string name="widget_choose_note">在「設定 &gt; 此裝置 &gt; 系統」選擇筆記</string>
+    <string name="widget_choose_note">到「設定 &gt; 系統」選擇筆記</string>
     <string name="widget_sign_in">登入 PrivacyNotes</string>
-    <string name="widget_enable">在「設定 &gt; 此裝置 &gt; 系統」開啟</string>
+    <string name="widget_enable">到「設定 &gt; 系統」開啟</string>
     <string name="widget_locked">保險庫已鎖定</string>
     <string name="widget_blind_drop">鎖定速記</string>
     <string name="widget_title">標題（選填）</string>

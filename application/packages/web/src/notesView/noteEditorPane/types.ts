@@ -36,8 +36,7 @@ type Authed = Extract<AuthState, { status: 'authenticated' }>;
 /** Where the pane sits: phone or desktop, grid, footer. */
 interface NoteEditorLayout {
   gridMode: boolean;
-  isMobile: boolean;
-  mobileTabIndex: number | undefined;
+  mobileTabIndex: -1 | undefined;
   mobileEditing: boolean;
   footerVisible: boolean;
   /** The on-screen keyboard is up on a phone. */
@@ -273,6 +272,8 @@ export interface NoteEditorPaneProps {
   exportSingleHtml: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
   exportSingleImage: (n: LocalNote, format: 'png' | 'jpg', titleOnly?: boolean) => Promise<void> | void;
   exportSingleDocx: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
+  exportSingleXlsx?: (n: LocalNote) => Promise<void> | void;
+  exportSingleCsv?: (n: LocalNote) => Promise<void> | void;
   printNote: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
   exportDrawing: (n: LocalNote, format: 'excalidraw' | 'png' | 'svg', options?: { background?: boolean; darkMode?: boolean }) => Promise<void> | void;
   exportCanvas?: (n: LocalNote, format: CanvasExportFormat, options?: CanvasExportOptions) => Promise<void> | void;

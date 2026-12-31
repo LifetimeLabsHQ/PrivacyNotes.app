@@ -824,7 +824,7 @@
     "dataStorageBody": "Şifreli notlar, günlükler ve geri kalan her şey Zürih, <flag/> İsviçre'de saklanır. Güncel uygulamadan gelen yeni görseller ve dosyalar AB'de saklanır.",
     "faviconsHeading": "Site simgeleri",
     "faviconsBody1": "Site simgeleri (favicon) DuckDuckGo ve Google'dan gelir ve sizin adınıza sunucumuz tarafından alınır. Tarayıcınız ikisiyle de hiç doğrudan iletişim kurmaz, böylece ikisi de bir alan adı soran sunucumuzu görür, sizi asla görmez.",
-    "faviconsBody2": "Simgeler cihazınızda 90 gün önbelleğe alınır. Hiçbir istek kimliğinizi içermez ve simgeleri Ayarlar > Gizlilik ve güvenlik altında kapatabilirsiniz."
+    "faviconsBody2": "Simgeler cihazınızda 90 gün önbellekte tutulur. İstekler kimlik bilgilerinizi içermez. Simgeleri Ayarlar > Güvenlik > Gizlilik bölümünden kapatabilirsiniz."
   },
   "feedback": {
     "title": "Geri bildirim gönderin",

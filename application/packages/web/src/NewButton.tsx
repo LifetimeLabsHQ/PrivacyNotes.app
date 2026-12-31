@@ -743,7 +743,7 @@ export function NewDropdown({ options, label }: { options: NewMenuOption[]; labe
   useEscapeToClose(() => setOpen(false), open);
   // The bar's slot comes and goes with an open item; a menu left open would
   // greet the person on the way back.
-  useEffect(() => setOpen(false), [slot]);
+  useEffect(() => setOpen(false), [slot, docked, side]);
 
   return (
     // Z-index tier system - the NewButton wrapper must not create a z-20 stacking context, or it traps the MobileHeader's z-50 pillar dropdown beneath it in the Vault view.
@@ -788,7 +788,7 @@ export function NewSplitButton({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEscapeToClose(() => setOpen(false), open);
-  useEffect(() => setOpen(false), [slot, label]);
+  useEffect(() => setOpen(false), [slot, docked, side, label]);
 
   if ((!options.length && !allOptions?.length) || docked || side === 'rail') {
     return <NewButton label={label} keys={keys} onClick={onClick} />;

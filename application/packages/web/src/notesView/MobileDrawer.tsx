@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { hasOpenSwipeRow } from '../swipeRow';
+import { keepTabInside, useWindowFocus } from '../ui/Modal';
 import { dismissSoftKeyboard } from '../softKeyboard';
 import { hasOpenOverlay, useEscapeToClose } from '../useEscapeToClose';
 import { useIsMobile } from '../useIsMobile';
+import { keyboardViewportHeightClass } from '../useKeyboardOpen';
 import {
   BACK_SWIPE_EDGE_PX,
   finishSwipeDurationMs,
@@ -53,11 +56,13 @@ export function MobileDrawer({
   hasContextMenu?: () => boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation('common');
   const isMobile = useIsMobile();
   useEscapeToClose(onClose, open && isMobile);
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  useWindowFocus(panelRef, open && isMobile);
   const animsRef = useRef<Animation[]>([]);
   const fromDragRef = useRef(false);
 
@@ -334,8 +339,9 @@ export function MobileDrawer({
   if (!isMobile) return null;
   return (
     // pointer-events-none so the full-viewport container never eats taps;
-    // the backdrop and panel opt back in below.
-    <div className="lg:hidden fixed inset-0 z-30 flex pointer-events-none select-none" aria-hidden={!open}>
+    // the backdrop and panel opt back in below. Uses the keyboard-aware height
+    // class so the drawer stays above the soft keyboard on both iOS and Android.
+    <div className={`lg:hidden fixed inset-x-0 top-0 ${keyboardViewportHeightClass()} z-30 flex pointer-events-none select-none`} aria-hidden={!open}>
       <div
         ref={backdropRef}
         className={`absolute inset-0 bg-black/50 backdrop-blur-sm ${
@@ -352,7 +358,13 @@ export function MobileDrawer({
           themselves in viewport coordinates. */}
       <div
         ref={panelRef}
-        className={`pn-mac-drawer relative flex h-full w-72 bg-surface-0 shadow-2xl flex-col pointer-events-auto ${
+        role={open ? 'dialog' : undefined}
+        aria-label={open ? t('hotkeys.groups.navigation') : undefined}
+        aria-modal={open || undefined}
+        tabIndex={-1}
+        inert={!open}
+        onKeyDown={(e) => keepTabInside(e, panelRef.current)}
+        className={`pn-mac-drawer relative flex outline-none h-full w-72 bg-surface-0 shadow-2xl flex-col pointer-events-auto ${
           open
             ? 'visible [transition:transform_200ms_cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
             : '[transform:translateX(-100%)] rtl:[transform:translateX(100%)] invisible [transition:transform_200ms_cubic-bezier(0.32,0.72,0,1),visibility_0s_200ms] motion-reduce:transition-none'

@@ -12,9 +12,9 @@
     <string name="widget_tasks">Dagens uppgifter</string>
     <string name="widget_no_tasks">Inga uppgifter att göra i dag</string>
     <string name="widget_pinned_note">Fäst anteckning</string>
-    <string name="widget_choose_note">Välj en anteckning under Inställningar &gt; Den här enheten &gt; System</string>
+    <string name="widget_choose_note">Välj en anteckning under Inställningar &gt; System</string>
     <string name="widget_sign_in">Logga in i PrivacyNotes</string>
-    <string name="widget_enable">Aktivera under Inställningar &gt; Den här enheten &gt; System</string>
+    <string name="widget_enable">Aktivera under Inställningar &gt; System</string>
     <string name="widget_locked">Valvet är låst</string>
     <string name="widget_blind_drop">Diskret inmatning</string>
     <string name="widget_title">Titel (valfritt)</string>

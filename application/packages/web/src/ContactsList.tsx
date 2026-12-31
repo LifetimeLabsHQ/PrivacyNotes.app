@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
-import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, useShortList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
 import { itemDragSelection } from './NoteRow';
 import { remainingRowHeights, WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
@@ -97,7 +97,7 @@ export function ContactsList({
   selectionMore,
   viewMode,
 }: ContactsListProps) {
-  const { t } = useTranslation('shell');
+  const { t } = useTranslation(['shell', 'notes']);
   const [sortOpen, setSortOpen] = useState(false);
   const sortBtnRef = useRef<HTMLButtonElement | null>(null);
   const [contextTargetId, setContextTargetId] = useContextTarget();
@@ -154,6 +154,31 @@ export function ContactsList({
     // filtered list never draws it mid-scroll and then pushes it down again.
     (showSearchEntry || (contacts.length > 0 && list.reveal.visible >= contactRows.length));
 
+  const short = useShortList();
+  const filters = (
+    <ListFilterChips
+      folderName={activeFolderName}
+      tag={activeTag}
+      onClearFolder={onClearFolder}
+      onClearTag={onClearTag}
+    />
+  );
+  const tools = (
+    <>
+      <SearchCountStrip search={search} count={contacts.length} />
+
+      {selectionMode && selectedIds.size > 0 && (
+        <SelectionCountStrip
+          selectedCount={selectedIds.size}
+          visibleSelectedCount={contacts.filter((n) => selectedIds.has(n.id)).length}
+          totalCount={contacts.length}
+          onSelectAll={onSelectAllVisible}
+          onDeselectAll={onDeselectAll}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* ── Title row (SelectionToolbar swaps in, same h-14 border) ── */}
@@ -192,13 +217,7 @@ export function ContactsList({
       </div>
       )}
 
-      <ListFilterChips
-        folderName={activeFolderName}
-        tag={activeTag}
-        onClearFolder={onClearFolder}
-        onClearTag={onClearTag}
-      />
-
+      {!short && filters}
       {/* ── Search row + sort button - matches the other lists ───── */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
@@ -209,15 +228,15 @@ export function ContactsList({
             onChange={setSearch}
             placeholder={t('contacts.searchPlaceholder')}
           />
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
+          <HoverLabel label={t('notes:search.sortOptions')} position="above-end">
             <button
               ref={sortBtnRef}
               type="button"
               onClick={() => setSortOpen((v) => !v)}
               tabIndex={mobileTabIndex}
-              aria-label={t('shell:tasksList.sortOptions')}
+              aria-label={t('notes:search.sortOptions')}
               aria-expanded={sortOpen}
-              className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
+              className={`shrink-0 inline-flex items-center justify-center w-10 h-10 [@media(hover:none)]:w-11 [@media(hover:none)]:h-11 rounded-md border transition ${
                 sortOpen
                   ? 'bg-accent/10 border-accent text-accent-strong'
                   : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
@@ -233,25 +252,14 @@ export function ContactsList({
             onChange={onListPrefsChange}
             onClose={() => setSortOpen(false)}
             anchorRef={sortBtnRef}
-            className="absolute end-3 top-full mt-1"
             pillar="contacts"
             groupOptions={groupOptionsForView('contacts')}
           />
         )}
       </div>
 
-      <SearchCountStrip search={search} count={contacts.length} />
-
-      {selectionMode && selectedIds.size > 0 && (
-        <SelectionCountStrip
-          selectedCount={selectedIds.size}
-          totalCount={contacts.length}
-          onSelectAll={onSelectAllVisible}
-          onDeselectAll={onDeselectAll}
-        />
-      )}
-
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
+      {!short && tools}
+      <ItemList list={list} tools={short && <>{filters}{tools}</>} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
         {empty && !filteredAway ? (
           <li className={viewMode === 'grid' ? 'col-span-full' : ''}>
             <EmptyState

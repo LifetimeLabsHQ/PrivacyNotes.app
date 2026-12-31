@@ -126,6 +126,123 @@ export function generateSpaceKey(): Uint8Array {
   return randomBytes(KEY_BYTES);
 }
 
+function assertLiveSyncKey(syncKey: Uint8Array): void {
+  assertKey32(syncKey, 'syncKey');
+  let nonZero = 0;
+  for (let i = 0; i < syncKey.length; i++) nonZero |= syncKey[i]!;
+  if (nonZero === 0) throw new Error('syncKey required');
+}
+
+const VAULT_COLLAB_SIGN_INFO = utf8.encode('privacynotes-collab-sign-v1');
+const VAULT_COLLAB_BOX_INFO = utf8.encode('privacynotes-collab-box-v1');
+const VAULT_COLLAB_STATE_INFO = utf8.encode('privacynotes-collab-state-v1');
+
+/** Derive a deterministic vault-bound Ed25519 + X25519 sharing identity from the account syncKey. */
+export async function deriveVaultCollabIdentity(syncKey: Uint8Array): Promise<CollabDeviceIdentity> {
+  assertLiveSyncKey(syncKey);
+  const signSecret = hkdf(sha256, syncKey, undefined, VAULT_COLLAB_SIGN_INFO, KEY_BYTES);
+  const boxSecret = hkdf(sha256, syncKey, undefined, VAULT_COLLAB_BOX_INFO, KEY_BYTES);
+  const signPublic = await ed.getPublicKeyAsync(signSecret);
+  const boxPublic = x25519.getPublicKey(boxSecret);
+  return {
+    deviceId: bytesToHex(signPublic),
+    signSecret,
+    signPublic,
+    boxSecret,
+    boxPublic,
+    boxPublicHex: bytesToHex(boxPublic),
+  };
+}
+
+/** Derive the 32-byte symmetric key that encrypts synced Shared Space vault state. */
+export function deriveVaultCollabStateKey(syncKey: Uint8Array): Uint8Array {
+  assertLiveSyncKey(syncKey);
+  return hkdf(sha256, syncKey, undefined, VAULT_COLLAB_STATE_INFO, KEY_BYTES);
+}
+
+export interface VaultCollabAnchor {
+  pinnedApprovers: string[];
+  ownerDeviceId?: string;
+  ownerDeviceIds?: string[];
+  minRevision: number;
+  minKeyVersion: number;
+  wrapSender?: { deviceId: string; keyVersion: number };
+}
+
+export interface VaultCollabPendingInvite {
+  spaceId: string;
+  inviterDeviceId: string;
+  inviterBoxHex: string;
+  inviterNonce: string;
+  inviterCommit: string;
+  expiresAt: number;
+}
+
+export interface VaultCollabState {
+  v: 1;
+  defaultDisplayName?: string;
+  anchors: Record<string, VaultCollabAnchor>;
+  pendingInvites: Record<string, VaultCollabPendingInvite>;
+}
+
+function vaultStateAad(pubkey: string, keyEpoch: number, version: number): Uint8Array {
+  if (!HEX32_KEY.test(pubkey)) throw new Error('pubkey malformed');
+  assertPositiveInt(keyEpoch, 'keyEpoch');
+  assertPositiveInt(version, 'version');
+  return utf8.encode(`pn-collab-vault-state:v2:${pubkey}:${keyEpoch}:${version}`);
+}
+
+/** Encrypt a VaultCollabState payload with XChaCha20-Poly1305 bound to (pubkey, keyEpoch, version). */
+export function sealVaultCollabState(
+  state: VaultCollabState,
+  stateKey: Uint8Array,
+  pubkey: string,
+  keyEpoch: number,
+  version: number,
+): { nonce: string; ciphertext: string } {
+  assertKey32(stateKey, 'stateKey');
+  const nonce = randomBytes(NONCE_BYTES);
+  const aad = vaultStateAad(pubkey, keyEpoch, version);
+  const plaintext = utf8.encode(JSON.stringify(state));
+  const ciphertext = xchacha20poly1305(stateKey, nonce, aad).encrypt(plaintext);
+  return { nonce: bytesToBase64(nonce), ciphertext: bytesToBase64(ciphertext) };
+}
+
+/** Decrypt and validate a VaultCollabState row bound to (pubkey, keyEpoch, version). */
+export function openVaultCollabState(
+  row: { nonce: string; ciphertext: string },
+  stateKey: Uint8Array,
+  pubkey: string,
+  keyEpoch: number,
+  version: number,
+): VaultCollabState {
+  assertKey32(stateKey, 'stateKey');
+  const nonce = base64ToBytes(row.nonce);
+  if (nonce.length !== NONCE_BYTES) throw new Error('invalid vault state nonce');
+  const ciphertext = base64ToBytes(row.ciphertext);
+  if (ciphertext.length < 16) throw new Error('invalid vault state ciphertext');
+  const aad = vaultStateAad(pubkey, keyEpoch, version);
+  const plaintext = xchacha20poly1305(stateKey, nonce, aad).decrypt(ciphertext);
+  const parsed = JSON.parse(new TextDecoder().decode(plaintext)) as Partial<VaultCollabState>;
+  if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) {
+    throw new Error('unsupported vault state version');
+  }
+  const anchors = parsed.anchors && typeof parsed.anchors === 'object' && !Array.isArray(parsed.anchors)
+    ? parsed.anchors
+    : {};
+  const pendingInvites = parsed.pendingInvites && typeof parsed.pendingInvites === 'object' && !Array.isArray(parsed.pendingInvites)
+    ? parsed.pendingInvites
+    : {};
+  return {
+    v: 1,
+    ...(typeof parsed.defaultDisplayName === 'string' && parsed.defaultDisplayName.trim()
+      ? { defaultDisplayName: parsed.defaultDisplayName.trim() }
+      : {}),
+    anchors,
+    pendingInvites,
+  };
+}
+
 /** Generate a fresh device-local Ed25519 + X25519 keypair (independent of account phrase). */
 export async function generateCollabDevice(): Promise<CollabDeviceIdentity> {
   const signSecret = randomBytes(KEY_BYTES);
@@ -564,6 +681,18 @@ function canonicalRosterBytes(payload: CollabRosterPayload): Uint8Array {
   return packStrings(fields);
 }
 
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
+  return diff === 0;
+}
+
+/** True when two roster payloads have identical canonical signed bytes. */
+export function sameCollabRoster(a: CollabRosterPayload, b: CollabRosterPayload): boolean {
+  return bytesEqual(canonicalRosterBytes(a), canonicalRosterBytes(b));
+}
+
 /** Sign a Space roster transition with an authorized approver device. */
 export async function signCollabRoster(
   payload: CollabRosterPayload,
@@ -621,6 +750,13 @@ export async function verifyCollabRoster(params: {
   const previous = params.previousRoster;
   let prior = params.pinnedOwners;
   if (previous) {
+    if (signed.payload.revision < previous.revision) throw new Error('stale roster revision');
+    if (signed.payload.keyVersion < previous.keyVersion) throw new Error('stale roster keyVersion');
+    // Equal-revision re-delivery is valid only for the exact same roster (e.g.
+    // delivering a missing wrappedKey), never a competing payload.
+    if (signed.payload.revision === previous.revision && !sameCollabRoster(signed.payload, previous)) {
+      throw new Error('conflicting roster revision');
+    }
     const signer = previous.members.find(m => m.deviceId === signed.signerDeviceId);
     if (previous.spaceId !== expectedSpaceId || (signer?.role !== 'owner' && signer?.role !== 'backup')) {
       throw new Error('roster signer not authorized');

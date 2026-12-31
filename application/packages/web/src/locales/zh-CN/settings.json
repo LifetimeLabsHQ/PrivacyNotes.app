@@ -378,15 +378,17 @@
     "lineSpacingTitle": "行距",
     "noteColorsTitle": "文件夹和标签颜色",
     "noteColorsPickerTitle": "适用于所有文件夹和标签",
-    "noteColorsDesc": "笔记如何显示其文件夹或标签的颜色：整条笔记、仅图标，或完全不显示。",
+    "noteColorsDesc": "笔记如何显示其文件夹或标签的颜色：整条笔记、仅图标，或完全不显示。直接为笔记或模板选择的颜色始终会填满整个背景。",
     "noteColorsExampleTitle": "里斯本周末",
     "noteColorsExampleFolder": "旅行，一个绿色文件夹",
     "noteColorsAccent": "仅图标",
     "noteColorsOff": "关闭",
     "checkboxesTitle": "复选框",
     "taskConfettiTitle": "勾选时的特效",
-    "taskConfettiDesc": "勾选复选框时播放特效。勾选下方任意一项即可预览，并将其加入你的组合。",
+    "taskConfettiDesc": "勾选复选框时播放特效。",
     "checkboxEffects": {
+      "pickerHint": "勾选下方任意特效即可预览并加入你的组合。",
+      "noneSelected": "尚未选择特效。勾选下方任意一项即可播放。",
       "random": "随机（全部）",
       "searchPlaceholder": "筛选特效……",
       "filterLabel": "特效类别",
@@ -650,6 +652,7 @@
     },
     "spacesTitle": "空间",
     "spacesDesc": "把你的笔记库分成彼此独立的空间，一次只显示一个。",
+    "spacesTabShared": "共享与席位",
     "lineSpacingDesc": "书写时行与段落之间的间距。",
     "lineSpacingTight": "紧凑",
     "resetDefaults": "恢复默认设置",
@@ -994,7 +997,7 @@
     "localOnlyAccountIdHint": "尚未在我们的服务器上注册。"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}：在“设置 > 账户与同步 > 同步选项”中开启同步，即可使用这项在线功能。",
+    "body": "{{feature}}：在“设置 > ID & Sync”中开启同步，即可使用这项在线功能。",
     "cta": "前往 ID & Sync",
     "features": {
       "multiDevice": "多设备管理",

@@ -276,9 +276,8 @@ export function renderSettingsShell(args: {
       key={settingsLanding}
       onClose={() => setShowSettings(false)}
       solo={settingsSolo}
-      initialCategory={sharedSettingsAllowed(inSharedSpace, settingsCategory) ? settingsCategory : 'design'}
+      initialCategory={sharedSettingsAllowed(inSharedSpace, settingsCategory) ? settingsCategory : undefined}
       initialSetting={sharedSettingsAllowed(inSharedSpace, settingsCategory) ? settingsRow : undefined}
-      overview={inSharedSpace ? undefined : { usedBytes: displayStorageUsedBytes, maxBytes: viewQuota?.maxTotalBytes, isPro: !!auth.isPro, localOnly: unsyncedLocal }}
       bind={settingsBinder(userSettings, mutateSettings)}
       // The demo has no account to sign out of: the button would only close
       // Settings.

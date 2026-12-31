@@ -378,15 +378,17 @@
     "lineSpacingTitle": "줄 간격",
     "noteColorsTitle": "폴더와 태그 색상",
     "noteColorsPickerTitle": "모든 폴더와 태그에 적용",
-    "noteColorsDesc": "노트에 폴더나 태그의 색을 어떻게 보여 줄지 정해요: 노트 전체, 아이콘만, 또는 보여 주지 않기.",
+    "noteColorsDesc": "노트에 폴더나 태그의 색을 어떻게 보여 줄지 정해요: 노트 전체, 아이콘만, 또는 보여 주지 않기. 노트나 템플릿에서 직접 선택한 색은 항상 배경 전체에 적용돼요.",
     "noteColorsExampleTitle": "리스본에서 보낸 주말",
     "noteColorsExampleFolder": "여행, 초록색 폴더",
     "noteColorsAccent": "아이콘만",
     "noteColorsOff": "끄기",
     "checkboxesTitle": "체크박스",
     "taskConfettiTitle": "체크할 때 특수 효과",
-    "taskConfettiDesc": "체크박스를 체크하면 효과가 재생돼요. 아래에서 원하는 항목을 체크해 미리 보고 나만의 조합에 추가하세요.",
+    "taskConfettiDesc": "체크박스를 선택하면 효과가 재생돼요.",
     "checkboxEffects": {
+      "pickerHint": "아래에서 효과를 체크하면 미리 보고 내 조합에 추가할 수 있어요.",
+      "noneSelected": "선택한 효과가 없어요. 아래에서 효과를 체크해 재생해 보세요.",
       "random": "무작위 (전체)",
       "searchPlaceholder": "효과 필터링...",
       "filterLabel": "효과 카테고리",
@@ -650,6 +652,7 @@
     },
     "spacesTitle": "공간",
     "spacesDesc": "라이브러리를 여러 공간으로 나누고 한 번에 하나만 보여 줘요.",
+    "spacesTabShared": "공유 및 이용권",
     "lineSpacingDesc": "쓰는 동안 줄과 문단 사이의 간격이에요.",
     "lineSpacingTight": "더 좁게",
     "resetDefaults": "기본값으로 재설정",
@@ -994,7 +997,7 @@
     "localOnlyAccountIdHint": "아직 저희 서버에 등록되지 않았어요."
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: 이 온라인 기능을 사용하려면 설정 > 계정 및 동기화 > 동기화 옵션에서 동기화를 켜세요.",
+    "body": "{{feature}}: 이 온라인 기능을 사용하려면 설정 > ID & Sync에서 동기화를 켜세요.",
     "cta": "ID & Sync로 이동",
     "features": {
       "multiDevice": "여러 기기 관리",

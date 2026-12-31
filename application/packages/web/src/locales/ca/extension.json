@@ -6,6 +6,7 @@
     "commandSaveNote": "Desa la pàgina com a nota",
     "commandLock": "Bloqueja la caixa forta",
     "commandGenerate": "Genera una contrasenya i copia-la",
+    "commandNinja": "Obre l'accés ràpid de Ninja",
     "commandSaveBookmark": "Desa la pàgina com a marcador",
     "commandSaveTabs": "Desa les pestanyes obertes com a marcadors",
     "commandNewNote": "Escriu una nota nova",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Connecta aquest navegador",
     "step1": "Obre PrivacyNotes en aquest ordinador o fes servir use.privacynotes.app.",
-    "step2": "Obre Configuració > Apps i connectors > Extensió del navegador i tria Crea un codi.",
+    "step2": "Obre Configuració > Navegador i tria Crea un codi.",
     "step3": "Enganxa el codi aquí.",
     "codeLabel": "Codi de l'app",
     "paste": "Enganxa",
     "connect": "Connecta",
     "badCode": "Aquest codi no és complet. Torna'l a copiar de l'app.",
-    "usedCode": "Aquest codi ja s'ha fet servir o té més de 10 minuts. Crea'n un de nou a l'app. Els teus navegadors connectats són a Configuració > Apps i connectors > Extensió del navegador.",
+    "usedCode": "Aquest codi ja s'ha fet servir o té més de 10 minuts. Crea'n un de nou a l'app. Els teus navegadors connectats són a Configuració > Navegador.",
     "offline": "No es pot connectar amb PrivacyNotes. Comprova la connexió i torna-ho a provar.",
     "connected": "Connectat",
     "connectedClips": "Retalls a punt.",
@@ -68,9 +69,16 @@
     "pick": "Tria",
     "pickParts": "Tria fragments",
     "pickHelp": "Tria les seccions que vols conservar en l'ordre de la pàgina.",
+    "pickHint": "Fes clic als fragments que vols conservar. Dins d'un fragment triat, fes clic a la part que vols excloure.",
+    "pickCounts": "Paraules: {{words}} · Imatges: {{pictures}}",
+    "pickTooBig": "La selecció és massa gran. Treu-ne un fragment per fer el retall.",
+    "pickUnavailable": "No s'ha pogut iniciar el selector de fragments en aquesta pestanya.",
     "capture": "Captura",
     "screenshot": "Captura una àrea",
     "cropHelp": "Arrossega sobre la part de la imatge que vols desar.",
+    "shotDrag": "Arrossega sobre la part que vols conservar.",
+    "shotWhole": "Tota la pàgina visible",
+    "shotSaved": "S'ha desat la captura de pantalla.",
     "cropUnavailable": "No s'ha pogut capturar aquesta pestanya. Obre l'extensió a la pàgina i torna-ho a provar.",
     "pageChanged": "La pàgina ha canviat. Torna a obrir el retall.",
     "selection": "Selecció",
@@ -234,6 +242,9 @@
     "label": "Retalla o Caixa forta",
     "clip": "Retalla"
   },
+  "header": {
+    "popOut": "Obre en una finestra nova"
+  },
   "notice": {
     "clearsIn": "S'esborra d'aquí a {{seconds}} s",
     "copyFailed": "No s'ha pogut copiar",
@@ -253,6 +264,7 @@
     "goesOutOnline": "S'envia quan estiguis en línia"
   },
   "fill": {
+    "filled": "S'ha emplenat",
     "notFilled": "No s'ha emplenat",
     "couldNot": "No s'ha pogut emplenar",
     "nothing": "No hi ha cap camp d'inici de sessió en aquesta pàgina",
@@ -379,5 +391,10 @@
     "savedButton_one": "S'ha desat {{count}} pestanya",
     "saveButton_one": "Desa {{count}} pestanya",
     "collapsed_one": "S'ha agrupat {{count}} pestanya oberta duplicada"
+  },
+  "palette": {
+    "placeholder": "Cerca a la Caixa forta o executa una acció...",
+    "actionCross": "Emplenament bloquejat. El formulari envia les dades d'inici de sessió a un altre lloc web.",
+    "noAlias": "Configura primer un àlies de correu al generador."
   }
 }

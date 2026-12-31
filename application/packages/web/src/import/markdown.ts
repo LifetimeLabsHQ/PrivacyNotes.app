@@ -20,12 +20,9 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * become folders and linked images and attachments come along.
  */
 
-/** Directories, hidden files and the junk a Mac leaves in a zip. */
+/** A ZIP wrapper must not turn a hidden folder like .trash into visible notes. */
 export function shouldSkip(path: string): boolean {
-  if (path.startsWith('__MACOSX/') || path.includes('/__MACOSX/')) return true;
-  if (path.startsWith('.')) return true;
-  const name = path.split('/').pop() ?? '';
-  return name.startsWith('.');
+  return path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX');
 }
 
 async function parseZip(

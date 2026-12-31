@@ -78,6 +78,29 @@ export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
   return Math.exp(-clamped / 180);
 }
 
+/** PDF pages stay in vertical order even when their canvases are idle.
+ * Measuring only the search path keeps a scroll near the last page cheap. */
+export function nearestPdfPage(y: number, count: number, bounds: (index: number) => DOMRect) {
+  let lo = 0;
+  let hi = count - 1;
+  let best: { index: number; rect: DOMRect } | null = null;
+  let distance = Infinity;
+  while (lo <= hi) {
+    const index = (lo + hi) >>> 1;
+    const rect = bounds(index);
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const gap = Math.max(rect.top - y, y - rect.bottom, 0);
+    if (gap < distance) {
+      distance = gap;
+      best = { index, rect };
+      if (gap === 0) break;
+    }
+    if (y < rect.top) hi = index - 1;
+    else lo = index + 1;
+  }
+  return best;
+}
+
 /**
  * Scroll adjustment needed after a PDF page resizes so the normalized point
  * `(fx, fy)` on that page lands back at viewport coordinates `(targetX, targetY)`.

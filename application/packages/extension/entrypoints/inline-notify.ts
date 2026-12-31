@@ -25,6 +25,36 @@ function makeEditIcon(): SVGElement {
   return svg;
 }
 
+function makeChevronIcon(): SVGElement {
+  const svg = svgEl('svg', { viewBox: '0 0 16 16', width: '13', height: '13', fill: 'none', class: 'pn-select-chev', 'aria-hidden': 'true' });
+  svg.appendChild(
+    svgEl('path', {
+      d: 'M4.2 6.2L8 10l3.8-3.8',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    }),
+  );
+  return svg;
+}
+
+function makeSelectRow(labelText: string, selectEl: HTMLSelectElement): HTMLLabelElement {
+  const row = document.createElement('label');
+  row.className = 'pn-field-row pn-field-select';
+  if (labelText) {
+    const label = document.createElement('span');
+    label.className = 'pn-field-label';
+    label.textContent = labelText;
+    row.appendChild(label);
+  }
+  const wrap = document.createElement('span');
+  wrap.className = 'pn-select-wrap';
+  wrap.append(selectEl, makeChevronIcon());
+  row.appendChild(wrap);
+  return row;
+}
+
 function makeCheckIcon(): SVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 20 20', width: '18', height: '18', fill: 'none', 'aria-hidden': 'true' });
   svg.appendChild(
@@ -183,6 +213,17 @@ export default defineUnlistedScript(() => {
     head.append(brand, titles, closeBtn);
     body.appendChild(head);
 
+    const actions = document.createElement('div');
+    let fieldsCard: HTMLDivElement | null = null;
+    const ensureFieldsCard = (): HTMLDivElement => {
+      if (!fieldsCard) {
+        fieldsCard = document.createElement('div');
+        fieldsCard.className = 'pn-fields';
+        body.insertBefore(fieldsCard, actions.parentNode === body ? actions : null);
+      }
+      return fieldsCard;
+    };
+
     let select: HTMLSelectElement | undefined;
     let metaValue: string | undefined;
     if (data.mode === 'warning') {
@@ -209,7 +250,7 @@ export default defineUnlistedScript(() => {
           if (space) opt.textContent += ' · ' + space.name;
           select.appendChild(opt);
         }
-        body.appendChild(select);
+        ensureFieldsCard().appendChild(makeSelectRow(data.labels.loginLabel || data.labels.chooseLogin, select));
       } else {
         const only = data.candidates[0]!;
         metaValue = only.username || only.name;
@@ -218,22 +259,24 @@ export default defineUnlistedScript(() => {
       metaValue = data.username;
     }
     if (metaValue !== undefined) {
-      const metaBox = document.createElement('div');
-      metaBox.className = 'pn-meta-box';
       const row = document.createElement('div');
-      row.className = 'pn-meta-row';
-      const k = document.createElement('span');
-      k.className = 'pn-meta-key';
-      k.textContent = data.labels.usernameLabel;
+      row.className = 'pn-field-row';
+      if (data.labels.usernameLabel) {
+        const k = document.createElement('span');
+        k.className = 'pn-field-label';
+        k.textContent = data.labels.usernameLabel;
+        row.appendChild(k);
+      }
       const v = document.createElement('span');
-      v.className = 'pn-meta-val';
-      v.textContent = metaValue;
-      row.append(k, v);
-      metaBox.appendChild(row);
-      body.appendChild(metaBox);
+      v.className = 'pn-field-val';
+      const bdi = document.createElement('bdi');
+      bdi.dir = 'ltr';
+      bdi.textContent = metaValue;
+      v.appendChild(bdi);
+      row.appendChild(v);
+      ensureFieldsCard().appendChild(row);
     }
 
-    const actions = document.createElement('div');
     const pickSpace = (save: HTMLButtonElement, edit: HTMLButtonElement) => {
       if ((data.mode !== 'add' && data.mode !== 'update') || !data.spaces) return;
       const candidate = data.mode === 'update' ? data.candidates.find(c => c.itemId === chosenCandidateId) : undefined;
@@ -270,11 +313,12 @@ export default defineUnlistedScript(() => {
         update();
       });
       update();
-      body.querySelector('.pn-spaces')?.remove();
+      const card = ensureFieldsCard();
+      card.querySelector('.pn-spaces')?.remove();
       const controls = document.createElement('div');
       controls.className = 'pn-spaces';
-      controls.append(picker, warning);
-      body.insertBefore(controls, actions.parentNode === body ? actions : null);
+      controls.append(makeSelectRow(data.spaces.label ?? '', picker), warning);
+      card.appendChild(controls);
     };
     actions.className = 'pn-actions';
 

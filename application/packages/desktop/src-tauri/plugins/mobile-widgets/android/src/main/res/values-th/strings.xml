@@ -12,9 +12,9 @@
     <string name="widget_tasks">งานวันนี้</string>
     <string name="widget_no_tasks">ไม่มีงานที่ครบกำหนดวันนี้</string>
     <string name="widget_pinned_note">โน้ตที่ปักหมุด</string>
-    <string name="widget_choose_note">เลือกโน้ตใน การตั้งค่า &gt; อุปกรณ์นี้ &gt; ระบบ</string>
+    <string name="widget_choose_note">เลือกโน้ตใน การตั้งค่า &gt; ระบบ</string>
     <string name="widget_sign_in">ลงชื่อเข้าใช้ PrivacyNotes</string>
-    <string name="widget_enable">เปิดใช้ใน การตั้งค่า &gt; อุปกรณ์นี้ &gt; ระบบ</string>
+    <string name="widget_enable">เปิดใช้ใน การตั้งค่า &gt; ระบบ</string>
     <string name="widget_locked">ตู้นิรภัยล็อกอยู่</string>
     <string name="widget_blind_drop">จดแบบล็อก</string>
     <string name="widget_title">ชื่อเรื่อง (ไม่บังคับ)</string>

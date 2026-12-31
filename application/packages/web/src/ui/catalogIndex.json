@@ -1,17 +1,17 @@
 {
-  "version": "1.0.68",
-  "scope": "Live source scan of all 684 non-marketing app .tsx files (11 marketing files excluded).",
+  "version": "1.0.95",
+  "scope": "Live source scan of all 686 non-marketing app .tsx files (11 marketing files excluded).",
   "summary": {
-    "totalAppFiles": 684,
+    "totalAppFiles": 686,
     "excludedMarketingFiles": 11,
-    "totalSettingsRoutes": 283,
+    "totalSettingsRoutes": 286,
     "filesWithLint": 26,
     "totalLintFindings": 37,
     "filesWithFixedColors": 29,
-    "modalFilesUsingModal": 112,
-    "modalFilesUsingDockable": 5,
+    "modalFilesUsingModal": 114,
+    "modalFilesUsingDockable": 6,
     "handRolledOverlays": 7,
-    "bannersUsingUi": 22,
+    "bannersUsingUi": 23,
     "handRolledBanners": 1
   },
   "excludedMarketing": [
@@ -39,7 +39,7 @@
     },
     {
       "name": "Shell, Banners & Modals",
-      "files": 129,
+      "files": 130,
       "filesWithLint": 4,
       "lintFindings": 5,
       "filesWithFixedColors": 2,
@@ -102,7 +102,7 @@
     },
     {
       "name": "Auth, Security & Sync",
-      "files": 208,
+      "files": 209,
       "filesWithLint": 6,
       "lintFindings": 10,
       "filesWithFixedColors": 6,
@@ -241,6 +241,7 @@
       "dashboard/Dashboard.tsx",
       "drawing/DrawingMenu.tsx",
       "pullToSync.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/StatsPage.tsx",
       "tasks/TaskEditor.tsx",
       "tasks/TaskGroupEditor.tsx",
@@ -270,8 +271,10 @@
       "markdownFolder/MarkdownFilePane.tsx",
       "newMenuSubpage.tsx",
       "notesView/noteEditorPane/paneHeader.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/RewindModal.tsx",
       "stats/rewind/RewindPreviewSheet.tsx",
+      "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx",
       "tasks/TaskWorkspace.tsx"
     ],
@@ -297,12 +300,14 @@
       "TableControls.tsx",
       "appearanceSheet/editorBehaviorRows.tsx",
       "checkoutParts.tsx",
+      "collab/SharedSpaceEditorPane.tsx",
       "dashboard/Dashboard.tsx",
       "dashboard/RewindWidget.tsx",
       "dashboard/widgets.tsx",
       "import/importModal/progressPhases.tsx",
       "notesView/noteEditorPane/paneHeader.tsx",
       "notesView/useCalendarMenus.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/RewindModal.tsx",
       "stats/rewind/RewindPreviewSheet.tsx",
       "stats/rewind/slidesAct1.tsx",
@@ -318,11 +323,11 @@
       "LocalOnlyNotice.tsx",
       "OwnStoragePausedBanner.tsx",
       "PasswordGeneratorPanel.tsx",
-      "SettingsOverview.tsx",
       "StorageBar.tsx",
       "SyncOptionsModal.tsx",
       "SyncPanel.tsx",
       "SyncStatus.tsx",
+      "collab/SharedSpaceModals.tsx",
       "dashboard/widgets.tsx",
       "markdownFolder/MarkdownListPane.tsx",
       "ownStorageTab/CheckPanel.tsx",
@@ -373,7 +378,8 @@
       "NoteOptionsMenu.tsx",
       "doodle/DoodleBoard.tsx",
       "doodle/DoodleView.tsx",
-      "graph/modal/inspector.tsx"
+      "graph/modal/inspector.tsx",
+      "notesView/noteEditorPane/paneHeader.tsx"
     ],
     "ArrowsOutCardinal": [
       "image/CoverFrame.tsx"
@@ -415,6 +421,7 @@
       "SettingsOverview.tsx",
       "appearanceSheet/designRows.tsx",
       "canvas/nodes.tsx",
+      "collab/SharedSpaceModals.tsx",
       "customThemeUI.tsx",
       "graph/modal/nodeContextMenu.tsx",
       "markdownFolder/MarkdownDefaultApp.tsx",
@@ -433,6 +440,7 @@
       "appearanceSheet/SidebarViewsBody.tsx",
       "dashboard/Dashboard.tsx",
       "drawing/DrawingMenu.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/StatsPage.tsx",
       "tasks/TaskEditor.tsx",
       "tasks/TaskGroupEditor.tsx",
@@ -451,14 +459,16 @@
       "doodle/DoodleBoard.tsx",
       "drawing/drawingBar.tsx",
       "formatBarItems.tsx",
-      "notesView/noteEditorPane/textBody.tsx"
+      "notesView/noteEditorPane/textBody.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "ArrowUUpRight": [
       "canvas/CanvasToolbar.tsx",
       "doodle/DoodleBoard.tsx",
       "drawing/drawingBar.tsx",
       "formatBarItems.tsx",
-      "notesView/noteEditorPane/textBody.tsx"
+      "notesView/noteEditorPane/textBody.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "Article": [
       "ListPrefsPopover.tsx"
@@ -587,7 +597,8 @@
       "notesView/ReleaseNoticeBanner.tsx",
       "notesView/SnapshotForbiddenBanner.tsx",
       "notesView/StoragePastDueBanner.tsx",
-      "notesView/SyncErrorBanner.tsx"
+      "notesView/SyncErrorBanner.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "Barbell": [
       "trackers/icons.tsx"
@@ -598,7 +609,7 @@
       "notesView/MobileTabsSheet.tsx"
     ],
     "Bell": [
-      "SettingsOverview.tsx",
+      "SecurityModal.tsx",
       "listItem.tsx",
       "stats/OverviewTab.tsx"
     ],
@@ -684,7 +695,6 @@
     ],
     "Brain": [
       "AppearanceSheet.tsx",
-      "SettingsOverview.tsx",
       "markdownFolder/MarkdownExplainer.tsx"
     ],
     "Brand": [
@@ -716,8 +726,7 @@
       "NoteOptionsMenu.tsx"
     ],
     "Browser": [
-      "DeviceIcon.tsx",
-      "SettingsOverview.tsx"
+      "DeviceIcon.tsx"
     ],
     "Browsers": [
       "graph/modal/nodeContextMenu.tsx",
@@ -917,6 +926,7 @@
       "security/PinTab.tsx",
       "security/TwoFactorTab.tsx",
       "settingsSearch/SettingsSearchResults.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/MedicationSubTab.tsx",
       "stats/RewindModal.tsx",
       "stats/RewindPoster.tsx",
@@ -936,6 +946,7 @@
       "tasks/TaskFeedback.tsx",
       "tasks/TaskGroupEditor.tsx",
       "tasks/TaskMove.tsx",
+      "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx",
       "tasks/TaskWorkspace.tsx",
       "templates/TemplateEditorBanner.tsx",
@@ -974,9 +985,9 @@
       "appearanceSheet/formatBarPane.tsx",
       "calendarFeedUI.tsx",
       "canvas/CanvasToolbar.tsx",
+      "collab/SharedSpaceModals.tsx",
       "customThemeUI.tsx",
       "graph/modal/inspector.tsx",
-      "import/importModal/ForeignPhrasePhase.tsx",
       "markdownFolder/MarkdownEmptyState.tsx",
       "notesView/MobileTabsSheet.tsx",
       "notesView/NoteLocationChip.tsx",
@@ -1045,7 +1056,6 @@
       "LanguageSheet.tsx",
       "NinjaGuideTab.tsx",
       "ScheduleView.tsx",
-      "SettingsOverview.tsx",
       "SlashSuggestion.tsx",
       "TaskReminderPopover.tsx",
       "TasksList.tsx",
@@ -1071,7 +1081,6 @@
     ],
     "CalendarCheck": [
       "CalendarSettings.tsx",
-      "SettingsOverview.tsx",
       "dashboard/widgetGlyphs.tsx",
       "stats/ExploreSubTab.tsx",
       "stats/StatsPage.tsx"
@@ -1158,6 +1167,7 @@
       "PhraseReplacedScreen.tsx",
       "ProtectedNoteGate.tsx",
       "RestoreFromStorage.tsx",
+      "SidebarOptionsPopover.tsx",
       "StorageUsagePane.tsx",
       "SyncOptionsModal.tsx",
       "SyncPanel.tsx",
@@ -1192,10 +1202,12 @@
       "notesView/BurnShareModal.tsx",
       "notesView/DmsReturnModal.tsx",
       "notesView/NoteLocationChip.tsx",
+      "notesView/PaneLoadError.tsx",
       "notesView/SignOutConfirmModal.tsx",
       "notesView/TrackUploadTab.tsx",
       "notesView/noteEditorPane/textBody.tsx",
       "onboarding/CreatePhrase.tsx",
+      "onboarding/ImportPhrase.tsx",
       "onboarding/SignInStep.tsx",
       "ownStorageTab/CheckPanel.tsx",
       "ownStorageTab/ConnectedView.tsx",
@@ -1203,6 +1215,7 @@
       "ownStorageTab/SetupViews.tsx",
       "pdf/PdfEditorModal.tsx",
       "quickSwitcher/taskCapture.tsx",
+      "rateLinks.tsx",
       "search/VaultReplaceModal.tsx",
       "security/BiometricTab.tsx",
       "security/CustodyPanel.tsx",
@@ -1310,6 +1323,7 @@
       "CheckInCard.tsx",
       "ConnectionsPanel.tsx",
       "ContextMenu.tsx",
+      "LanguageSheet.tsx",
       "LinkSheet.tsx",
       "MediaViewer.tsx",
       "MonthGrid.tsx",
@@ -1317,8 +1331,10 @@
       "NewButton.tsx",
       "NoteOptionsMenu.tsx",
       "OptionsMenu.tsx",
+      "SecurityModal.tsx",
       "SettingsOverview.tsx",
       "SpacePickerModal.tsx",
+      "SystemPane.tsx",
       "ThemeBuilder.tsx",
       "VaultExpiryDateField.tsx",
       "VaultLeakCheck.tsx",
@@ -1330,7 +1346,6 @@
       "notesView/paneDividers.tsx",
       "pdf/PdfEditorModal.tsx",
       "quickSwitcher/rowRenderer.tsx",
-      "settingsSearch/SettingsSearchResults.tsx",
       "stats/OverviewTab.tsx",
       "stats/WeekRecap.tsx",
       "stats/YearInPixels.tsx",
@@ -1372,7 +1387,6 @@
       "stats/WritingTab.tsx"
     ],
     "ChartPieSlice": [
-      "SettingsOverview.tsx",
       "notesView/StoragePane.tsx",
       "ownStorageTab/ConnectedView.tsx"
     ],
@@ -1415,6 +1429,7 @@
       "OutlinePanel.tsx",
       "PhraseInput.tsx",
       "ScheduleView.tsx",
+      "ShortcutOffer.tsx",
       "SidebarOptionsPopover.tsx",
       "SignInMethod.tsx",
       "SyncPanel.tsx",
@@ -1592,7 +1607,6 @@
       "LanguageSheet.tsx",
       "ListPrefsPopover.tsx",
       "ScheduleView.tsx",
-      "SettingsOverview.tsx",
       "SyncStatus.tsx",
       "TaskReminderPopover.tsx",
       "TrackerConfig.tsx",
@@ -1613,7 +1627,6 @@
     "ClockCounterClockwise": [
       "ConflictModal.tsx",
       "NoteOptionsMenu.tsx",
-      "SettingsOverview.tsx",
       "TrackerConfig.tsx",
       "UpgradeModal.tsx",
       "appearanceSheet/listsGeneralRows.tsx",
@@ -1649,7 +1662,6 @@
       "newMenuSubpage.tsx",
       "notesView/MobileTabsSheet.tsx",
       "stats/RewindModal.tsx",
-      "stats/rewind/RewindPreviewSheet.tsx",
       "tasks/TaskDetail.tsx",
       "trackers/MedicationPill.tsx"
     ],
@@ -1705,6 +1717,7 @@
     "ColorSwatch": [
       "doodle/DoodleBoard.tsx",
       "editorToolbarPopovers.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "trackers/MedicationEditor.tsx"
     ],
     "ColorSwatchRow": [
@@ -1860,6 +1873,7 @@
       "HelpMenu.tsx",
       "MarkdownSourceEditor.tsx",
       "NoteOptionsMenu.tsx",
+      "ShortcutOffer.tsx",
       "SyncPanel.tsx",
       "ThemeBuilder.tsx",
       "WifiForm.tsx",
@@ -1869,6 +1883,8 @@
       "attachment/chipParts.tsx",
       "canvas/CanvasFlow.tsx",
       "canvas/nodes.tsx",
+      "collab/JoinSharedSpaceModal.tsx",
+      "collab/SharedSpaceModals.tsx",
       "customThemeUI.tsx",
       "detailPane.tsx",
       "drawing/DrawingMenu.tsx",
@@ -1923,7 +1939,6 @@
       "VaultKindPicker.tsx",
       "collab/SharedSeatsSection.tsx",
       "collab/SharedSpaceProviders.tsx",
-      "customNewMenuOptions.tsx",
       "notesView/contextMenus.tsx",
       "notesView/settingsCategories.tsx",
       "notesView/useNewMenu.tsx",
@@ -2016,7 +2031,6 @@
       "attachment/chipParts.tsx",
       "calendarFeedUI.tsx",
       "collab/CollabProtoPage.tsx",
-      "collab/SharedBrowsePanel.tsx",
       "collab/SharedSeatsSection.tsx",
       "collab/SharedSpaceModals.tsx",
       "dashboard/CountdownWidgets.tsx",
@@ -2150,12 +2164,11 @@
       "CalendarSettings.tsx",
       "DeviceIcon.tsx",
       "DeviceLimitModal.tsx",
-      "DownloadsPane.tsx",
       "HelpMenu.tsx",
-      "SettingsOverview.tsx",
       "SyncOptionsModal.tsx",
       "notesView/MassDeleteModal.tsx",
       "notesView/ReleaseNoticeBanner.tsx",
+      "notesView/settingsCategories.tsx",
       "settingsUI.tsx",
       "syncOptions/DevicesSection.tsx"
     ],
@@ -2173,6 +2186,7 @@
       "ContactForm.tsx",
       "CustomItemFields.tsx",
       "IdentityFields.tsx",
+      "collab/SharedSeatsSection.tsx",
       "detailPane.tsx",
       "graph/modal/placesLens.tsx",
       "ownStorageTab/SetupViews.tsx",
@@ -2195,6 +2209,7 @@
       "UploadProgressModal.tsx",
       "graph/GraphModal.tsx",
       "pdf/PdfEditorModal.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "templates/TemplatesModal.tsx"
     ],
     "dockBackdropClass": [
@@ -2215,6 +2230,7 @@
       "ThemeCardMenuButton.tsx",
       "ToolbarFrame.tsx",
       "collab/SharedBrowsePanel.tsx",
+      "collab/SharedSpaceProviders.tsx",
       "drawing/DrawingToolbar.tsx",
       "notesView/StatusLineMenu.tsx",
       "notesView/useNewMenu.tsx",
@@ -2254,14 +2270,12 @@
     "DownloadSimple": [
       "BrowserPane.tsx",
       "HealthSyncSection.tsx",
-      "SettingsOverview.tsx",
       "abc/AbcView.tsx",
       "collab/SharedSpaceEditorPane.tsx",
       "collab/SharedSpaceModals.tsx",
       "collab/SharedSpaceNinja.tsx",
       "graph/modal/inspector.tsx",
       "notesView/PlaceTrackView.tsx",
-      "notesView/settingsCategories.tsx",
       "plugins/PluginsPane.tsx",
       "stats/StatsPage.tsx"
     ],
@@ -2360,7 +2374,6 @@
       "ContactItem.tsx",
       "NotesList.tsx",
       "PasswordGeneratorPanel.tsx",
-      "SettingsOverview.tsx",
       "graph/modal/inspector.tsx"
     ],
     "Eraser": [
@@ -2481,6 +2494,7 @@
       "notesView/CryptoPaymentBanner.tsx",
       "notesView/DuplicatesReturnBanner.tsx",
       "notesView/NoteLocationChip.tsx",
+      "notesView/PaneLoadError.tsx",
       "notesView/QuotaExceededBanner.tsx",
       "notesView/ReleaseApprovalBanner.tsx",
       "notesView/ReleaseNoticeBanner.tsx",
@@ -2544,7 +2558,6 @@
       "VaultExpiryFields.tsx",
       "VaultFiles.tsx",
       "WifiForm.tsx",
-      "collab/SharedSpaceModals.tsx",
       "plugins/TranslateSheet.tsx",
       "plugins/VoiceSheet.tsx",
       "security/PasskeysTab.tsx",
@@ -2582,6 +2595,8 @@
       "UploadProgressModal.tsx"
     ],
     "FileCsv": [
+      "TableControls.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/WellnessExport.tsx"
     ],
     "FileDashed": [
@@ -2639,6 +2654,10 @@
     "FileVideo": [
       "UploadProgressModal.tsx"
     ],
+    "FileXls": [
+      "TableControls.tsx",
+      "spreadsheet/TableSheetModal.tsx"
+    ],
     "FileZip": [
       "import/importModal/ManualBackupPanel.tsx",
       "import/importModal/restorePhases.tsx"
@@ -2653,7 +2672,6 @@
       "LoginForm.tsx",
       "ProtectedNoteGate.tsx",
       "SecurityModal.tsx",
-      "SettingsOverview.tsx",
       "SshKeyForm.tsx",
       "VaultKindPicker.tsx",
       "import/importModal/ImportPickPhase.tsx",
@@ -2768,8 +2786,10 @@
       "appearanceSheet/editorDisplayRows.tsx",
       "appearanceSheet/quickPopover.tsx",
       "collab/SharedSpaceEditorPane.tsx",
-      "notesView/noteEditorPane/headerButtons.tsx",
-      "notesView/noteEditorPane/paneHeader.tsx"
+      "notesView/noteEditorPane/headerButtons.tsx"
+    ],
+    "Function": [
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "Funnel": [
       "CalendarKindsMenu.tsx",
@@ -2980,7 +3000,6 @@
     "HardDrives": [
       "FilesList.tsx",
       "OwnStorageNoReachNotice.tsx",
-      "SettingsOverview.tsx",
       "StorageUsagePane.tsx",
       "SyncOptionsModal.tsx",
       "SyncPanel.tsx",
@@ -3038,7 +3057,6 @@
       "CreateSpaceModal.tsx",
       "HealthSyncSection.tsx",
       "JournalCalendar.tsx",
-      "SettingsOverview.tsx",
       "StatsModal.tsx",
       "TrackerConfig.tsx",
       "TrackerPills.tsx",
@@ -3108,6 +3126,7 @@
       "looks/LookPicker.tsx"
     ],
     "HouseLine": [
+      "SystemPane.tsx",
       "appearanceSheet/listsGeneralRows.tsx"
     ],
     "HoverLabel": [
@@ -3207,7 +3226,6 @@
       "NoteRow.tsx",
       "PasswordGeneratorPanel.tsx",
       "PrivacyLadder.tsx",
-      "SettingsOverview.tsx",
       "SidebarOptionsPopover.tsx",
       "SlashSuggestion.tsx",
       "TrackerConfig.tsx",
@@ -3303,6 +3321,7 @@
       "search/SearchMetaStrip.tsx",
       "search/SmartViewsRailList.tsx",
       "security/PasskeysTab.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/RewindModal.tsx",
       "stats/WeekRecap.tsx",
       "syncOptions/DeviceRows.tsx",
@@ -3470,11 +3489,9 @@
       "NoteRow.tsx",
       "NotesList.tsx",
       "PrivacyLadder.tsx",
-      "SettingsOverview.tsx",
       "SyncPanel.tsx",
       "VaultKindPicker.tsx",
       "collab/SharedSpaceProviders.tsx",
-      "customNewMenuOptions.tsx",
       "notesView/contextMenus.tsx",
       "notesView/useNewMenu.tsx",
       "vaultItem/viewParts.tsx"
@@ -3484,7 +3501,6 @@
       "FilesList.tsx",
       "LocalAccessCard.tsx",
       "NoteRow.tsx",
-      "SettingsOverview.tsx",
       "ShareApprovalModal.tsx",
       "StorageUsagePane.tsx",
       "attachment/FilePreview.tsx",
@@ -3596,8 +3612,12 @@
       "vaultItem/ViewModes.tsx"
     ],
     "keepTabInside": [
+      "ListPrefsPopover.tsx",
+      "MediaViewer.tsx",
+      "OptionsMenu.tsx",
       "SettingsWindow.tsx",
       "looks/LookPicker.tsx",
+      "notesView/MobileDrawer.tsx",
       "notesView/MobileTabsSheet.tsx",
       "stats/RewindModal.tsx"
     ],
@@ -3609,14 +3629,11 @@
       "PhraseReplacedScreen.tsx",
       "PrivacyLadder.tsx",
       "SecurityModal.tsx",
-      "SettingsOverview.tsx",
       "SshKeyForm.tsx",
       "SyncStatus.tsx",
       "VaultKindPicker.tsx",
       "collab/CollabProtoPage.tsx",
       "collab/CollabProtoPane.tsx",
-      "collab/SharedSpaceModals.tsx",
-      "customNewMenuOptions.tsx",
       "import/importModal/ExportPanel.tsx",
       "import/importModal/ForeignPhrasePhase.tsx",
       "import/importModal/ImportPickPhase.tsx",
@@ -3645,9 +3662,6 @@
       "drawing/drawingBar.tsx",
       "notesView/settingsCategories.tsx",
       "security/PhoneAutofillSection.tsx"
-    ],
-    "Keyhole": [
-      "SettingsOverview.tsx"
     ],
     "KeyReturn": [
       "onboarding/ChooseMode.tsx"
@@ -3851,7 +3865,6 @@
       "NoteRow.tsx",
       "ProtectedNoteGate.tsx",
       "SecurityModal.tsx",
-      "SettingsOverview.tsx",
       "SshKeyForm.tsx",
       "SyncPanel.tsx",
       "SyncStatus.tsx",
@@ -3992,7 +4005,7 @@
       "PersonaForm.tsx",
       "PersonaView.tsx",
       "PlaceMapNode.tsx",
-      "SettingsOverview.tsx",
+      "SecurityModal.tsx",
       "appearanceSheet/editorBehaviorRows.tsx",
       "dashboard/widgetGlyphs.tsx",
       "formatBarItems.tsx",
@@ -4051,7 +4064,6 @@
     "Microphone": [
       "AudioRecorder.tsx",
       "NotesView.tsx",
-      "SettingsOverview.tsx",
       "dashboard/QuickCaptureWidget.tsx",
       "formatBarItems.tsx"
     ],
@@ -4127,6 +4139,7 @@
       "search/VaultReplaceModal.tsx",
       "security/PhraseChangeWizard.tsx",
       "security/PinTab.tsx",
+      "stats/rewind/RewindPreviewSheet.tsx",
       "syncOptions/DeviceRows.tsx",
       "syncOptions/StoragePanel.tsx",
       "tasks/TaskDetail.tsx",
@@ -4172,6 +4185,7 @@
       "search/VaultReplaceModal.tsx",
       "security/PhraseChangeWizard.tsx",
       "security/PinTab.tsx",
+      "stats/rewind/RewindPreviewSheet.tsx",
       "syncOptions/DeviceRows.tsx",
       "syncOptions/StoragePanel.tsx",
       "tasks/TaskDetail.tsx",
@@ -4239,6 +4253,12 @@
     "Mountains": [
       "notesView/PlaceTrackView.tsx"
     ],
+    "moveMenuFocus": [
+      "FormatBarBoard.tsx",
+      "OptionsMenu.tsx",
+      "TimeInput.tsx",
+      "ViewMenu.tsx"
+    ],
     "MusicNotes": [
       "CheckboxEffectsPicker.tsx",
       "FilesList.tsx",
@@ -4275,6 +4295,7 @@
       "import/importModal/ImportPickPhase.tsx",
       "notesView/contextMenus.tsx",
       "notesView/useNewMenu.tsx",
+      "notesView/useNotesListPane.tsx",
       "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx"
     ],
@@ -4450,7 +4471,8 @@
     "PaintBucket": [
       "TableControls.tsx",
       "appearanceSheet/designRows.tsx",
-      "doodle/DoodleBoard.tsx"
+      "doodle/DoodleBoard.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "PaintRoller": [
       "editorToolbarParts.tsx",
@@ -4507,6 +4529,7 @@
     ],
     "parsePhraseInput": [
       "LockScreen.tsx",
+      "import/importModal/ForeignPhrasePhase.tsx",
       "onboarding/ImportPhrase.tsx"
     ],
     "PasscodeInput": [
@@ -4644,6 +4667,7 @@
       "AmbiguousLinkModal.tsx",
       "FolderPicker.tsx",
       "LoginPersona.tsx",
+      "NoteLinkSuggestion.tsx",
       "PersonaAvatarPicker.tsx",
       "PicturePicker.tsx",
       "SpacePickerModal.tsx",
@@ -4729,9 +4753,8 @@
       "templates/TemplateEditorBanner.tsx"
     ],
     "Plug": [
-      "DownloadsPane.tsx",
       "HelpMenu.tsx",
-      "SettingsOverview.tsx"
+      "notesView/settingsCategories.tsx"
     ],
     "PluginSheet": [
       "plugins/DuplicatesSheet.tsx",
@@ -4769,6 +4792,7 @@
       "quickSwitcher/parts.tsx",
       "quickSwitcher/rowRenderer.tsx",
       "security/PasskeysTab.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "stats/OverviewTab.tsx",
       "tasks/TaskComposer.tsx",
       "tasks/TaskEditor.tsx",
@@ -4817,6 +4841,7 @@
       "notesView/NoteLocationChip.tsx",
       "notesView/ShareMenu.tsx",
       "search/SearchFilterPopover.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "templates/TemplateTokenPopover.tsx",
       "templates/TemplatesModal.tsx",
       "trackers/MedicationEditor.tsx"
@@ -4854,7 +4879,8 @@
       "SpaceSwitch.tsx",
       "TableControls.tsx",
       "detailPane.tsx",
-      "notesView/NoteQuickActions.tsx"
+      "notesView/NoteQuickActions.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "ProgressBar": [
       "AboutModal.tsx",
@@ -4950,7 +4976,6 @@
     ],
     "Pulse": [
       "ListPrefsPopover.tsx",
-      "SettingsOverview.tsx",
       "SyncPanel.tsx",
       "dashboard/widgetGlyphs.tsx",
       "stats/OverviewTab.tsx",
@@ -4979,14 +5004,15 @@
     "PuzzlePiece": [
       "BrowserPane.tsx",
       "ClipPageModal.tsx",
-      "DownloadsPane.tsx",
       "HelpMenu.tsx",
       "TrackerConfig.tsx",
+      "notesView/settingsCategories.tsx",
       "trackers/icons.tsx"
     ],
     "QrCode": [
       "PhraseReplacedScreen.tsx",
       "WifiForm.tsx",
+      "appearanceSheet/listsSpacesRows.tsx",
       "collab/JoinSharedSpaceModal.tsx",
       "collab/SharedSeatsSection.tsx",
       "onboarding/CreatePhrase.tsx"
@@ -5076,7 +5102,6 @@
       "security/PhraseView.tsx"
     ],
     "Ring": [
-      "SettingsOverview.tsx",
       "StorageBar.tsx",
       "dashboard/VaultScoreWidget.tsx"
     ],
@@ -5167,7 +5192,6 @@
     "Ruler": [
       "CalendarPane.tsx",
       "LanguageSheet.tsx",
-      "SettingsOverview.tsx",
       "notesView/useCalendarMenus.tsx",
       "quickSwitcher/rowRenderer.tsx",
       "security/PhraseLength.tsx",
@@ -5188,14 +5212,12 @@
     "Scan": [
       "LoginForm.tsx",
       "NotesList.tsx",
-      "SettingsOverview.tsx",
+      "PhraseInput.tsx",
       "formatBarItems.tsx",
       "image/ImageNodeView.tsx",
       "image/ImageToolbar.tsx",
-      "import/importModal/ForeignPhrasePhase.tsx",
       "import/importModal/ImportPickPhase.tsx",
       "notesView/contextMenus.tsx",
-      "onboarding/ImportPhrase.tsx",
       "plugins/OcrSheet.tsx",
       "plugins/PluginsPane.tsx",
       "scan/ScanEditor.tsx"
@@ -5247,6 +5269,7 @@
       "NewButton.tsx",
       "NoteOptionsMenu.tsx",
       "ProtectedNoteGate.tsx",
+      "SecurityModal.tsx",
       "SignInMethod.tsx",
       "StorageUsagePane.tsx",
       "SystemPane.tsx",
@@ -5434,7 +5457,6 @@
       "MilestoneToast.tsx",
       "NinjaGuideTab.tsx",
       "QuotaRing.tsx",
-      "SettingsOverview.tsx",
       "SlashSuggestion.tsx",
       "SyncPanel.tsx",
       "TasksList.tsx",
@@ -5458,11 +5480,12 @@
       "BrowserPane.tsx",
       "DownloadsPane.tsx",
       "HealthSyncSection.tsx",
+      "LanguageSheet.tsx",
       "LocalAccessCard.tsx",
       "NinjaGuideTab.tsx",
       "PasswordGeneratorControls.tsx",
       "PasswordGeneratorPanel.tsx",
-      "SettingsOverview.tsx",
+      "SecurityModal.tsx",
       "SpacePickerModal.tsx",
       "SystemPane.tsx",
       "appearanceSheet/listsSpacesRows.tsx",
@@ -5691,7 +5714,6 @@
       "AboutModal.tsx",
       "AppearanceSheet.tsx",
       "DateTimePane.tsx",
-      "DownloadsPane.tsx",
       "HotkeysPane.tsx",
       "NinjaGuideTab.tsx",
       "SecurityModal.tsx",
@@ -5706,7 +5728,6 @@
       "notesView/StoragePane.tsx"
     ],
     "SettingsTabLabel": [
-      "DownloadsPane.tsx",
       "SecurityModal.tsx",
       "notesView/StoragePane.tsx"
     ],
@@ -5714,7 +5735,6 @@
       "AboutModal.tsx",
       "AppearanceSheet.tsx",
       "DateTimePane.tsx",
-      "DownloadsPane.tsx",
       "HotkeysPane.tsx",
       "NinjaGuideTab.tsx",
       "SecurityModal.tsx",
@@ -5772,7 +5792,6 @@
       "PasswordHealth.tsx",
       "PrivacySettings.tsx",
       "VaultLeakCheck.tsx",
-      "collab/SharedSpaceModals.tsx",
       "dashboard/widgetGlyphs.tsx",
       "graph/modal/placesLens.tsx",
       "notesView/NoteLocationChip.tsx",
@@ -5830,12 +5849,12 @@
     "SignOut": [
       "DeviceLimitModal.tsx",
       "PhraseReplacedScreen.tsx",
+      "SyncOptionsModal.tsx",
       "collab/SharedSpaceModals.tsx",
       "notesView/SignOutConfirmModal.tsx",
       "notesView/SignOutUnsentModal.tsx",
       "notesView/contextMenus.tsx",
-      "notesView/settingsLayer.tsx",
-      "syncOptions/DevicesSection.tsx"
+      "notesView/settingsLayer.tsx"
     ],
     "SkipForward": [
       "CheckInCard.tsx",
@@ -5890,12 +5909,14 @@
       "ListPrefsPopover.tsx",
       "NoteOptionsMenu.tsx",
       "SidebarBrowse.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "tasks/TaskNavigation.tsx",
       "useEditorBodyMenu.tsx"
     ],
     "SortDescending": [
       "ListPrefsPopover.tsx",
       "SidebarBrowse.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "tasks/TaskNavigation.tsx",
       "useEditorBodyMenu.tsx"
     ],
@@ -5905,7 +5926,6 @@
       "ConnectionsPanel.tsx",
       "NinjaGuideTab.tsx",
       "NoteLink.tsx",
-      "SettingsOverview.tsx",
       "TotpAttachModal.tsx",
       "ViewModeToggle.tsx",
       "appearanceSheet/designRows.tsx",
@@ -5980,7 +6000,6 @@
       "appearanceSheet/listsSpacesRows.tsx",
       "canvas/CanvasToolbar.tsx",
       "collab/SharedSpaceModals.tsx",
-      "collab/SharedSpaceProviders.tsx",
       "customNewMenuOptions.tsx",
       "dashboard/Dashboard.tsx",
       "dashboard/WidgetCatalog.tsx",
@@ -6004,6 +6023,7 @@
       "graph/modal/graphLens.tsx",
       "graph/modal/graphPopovers.tsx",
       "graph/modal/placesLens.tsx",
+      "notesView/settingsCategories.tsx",
       "notesView/useSpaceMoves.tsx"
     ],
     "Star": [
@@ -6075,6 +6095,7 @@
     "Step": [
       "CommandLinePane.tsx",
       "autoBackup/AutomaticPane.tsx",
+      "collab/SharedSeatsSection.tsx",
       "syncOptions/StoragePanel.tsx"
     ],
     "Sticker": [
@@ -6198,7 +6219,10 @@
       "trackers/icons.tsx"
     ],
     "Table": [
-      "markdownFolder/MarkdownExplainer.tsx"
+      "Editor.tsx",
+      "TableControls.tsx",
+      "markdownFolder/MarkdownExplainer.tsx",
+      "spreadsheet/TableSheetModal.tsx"
     ],
     "Tabs": [
       "appearanceSheet/listsGeneralRows.tsx"
@@ -6208,6 +6232,7 @@
       "CardForm.tsx",
       "CommandLinePane.tsx",
       "CustomFields.tsx",
+      "CustomForm.tsx",
       "EditorToolbar.tsx",
       "IdentityForm.tsx",
       "ListPrefsPopover.tsx",
@@ -6246,7 +6271,6 @@
       "NotesList.tsx",
       "SshKeyForm.tsx",
       "VaultKindPicker.tsx",
-      "collab/SharedSpaceProviders.tsx",
       "customNewMenuOptions.tsx",
       "notesView/contextMenus.tsx",
       "quickSwitcher/parts.tsx",
@@ -6465,7 +6489,6 @@
     ],
     "TextUnderline": [
       "EditorToolbar.tsx",
-      "SettingsOverview.tsx",
       "formatBarItems.tsx"
     ],
     "ThemeSwatchCard": [
@@ -6483,7 +6506,6 @@
       "trackers/MedicationPill.tsx"
     ],
     "Timer": [
-      "SettingsOverview.tsx",
       "TrackerConfig.tsx",
       "security/BiometricTab.tsx",
       "security/PinTab.tsx",
@@ -6555,7 +6577,6 @@
     "Translate": [
       "LanguageSheet.tsx",
       "NoteOptionsMenu.tsx",
-      "SettingsOverview.tsx",
       "notesView/contextMenus.tsx",
       "notesView/settingsCategories.tsx",
       "plugins/PluginsPane.tsx",
@@ -6619,12 +6640,6 @@
       "tasks/TaskNavigation.tsx",
       "tasks/TaskRows.tsx"
     ],
-    "TrayArrowDown": [
-      "SettingsOverview.tsx"
-    ],
-    "TrayArrowUp": [
-      "SettingsOverview.tsx"
-    ],
     "TreeStructure": [
       "LandingShowcase.tsx"
     ],
@@ -6657,15 +6672,14 @@
       "FilesList.tsx",
       "LoginForm.tsx",
       "NotesList.tsx",
+      "PhraseInput.tsx",
       "QrScannerModal.tsx",
       "ThemeBuilder.tsx",
       "UploadProgressModal.tsx",
       "canvas/nodes.tsx",
-      "import/importModal/ForeignPhrasePhase.tsx",
       "looks/LookPicker.tsx",
       "notesView/TrackUploadTab.tsx",
-      "notesView/contextMenus.tsx",
-      "onboarding/ImportPhrase.tsx"
+      "notesView/contextMenus.tsx"
     ],
     "UploadSimple": [
       "image/coverMenu.tsx"
@@ -6694,7 +6708,6 @@
       "useEditorBodyMenu.tsx"
     ],
     "usedPct": [
-      "SettingsOverview.tsx",
       "StorageBar.tsx"
     ],
     "useKeepSecretFocused": [
@@ -6728,6 +6741,7 @@
       "editorBadge.tsx",
       "plugins/PluginsPane.tsx",
       "search/useVaultReplace.tsx",
+      "spreadsheet/TableSheetModal.tsx",
       "trackers/MedicationEditor.tsx"
     ],
     "User": [
@@ -6761,7 +6775,6 @@
       "NotesList.tsx",
       "PersonaAvatarPicker.tsx",
       "VaultKindPicker.tsx",
-      "collab/SharedSpaceProviders.tsx",
       "customNewMenuOptions.tsx",
       "notesView/contextMenus.tsx",
       "vaultItem/ViewModes.tsx",
@@ -6781,14 +6794,17 @@
       "collab/SharedSeatsSection.tsx",
       "collab/SharedSpaceListPane.tsx",
       "collab/SharedSpaceModals.tsx",
-      "collab/SharedSpaceNinja.tsx"
+      "collab/SharedSpaceNinja.tsx",
+      "collab/SharedSpaceWorkspace.tsx"
     ],
     "Users": [
       "ContactItem.tsx",
       "trackers/icons.tsx"
     ],
     "UsersThree": [
+      "AppearanceSheet.tsx",
       "CollapsedSidebar.tsx",
+      "ShortcutOffer.tsx",
       "SpaceSwitch.tsx",
       "TagsRail.tsx",
       "appearanceSheet/listsSpacesRows.tsx",
@@ -6823,9 +6839,13 @@
       "SettingsWindow.tsx"
     ],
     "useWindowFocus": [
+      "ListPrefsPopover.tsx",
+      "MediaViewer.tsx",
       "NewButton.tsx",
+      "OptionsMenu.tsx",
       "SettingsWindow.tsx",
       "looks/LookPicker.tsx",
+      "notesView/MobileDrawer.tsx",
       "notesView/MobileTabsSheet.tsx",
       "stats/RewindModal.tsx"
     ],
@@ -6913,7 +6933,6 @@
       "VaultKindPicker.tsx",
       "WifiForm.tsx",
       "collab/CollabProtoPane.tsx",
-      "collab/SharedSpaceProviders.tsx",
       "collab/SharedSpaceWorkspace.tsx",
       "customNewMenuOptions.tsx",
       "notesView/contextMenus.tsx",
@@ -6958,7 +6977,9 @@
       "VaultExpiryDateField.tsx",
       "attachment/chipParts.tsx",
       "autoBackup/AutomaticPane.tsx",
+      "collab/JoinSharedSpaceModal.tsx",
       "collab/SharedSeatsSection.tsx",
+      "collab/SharedSpaceEditorPane.tsx",
       "collab/SharedSpaceModals.tsx",
       "graph/modal/graphLens.tsx",
       "graph/modal/inboxLens.tsx",
@@ -7248,6 +7269,7 @@
         "SETTINGS_TRACK (settingsUI)",
         "SettingsTabStrip (settingsUI)",
         "Stack (icons)",
+        "UsersThree (icons)",
         "settingsTabClass (settingsUI)"
       ],
       "lintCount": 0,
@@ -8609,6 +8631,7 @@
         "NO_TEXT_ASSIST (formFields)",
         "NotePencil (icons)",
         "Paperclip (icons)",
+        "Tag (icons)",
         "TextAa (icons)",
         "VAULT_MAX (formFields)",
         "useWeekStart (MonthGrid)"
@@ -8931,7 +8954,6 @@
         "Badge",
         "Button",
         "Callout",
-        "SettingsTabLabel",
         "TerminalBlock"
       ],
       "directImports": [
@@ -8943,13 +8965,10 @@
         "Cube (icons)",
         "Desktop (icons)",
         "DeviceMobile (icons)",
-        "Devices (icons)",
         "GithubLogo (icons)",
         "LockSimple (icons)",
         "NinjaIcon (NinjaIcon)",
         "Package (icons)",
-        "Plug (icons)",
-        "PuzzlePiece (icons)",
         "ROW_TITLE (settingsUI)",
         "SETTINGS_CARD (settingsUI)",
         "SETTINGS_CARD_ON (settingsUI)",
@@ -8957,9 +8976,7 @@
         "SETTINGS_GROUP (settingsUI)",
         "SETTINGS_HELP (settingsUI)",
         "SectionEyebrow (settingsUI)",
-        "SettingsTabStrip (settingsUI)",
-        "WindowsLogo (icons)",
-        "settingsTabClass (settingsUI)"
+        "WindowsLogo (icons)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -9015,7 +9032,8 @@
       "uiImports": [],
       "directImports": [
         "ContextMenu (ContextMenu)",
-        "Plus (icons)"
+        "Plus (icons)",
+        "Table (icons)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -9275,7 +9293,7 @@
       "lintSamples": [
         {
           "rule": "nowrap-button",
-          "line": 968
+          "line": 1005
         }
       ],
       "fixedColorCount": 0,
@@ -9443,6 +9461,7 @@
         "DragGrip",
         "DragPreview",
         "DropLine",
+        "moveMenuFocus",
         "usePointerReorder"
       ],
       "directImports": [
@@ -10021,6 +10040,7 @@
         "ArrowSquareOut (icons)",
         "Bug (icons)",
         "CalendarBlank (icons)",
+        "CaretRight (icons)",
         "Check (icons)",
         "Clock (icons)",
         "DeviceOnlyTip (settingsUI)",
@@ -10032,6 +10052,7 @@
         "RowTitle (settingsUI)",
         "Ruler (icons)",
         "SETTINGS_EYEBROW (settingsUI)",
+        "SETTINGS_GROUP (settingsUI)",
         "SETTINGS_HELP (settingsUI)",
         "SETTINGS_ROW (settingsUI)",
         "SETTINGS_TRACK (settingsUI)",
@@ -10047,7 +10068,7 @@
       "lintSamples": [
         {
           "rule": "outlined-button",
-          "line": 97
+          "line": 100
         }
       ],
       "fixedColorCount": 0,
@@ -10326,7 +10347,9 @@
       "uiImports": [
         "CloseButton",
         "PhoneSheet",
-        "Select"
+        "Select",
+        "keepTabInside",
+        "useWindowFocus"
       ],
       "directImports": [
         "ArrowsOutSimple (icons)",
@@ -10668,7 +10691,9 @@
       "domain": "Editor, Drawing & Media",
       "kind": "overlay",
       "uiImports": [
-        "Button"
+        "Button",
+        "keepTabInside",
+        "useWindowFocus"
       ],
       "directImports": [
         "ArrowsInSimple (icons)",
@@ -11040,7 +11065,7 @@
       "lintSamples": [
         {
           "rule": "nowrap-button",
-          "line": 611
+          "line": 613
         }
       ],
       "fixedColorCount": 0,
@@ -11079,6 +11104,7 @@
       "kind": "editor-chrome",
       "uiImports": [
         "Divider",
+        "PickerModal",
         "SuggestionItem",
         "SuggestionPopup"
       ],
@@ -11090,7 +11116,7 @@
       "lintSamples": [],
       "fixedColorCount": 0,
       "fixedColors": [],
-      "modalKind": null,
+      "modalKind": "Modal",
       "bannerKind": null,
       "driftCount": 0
     },
@@ -11317,11 +11343,11 @@
       "lintSamples": [
         {
           "rule": "filled-button",
-          "line": 2329
+          "line": 2323
         },
         {
           "rule": "button-no-icon",
-          "line": 2329
+          "line": 2323
         }
       ],
       "fixedColorCount": 0,
@@ -11382,7 +11408,10 @@
       "kind": "popover-menu",
       "uiImports": [
         "Kbd",
-        "PhoneSheet"
+        "PhoneSheet",
+        "keepTabInside",
+        "moveMenuFocus",
+        "useWindowFocus"
       ],
       "directImports": [
         "CaretRight (icons)",
@@ -11889,6 +11918,8 @@
         "Check (icons)",
         "Eye (icons)",
         "EyeSlash (icons)",
+        "Scan (icons)",
+        "Upload (icons)",
         "Warning (icons)"
       ],
       "lintCount": 0,
@@ -12389,11 +12420,11 @@
       "lintSamples": [
         {
           "rule": "nowrap-button",
-          "line": 546
+          "line": 559
         },
         {
           "rule": "nowrap-button",
-          "line": 639
+          "line": 652
         }
       ],
       "fixedColorCount": 0,
@@ -12443,11 +12474,16 @@
         "SettingsTabLabel"
       ],
       "directImports": [
+        "Bell (icons)",
+        "CaretRight (icons)",
         "Fingerprint (icons)",
         "Globe (icons)",
         "Key (icons)",
         "LocalOnlyNotice (LocalOnlyNotice)",
         "Lock (icons)",
+        "MapPin (icons)",
+        "SETTINGS_GROUP (settingsUI)",
+        "SectionEyebrow (settingsUI)",
         "SettingsTabStrip (settingsUI)",
         "Shield (icons)",
         "settingsTabClass (settingsUI)"
@@ -12522,45 +12558,8 @@
       "uiImports": [],
       "directImports": [
         "ArrowSquareOut (icons)",
-        "ArrowsClockwise (icons)",
-        "Bell (icons)",
-        "Brain (icons)",
-        "Browser (icons)",
-        "CalendarBlank (icons)",
-        "CalendarCheck (icons)",
         "CaretRight (icons)",
-        "ChartPieSlice (icons)",
-        "Clock (icons)",
-        "ClockCounterClockwise (icons)",
-        "Devices (icons)",
-        "DownloadSimple (icons)",
-        "EnvelopeSimple (icons)",
-        "Fingerprint (icons)",
-        "HardDrives (icons)",
-        "Heartbeat (icons)",
-        "Icon (icons)",
-        "IdentificationCard (icons)",
-        "Image (icons)",
-        "Key (icons)",
-        "Keyhole (icons)",
-        "Lock (icons)",
-        "MapPin (icons)",
-        "Microphone (icons)",
-        "Plug (icons)",
-        "Pulse (icons)",
-        "Ring (QuotaRing)",
-        "Ruler (icons)",
-        "SETTINGS_EYEBROW (settingsUI)",
-        "SETTINGS_GROUP (settingsUI)",
-        "Scan (icons)",
-        "Sparkle (icons)",
-        "TextUnderline (icons)",
-        "Timer (icons)",
-        "Translate (icons)",
-        "TrayArrowDown (icons)",
-        "TrayArrowUp (icons)",
-        "UpdateDot (UpdateDot)",
-        "usedPct (QuotaRing)"
+        "UpdateDot (UpdateDot)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -12664,7 +12663,10 @@
         "SETTINGS_BTN_PRIMARY"
       ],
       "directImports": [
-        "Monitor (icons)"
+        "Check (icons)",
+        "Copy (icons)",
+        "Monitor (icons)",
+        "UsersThree (icons)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -12720,6 +12722,7 @@
       "domain": "Lists, Cards & Menus",
       "kind": "popover-menu",
       "uiImports": [
+        "Callout",
         "Popover"
       ],
       "directImports": [
@@ -13112,6 +13115,7 @@
         "SETTINGS_HELP (settingsUI)",
         "SettingsTabStrip (settingsUI)",
         "SignIn (icons)",
+        "SignOut (icons)",
         "Trash (icons)",
         "User (icons)",
         "Vault (icons)",
@@ -13224,8 +13228,10 @@
       "uiImports": [],
       "directImports": [
         "ArrowsInSimple (icons)",
+        "CaretRight (icons)",
         "Desktop (icons)",
         "Files (icons)",
+        "HouseLine (icons)",
         "ROW_TITLE (settingsUI)",
         "ResetDefaultsButton (settingsUI)",
         "SETTINGS_GROUP (settingsUI)",
@@ -13256,8 +13262,11 @@
         "ArrowLeft (icons)",
         "ArrowRight (icons)",
         "ArrowUp (icons)",
+        "FileCsv (icons)",
+        "FileXls (icons)",
         "HoverLabel (HoverLabel)",
         "PaintBucket (icons)",
+        "Table (icons)",
         "Trash (icons)"
       ],
       "lintCount": 0,
@@ -13580,7 +13589,8 @@
       "domain": "Calendar, Home & Graph",
       "kind": "component",
       "uiImports": [
-        "Popover"
+        "Popover",
+        "moveMenuFocus"
       ],
       "directImports": [
         "CaretDown (icons)",
@@ -14236,7 +14246,8 @@
       "domain": "Shell, Banners & Modals",
       "kind": "popover-menu",
       "uiImports": [
-        "PhoneSheet"
+        "PhoneSheet",
+        "moveMenuFocus"
       ],
       "directImports": [
         "BellSimple (icons)",
@@ -14698,6 +14709,7 @@
         "Heartbeat (icons)",
         "HelpChip (HelpChip)",
         "PencilSimple (icons)",
+        "QrCode (icons)",
         "ROW_TITLE (settingsUI)",
         "SETTINGS_CARD (settingsUI)",
         "SETTINGS_CARD_ON (settingsUI)",
@@ -15330,10 +15342,12 @@
       ],
       "directImports": [
         "Check (icons)",
+        "Copy (icons)",
         "QrCode (icons)",
         "Shield (icons)",
         "Sparkle (icons)",
-        "UserPlus (icons)"
+        "UserPlus (icons)",
+        "X (icons)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -15351,7 +15365,6 @@
       "uiImports": [
         "Button",
         "DashedAddButton",
-        "DeleteButton",
         "InlineRenameField",
         "TextField"
       ],
@@ -15387,10 +15400,12 @@
         "Callout",
         "CopyButton",
         "DeleteButton",
+        "Disclosure",
         "Modal",
         "ModalFooter",
         "SectionEyebrow",
         "Select",
+        "Step",
         "TextField"
       ],
       "directImports": [
@@ -15424,6 +15439,7 @@
       "directImports": [
         "ArrowCounterClockwise (icons)",
         "ArrowLeft (icons)",
+        "ArrowRight (icons)",
         "CaretDown (icons)",
         "DETAIL_COLUMN (detailPane)",
         "DotsThreeOutlineVertical (icons)",
@@ -15436,6 +15452,7 @@
         "MarkdownLogo (icons)",
         "PencilSimpleSlash (icons)",
         "Trash (icons)",
+        "X (icons)",
         "detailColumn (detailPane)"
       ],
       "lintCount": 0,
@@ -15478,10 +15495,10 @@
       "uiImports": [
         "Badge",
         "Button",
+        "ButtonRow",
         "Callout",
         "CopyButton",
         "DeleteButton",
-        "FieldLabel",
         "GlyphTile",
         "IconButton",
         "InlineRenameField",
@@ -15494,10 +15511,12 @@
       ],
       "directImports": [
         "ArrowLeft (icons)",
+        "ArrowSquareOut (icons)",
+        "ArrowsClockwise (icons)",
         "Check (icons)",
         "ConfirmModal (ConfirmModal)",
+        "Copy (icons)",
         "DownloadSimple (icons)",
-        "Key (icons)",
         "LockSimple (icons)",
         "PencilSimple (icons)",
         "SETTINGS_CARD (settingsUI)",
@@ -15506,7 +15525,6 @@
         "SETTINGS_CARD_REST (settingsUI)",
         "SETTINGS_HELP (settingsUI)",
         "Shield (icons)",
-        "ShieldCheck (icons)",
         "SignOut (icons)",
         "SquaresFour (icons)",
         "Trash (icons)",
@@ -15557,12 +15575,9 @@
       "directImports": [
         "ClipboardText (icons)",
         "CreditCard (icons)",
+        "DotsThree (icons)",
         "IdentificationCard (icons)",
-        "NEW_GLYPHS (icons)",
-        "SquaresFour (icons)",
-        "Terminal (icons)",
-        "UserCircleDashed (icons)",
-        "WifiHigh (icons)"
+        "NEW_GLYPHS (icons)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -15590,6 +15605,7 @@
         "ArrowLeft (icons)",
         "ConfirmModal (ConfirmModal)",
         "NEW_GLYPHS (icons)",
+        "UserPlus (icons)",
         "UsersThree (icons)",
         "WifiHigh (icons)"
       ],
@@ -15636,9 +15652,6 @@
       "kind": "hook-helper",
       "uiImports": [],
       "directImports": [
-        "CreditCard (icons)",
-        "IdentificationCard (icons)",
-        "Key (icons)",
         "PlusSquare (icons)",
         "SquaresFour (icons)",
         "Terminal (icons)",
@@ -17254,7 +17267,6 @@
       "kind": "component",
       "uiImports": [
         "Button",
-        "ButtonRow",
         "Callout",
         "ModalFooter",
         "PhraseInput",
@@ -17263,8 +17275,7 @@
       "directImports": [
         "Key (icons)",
         "LockOpen (icons)",
-        "Scan (icons)",
-        "Upload (icons)"
+        "parsePhraseInput (PhraseInput)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -18217,7 +18228,10 @@
       "file": "notesView/MobileDrawer.tsx",
       "domain": "Shell, Banners & Modals",
       "kind": "hook-helper",
-      "uiImports": [],
+      "uiImports": [
+        "keepTabInside",
+        "useWindowFocus"
+      ],
       "directImports": [],
       "lintCount": 0,
       "lintRules": [],
@@ -18378,6 +18392,24 @@
         "Repeat (icons)",
         "Shield (icons)"
       ],
+      "lintCount": 0,
+      "lintRules": [],
+      "lintSamples": [],
+      "fixedColorCount": 0,
+      "fixedColors": [],
+      "modalKind": null,
+      "bannerKind": null,
+      "driftCount": 0
+    },
+    {
+      "file": "notesView/PaneLoadError.tsx",
+      "domain": "Shell, Banners & Modals",
+      "kind": "component",
+      "uiImports": [
+        "Callout",
+        "FeedbackButton"
+      ],
+      "directImports": [],
       "lintCount": 0,
       "lintRules": [],
       "lintSamples": [],
@@ -19038,9 +19070,9 @@
         "ArrowCounterClockwise (icons)",
         "ArrowLeft (icons)",
         "ArrowRight (icons)",
+        "ArrowsOut (icons)",
         "CalendarDots (icons)",
         "DotsThreeOutlineVertical (icons)",
-        "FrameCorners (icons)",
         "Hash (icons)",
         "HoverLabel (HoverLabel)",
         "MarkdownLogo (icons)",
@@ -19248,7 +19280,7 @@
         "CreditCard (icons)",
         "Database (icons)",
         "Desktop (icons)",
-        "DownloadSimple (icons)",
+        "Devices (icons)",
         "Heartbeat (icons)",
         "Icon (icons)",
         "Info (icons)",
@@ -19258,9 +19290,12 @@
         "NinjaIcon (NinjaIcon)",
         "Palette (icons)",
         "PencilLine (icons)",
+        "Plug (icons)",
+        "PuzzlePiece (icons)",
         "Question (icons)",
         "Repeat (icons)",
         "Shield (icons)",
+        "Stack (icons)",
         "TerminalWindow (icons)",
         "Toolbox (icons)",
         "Translate (icons)",
@@ -19601,7 +19636,9 @@
       "uiImports": [
         "NinjaIcon"
       ],
-      "directImports": [],
+      "directImports": [
+        "NEW_GLYPHS (icons)"
+      ],
       "lintCount": 0,
       "lintRules": [],
       "lintSamples": [],
@@ -19879,6 +19916,7 @@
       "uiImports": [
         "Button",
         "ButtonRow",
+        "Callout",
         "IconButton",
         "IconTile",
         "TextField"
@@ -19892,8 +19930,6 @@
         "NO_TEXT_ASSIST (formFields)",
         "PHRASE_INPUT_IDLE_CLEAR_SECONDS (PhraseInput)",
         "PhraseInput (PhraseInput)",
-        "Scan (icons)",
-        "Upload (icons)",
         "parsePhraseInput (PhraseInput)"
       ],
       "lintCount": 0,
@@ -20560,6 +20596,7 @@
       "uiImports": [
         "Button",
         "ButtonRow",
+        "Callout",
         "SectionEyebrow"
       ],
       "directImports": [
@@ -20646,11 +20683,11 @@
       "lintSamples": [
         {
           "rule": "fixed-button-row",
-          "line": 110
+          "line": 112
         },
         {
           "rule": "fixed-button-row",
-          "line": 306
+          "line": 308
         }
       ],
       "fixedColorCount": 0,
@@ -21377,7 +21414,6 @@
       ],
       "directImports": [
         "ArrowSquareOut (icons)",
-        "CaretRight (icons)",
         "SETTINGS_EYEBROW (settingsUI)",
         "X (icons)"
       ],
@@ -21453,6 +21489,45 @@
       "fixedColors": [],
       "modalKind": null,
       "bannerKind": null,
+      "driftCount": 0
+    },
+    {
+      "file": "spreadsheet/TableSheetModal.tsx",
+      "domain": "Auth, Security & Sync",
+      "kind": "overlay",
+      "uiImports": [
+        "Banner",
+        "Button",
+        "DockableWindow",
+        "IconButton",
+        "Popover",
+        "ProGlyph",
+        "useProGate"
+      ],
+      "directImports": [
+        "ArrowDown (icons)",
+        "ArrowLeft (icons)",
+        "ArrowRight (icons)",
+        "ArrowUUpLeft (icons)",
+        "ArrowUUpRight (icons)",
+        "ArrowUp (icons)",
+        "ColorSwatch (ColorSwatch)",
+        "FileCsv (icons)",
+        "FileXls (icons)",
+        "Function (icons)",
+        "PaintBucket (icons)",
+        "Plus (icons)",
+        "SortAscending (icons)",
+        "SortDescending (icons)",
+        "Table (icons)"
+      ],
+      "lintCount": 0,
+      "lintRules": [],
+      "lintSamples": [],
+      "fixedColorCount": 0,
+      "fixedColors": [],
+      "modalKind": "DockableWindow",
+      "bannerKind": "ui-Banner",
       "driftCount": 0
     },
     {
@@ -21820,7 +21895,8 @@
       "kind": "overlay",
       "uiImports": [
         "Button",
-        "CloseButton"
+        "Modal",
+        "ModalFooter"
       ],
       "directImports": [
         "ArrowLeft (icons)",
@@ -21831,7 +21907,7 @@
       "lintSamples": [],
       "fixedColorCount": 0,
       "fixedColors": [],
-      "modalKind": "popover-dialog",
+      "modalKind": "Modal",
       "bannerKind": null,
       "driftCount": 0
     },
@@ -22038,8 +22114,7 @@
         "HelpChip (HelpChip)",
         "LocalOnlyNotice (LocalOnlyNotice)",
         "SETTINGS_HELP (settingsUI)",
-        "SectionEyebrow (settingsUI)",
-        "SignOut (icons)"
+        "SectionEyebrow (settingsUI)"
       ],
       "lintCount": 0,
       "lintRules": [],
@@ -22327,6 +22402,7 @@
       "domain": "Auth, Security & Sync",
       "kind": "component",
       "uiImports": [
+        "Button",
         "IconButton",
         "ListPaneHeader",
         "ListSearchRow",
@@ -22336,6 +22412,7 @@
       "directImports": [
         "ActionItem (OptionsMenu)",
         "Archive (icons)",
+        "ArrowLeft (icons)",
         "CalendarBlank (icons)",
         "CalendarDots (icons)",
         "CaretDown (icons)",
@@ -22926,7 +23003,7 @@
       "lintSamples": [
         {
           "rule": "nowrap-button",
-          "line": 169
+          "line": 170
         }
       ],
       "fixedColorCount": 0,
@@ -24220,6 +24297,15 @@
       "anchors": []
     },
     {
+      "id": "section.spaces",
+      "name": "Spaces",
+      "section": "Spaces",
+      "tab": null,
+      "path": "Settings > Spaces",
+      "gate": "all",
+      "anchors": []
+    },
+    {
       "id": "section.trackers",
       "name": "Trackers",
       "section": "Trackers",
@@ -24284,10 +24370,28 @@
     },
     {
       "id": "section.downloads",
-      "name": "Downloads",
-      "section": "Downloads",
+      "name": "Apps",
+      "section": "Apps",
       "tab": null,
-      "path": "Settings > Downloads",
+      "path": "Settings > Apps",
+      "gate": "all",
+      "anchors": []
+    },
+    {
+      "id": "section.plugins",
+      "name": "Plugins",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins",
+      "gate": "plugins",
+      "anchors": []
+    },
+    {
+      "id": "section.extension",
+      "name": "Browser",
+      "section": "Browser",
+      "tab": null,
+      "path": "Settings > Browser",
       "gate": "all",
       "anchors": []
     },
@@ -24449,7 +24553,7 @@
       "path": "Settings > Calendar > Date & Time > After the date",
       "gate": "all",
       "anchors": [
-        "JournalsSheet.tsx:119"
+        "JournalsSheet.tsx:120"
       ]
     },
     {
@@ -25319,8 +25423,8 @@
       "path": "Settings > Account > Registered devices",
       "gate": "all",
       "anchors": [
-        "syncOptions/DevicesSection.tsx:68",
-        "syncOptions/DevicesSection.tsx:73"
+        "syncOptions/DevicesSection.tsx:63",
+        "syncOptions/DevicesSection.tsx:68"
       ]
     },
     {
@@ -25331,7 +25435,7 @@
       "path": "Settings > Account > Upgrade to Pro",
       "gate": "all",
       "anchors": [
-        "syncOptions/DevicesSection.tsx:245"
+        "syncOptions/DevicesSection.tsx:240"
       ]
     },
     {
@@ -25342,7 +25446,7 @@
       "path": "Settings > Account > Restore purchases",
       "gate": "storeBuild",
       "anchors": [
-        "syncOptions/PlanSummary.tsx:125"
+        "syncOptions/PlanSummary.tsx:127"
       ]
     },
     {
@@ -25353,7 +25457,7 @@
       "path": "Settings > Account > Sign out",
       "gate": "realAccount",
       "anchors": [
-        "syncOptions/DevicesSection.tsx:259"
+        "SyncOptionsModal.tsx:720"
       ]
     },
     {
@@ -25364,7 +25468,7 @@
       "path": "Settings > Account > Danger zone",
       "gate": "all",
       "anchors": [
-        "DangerZone.tsx:418"
+        "DangerZone.tsx:419"
       ]
     },
     {
@@ -25475,8 +25579,8 @@
       "id": "account.connectedAccounts",
       "name": "Connected accounts",
       "section": "Account",
-      "tab": "Accounts",
-      "path": "Settings > Account > Accounts > Connected accounts",
+      "tab": "OAuth",
+      "path": "Settings > Account > OAuth > Connected accounts",
       "gate": "realAccount",
       "anchors": [
         "AccountLoginsPanel.tsx:110",
@@ -25491,7 +25595,7 @@
       "path": "Settings > Security > Privacy",
       "gate": "all",
       "anchors": [
-        "SecurityModal.tsx:137"
+        "SecurityModal.tsx:148"
       ]
     },
     {
@@ -25502,8 +25606,8 @@
       "path": "Settings > Security > Privacy > Leak checks",
       "gate": "all",
       "anchors": [
-        "PrivacySettings.tsx:54",
-        "settingsSearch/SettingsSearchResults.tsx:339"
+        "PrivacySettings.tsx:44",
+        "settingsSearch/SettingsSearchResults.tsx:310"
       ]
     },
     {
@@ -25514,7 +25618,7 @@
       "path": "Settings > Security > Privacy > Ask before a leak check",
       "gate": "all",
       "anchors": [
-        "PrivacySettings.tsx:66"
+        "PrivacySettings.tsx:56"
       ]
     },
     {
@@ -25525,7 +25629,7 @@
       "path": "Settings > Security > PIN",
       "gate": "all",
       "anchors": [
-        "SecurityModal.tsx:115"
+        "SecurityModal.tsx:126"
       ]
     },
     {
@@ -25571,7 +25675,7 @@
       "path": "Settings > Security > Lock",
       "gate": "all",
       "anchors": [
-        "SecurityModal.tsx:119"
+        "SecurityModal.tsx:130"
       ]
     },
     {
@@ -25671,7 +25775,7 @@
       "path": "Settings > Security > Your phrase",
       "gate": "all",
       "anchors": [
-        "SecurityModal.tsx:123"
+        "SecurityModal.tsx:134"
       ]
     },
     {
@@ -25682,7 +25786,7 @@
       "path": "Settings > Security > 2FA / Passkeys > Passkeys",
       "gate": "all",
       "anchors": [
-        "SecurityModal.tsx:162"
+        "SecurityModal.tsx:220"
       ]
     },
     {
@@ -25693,7 +25797,7 @@
       "path": "Settings > Security > 2FA / Passkeys > 2FA",
       "gate": "realAccount",
       "anchors": [
-        "SecurityModal.tsx:127"
+        "SecurityModal.tsx:138"
       ]
     },
     {
@@ -25758,7 +25862,7 @@
       "section": "ID & Sync",
       "tab": null,
       "path": "Settings > ID & Sync > Files on wifi only",
-      "gate": "all",
+      "gate": "wifiOnly",
       "anchors": [
         "SyncPanel.tsx:681"
       ]
@@ -25816,7 +25920,7 @@
       "path": "Settings > Lists > Reopen where I left off",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsGeneralRows.tsx:72"
+        "appearanceSheet/listsGeneralRows.tsx:71"
       ]
     },
     {
@@ -25827,7 +25931,7 @@
       "path": "Settings > Lists > Opening an item replaces the current tab",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsGeneralRows.tsx:108"
+        "appearanceSheet/listsGeneralRows.tsx:107"
       ]
     },
     {
@@ -26075,9 +26179,9 @@
     {
       "id": "plugins.smartConnections",
       "name": "Smart connections",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Smart connections",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Smart connections",
       "gate": "plugins",
       "anchors": [
         "plugins/PluginsPane.tsx:310"
@@ -26086,18 +26190,18 @@
     {
       "id": "plugins.ocr",
       "name": "Text in pictures",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Text in pictures",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Text in pictures",
       "gate": "plugins",
       "anchors": []
     },
     {
       "id": "plugins.searchFiles",
       "name": "Search inside files",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Search inside files",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Search inside files",
       "gate": "realAccount",
       "anchors": [
         "search/AttachmentSearchSetting.tsx:40"
@@ -26106,9 +26210,9 @@
     {
       "id": "plugins.translate",
       "name": "Translate notes",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Translate notes",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Translate notes",
       "gate": "plugins",
       "anchors": [
         "plugins/PluginsPane.tsx:565"
@@ -26117,27 +26221,27 @@
     {
       "id": "plugins.voice",
       "name": "Voice to text",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Voice to text",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Voice to text",
       "gate": "plugins",
       "anchors": []
     },
     {
       "id": "plugins.cleanup",
       "name": "Remove noise",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Remove noise",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Remove noise",
       "gate": "plugins",
       "anchors": []
     },
     {
       "id": "plugins.duplicates",
       "name": "Find duplicate notes and bookmarks",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Find duplicate notes and bookmarks",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Find duplicate notes and bookmarks",
       "gate": "plugins",
       "anchors": [
         "plugins/PluginsPane.tsx:343",
@@ -26147,9 +26251,9 @@
     {
       "id": "plugins.suggestions",
       "name": "Tag and folder suggestions",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins > Tag and folder suggestions",
+      "section": "Plugins",
+      "tab": null,
+      "path": "Settings > Plugins > Tag and folder suggestions",
       "gate": "plugins",
       "anchors": [
         "plugins/PluginsPane.tsx:335",
@@ -26186,7 +26290,7 @@
       "path": "Settings > Security > Privacy > Website icons",
       "gate": "all",
       "anchors": [
-        "PrivacySettings.tsx:18"
+        "PrivacySettings.tsx:17"
       ]
     },
     {
@@ -26237,7 +26341,7 @@
       "path": "Settings > Lists > Show when app opens",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsGeneralRows.tsx:32"
+        "appearanceSheet/listsGeneralRows.tsx:31"
       ]
     },
     {
@@ -26248,7 +26352,7 @@
       "path": "Settings > Lists > Show items as",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsGeneralRows.tsx:83"
+        "appearanceSheet/listsGeneralRows.tsx:82"
       ]
     },
     {
@@ -26347,7 +26451,7 @@
       "path": "Settings > System > Open with PrivacyNotes",
       "gate": "desktopApp",
       "anchors": [
-        "SystemPane.tsx:132"
+        "SystemPane.tsx:144"
       ]
     },
     {
@@ -26358,7 +26462,7 @@
       "path": "Settings > System > Open at login",
       "gate": "desktopApp",
       "anchors": [
-        "SystemPane.tsx:37"
+        "SystemPane.tsx:38"
       ]
     },
     {
@@ -26369,7 +26473,7 @@
       "path": "Settings > System > Start minimized",
       "gate": "desktopApp",
       "anchors": [
-        "SystemPane.tsx:50"
+        "SystemPane.tsx:51"
       ]
     },
     {
@@ -26402,7 +26506,7 @@
       "path": "Settings > System > Keep running in the tray",
       "gate": "desktopApp",
       "anchors": [
-        "SystemPane.tsx:75"
+        "SystemPane.tsx:76"
       ]
     },
     {
@@ -26413,7 +26517,7 @@
       "path": "Settings > System > Minimize to the tray",
       "gate": "desktopApp",
       "anchors": [
-        "SystemPane.tsx:88"
+        "SystemPane.tsx:89"
       ]
     },
     {
@@ -26435,7 +26539,7 @@
       "path": "Settings > Trackers > General > Choose trackers",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:273"
+        "TrackerConfig.tsx:274"
       ]
     },
     {
@@ -26446,7 +26550,7 @@
       "path": "Settings > Trackers > General > Habit questions",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:298"
+        "TrackerConfig.tsx:299"
       ]
     },
     {
@@ -26457,7 +26561,7 @@
       "path": "Settings > Trackers > General > Add habit",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:374"
+        "TrackerConfig.tsx:375"
       ]
     },
     {
@@ -26468,7 +26572,7 @@
       "path": "Settings > Trackers > Custom > Custom trackers",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:483"
+        "TrackerConfig.tsx:484"
       ]
     },
     {
@@ -26479,7 +26583,7 @@
       "path": "Settings > Trackers > Factors > Your factors",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:606"
+        "TrackerConfig.tsx:609"
       ]
     },
     {
@@ -26490,7 +26594,7 @@
       "path": "Settings > Trackers > Medication > Your medications",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:748"
+        "TrackerConfig.tsx:751"
       ]
     },
     {
@@ -26501,7 +26605,7 @@
       "path": "Settings > Trackers > Medication > Medication card",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:767"
+        "TrackerConfig.tsx:770"
       ]
     },
     {
@@ -26518,23 +26622,34 @@
     {
       "id": "appearance.spaces",
       "name": "Spaces",
-      "section": "Lists",
-      "tab": "Spaces",
-      "path": "Settings > Lists > Spaces",
+      "section": "Spaces",
+      "tab": "Private Spaces",
+      "path": "Settings > Spaces > Private Spaces > Spaces",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsSpacesRows.tsx:55"
+        "appearanceSheet/listsSpacesRows.tsx:53"
       ]
     },
     {
       "id": "appearance.spaceTrackers",
       "name": "Show trackers in",
-      "section": "Lists",
-      "tab": "Spaces",
-      "path": "Settings > Lists > Spaces > Show trackers in",
+      "section": "Spaces",
+      "tab": "Private Spaces",
+      "path": "Settings > Spaces > Private Spaces > Show trackers in",
       "gate": "all",
       "anchors": [
-        "appearanceSheet/listsSpacesRows.tsx:223"
+        "appearanceSheet/listsSpacesRows.tsx:185"
+      ]
+    },
+    {
+      "id": "spaces.seats",
+      "name": "Shared & seats",
+      "section": "Spaces",
+      "tab": "Shared & seats",
+      "path": "Settings > Spaces > Shared & seats",
+      "gate": "all",
+      "anchors": [
+        "AppearanceSheet.tsx:404"
       ]
     },
     {
@@ -26556,7 +26671,7 @@
       "path": "Settings > Language > Device spell check",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:71"
+        "LanguageSheet.tsx:74"
       ]
     },
     {
@@ -26567,7 +26682,7 @@
       "path": "Settings > Language > Language",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:84"
+        "LanguageSheet.tsx:87"
       ]
     },
     {
@@ -26578,7 +26693,7 @@
       "path": "Settings > Calendar > Date & Time > Date format",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:211"
+        "LanguageSheet.tsx:232"
       ]
     },
     {
@@ -26589,7 +26704,7 @@
       "path": "Settings > Calendar > Date & Time > Clock",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:224"
+        "LanguageSheet.tsx:245"
       ]
     },
     {
@@ -26600,7 +26715,7 @@
       "path": "Settings > Calendar > Date & Time > Measurement units",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:237"
+        "LanguageSheet.tsx:258"
       ]
     },
     {
@@ -26611,7 +26726,7 @@
       "path": "Settings > Language > Report a translation mistake",
       "gate": "all",
       "anchors": [
-        "LanguageSheet.tsx:128"
+        "LanguageSheet.tsx:146"
       ]
     },
     {
@@ -26688,7 +26803,7 @@
       "path": "Settings > Trackers > General > Daily check-in reminder",
       "gate": "all",
       "anchors": [
-        "TrackerConfig.tsx:974"
+        "TrackerConfig.tsx:977"
       ]
     },
     {
@@ -26811,9 +26926,9 @@
     {
       "id": "browser.install",
       "name": "Install the extension",
-      "section": "Downloads",
-      "tab": "Browser extension",
-      "path": "Settings > Downloads > Browser extension > Install the extension",
+      "section": "Browser",
+      "tab": null,
+      "path": "Settings > Browser > Install the extension",
       "gate": "all",
       "anchors": [
         "BrowserPane.tsx:430"
@@ -26822,9 +26937,9 @@
     {
       "id": "browser.features",
       "name": "Choose what it can do",
-      "section": "Downloads",
-      "tab": "Browser extension",
-      "path": "Settings > Downloads > Browser extension > Choose what it can do",
+      "section": "Browser",
+      "tab": null,
+      "path": "Settings > Browser > Choose what it can do",
       "gate": "realAccount",
       "anchors": [
         "BrowserPane.tsx:229"
@@ -26833,9 +26948,9 @@
     {
       "id": "browser.connect",
       "name": "Make a code",
-      "section": "Downloads",
-      "tab": "Browser extension",
-      "path": "Settings > Downloads > Browser extension > Make a code",
+      "section": "Browser",
+      "tab": null,
+      "path": "Settings > Browser > Make a code",
       "gate": "realAccount",
       "anchors": [
         "BrowserPane.tsx:240"
@@ -26864,25 +26979,14 @@
       ]
     },
     {
-      "id": "downloads.plugins",
-      "name": "Plugins",
-      "section": "Downloads",
-      "tab": "Plugins",
-      "path": "Settings > Downloads > Plugins",
-      "gate": "plugins",
-      "anchors": [
-        "DownloadsPane.tsx:511"
-      ]
-    },
-    {
       "id": "downloads.apps",
       "name": "Apps",
-      "section": "Downloads",
-      "tab": "Apps",
-      "path": "Settings > Downloads > Apps",
+      "section": "Apps",
+      "tab": null,
+      "path": "Settings > Apps > Apps",
       "gate": "all",
       "anchors": [
-        "DownloadsPane.tsx:147"
+        "DownloadsPane.tsx:140"
       ]
     },
     {

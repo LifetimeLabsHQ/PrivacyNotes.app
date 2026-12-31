@@ -118,6 +118,15 @@ export function useLazySearchVersion(): number {
   return useSyncExternalStore(listeners.subscribe, currentVersion, currentVersion);
 }
 
+/** Whether a loaded structured query carries a positive top-level `key:value` filter (e.g. `has:totp`). */
+export function useHasPositiveQueryFilter(query: string, key: QueryKey, value: string): boolean {
+  useLazySearchVersion();
+  const engine = query.trim() && hasAdvancedQuerySyntax(query) ? searchQueryModule() : null;
+  if (!engine) return false;
+  const target = value.toLowerCase();
+  return engine.extractFilterChips(query).some((c) => !c.negated && c.key === key && c.value.toLowerCase() === target);
+}
+
 /**
  * The words of a query a person wants to see: the query itself when it is
  * plain, its positive text terms when it is structured (`tag:work

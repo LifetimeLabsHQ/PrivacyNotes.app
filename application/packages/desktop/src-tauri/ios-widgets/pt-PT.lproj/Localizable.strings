@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Abre o PrivacyNotes para sincronizar os itens em espera";
 "blindDropTooLong" = "Encurta o título ou o texto e tenta de novo.";
 "tasksTitle" = "Tarefas de hoje";
-"pinnedNoteEmptyWidget" = "Escolhe uma nota em Definições > Este dispositivo > Sistema";
+"pinnedNoteEmptyWidget" = "Escolhe uma nota em Definições > Sistema";
 "stateLocked" = "Cofre bloqueado";
 "stateLockedSub" = "Desbloqueia para veres os widgets";
-"stateEnable" = "Ativa em Definições > Este dispositivo > Sistema";
+"stateEnable" = "Ativa em Definições > Sistema";
 "stateSignIn" = "Inicia sessão no PrivacyNotes";
 "mood1" = "Péssimo";
 "mood3" = "Difícil";

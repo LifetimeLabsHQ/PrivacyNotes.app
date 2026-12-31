@@ -23,6 +23,8 @@ import { useProgressiveReveal } from '../useProgressiveReveal';
 import { formatDay } from '../intlFormat';
 import { isDemoMode } from '../demo';
 import { taskPriorityLabel } from '../taskPrioritySyntax';
+import { taskToggleKey } from '../useDeferredTaskToggle';
+import { extractAllTasks, type TaskItem } from './extract';
 import { dateLabels, filterTasks, listSections, taskViews, type TaskFilters, type TaskRow, type TaskView } from './taskViews';
 import { TaskNavigation, TaskFilterButton, TaskSortButton, useTaskLabels } from './TaskNavigation';
 import { TaskComposer } from './TaskComposer';
@@ -56,6 +58,8 @@ interface Props {
   onOpenSource: (source: TaskRow) => void;
   onOpenTaskTab: (owner: LocalNote, task?: TaskRow['task']) => void;
   onDocument: (board?: boolean | 'kanban' | 'matrix') => void;
+  documentOpen?: boolean;
+  onCloseDocument?: () => Promise<void> | void;
   onLink: (target: string, noteId: string) => void;
   tabs: ReactNode;
   newTabButton?: ReactNode;
@@ -71,21 +75,36 @@ interface Props {
 }
 
 type GroupEdit = 'new' | { group: LocalNote; section?: string } | null;
-type Detail = { key: string; steps?: boolean } | null;
+type Detail = { key: string; stepsFor?: string } | null;
 type Notice = { message: string; row?: LocalNote };
 
-export default function TaskWorkspace({ port, owners, selected, actions, onView, onDocument, onLink, onOpenSource, onOpenTaskTab,
+export default function TaskWorkspace({ port, owners, selected, actions, onView, onDocument, documentOpen = false, onCloseDocument, onLink, onOpenSource, onOpenTaskTab,
   editorRef, taskSplit, onOpenViewTab, onOpenTaskSplit, onContextMenu, phone, chromeHidden, tabs, newTabButton, divider, input, search, folder, inScope, gatedKey, templateOptions }: Props) {
   const { t } = useTranslation(['shell', 'notes', 'common']);
   const { controls, settings } = port;
   const { listPrefs: prefs, userSettings } = settings;
   const { selectedTag, selectedFolder, setSelectedTag, setSelectedFolder, setDrawerOpen } = controls;
   const today = useToday();
+  const gated = useMemo(() => new Set(gatedKey.split(' ')), [gatedKey]);
   const index = useMemo(() => {
     const scope = selectedTag || selectedFolder ? owners.filter(n => n.type === 'taskGroup' || inScope(n)) : owners;
-    const gated = new Set(gatedKey.split(' '));
     return taskViews(scope, n => gated.has(n.id), today, prefs);
-  }, [owners, gatedKey, today, prefs, selectedTag, selectedFolder, inScope]);
+  }, [owners, gated, today, prefs, selectedTag, selectedFolder, inScope]);
+
+  // A filter can unmount the last row. Its pending tick must check the
+  // latest owner even when the old list flushes during cleanup.
+  const live = useRef({ owners, gated, port });
+  useLayoutEffect(() => { live.current = { owners, gated, port }; });
+  const taskOwner = useCallback((task: TaskItem) => {
+    const { owners, gated, port } = live.current;
+    const owner = owners.find(n => n.id === task.noteId);
+    if (!owner || owner.deleted || owner.trashed || owner.archived || owner.locked || owner.type === 'template' ||
+        !port.open || gated.has(owner.id) || port.gated(owner) || (task.standalone && !port.writable)) return;
+    const key = taskToggleKey(task);
+    const valid = extractAllTasks([owner]).some(t => !t.standalone?.history && taskToggleKey(t) === key &&
+      t.text === task.text && t.checked === task.checked && t.standalone?.revision === task.standalone?.revision);
+    return valid ? owner : undefined;
+  }, []);
   const label = useTaskLabels(index);
   const [localView, setLocalView] = useState<TaskView>(() => port.place?.view ??
     (isDemoMode() ? 'today' : index.rows.length || index.groups.size ? 'all' : 'inbox'));
@@ -100,7 +119,8 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
   function filter(next: TaskFilters) { setFilters(prev => ({ ...prev, [active]: next })); }
   const { setPage } = port;
   const lists = port.page === 'lists';
-  const showingLists = (phone || chromeHidden) && lists;
+  const showingLists = !documentOpen && (phone || chromeHidden) && lists;
+  const openDocumentId = documentOpen ? selected?.id ?? null : null;
   const [groupEdit, setGroupEdit] = useState<GroupEdit>(null);
   const [detail, setDetail] = useState<Detail>(null);
   const edit = port.intent === 'list' ? 'new' : groupEdit;
@@ -119,8 +139,9 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
     }
     setPage('rows');
     setDetail(null);
-    port.close?.();
-  }, [active, view, port, setPage, setView]);
+    if (documentOpen && onCloseDocument) void onCloseDocument();
+    else port.close?.();
+  }, [active, view, documentOpen, onCloseDocument, port, setPage, setView]);
   function history(from: TaskView[], to: TaskView[]) {
     const next = from.pop();
     if (next) { to.push(active); select(next, false); }
@@ -145,6 +166,7 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
   }, [selected, index.groups, port, lists, active, detail, input, select, setPage, setView]);
   useEscapeToClose(hideLists, showingLists && (phone ? 'keyboard' : true));
   useAndroidPaneBack(() => {
+    if (documentOpen) return false;
     if (detail || selected || edit) return true;
     if (filters.search && (showingLists || !phone)) {
       filter({ ...filters, search: '' });
@@ -193,40 +215,38 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
       {(!phone && !chromeHidden || showingLists) ? (
         <aside data-drawer-swipe="" data-pane="list" className="pn-list-panel flex w-full md:w-[var(--pn-list-render)] min-h-0 shrink-0 flex-col bg-surface-1">
           <TaskNavigation filters={filters} set={filter} onOpenViewTab={onOpenViewTab} onOpenTaskSplit={onOpenTaskSplit}
-            splitOther={split ? split[otherSide(split.focusAt)] : undefined}
+            splitOther={split ? split[otherSide(split.focusAt)] : undefined} openDocumentId={openDocumentId}
             onContextMenu={onContextMenu} editGroup={group => setGroupEdit({ group })} current={active} index={index} port={port} select={select} onOpenTaskTab={onOpenTaskTab}
-            header={header} filterChips={chips} search={search} create={create} createBoard={() => onDocument('kanban')} archive={() => {
+            header={header} filterChips={chips} search={search} backToTasks={showingLists ? hideLists : undefined}
+            create={create} createBoard={() => onDocument('kanban')} archive={() => {
               if (phone) setPage('archive');
               onView('archive');
             }} />
-          {showingLists && (
-            <div className="shrink-0 border-t border-divider bg-surface-1 px-4 py-2.5">
-              <Button action="back" className="w-full justify-center" onClick={hideLists}>{t('standalone.backToTasks')}</Button>
-            </div>
-          )}
         </aside>
-      ) : dock.docked && dock.slot ? (
+      ) : !documentOpen && dock.docked && dock.slot ? (
         <TaskNewDropdown {...newProps} />
       ) : null}
       {!phone && divider}
-      <main data-pane="editor" data-tasks-root="" data-tasks-access={port.writable ? 'writer' : 'reader'} data-tasks-view={active} ref={editorRef}
-        className={'pn-editor-pane min-h-0 min-w-0 flex-1 flex-col bg-surface-2 relative ' + (showingLists ? 'hidden' : 'flex')}>
-        {tabs}
-        <EditorPanes split={!!split} stacked={split?.stacked}>
-          {sides.map(side => {
-            const target = split?.[side] ?? active;
-            const focused = !split || side === split.focusAt;
-            return (
-              <TaskListPane key={target} side={side} taskSplit={split} active={target} title={label(target)}
-                navigation={navigation} filters={savedFilters[target] ?? defaults}
-                filter={next => setFilters(prev => ({ ...prev, [target]: next }))} quickMoveTarget={moveTarget(side)}
-                selected={focused ? selected : null} detail={focused ? detail : null}
-                {...{ port, actions, index, today, select, setGroupEdit, setDetail, showingLists, returningToRows,
-                  phone, input, onLink, onOpenSource, onOpenTaskTab, newTabButton }} />
-            );
-          })}
-        </EditorPanes>
-      </main>
+      {!documentOpen && (
+        <main data-pane="editor" data-tasks-root="" data-tasks-access={port.writable ? 'writer' : 'reader'} data-tasks-view={active} ref={editorRef}
+          className={'pn-editor-pane min-h-0 min-w-0 flex-1 flex-col bg-surface-2 relative ' + (showingLists ? 'hidden' : 'flex')}>
+          {tabs}
+          <EditorPanes split={!!split} stacked={split?.stacked}>
+            {sides.map(side => {
+              const target = split?.[side] ?? active;
+              const focused = !split || side === split.focusAt;
+              return (
+                <TaskListPane key={target} side={side} taskSplit={split} active={target} title={label(target)}
+                  navigation={navigation} filters={savedFilters[target] ?? defaults}
+                  filter={next => setFilters(prev => ({ ...prev, [target]: next }))} quickMoveTarget={moveTarget(side)}
+                  selected={focused ? selected : null} detail={focused ? detail : null}
+                  {...{ port, owners, taskOwner, actions, index, today, select, setGroupEdit, setDetail, showingLists, returningToRows,
+                    phone, input, onLink, onOpenSource, onOpenTaskTab, newTabButton }} />
+              );
+            })}
+          </EditorPanes>
+        </main>
+      )}
       {edit && (edit === 'new' || (!port.gated(edit.group) && index.groups.has(edit.group.id))) && (
         <GroupEditor port={port} group={edit === 'new' ? null : edit.group} focusSection={edit === 'new' ? undefined : edit.section}
           onClose={() => { setGroupEdit(null); port.clear(); }}
@@ -240,9 +260,10 @@ export default function TaskWorkspace({ port, owners, selected, actions, onView,
   );
 }
 
-interface PaneProps extends Pick<Props, 'port' | 'selected' | 'actions' | 'onOpenSource' | 'onOpenTaskTab' | 'onLink' |
+interface PaneProps extends Pick<Props, 'port' | 'owners' | 'selected' | 'actions' | 'onOpenSource' | 'onOpenTaskTab' | 'onLink' |
   'newTabButton' | 'phone' | 'input' | 'taskSplit'> {
   side: Side;
+  taskOwner: (task: TaskItem) => LocalNote | undefined;
   index: ReturnType<typeof taskViews>;
   active: TaskView;
   title?: string;
@@ -259,7 +280,7 @@ interface PaneProps extends Pick<Props, 'port' | 'selected' | 'actions' | 'onOpe
   returningToRows: RefObject<boolean>;
 }
 
-function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, onLink, newTabButton, phone, input,
+function TaskListPane({ port, owners, taskOwner, selected, actions, onOpenSource, onOpenTaskTab, onLink, newTabButton, phone, input,
   taskSplit, side, index, active, title, today, navigation, filters, filter, quickMoveTarget, select, setGroupEdit,
   detail, setDetail, showingLists, returningToRows }: PaneProps) {
   const { t } = useTranslation(['shell', 'notes', 'common']);
@@ -271,6 +292,7 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
   const [folded, setFolded] = useState(new Set<string>());
   const [done, setDone] = useState<{ view: TaskView; open: boolean }>();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const isLiveTask = useCallback((task: TaskItem) => !!taskOwner(task), [taskOwner]);
   const list = useRef<HTMLDivElement>(null);
   const focus = useRef(initial?.focus);
   const restore = useRef(initial);
@@ -317,7 +339,9 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
   const reveal = useProgressiveReveal(() => initial?.count, layout.heights);
   const current = detail ? index.rows.find(r => r.key === detail.key) :
     selected && index.rows.find(r => r.owner.id === selected.id && !r.task.standalone?.history);
-  const external = selected?.type === 'taskItem' && !current ? selected : undefined;
+  const external = !current && detail?.stepsFor
+    ? owners.find(n => n.id === detail.stepsFor && !n.deleted && !n.trashed && !n.archived)
+    : selected?.type === 'taskItem' && !current ? selected : undefined;
   const pane = useRef<HTMLDivElement>(null);
 
   function remember() {
@@ -362,7 +386,7 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
       else onOpenTaskTab(row.owner, row.task);
       return;
     }
-    setDetail({ key: row.key, steps: mode === 'steps' });
+    setDetail({ key: row.key, stepsFor: mode === 'steps' ? row.owner.id : undefined });
   };
   function close() {
     returningToRows.current = true;
@@ -372,9 +396,9 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
   function created(row: LocalNote, list: string) {
     setNotice({ message: t('quickAdd.added', { title: list }), row });
   }
-  async function mutate(row: TaskRow, action: TaskAction) {
+  async function mutate(owner: LocalNote, action: TaskAction) {
     try {
-      await port.change([row.owner], action);
+      await port.change([owner], action);
       if (action.kind === 'complete') completed();
       setNotice(null);
     } catch (error) { setNotice({ message: taskFailure(error, t) }); }
@@ -385,15 +409,19 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
       if (checked) completed();
       return;
     }
-    const row = index.rows.find(r => r.owner.id === task.noteId && r.task.lineIdx === task.lineIdx &&
-      r.task.standalone?.revision === task.standalone?.revision);
-    if (!row) { setNotice({ message: t('standalone.changed') }); return; }
-    const d = standaloneOf(row.owner);
-    if (checked && d.kind === 'task' && d.value.steps?.some(s => !s.checked)) return open(row, 'steps');
-    await mutate(row, { kind: checked ? 'complete' : 'reopen' });
+    const owner = taskOwner(task);
+    if (!owner) { setNotice({ message: t('standalone.changed') }); return; }
+    const d = standaloneOf(owner);
+    if (checked && d.kind === 'task' && d.value.steps?.some(s => !s.checked)) {
+      const row = index.rows.find(r => r.owner.id === task.noteId && !r.task.standalone?.history);
+      if (row) open(row, 'steps');
+      else setDetail({ key: owner.id, stepsFor: owner.id });
+      return;
+    }
+    await mutate(owner, { kind: checked ? 'complete' : 'reopen' });
   }
   function change(row: TaskRow, field: FieldChange) {
-    if (row.task.standalone) void mutate(row, { kind: 'edit', ...field });
+    if (row.task.standalone) void mutate(row.owner, { kind: 'edit', ...field });
     else if ('priority' in field) void actions.handleSetTaskPriority(row.task, field.priority);
     else void actions.handleSetTaskReminder(row.task, field.reminder);
   }
@@ -476,7 +504,7 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
             <EmptyState title={empty} icon={<PILLAR_GLYPHS.tasks aria-hidden="true" />} />
           ) : (
             <SearchHighlights query={filters.search ?? ''}>
-              <TaskRows port={port} rows={results.selected} layout={layout} limit={reveal.visible} today={today} view={active}
+              <TaskRows port={port} rows={results.selected} isLive={isLiveTask} layout={layout} limit={reveal.visible} today={today} view={active}
                 quickMoveTarget={quickMoveTarget} editSection={editSection} setExpanded={setExpanded}
                 onOpenTaskTab={onOpenTaskTab} boardKinds={index.boardKinds}
                 onReorder={results.sort && !filters.search && port.writable && !group?.locked ? () => {
@@ -502,8 +530,8 @@ function TaskListPane({ port, selected, actions, onOpenSource, onOpenTaskTab, on
           {reveal.reserved > 0 && <div aria-hidden="true" style={{ height: reveal.reserved }} />}
         </div>
       {(current || external || (selected?.type === 'taskGroup' && port.gated(selected))) && (
-        <TaskDetail key={current?.key ?? selected?.id} port={port} owner={current?.owner ?? selected!}
-          row={current ?? undefined} groups={index.groups} today={today} steps={!!detail?.steps || port.intent === 'steps'}
+        <TaskDetail key={current?.key ?? external?.id ?? selected?.id} port={port} owner={current?.owner ?? external ?? selected!}
+          row={current ?? undefined} groups={index.groups} today={today} steps={!!detail?.stepsFor || port.intent === 'steps'}
           onClose={close} onOpenSource={row => { remember(); close(); onOpenSource(row); }}
           onOpenTab={row => open(row, 'tab')}
           onChange={field => current && change(current, field)}

@@ -130,7 +130,7 @@ export function SourceHeading({ owner, title, count, kind, view, port, onOpenTas
   );
 }
 
-export function TaskRows({ port, rows, layout: { section, sections, groups }, limit, today, view, open, toggle, change,
+export function TaskRows({ port, rows, isLive, layout: { section, sections, groups }, limit, today, view, open, toggle, change,
   link, overdue, editSection, setExpanded, onReorder, quickMoveTarget, onOpenTaskTab, boardKinds }: {
   quickMoveTarget?: QuickMoveTarget;
   editSection?: (id: string) => void;
@@ -138,6 +138,7 @@ export function TaskRows({ port, rows, layout: { section, sections, groups }, li
   onReorder?: () => void;
   port: TaskPort;
   rows: TaskRow[];
+  isLive: (task: TaskRow['task']) => boolean;
   layout: ReturnType<typeof taskLayout>;
   limit: number;
   today: string;
@@ -152,8 +153,9 @@ export function TaskRows({ port, rows, layout: { section, sections, groups }, li
 }) {
   const { t } = useTranslation(['shell', 'editor', 'trackers']);
   const blocked = new Set(rows.filter(row => readOnly(row, port)).map(row => row.task));
+  // Filtering a row out of sight during the checkbox effect must not cancel its write.
   const { handleToggle, isPendingChecked, flushPending } = useDeferredTaskToggle(
-    rows.map(r => r.task), toggle, task => blocked.has(task),
+    isLive, toggle, task => blocked.has(task),
   );
   const events = useRef({ open, change, link, handleToggle, flushPending });
   useLayoutEffect(() => { events.current = { open, change, link, handleToggle, flushPending }; });

@@ -10,7 +10,6 @@ import { onSessionWipe } from '../localKey';
 import { setFolderGroupLabels, setFolderGroupTree } from '../folderNames';
 import { textTermsMatcher } from '../textMatch';
 import { noteSpace, type SpaceId } from '../spaces';
-import { isStandaloneType } from '../tasks/standaloneType';
 import { selectTaskNotes, type TaskItem } from '../tasks';
 import { VIEW_NOTE_TYPES, type CanvasFilter, type VaultFilter, type View } from '../views';
 import { createVaultLogins } from '../reusedLogins';
@@ -408,9 +407,7 @@ export function useDisplayNotes(args: {
   // renders from. It feeds displayNotesRef, so anything this list and the
   // rendered one disagree on - a filter, the folder scope, the order -
   // lets multi-select address rows the user cannot see.
-  const opened = view === 'tasks' && shell.selectedId
-    ? settingsBag.notes.find(n => n.id === shell.selectedId) : undefined;
-  const taskBrowser = view === 'tasks' && (opened ? !isStandaloneType(opened.type) : shell.taskPage === 'sources');
+  const taskBrowser = view === 'tasks' && shell.taskPage === 'sources';
   const taskContainingNotes = useMemo(
     () =>
       taskBrowser

@@ -603,6 +603,13 @@ export function ContextMenu({
       onClose();
     };
     const onKey = (e: KeyboardEvent) => {
+      // Tab leaves the menu. Otherwise Enter on the next control runs the
+      // old highlight through this window listener.
+      if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (isInsideMenu(e.target)) openerRef.current?.focus({ preventScroll: true });
+        onClose();
+        return;
+      }
       if (e.defaultPrevented) return;
       if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[data-close-button]')) return;
       const rtl = document.documentElement.dir === 'rtl';

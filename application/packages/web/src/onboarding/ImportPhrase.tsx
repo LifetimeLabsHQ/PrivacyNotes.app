@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeSlash, Fingerprint, Key, Lock, Scan, Upload } from '../icons';
-import { extractPhraseFromScan } from '../qrSignIn';
+import { Eye, EyeSlash, Fingerprint, Key, Lock } from '../icons';
+import { PHRASE_FILE_ACCEPT, readPhraseFile } from '../phraseFile';
 import {
   clearPendingPasswordSignIn,
   PASSKEY_PASSWORD_MAX_LENGTH,
@@ -15,7 +15,7 @@ import { NO_TEXT_ASSIST } from '../formFields';
 import { useAuth } from '../auth';
 import { QrScannerModal } from '../QrScannerModal';
 import { useSecretOnScreen } from '../privacyScreen';
-import { Button, ButtonRow, IconButton, IconTile, TextField } from '../ui';
+import { Button, ButtonRow, Callout, IconButton, IconTile, TextField } from '../ui';
 import { parsePhraseInput, PHRASE_INPUT_IDLE_CLEAR_SECONDS, PhraseInput } from '../PhraseInput';
 import { TrustDeviceCheckbox } from './shared';
 
@@ -275,26 +275,19 @@ export function ImportPhrase({
     setShowScanner(false);
   }
 
-  // Upload path: decode a QR out of a chosen image file and fill the
-  // textarea (same review-before-commit rationale as handleScanned). No
-  // camera needed, so it also covers a computer without one. Reuses the
-  // same qr-scanner scanImage decode the modal uses.
+  // Upload path: read a local `.txt` backup or decode a sign-in QR image and
+  // fill the textarea for review before committing (same rationale as scan).
   async function handleUploadFile(file: File) {
     setScanning(true);
     setError(null);
     setQrError(null);
     try {
-      const mod = await import('qr-scanner');
-      const QrScanner = mod.default ?? mod;
-      const decoded = await QrScanner.scanImage(file);
-      const phrase = extractPhraseFromScan(decoded);
-      if (!phrase) {
-        setQrError(t('qrScanner.imageNotSignInCode'));
+      const result = await readPhraseFile(file);
+      if (!result.ok) {
+        setQrError(t(result.errorKey));
         return;
       }
-      setInput(phrase);
-    } catch {
-      setQrError(t('qrScanner.imageUnreadable'));
+      setInput(result.phrase);
     } finally {
       setScanning(false);
       // Reset so picking the same file again still fires onChange.
@@ -325,12 +318,17 @@ export function ImportPhrase({
         onChange={(next) => {
           setInput(next);
           setError(null);
+          setQrError(null);
         }}
         placeholder={t('importPhrase.placeholder')}
+        onUploadFile={() => fileInputRef.current?.click()}
+        uploadingFile={scanning}
+        onScanQr={() => setShowScanner(true)}
         autoFocus
       />
-      {error && <p role="alert" className="text-body text-danger">{error}</p>}
+      {(error || qrError) && <Callout tone="danger">{error ?? qrError}</Callout>}
       <TrustDeviceCheckbox
+        compact
         trustDevice={trustDevice}
         onTrustDeviceChange={onTrustDeviceChange}
       />
@@ -345,45 +343,31 @@ export function ImportPhrase({
           {t('continue')}
         </Button>
       </ButtonRow>
-      <div className="flex items-center gap-3 pt-1">
-        <span className="h-px flex-1 bg-[var(--wl-line)]" />
-        <span className="text-small text-[var(--wl-muted)]">{t('importPhrase.orOtherWays')}</span>
-        <span className="h-px flex-1 bg-[var(--wl-line)]" />
-      </div>
       {passkeyOffered && (
-        <div className="space-y-1.5">
-          <Button
-            variant="primary"
-            icon={<Fingerprint aria-hidden="true" />}
-            onClick={() => void handlePasskey()}
-            disabled={passkeyBusy}
-            className="w-full"
-          >
-            {passkeyBusy ? t('passkeySignIn.working') : t('passkeySignIn.button')}
-          </Button>
-          {passkeyError && <p role="alert" className="text-body text-danger">{passkeyError}</p>}
-        </div>
+        <>
+          <div className="flex items-center gap-3 pt-1">
+            <span className="h-px flex-1 bg-[var(--wl-line)]" />
+            <span className="text-small text-[var(--wl-muted)]">{t('importPhrase.orOtherWays')}</span>
+            <span className="h-px flex-1 bg-[var(--wl-line)]" />
+          </div>
+          <div className="space-y-1.5">
+            <Button
+              variant="primary"
+              icon={<Fingerprint aria-hidden="true" />}
+              onClick={() => void handlePasskey()}
+              disabled={passkeyBusy}
+              className="w-full"
+            >
+              {passkeyBusy ? t('passkeySignIn.working') : t('passkeySignIn.button')}
+            </Button>
+            {passkeyError && <Callout tone="danger">{passkeyError}</Callout>}
+          </div>
+        </>
       )}
-      <ButtonRow>
-        <Button
-          icon={<Upload aria-hidden="true" className="text-accent" />}
-          onClick={() => fileInputRef.current?.click()}
-          disabled={scanning}
-        >
-          {scanning ? t('qrScanner.readingImage') : t('importPhrase.uploadQr')}
-        </Button>
-        <Button
-          icon={<Scan aria-hidden="true" className="text-accent" />}
-          onClick={() => setShowScanner(true)}
-        >
-          {t('importPhrase.scanQr')}
-        </Button>
-      </ButtonRow>
-      {qrError && <p role="alert" className="text-body text-danger">{qrError}</p>}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept={PHRASE_FILE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];

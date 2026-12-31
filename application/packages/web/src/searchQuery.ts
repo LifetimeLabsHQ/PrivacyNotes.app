@@ -10,6 +10,7 @@ import { markdownLinks, nextStop } from './linkScan';
 import { bodySaysPhrase, editedAtOf } from './notesViewUtils/listSearchAndSort';
 import { deriveDisplayTitle } from './notesViewUtils/titlesAndExcerpts';
 import { scheduleOf, shiftDay, weekdayOf } from './schedule';
+import { loginHasTotp } from './loginBody';
 import { hasVaultFiles, vaultFiles } from './vaultBody';
 import { gatedSearchCopy, indexedBodyText, indexedPlaceText } from './search';
 import { hasAdvancedQuerySyntax, QUERY_KEYS, type QueryKey } from './search/lazySearch';
@@ -111,7 +112,7 @@ const TYPE_NAMES: Record<string, readonly string[]> = {
 
 const HAS_BITS: Record<string, number> = {
   image: 1, file: 2, pdf: 4, audio: 8, task: 16, 'open-task': 32, link: 64, table: 128, code: 256, callout: 512,
-  location: 1024, reminder: 2048,
+  location: 1024, reminder: 2048, totp: 4096,
 };
 const IS_VALUES = new Set([
   'pinned', 'starred', 'archived', 'locked', 'readonly', 'protected', 'pin', 'unfiled', 'untagged', 'overdue', 'todo', 'open-tasks',
@@ -363,6 +364,7 @@ function structureBits(n: LocalNote): number {
   } else if (hasVaultFiles(n.type) && n.body.includes('pn:file/')) {
     for (const file of vaultFiles(n.body)) bits |= fileMetaBits(file.mime, file.name);
   }
+  if (loginHasTotp(n)) bits |= HAS_BITS.totp!;
   if (readLocation(n.trackers)) bits |= HAS_BITS.location!;
   if ((scheduleOf(n.trackers, n.type)?.alerts?.length ?? 0) > 0) bits |= HAS_BITS.reminder!;
   bitCache.set(n, { body: n.body, trackers: n.trackers, bits });

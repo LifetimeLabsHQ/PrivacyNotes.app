@@ -80,8 +80,9 @@ export function useProStatus({
             if (retried.ok) return;
             continue;
           }
-          if (auth.status !== 'authenticated') continue;
-          if (data || auth.isPro) {
+          const liveAuth = authRef.current;
+          if (liveAuth.status !== 'authenticated') continue;
+          if (data || liveAuth.isPro) {
             const early = data ? await checkEarlySupporter(supabase, auth.pubkey) : false;
             if (!stillCurrent()) return;
             const current = authRef.current;

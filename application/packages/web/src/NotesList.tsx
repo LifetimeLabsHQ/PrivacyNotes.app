@@ -21,6 +21,7 @@ import { Key, CreditCard, EnvelopeSimple, IdentificationCard, Password, Quotes, 
 import { VaultKindChips } from './VaultKindPicker';
 import type { GeneratorTab } from './passwordGen';
 import { SearchFilterButton } from './search/SearchMetaStrip';
+import { useHasPositiveQueryFilter } from './search/lazySearch';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, QueryFilterChips, SearchMetaStrip, type TrackerChip } from './ListFilterChips';
 import { ListEntryCard } from './ListEntryCard';
 import { BookmarkRowActions } from './BookmarkRowActions';
@@ -33,7 +34,7 @@ import { keyText } from './shortcutMatch';
 import { type CanvasFilter, type VaultFilter, type View } from './views';
 import { CANVAS_KIND_META, CANVAS_KINDS_ORDER } from './canvas/meta';
 import { ListNav, ListPrefsPopover } from './notesView/ListNav';
-import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { ItemList, useContextTarget, useItemList, useShortList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer, type ImportPromptKind } from './ImportPrompt';
 import { useListKeys } from './listKeys';
 import { ListRowDepth, useListGroups, type ListEntry } from './ListGroupHeader';
@@ -107,7 +108,7 @@ export interface NotesListProps extends PillarListProps {
   isNoteLocked: (n: LocalNote) => boolean;
 
   // Actions
-  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix', customPreset?: CustomPresetId) => void;
+  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban' | 'matrix' | 'spreadsheet', customPreset?: CustomPresetId) => void;
   /** Opens the generator directly on a specific mode (or the remembered default). */
   onOpenGenerator: (mode?: GeneratorTab) => void;
   /** Opens the file picker to upload a 2FA QR code image. */
@@ -406,7 +407,7 @@ export function NotesList({
   );
   /** What the progressive reveal counts: headers and shown items together. */
   const revealTotal = entries ? entries.length : displayNotes.length;
-  const showTotpRows = view === 'vault' && vaultFilter === 'totp';
+  const showTotpRows = useHasPositiveQueryFilter(search, 'has', 'totp') || (view === 'vault' && vaultFilter === 'totp');
   const tailHeights = useMemo(
     () => viewMode === 'list' && displayNotes.length > 100
       ? remainingRowHeights(entries ?? displayNotes, listPrefs, isNoteLocked, undefined, showTotpRows) : undefined,
@@ -578,6 +579,96 @@ export function NotesList({
     },
   ];
 
+  const short = useShortList() && showSearchTools;
+  const meta = showSearchTools && (
+    <SearchMetaStrip search={search} count={displayNotes.length} results={searchPending ? undefined : displayNotes} tabIndex={mobileTabIndex} pro={!isPro} />
+  );
+  const filters = (
+    <>
+      {view !== 'trash' && (
+        <ListFilterChips
+          folderName={activeFolderName}
+          tag={selectedTag}
+          onClearFolder={onClearFolder}
+          onClearTag={onClearTag}
+          tracker={trackerFocus?.chip ?? null}
+        />
+      )}
+      {trackerFocus && !search.trim() && <FocusSummary focus={trackerFocus} />}
+      {view === 'trash' && quotaMaxBytes != null && quotaMaxBytes > 0 && quotaUsedBytes != null && (
+        <StorageBar
+          label={t('settings:tabs.storage')}
+          usedBytes={quotaUsedBytes}
+          maxBytes={quotaMaxBytes}
+          onRefresh={onRefreshStorage}
+          onOpen={onOpenStorage}
+        />
+      )}
+      {view === 'trash' && onAutoDeleteTrashDaysChange && (
+        // One short word; the rule ("Auto-delete after 30 days") is in the
+        // "?" beside it, on hover or a tap, so a narrow pane never breaks it.
+        <Switch
+          label={t('common:actions.delete')}
+          hint={<HelpTip text={t('trash.autoDelete')} />}
+          checked={autoDeleteTrashDays > 0}
+          onChange={(on) => onAutoDeleteTrashDaysChange(on ? 30 : 0)}
+          className="shrink-0 px-4 py-2 gap-2 select-none"
+        />
+      )}
+      {view === 'trash' && onRestoredCopy && (
+        <React.Suspense fallback={null}>
+          <TrashReplacedCopies taskPort={taskPort} shutViews={shutViews} requestPinGate={requestPinGate} onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />
+        </React.Suspense>
+      )}
+    </>
+  );
+  const tools = (
+    <>
+      {short && search.trim() && <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-divider">{meta}</div>}
+      {/* Removing a filter on blur must not move Save view between pointer down and click. */}
+      {showSearchTools && (
+        <QueryFilterChips
+          search={search}
+          tabIndex={mobileTabIndex}
+          onChange={(value) => {
+            setSearch(value);
+            searchInputRef.current?.focus();
+          }}
+        />
+      )}
+      {view === 'vault' && <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />}
+      {view === 'drawings' && onCanvasFilterChange && (
+        <CanvasKindFilter
+          filter={canvasFilter}
+          counts={canvasCounts ?? null}
+          onChange={onCanvasFilterChange}
+          tabIndex={mobileTabIndex}
+        />
+      )}
+      {/* Journals owns this switch. All follows it. */}
+      {checkInToggle && view === 'journal' && (
+        <div className="shrink-0 px-4 py-2 border-b border-divider">
+          <Switch
+            label={t('shell:checkIn.toggle')}
+            checked={checkInToggle.on}
+            onChange={checkInToggle.onChange}
+            className="gap-2 select-none"
+            labelClassName="text-small text-pn-muted"
+          />
+        </div>
+      )}
+      {selectionMode && selectedIds.size > 0 && (
+        <SelectionCountStrip
+          selectedCount={selectedIds.size}
+          visibleSelectedCount={displayNotes.filter((n) => selectedIds.has(n.id)).length}
+          totalCount={displayNotes.length}
+          onSelectAll={onSelectAllVisible}
+          onDeselectAll={onDeselectAll}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
       {selectionMode && selectedIds.size > 0 ? (
@@ -690,48 +781,7 @@ export function NotesList({
       </div>
       )}
       {afterHeader}
-      {/* Active filter chips - shared with the Tasks, Files and Bookmarks
-          pillars via ListFilterChips. Hidden in trash (neither filter
-          reaches it); the row no-ops when nothing is active. */}
-      {view !== 'trash' && (
-        <ListFilterChips
-          folderName={activeFolderName}
-          tag={selectedTag}
-          onClearFolder={onClearFolder}
-          onClearTag={onClearTag}
-          tracker={trackerFocus?.chip ?? null}
-        />
-      )}
-      {trackerFocus && !search.trim() && <FocusSummary focus={trackerFocus} />}
-      {/* Storage bar - shown in trash view to encourage emptying. */}
-      {view === 'trash' && quotaMaxBytes != null && quotaMaxBytes > 0 && quotaUsedBytes != null && (
-        <StorageBar
-          label={t('settings:tabs.storage')}
-          usedBytes={quotaUsedBytes}
-          maxBytes={quotaMaxBytes}
-          onRefresh={onRefreshStorage}
-          onOpen={onOpenStorage}
-        />
-      )}
-      {/* Auto-delete toggle - shown in trash view. */}
-      {view === 'trash' && onAutoDeleteTrashDaysChange && (
-        // One short word; the rule ("Auto-delete after 30 days") is in the
-        // "?" beside it, on hover or a tap, so a narrow pane never breaks it.
-        <Switch
-          label={t('common:actions.delete')}
-          hint={<HelpTip text={t('trash.autoDelete')} />}
-          checked={autoDeleteTrashDays > 0}
-          onChange={(on) => onAutoDeleteTrashDaysChange(on ? 30 : 0)}
-          className="shrink-0 px-4 py-2 gap-2 select-none"
-        />
-      )}
-      {/* Replaced copies of notes that are gone, which no History window
-          shows any more (beta #203). Only while there is one. */}
-      {view === 'trash' && onRestoredCopy && (
-        <React.Suspense fallback={null}>
-          <TrashReplacedCopies taskPort={taskPort} shutViews={shutViews} requestPinGate={requestPinGate} onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />
-        </React.Suspense>
-      )}
+      {!short && filters}
       <ListSearchRow className="relative flex-wrap gap-2 md:p-3">
         <div className="flex min-w-[min(100%,11rem)] flex-1 items-center gap-2">
           <ListSearchInput
@@ -763,16 +813,13 @@ export function NotesList({
             </div>
           )}
         </div>
-        {showSearchTools && (
-          <SearchMetaStrip search={search} count={displayNotes.length} results={searchPending ? undefined : displayNotes} tabIndex={mobileTabIndex} pro={!isPro} />
-        )}
+        {!short && meta}
         {showListPrefs && (
           <ListPrefsPopover
             store={listPrefsStore}
             onChange={onListPrefsChange}
             onClose={() => setShowListPrefs(false)}
             anchorRef={listPrefsButtonRef}
-            className="absolute end-3 top-full mt-1"
             singleTypeList={singleTypeList}
             calendarRows={view === 'journal' || view === 'all' || view === 'home'}
             moodRow={view === 'journal'}
@@ -791,54 +838,9 @@ export function NotesList({
           />
         )}
       </ListSearchRow>
-      {/* Removing a filter on blur must not move Save view between pointer down and click. */}
-      {showSearchTools && (
-        <QueryFilterChips
-          search={search}
-          tabIndex={mobileTabIndex}
-          onChange={(value) => {
-            setSearch(value);
-            searchInputRef.current?.focus();
-          }}
-        />
-      )}
-      {/* Vault & Canvas kind filters. */}
-      {view === 'vault' && <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />}
-      {view === 'drawings' && onCanvasFilterChange && (
-        <CanvasKindFilter
-          filter={canvasFilter}
-          counts={canvasCounts ?? null}
-          onChange={onCanvasFilterChange}
-          tabIndex={mobileTabIndex}
-        />
-      )}
-      {/* One switch under the search for the entries the list leaves out,
-          kept in its own row here as the pillar's own (ui-patterns.md
-          section 220). Journals only: All follows it. */}
-      {checkInToggle && view === 'journal' && (
-        <div className="shrink-0 px-4 py-2 border-b border-divider">
-          <Switch
-            label={t('shell:checkIn.toggle')}
-            checked={checkInToggle.on}
-            onChange={checkInToggle.onChange}
-            className="gap-2 select-none"
-            labelClassName="text-small text-pn-muted"
-          />
-        </div>
-      )}
-      {/* Selection count strip - sits below the search bar so the
-          toolbar's h-14 row stays narrow-sidebar friendly. Only
-          rendered while multi-select is active. */}
-      {selectionMode && selectedIds.size > 0 && (
-        <SelectionCountStrip
-          selectedCount={selectedIds.size}
-          totalCount={displayNotes.length}
-          onSelectAll={onSelectAllVisible}
-          onDeselectAll={onDeselectAll}
-        />
-      )}
+      {!short && tools}
       {view === 'calendar' && calendarBody ? calendarBody : view === 'dashboard' && dashboard ? dashboard.body : (
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
+      <ItemList list={list} tools={short && <>{filters}{tools}</>} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}
         className={viewMode === 'grid' && selectionMode ? '[overflow-anchor:none]' : ''}>
         {todayHere && today && (
           <TodayRow cards={{ ...today, calendar: calendarHere }} open={todayOpen} grid={viewMode === 'grid'} />

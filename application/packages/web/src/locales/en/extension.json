@@ -6,6 +6,7 @@
     "commandSaveNote": "Save the page as a note",
     "commandLock": "Lock the vault",
     "commandGenerate": "Generate a password and copy it",
+    "commandNinja": "Open Ninja quick access",
     "commandSaveBookmark": "Save the page as a bookmark",
     "commandSaveTabs": "Save open tabs as bookmarks",
     "commandNewNote": "Write a new note",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Connect this browser",
     "step1": "Open PrivacyNotes on this computer or use.privacynotes.app.",
-    "step2": "Open Settings > Apps & plugins > Browser extension and choose Make a code.",
+    "step2": "Open Settings > Browser and choose Make a code.",
     "step3": "Paste the code here.",
     "codeLabel": "Code from the app",
     "paste": "Paste",
     "connect": "Connect",
     "badCode": "This code is not complete. Copy it again from the app.",
-    "usedCode": "This code is used up or older than 10 minutes. Make a new one in the app. Your connected browsers are in Settings > Apps & plugins > Browser extension.",
+    "usedCode": "This code is used up or older than 10 minutes. Make a new one in the app. Your connected browsers are in Settings > Browser.",
     "offline": "Cannot reach PrivacyNotes. Check your connection and try again.",
     "connected": "Connected",
     "connectedClips": "Clips ready.",
@@ -68,9 +69,16 @@
     "pick": "Pick",
     "pickParts": "Pick parts",
     "pickHelp": "Choose sections to keep in page order.",
+    "pickHint": "Click parts to keep. Click inside a kept part to leave that piece out.",
+    "pickCounts": "{{words}} words · {{pictures}} pictures",
+    "pickTooBig": "Selection is too large. Remove a part to clip.",
+    "pickUnavailable": "Could not start the page picker on this tab.",
     "capture": "Capture",
     "screenshot": "Capture area",
     "cropHelp": "Drag over the part of the picture to save.",
+    "shotDrag": "Drag over the part to keep.",
+    "shotWhole": "Whole visible page",
+    "shotSaved": "Screenshot saved.",
     "cropUnavailable": "Could not capture this tab. Open the extension on the page and try again.",
     "pageChanged": "The page changed. Open the clip again.",
     "selection": "Selection",
@@ -234,6 +242,9 @@
     "label": "Clip or Vault",
     "clip": "Clip"
   },
+  "header": {
+    "popOut": "Pop out to a new window"
+  },
   "notice": {
     "clearsIn": "Clears in {{seconds}} s",
     "copyFailed": "Could not copy",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Goes out when you are online"
   },
   "fill": {
+    "filled": "Filled",
     "notFilled": "Not filled",
     "couldNot": "Could not fill",
     "nothing": "No login field on this page",
@@ -379,5 +391,10 @@
     "noticeSaved_other": "{{count}} tabs saved",
     "bookmarksNextSync": "Shows in Bookmarks at the next sync",
     "failed": "Could not save these tabs. Try again."
+  },
+  "palette": {
+    "placeholder": "Search Vault or run an action...",
+    "actionCross": "Blocked: this form sends your login to another site.",
+    "noAlias": "Set up an email alias in the generator first."
   }
 }

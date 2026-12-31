@@ -47,14 +47,14 @@ export function Disclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={toggle}
-        className={`flex items-center gap-1.5 ${TOUCH_ROW} text-body text-pn-soft hover:text-pn transition`}
+        className={`flex max-w-full items-center gap-1.5 ${TOUCH_ROW} text-start text-body text-pn-soft hover:text-pn transition`}
       >
         <CaretRight
           aria-hidden="true"
           className={`shrink-0 transition-transform ${isOpen ? 'rotate-90 rtl:-rotate-90' : ''}`}
         />
         <span>{label}</span>
-        {meta && <span className="text-small text-pn-muted">{meta}</span>}
+        {meta && <span className="min-w-0 text-small text-pn-muted">{meta}</span>}
       </button>
       {isOpen && children !== undefined && (
         <div id={panelId} className={panelClassName ?? 'mt-2'}>

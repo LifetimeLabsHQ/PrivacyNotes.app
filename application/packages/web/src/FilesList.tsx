@@ -5,7 +5,7 @@
  * "Upload files" creates a new note with the uploaded file attached.
  */
 
-import { useState, useMemo, useRef, useEffect, useCallback, useContext, type DragEvent } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback, useContext, useImperativeHandle, type DragEvent } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem } from './ContextMenu';
@@ -29,7 +29,7 @@ import { formatInstant, useDateFormatKey } from './intlFormat';
 import { CardGlyph, TagChips, fileGlyph } from './NoteRow';
 import { ItemFlags, ItemRow, ItemTile, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
 import { itemLookDraw, useNoteLook } from './looks/LookGlyph';
-import { itemGridClass, routeItemClick, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { itemGridClass, routeItemClick, useContextTarget, useItemList, useShortList, type PillarListProps } from './itemList';
 import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, SlidersHorizontal, Upload, FunnelSimple, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed, HardDrives } from './icons';
 import { Button, EmptyState, IconUpgrade, KindPicker, SelectionCountStrip, type KindChip } from './ui';
 import { NewButton } from './NewButton';
@@ -39,7 +39,7 @@ import { openPdfEditor } from './pdf/pdfEditorBridge';
 import { loadAttachmentData } from './EncryptedAttachment';
 import { loadStoredImageBytes } from './EncryptedImage';
 import { IMAGE_FORMAT_MIME, sniffImageFormat } from './imageMetadata';
-import { suppressShiftTextSelection } from './useMultiSelect';
+import { suppressShiftTextSelection, type FileSelection } from './useMultiSelect';
 import { ListSearchInput } from './ListSearchInput';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { ListNav } from './notesView/ListNav';
@@ -58,6 +58,7 @@ import { isUuid } from './uuid';
 import {
   fileCategory,
   fileDragIds,
+  fileItemKey,
   fileItemMediaRef,
   getFileTypeLabel,
   hasCoverFileItem,
@@ -82,7 +83,11 @@ export {
 // ── Component ──────────────────────────────────────────────────────────
 
 interface FilesListProps extends PillarListProps {
+  fileSelectionRef?: React.RefObject<FileSelection | null>;
   fileItems: FileItem[];
+  /** Unscoped account files used to keep folder-hidden selections alive while
+   *  still dropping files removed by an edit. Defaults to `fileItems`. */
+  allFileItems?: FileItem[];
   filesCount: number;
   /** Active tag filter - the chip beside the folder one. */
   activeTag: string | null;
@@ -165,6 +170,8 @@ function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgra
 export function FilesList({
   place = null,
   fileItems,
+  allFileItems,
+  fileSelectionRef,
   activeFolderName,
   onSelectView,
   hiddenViews,
@@ -256,11 +263,6 @@ export function FilesList({
   // Read sort from shared prefs. Map 'modified' → editedAt, 'title' → name.
   const sortField = listPrefs.sortField;
   const sortDir = listPrefs.sortDir;
-  /** Composite key for a file row: "noteId:uuid". Content-hash dedup
-   *  means identical files across different notes share the same uuid,
-   *  so bare uuid isn't unique in the list. */
-  const fileKey = (f: FileItem) => `${f.noteId}:${f.uuid}`;
-
   /** Composite key of the file row that was right-clicked - highlighted
    *  while the context menu is open. */
   const [contextTargetId, setContextTargetId] = useContextTarget();
@@ -280,25 +282,15 @@ export function FilesList({
    *  own. Mirrors `lastSelectedId` in useMultiSelect, in file-key space. */
   const [lastFileKey, setLastFileKey] = useState<string | null>(null);
 
-  // Clear local file selection when parent clears (e.g. view switch).
-  useEffect(() => {
-    if (!selectionMode && selectedFileIds.size > 0) {
-      setSelectedFileIds(new Set());
-      setLastFileKey(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectionMode]);
-
   // Clear active file highlight when the editor navigates away from the
   // active file's parent note (e.g. user opened a different note).
   useEffect(() => {
     if (!activeFileId) return;
-    const item = fileItems.find((f) => fileKey(f) === activeFileId);
+    const item = fileItems.find((f) => fileItemKey(f) === activeFileId);
     if (!item || item.noteId !== currentNoteId) {
       setActiveFileId(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentNoteId]);
+  }, [activeFileId, currentNoteId, fileItems]);
 
   /** Commit a file-key selection and mirror it onto the parent's note-ID
    *  selection. A note is selected iff at least one of its files is, so the
@@ -308,16 +300,16 @@ export function FilesList({
    *  twice, which toggles every note ID on and straight back off. */
   function applyFileSelection(next: Set<string>, anchor: string | null) {
     setSelectedFileIds(next);
-    setLastFileKey(anchor);
+    setLastFileKey(next.size > 0 ? anchor : null);
     const wanted = new Set(
-      fileItems.filter((f) => next.has(fileKey(f))).map((f) => f.noteId)
+      fileItems.filter((f) => next.has(fileItemKey(f))).map((f) => f.noteId)
     );
     for (const nid of wanted) if (!selectedIds.has(nid)) onToggleSelected(nid);
     for (const nid of selectedIds) if (!wanted.has(nid)) onToggleSelected(nid);
   }
 
   function toggleFileSelected(item: FileItem) {
-    const key = fileKey(item);
+    const key = fileItemKey(item);
     const next = new Set(selectedFileIds);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -329,13 +321,13 @@ export function FilesList({
    *  the file list's own visible order instead of the note list's. Falls
    *  back to a plain toggle when there is no usable anchor. */
   function rangeSelectFiles(item: FileItem) {
-    const key = fileKey(item);
+    const key = fileItemKey(item);
     const anchor = lastFileKey ?? (selectedFileIds.size === 0 ? activeFileId : null);
     if (!anchor || anchor === key) {
       toggleFileSelected(item);
       return;
     }
-    const keys = filtered.map((f) => fileKey(f));
+    const keys = filtered.map(fileItemKey);
     const a = keys.indexOf(anchor);
     const b = keys.indexOf(key);
     if (a < 0 || b < 0) {
@@ -352,7 +344,8 @@ export function FilesList({
   }
 
   function selectAllFiles() {
-    const keys = filtered.map((f) => fileKey(f));
+    if (!filtered.length) return;
+    const keys = filtered.map(fileItemKey);
     applyFileSelection(new Set(keys), keys[keys.length - 1] ?? null);
   }
 
@@ -389,7 +382,7 @@ export function FilesList({
   /** Build the per-file context menu with sort/filter/actions. */
   const buildFileMenu = useCallback((item: FileItem): ContextMenuItem[] => {
     const starred = isNoteStarred(item.noteId);
-    const isSelected = selectedFileIds.has(fileKey(item));
+    const isSelected = selectedFileIds.has(fileItemKey(item));
     return [
       // ── Select / Deselect ────────────────────────────────────────
       {
@@ -468,14 +461,14 @@ export function FilesList({
           }]
         : []),
       {
-        label: t('common:actions.delete'),
+        label: item.standalone ? t('common:actions.delete') : t('filesList.deleteEntire', { count: 1 }),
         icon: iconTrash(),
         destructive: true,
         onSelect: () => onTrash(item.noteId),
       },
     ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, selectedFileIds, isNoteStarred, onToggleStar, onTrash, onRenameFile, onCopyShortcut]);
+  }, [filter, selectedFileIds, fileItems, selectedIds, isNoteStarred, onToggleStar, onTrash, onRenameFile, onCopyShortcut]);
 
   /** Notes the PIN guards right now, and a key that changes when they do. */
   const gated = gatedNoteIds();
@@ -489,6 +482,26 @@ export function FilesList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fileItems, gatedKey, listPrefs.showLocked, listPrefs.showProtected],
   );
+
+  // Search, type, and folder filters hide selections. Editing a note can
+  // remove an attachment outright while its parent and siblings stay in the list.
+  const reconciliationItems = allFileItems ?? fileItems;
+  useEffect(() => {
+    if (!selectedFileIds.size) return;
+    if (!selectionMode) {
+      setSelectedFileIds(new Set());
+      setLastFileKey(null);
+      return;
+    }
+    const available = visibleFileItems(reconciliationItems, gatedNow, { showLocked: true, showProtected: true });
+    const live = new Set(available.map(fileItemKey));
+    const next = new Set([...selectedFileIds].filter((key) => live.has(key)));
+    const anchor = lastFileKey && live.has(lastFileKey) ? lastFileKey : null;
+    if (next.size !== selectedFileIds.size) applyFileSelection(next, anchor);
+    else if (anchor !== lastFileKey) setLastFileKey(null);
+    // Reconcile only when the parent clears or the account's actual files change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionMode, reconciliationItems, gatedKey]);
 
   /** A file item no note uses. A file inside a note is in use by that note. */
   const isUnused = useCallback((f: FileItem) => {
@@ -579,7 +592,7 @@ export function FilesList({
   // pinned standalone files sit above unpinned ones).
   const standaloneGrouping = useItemGroups<FileItem>({
     items: standaloneFiles,
-    idOf: fileKey,
+    idOf: fileItemKey,
     dateOf: (f) => new Date(sortField === 'created' ? f.createdAt : f.editedAt),
     titleOf: (f) => f.label,
     typeOf: (f) => fileTypeGroupKey(fileCategory(f)),
@@ -597,7 +610,7 @@ export function FilesList({
   });
   const otherGrouping = useItemGroups<FileItem>({
     items: otherFiles,
-    idOf: fileKey,
+    idOf: fileItemKey,
     dateOf: (f) => new Date(sortField === 'created' ? f.createdAt : f.editedAt),
     titleOf: (f) => f.label,
     typeOf: (f) => fileTypeGroupKey(fileCategory(f)),
@@ -658,7 +671,7 @@ export function FilesList({
    * tag the whole host note. Ids only, so a drop into an editor makes nothing.
    */
   const fileDragProps = (item: FileItem) => {
-    const ids = () => fileDragIds(item, filtered, (f) => selectedFileIds.has(fileKey(f)), selectedFileIds.size > 0);
+    const ids = () => fileDragIds(item, filtered, (f) => selectedFileIds.has(fileItemKey(f)), selectedFileIds.size > 0);
     if (ids().length === 0) return {};
     return {
       draggable: true,
@@ -698,25 +711,34 @@ export function FilesList({
     const shown = visible.filter((f) => isViewableFileItem(f) && !gated.has(f.noteId));
     const index = shown.indexOf(item);
     if (index < 0) return;
-    const startKey = fileKey(item);
+    const startKey = fileItemKey(item);
     openMediaViewer({
       items: shown.map(fileItemMediaRef),
       index,
       onClose: (last) => {
         const landed = shown[last];
-        if (!landed || fileKey(landed) === startKey) return;
-        setActiveFileId(fileKey(landed));
+        if (!landed || fileItemKey(landed) === startKey) return;
+        setActiveFileId(fileItemKey(landed));
         onOpenNote(landed.noteId, landed.uuid);
       },
     });
   }
+
+  const visibleSelected = useMemo(
+    () => selectedFileIds.size ? filtered.filter((f) => selectedFileIds.has(fileItemKey(f))) : [],
+    [filtered, selectedFileIds],
+  );
+  useImperativeHandle(fileSelectionRef, () => ({
+    selectAll: selectAllFiles,
+    visibleNoteIds: () => visibleSelected.map((f) => f.noteId),
+  }));
 
   // Contextual PDF multi-select actions: Merge PDF when 2+ PDFs are selected,
   // Make PDF when 2+ images are selected. Invisible otherwise.
   const pdfSelectionActions = useMemo((): SelectionToolbarAction[] => {
     if (selectedFileIds.size < 2) return [];
     const gated = gatedNoteIds();
-    const chosen = filtered.filter((f) => selectedFileIds.has(fileKey(f)) && !gated.has(f.noteId));
+    const chosen = visibleSelected.filter((f) => !gated.has(f.noteId));
     if (chosen.length < 2) return [];
     if (chosen.every((f) => f.kind === 'attachment' && isPdf(f.mime, f.name))) {
       return [{
@@ -768,59 +790,11 @@ export function FilesList({
     }
     return [];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFileIds, filtered, isPro, t]);
+  }, [selectedFileIds, visibleSelected, isPro, t]);
 
-  return (
-    <div
-      className="relative flex flex-col h-full"
-      onDragEnter={handlePaneDragEnterOrOver}
-      onDragOver={handlePaneDragEnterOrOver}
-      onDragLeave={handlePaneDragLeave}
-      onDrop={handlePaneDrop}
-    >
-      {dragOverFiles && (
-        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-surface-2/90 backdrop-blur-[1px]">
-          <Upload size={28} className="text-accent" aria-hidden="true" />
-          <p className="text-body font-medium text-pn">{t('filesList.dropToUpload')}</p>
-        </div>
-      )}
-      {/* ── Header bar - matches NotesList h-14 pattern ──────────── */}
-      {selectedFileIds.size > 0 ? (
-        <SelectionToolbar
-          mode="normal"
-          allStarred={selectionAllStarred}
-          allArchived={selectionAllArchived}
-          onClear={clearFileSelection}
-          onFavorite={onBulkFavorite}
-          onArchive={onBulkArchive}
-          onTag={onBulkTag}
-          onMoveToFolder={onBulkMoveToFolder}
-          foldersUnlocked={foldersUnlocked}
-          onExport={onBulkExport}
-          onDelete={onBulkTrash}
-          onRestore={() => {}}
-          onDeleteForever={() => {}}
-          extraActions={pdfSelectionActions}
-        />
-      ) : (
-      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
-
-        <ListNav
-          hiddenViews={hiddenViews}
-          view="files"
-          onSelectView={onSelectView}
-          onOpenDrawer={onOpenDrawer}
-          title={t('shell:tagsRail.files')}
-          icon={<PILLAR_GLYPHS.files size={26} className="text-accent shrink-0" aria-hidden="true" />}
-        />
-        <NewButton
-          onClick={() => onUploadFiles()}
-          tabIndex={mobileTabIndex}
-          label={t('filesList.upload')}
-        />
-      </div>
-      )}
-
+  const short = useShortList();
+  const selectionAndFilters = (
+    <>
       {/* Folder filter chip - same shared chip the notes list renders. */}
       <ListFilterChips
         folderName={activeFolderName}
@@ -833,55 +807,17 @@ export function FilesList({
       {selectedFileIds.size > 0 && (
         <SelectionCountStrip
           selectedCount={selectedFileIds.size}
+          visibleSelectedCount={visibleSelected.length}
           totalCount={filtered.length}
           label={t('filesList.selectedOf', { selected: selectedFileIds.size, total: filtered.length })}
           onSelectAll={selectAllFiles}
           onDeselectAll={clearFileSelection}
         />
       )}
-
-      {/* ── Search row + sort button - matches NotesList layout ───── */}
-      <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
-        <div className="flex items-stretch gap-2">
-          <ListSearchInput
-            inputRef={searchInputRef}
-            tabIndex={mobileTabIndex}
-            value={search}
-            onChange={setSearch}
-            placeholder={t('filesList.searchPlaceholder')}
-          />
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
-          <button
-            ref={sortBtnRef}
-            type="button"
-            onClick={() => setSortOpen((v) => !v)}
-            tabIndex={mobileTabIndex}
-            aria-label={t('shell:tasksList.sortOptions')}
-            aria-expanded={sortOpen}
-            className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
-              sortOpen
-                ? 'bg-accent/10 border-accent text-accent-strong'
-                : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
-            }`}
-          >
-            <FunnelSimple />
-          </button>
-          </HoverLabel>
-        </div>
-        {sortOpen && (
-          <ListPrefsPopover
-            store={listPrefsStore}
-            onChange={onListPrefsChange}
-            onClose={() => setSortOpen(false)}
-            anchorRef={sortBtnRef}
-            className="absolute end-3 top-full mt-1"
-            titleLabel={t('filesList.sortName')}
-            pillar="files"
-            showSizeToggle
-            groupOptions={groupOptionsForView('files')}
-          />
-        )}
-      </div>
+    </>
+  );
+  const fileTools = (
+    <>
       <SearchCountStrip search={search} count={filtered.length} />
       {/* ── Type filter picker: below the search row, matching Vault & Canvas ── */}
       <KindPicker label={t('filesList.filterLabel')} kinds={kindChips} value={filter} onChange={setFilter} tabIndex={mobileTabIndex} />
@@ -923,6 +859,105 @@ export function FilesList({
           )}
         </StorageFold>
       )}
+    </>
+  );
+
+  return (
+    <div
+      className="relative flex flex-col h-full"
+      onDragEnter={handlePaneDragEnterOrOver}
+      onDragOver={handlePaneDragEnterOrOver}
+      onDragLeave={handlePaneDragLeave}
+      onDrop={handlePaneDrop}
+    >
+      {dragOverFiles && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-surface-2/90 backdrop-blur-[1px]">
+          <Upload size={28} className="text-accent" aria-hidden="true" />
+          <p className="text-body font-medium text-pn">{t('filesList.dropToUpload')}</p>
+        </div>
+      )}
+      {/* ── Header bar - matches NotesList h-14 pattern ──────────── */}
+      {selectedFileIds.size > 0 ? (
+        <SelectionToolbar
+          mode="normal"
+          allStarred={selectionAllStarred}
+          allArchived={selectionAllArchived}
+          onClear={clearFileSelection}
+          onFavorite={onBulkFavorite}
+          onArchive={onBulkArchive}
+          onTag={onBulkTag}
+          onMoveToFolder={onBulkMoveToFolder}
+          foldersUnlocked={foldersUnlocked}
+          onExport={onBulkExport}
+          onDelete={onBulkTrash}
+          deleteLabel={t('filesList.deleteEntire', { count: selectedIds.size })}
+          onRestore={() => {}}
+          onDeleteForever={() => {}}
+          extraActions={pdfSelectionActions}
+        />
+      ) : (
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+
+        <ListNav
+          hiddenViews={hiddenViews}
+          view="files"
+          onSelectView={onSelectView}
+          onOpenDrawer={onOpenDrawer}
+          title={t('shell:tagsRail.files')}
+          icon={<PILLAR_GLYPHS.files size={26} className="text-accent shrink-0" aria-hidden="true" />}
+        />
+        <NewButton
+          onClick={() => onUploadFiles()}
+          tabIndex={mobileTabIndex}
+          label={t('filesList.upload')}
+        />
+      </div>
+      )}
+
+      {!short && selectionAndFilters}
+
+      {/* ── Search row + sort button - matches NotesList layout ───── */}
+      <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
+        <div className="flex items-stretch gap-2">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            tabIndex={mobileTabIndex}
+            value={search}
+            onChange={setSearch}
+            placeholder={t('filesList.searchPlaceholder')}
+          />
+          <HoverLabel label={t('notes:search.sortOptions')} position="above-end">
+          <button
+            ref={sortBtnRef}
+            type="button"
+            onClick={() => setSortOpen((v) => !v)}
+            tabIndex={mobileTabIndex}
+            aria-label={t('notes:search.sortOptions')}
+            aria-expanded={sortOpen}
+            className={`shrink-0 inline-flex items-center justify-center w-10 h-10 [@media(hover:none)]:w-11 [@media(hover:none)]:h-11 rounded-md border transition ${
+              sortOpen
+                ? 'bg-accent/10 border-accent text-accent-strong'
+                : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
+            }`}
+          >
+            <FunnelSimple />
+          </button>
+          </HoverLabel>
+        </div>
+        {sortOpen && (
+          <ListPrefsPopover
+            store={listPrefsStore}
+            onChange={onListPrefsChange}
+            onClose={() => setSortOpen(false)}
+            anchorRef={sortBtnRef}
+            titleLabel={t('filesList.sortName')}
+            pillar="files"
+            showSizeToggle
+            groupOptions={groupOptionsForView('files')}
+          />
+        )}
+      </div>
+      {!short && fileTools}
 
       {/* ── File list ─────────────────────────────────────────────── */}
       <PullToSyncBar {...pull} />
@@ -932,6 +967,8 @@ export function FilesList({
         className="flex-1 overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
         onMouseDown={suppressShiftTextSelection}
       >
+        {short && selectionAndFilters}
+        {short && fileTools}
         {filtered.length === 0 && !search.trim() && (activeFolderName !== null || activeTag !== null) ? (
           /* Filtered down to nothing. The empty state below invites the user
              to upload their first file, which is wrong and alarming for
@@ -997,17 +1034,10 @@ export function FilesList({
           <div className={itemGridClass(viewMode === 'grid')}>
             {(() => {
               const isGrid = viewMode === 'grid';
-              const renderFileItem = (item: FileItem, idx: number, underPinnedGroup: boolean) => {
-              const fk = fileKey(item);
+              const renderFileItem = (item: FileItem, underPinnedGroup: boolean) => {
+              const fk = fileItemKey(item);
               const isSelected = selectedFileIds.has(fk);
               const isOpen = activeFileId === fk;
-              // React key must be unique per row. fileKey (noteId:uuid) is NOT
-              // unique when the same content is embedded more than once in one
-              // note - content-hash dedup gives identical files a shared uuid.
-              // Duplicate keys corrupt list reconciliation and strand stale rows
-              // when the type filter changes. Suffix the array index to
-              // guarantee uniqueness; fk still drives selection/highlight state.
-              const rowKey = `${fk}::${idx}`;
               // Picture thumbnails only in grid mode; list view keeps the
               // compact icon row (previews were too heavy/odd inline). An
               // uploaded picture is an attachment, and it gets one too, and a
@@ -1070,7 +1100,7 @@ export function FilesList({
                 };
                 return (
                   <FileEntry
-                    key={rowKey}
+                    key={fk}
                     item={listItem}
                     file={item}
                     height={rowHeight(item)}
@@ -1088,7 +1118,7 @@ export function FilesList({
               // fills the tile, and the name, the flags and the size sit on it.
               return (
                 <button
-                  key={rowKey}
+                  key={fk}
                   {...rootProps}
                   data-item-id={item.noteId}
                   type="button"
@@ -1139,7 +1169,6 @@ export function FilesList({
                 items: FileItem[],
                 bandGrouping: typeof standaloneGrouping,
                 limit: number,
-                indexOffset: number,
               ) => {
                 if (limit <= 0) return null;
                 return bandGrouping.entries
@@ -1147,20 +1176,20 @@ export function FilesList({
                       e.kind === 'header'
                         ? bandGrouping.header(e, isGrid)
                         : (
-                          <ListRowDepth key={`${fileKey(e.item)}::${e.index + indexOffset}`} depth={isGrid ? 0 : e.depth}>
-                            {renderFileItem(e.item, e.index + indexOffset, bandGrouping.pinnedGroup)}
+                          <ListRowDepth key={fileItemKey(e.item)} depth={isGrid ? 0 : e.depth}>
+                            {renderFileItem(e.item, bandGrouping.pinnedGroup)}
                           </ListRowDepth>
                         ),
                     )
-                  : items.slice(0, limit).map((item, idx) => renderFileItem(item, idx + indexOffset, bandGrouping.pinnedGroup));
+                  : items.slice(0, limit).map((item) => renderFileItem(item, bandGrouping.pinnedGroup));
               };
               if (!showSections) {
-                return renderBand(standaloneFiles, standaloneGrouping, list.reveal.visible, 0);
+                return renderBand(standaloneFiles, standaloneGrouping, list.reveal.visible);
               }
               const standaloneBudget = Math.min(list.reveal.visible, standaloneRevealCount);
               const otherBudget = Math.max(0, list.reveal.visible - standaloneRevealCount);
-              const filesContent = !filesFolded && renderBand(standaloneFiles, standaloneGrouping, standaloneBudget, 0);
-              const otherContent = !otherFolded && renderBand(otherFiles, otherGrouping, otherBudget, standaloneFiles.length);
+              const filesContent = !filesFolded && renderBand(standaloneFiles, standaloneGrouping, standaloneBudget);
+              const otherContent = !otherFolded && renderBand(otherFiles, otherGrouping, otherBudget);
               if (isGrid) {
                 return (
                   <>

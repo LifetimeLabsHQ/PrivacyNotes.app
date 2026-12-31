@@ -554,14 +554,14 @@ export function buildSignOut(deps: {
       clearLocalSettings(keepSettings);
       if (localOnlySession && cleared && !opts?.keepUnsyncedNotes && holdsSignOutMark(signOutMark) && ownsLocalData(tabPubkey)) setSyncPaused(false);
       if (!pendingRemote) {
-        if (storageCleared) endSignOutMark(signOutMark);
+        if (storageCleared && cleared) endSignOutMark(signOutMark);
         // Only now: auth-js read the session through the seal for /logout.
         dropSessionSeal();
       } else {
         void pendingRemote.then(async () => {
           if (await takenOver()) return;
           clearSupabaseAuthKeys();
-          if (storageCleared) endSignOutMark(signOutMark);
+          if (storageCleared && cleared) endSignOutMark(signOutMark);
           dropSessionSeal();
         }, () => {});
       }

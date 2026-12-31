@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "PrivacyNotes'a içe aktarma",
     "importSteps": [
-      "PrivacyNotes'u açıp Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
+      "PrivacyNotes'u açıp Ayarlar > Aktarım > İçe aktar yolunu izleyin.",
       "Kaynak olarak **{{app}}** seçeneğini seçin.",
       "Az önce dışa aktardığınız dosyayı sürükleyin ya da tıklayıp seçin.",
       "Önizlemenin neyin geleceğini söylediğine bakın, sonra içe aktarmayı başlatın."
@@ -79,7 +79,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**AliasVault** seçeneğini, ardından .avux veya .csv dosyanızı seçin.",
         "Önizlemeyi ve varsa uyarıları gözden geçirin, ardından içe aktarmayı başlatın.",
         "Öğelerinizi kontrol ettikten sonra dışa aktardığınız şifrelenmemiş dosyayı silin ve çöp kutusundan da kaldırın."
@@ -105,7 +105,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**Kimlik doğrulayıcılar** altında **Aegis Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
         "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
         "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Aegis Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
@@ -131,7 +131,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**Kimlik doğrulayıcılar** altında **Bitwarden Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
         "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
         "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Bitwarden Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
@@ -157,7 +157,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**Kimlik doğrulayıcılar** altında **Ente Auth** seçeneğini seçin. **İçe aktar** düğmesini seçip .txt dosyasını seçin.",
         "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
         "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Ente Auth ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
@@ -181,7 +181,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**Kimlik doğrulayıcılar** altında **Google Authenticator** seçeneğini seçin. **QR kodlarını tara** seçeneğini seçin. Bu aktarımdaki her QR kodunu tarayın, istendiğinde telefonda ilerleyin. Farklı bir aktarım başlatırsanız tarayıcıyı kapatıp yeniden açın.",
         "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
         "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Google Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
@@ -213,7 +213,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "PrivacyNotes'ta **Ayarlar > Aktarım > İçe aktar** bölümünü açın.",
         "**Kimlik doğrulayıcılar** altında **Proton Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
         "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
         "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Proton Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
@@ -290,7 +290,7 @@
       "metaTitle": "2FAS Auth belirteçlerinizi dışa aktarma - PrivacyNotes",
       "lead": "Parolasız bir .2fas yedeği dışa aktarın. PrivacyNotes, zaman tabanlı her belirteç için Kasa'da ayrı bir giriş bilgisi oluşturur. Dönen kodunu görmek için giriş bilgisini açın.",
       "importSteps": [
-        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "PrivacyNotes'ta Ayarlar > Aktarım > İçe aktar yoluna gidin.",
         "**Kimlik doğrulayıcılar** altında **2FAS Auth** seçeneğini seçin. **İçe aktar** düğmesini seçip .2fas dosyanızı seçin.",
         "Atlanan belirteçler için önizlemeyi kontrol edin. İçe aktarılan giriş bilgilerini bir arada bulmak için **Her nota #2fas etiketi ekle** seçeneğini açık bırakın, ardından içe aktarmayı onaylayın.",
         "Kenar çubuğunda **Kasa** bölümünü açın. Her belirteç ayrı bir giriş bilgisidir. Listeyi daraltmak için filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin.",
@@ -545,7 +545,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
+        "PrivacyNotes'ta Ayarlar > Aktarım > İçe aktar yolunu izleyin.",
         "Tuval altında Obsidian Canvas'ı seçin. Ardından .canvas dosyasını veya kasanın .zip dosyasını açın.",
         "Önizlemede eksik görsel olup olmadığını kontrol edip içe aktarmayı onaylayın.",
         "Kenar çubuğunda [Tuval](/tr/help/canvas) bölümünü açıp çizimi dosya adına göre arayın."
@@ -801,8 +801,8 @@
         {
           "h": "Neler geliyor, neler gelmiyor",
           "p": [
-            "Tablolar, kod blokları, vurgular, altı çizili metin, metin rengi ve formüller sağ çıkar. [Kontrol listeleri görev listesine dönüşür](/tr/help/tasks), not hatırlatıcıları notun en üstünde bir göreve dönüşür, ekler ve görseller depolama alanınıza yeniden şifrelenerek girer, web kupürleri kaynak URL'lerini korur, sesli notlar da dökümlerini korur. [İç bağlantılar not bağlantılarına dönüşür](/tr/help/note-links); Evernote not kimliği dışa aktarmadığı için eşleştirme, bağlanan notun başlığı üzerinden yapılır.",
-            "Görevler gelmiyor: dışa aktarma, her görev bloğunun yerine bir \"Content not supported\" yer tutucusu bırakıyor, okunacak başlık, son tarih ya da tamamlanma durumu kalmıyor. Şifreli bloklar şifreli kalır, onları önce Evernote'ta çözün. Özel yazı tipleri, metin hizalaması ve iç içe etiket hiyerarşisi düşer."
+            "Tablolar, kod blokları, vurgular, altı çizili metin, metin rengi ve formüller korunur. [Kontrol listeleri görev listesine dönüşür](/tr/help/tasks), not hatırlatıcıları notun en üstünde bir göreve dönüşür, ekler ve görseller depolama alanınıza yeniden şifrelenerek girer, web kırpmaları kaynak URL'lerini korur, sesli notlar da dökümlerini korur. [İç bağlantılar not bağlantılarına dönüşür](/tr/help/note-links); Evernote not kimliği dışa aktarmadığı için eşleştirme, bağlanan notun başlığı üzerinden yapılır.",
+            ".enex dosyanızdaki Evernote görevleri onay kutuları olarak içe aktarılır. Tamamlanma durumu, bayraklar, bitiş tarihleri, hatırlatıcılar ve tekrarlar korunur. Uygulamada zamanlanamayan tekrar kuralları veya ek hatırlatıcılar metin olarak saklanır ve bir uyarı gösterilir. Dışa aktarılan dosyada görev verileri yerine yalnızca bir yer tutucu varsa içe aktarma başlamadan önce sizi uyarırız. Şifreli bloklar şifreli kalır. Önce Evernote'ta bu blokların şifresini çözün. Özel yazı tipleri, metin hizalaması ve iç içe etiketlerin hiyerarşisi aktarılmaz."
           ]
         },
         {
@@ -836,7 +836,7 @@
         }
       ],
       "importSteps": [
-        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
+        "PrivacyNotes'ta Ayarlar > Aktarım > İçe aktar yolunu izleyin.",
         "Tuval altında Excalidraw'ı seçin. Ardından çiziminizi veya .zip dosyanızı açın.",
         "Önizlemede atlanan çizim veya görsel olup olmadığını kontrol edip içe aktarmayı başlatın.",
         "Kenar çubuğunda [Tuval](/tr/help/canvas) bölümünü açın. Her çizim başlığını dosya adından alır ve .zip arşivindeki alt klasöründe kalır."
@@ -1195,7 +1195,7 @@
       "metaTitle": "Yer imlerini her tarayıcıdan dışa aktarma - PrivacyNotes",
       "lead": "Masaüstündeki her tarayıcı aynı yer imi dosyasını (.html) dışa aktarır ve PrivacyNotes onu klasörleriniz ve tarihlerinizle birlikte okur. Safari bu dosyayı bir .zip içine koyar; o .zip'i açmadan bırakabilirsiniz. Telefondaki hiçbir tarayıcı dışa aktaramaz, bu yüzden orada tarayıcınızın kendi senkronizasyonunu açın ve bilgisayardan dışa aktarın.",
       "importSteps": [
-        "PrivacyNotes'u açın ve Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "PrivacyNotes'u açın ve Ayarlar > Aktarım > İçe aktar yoluna gidin.",
         "**Yer imleri** altında **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** veya **Vivaldi** seçeneğini seçin. Opera dışa aktarımları için **Chrome** seçin.",
         "Dışa aktardığınız dosyayı seçin.",
         "Önizlemeyi kontrol edin, ardından içe aktarmayı başlatın."
@@ -1258,7 +1258,7 @@
         {
           "h": "Geri dışa aktarma",
           "p": [
-            "Ayarlar > Yedekleme ve depolama > Verilerinizi dışa aktarın yolunu izleyip \"Yer imi dosyası (.html)\" seçeneğini seçin. Her tarayıcının okuduğu standart dosyayı klasörleriyle birlikte alırsınız. Yer imleriniz burada asla kilitli kalmaz."
+            "Ayarlar > Aktarım > Dışa aktar yolunu izleyip \"Yer imi dosyası (.html)\" seçeneğini seçin. Her tarayıcının okuduğu standart dosyayı klasörleriyle birlikte alırsınız. Yer imleriniz burada asla kilitli kalmaz."
           ]
         }
       ]
@@ -1269,7 +1269,7 @@
       "metaTitle": "Tarayıcıda kayıtlı parolaları dışa aktarma - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox ve Safari kayıtlı parolalarını düz bir .csv dosyası olarak dışa aktarır ve PrivacyNotes hepsini okur; her satır bir giriş bilgisi olur. Safari kendi .csv dosyasını bir .zip içine koyar; o .zip'i açmadan bırakabilirsiniz.",
       "importSteps": [
-        "PrivacyNotes'u açın ve Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "PrivacyNotes'u açın ve Ayarlar > Aktarım > İçe aktar yoluna gidin.",
         "**Parolalar** altında **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** veya **Vivaldi** seçeneğini seçin. Opera dışa aktarımları için **Chrome** seçin. Parolalar uygulamasından dışa aktardıysanız **Apple Passwords** seçeneğini seçin.",
         "Dışa aktardığınız dosyayı seçin.",
         "Önizlemeyi kontrol edin, ardından içe aktarmayı başlatın."

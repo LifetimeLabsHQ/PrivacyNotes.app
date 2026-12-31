@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "เปิด PrivacyNotes เพื่อซิงค์รายการในคิว";
 "blindDropTooLong" = "ย่อชื่อหรือข้อความแล้วลองอีกครั้ง";
 "tasksTitle" = "งานวันนี้";
-"pinnedNoteEmptyWidget" = "เลือกโน้ตใน การตั้งค่า > อุปกรณ์นี้ > ระบบ";
+"pinnedNoteEmptyWidget" = "เลือกโน้ตใน การตั้งค่า > ระบบ";
 "stateLocked" = "ตู้นิรภัยล็อกอยู่";
 "stateLockedSub" = "ปลดล็อกเพื่อดูวิดเจ็ต";
-"stateEnable" = "เปิดใช้ใน การตั้งค่า > อุปกรณ์นี้ > ระบบ";
+"stateEnable" = "เปิดใช้ใน การตั้งค่า > ระบบ";
 "stateSignIn" = "ลงชื่อเข้าใช้ PrivacyNotes";
 "mood1" = "แย่มาก";
 "mood3" = "ไม่ค่อยดี";

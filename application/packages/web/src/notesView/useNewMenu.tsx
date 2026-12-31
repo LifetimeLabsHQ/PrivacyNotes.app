@@ -79,7 +79,7 @@ export function useNewMenu(args: {
 
   // Ordinary creation follows a pillar on phones. New tab keeps the original in place until the save succeeds.
   function create(target: View, onCreated?: (id: string) => void, opts: {
-    vaultType?: VaultItemType; customPreset?: CustomPresetId; canvasKind?: CanvasItemKind; title?: string; listDocument?: boolean; board?: 'kanban' | 'matrix';
+    vaultType?: VaultItemType; customPreset?: CustomPresetId; canvasKind?: CanvasItemKind; title?: string; listDocument?: boolean; board?: 'kanban' | 'matrix' | 'spreadsheet';
   } = {}) {
     const staysInView = view === 'home' || view === 'starred' || view === 'dashboard' || view === target;
     if (!onCreated && !staysInView && !shutViews.has(target)) void handleSelectView(target);
@@ -117,12 +117,13 @@ export function useNewMenu(args: {
     const moreCanvasOptions = canvasOptions(rootCanvasKinds, onCreated);
     const all: Array<{ section: SpaceSection; option: NewMenuOption }> = [
       { section: 'all', option: { key: 'note', group: 'notes', label: t('newMenu.note'), icon: <NEW_GLYPHS.note />, onSelect: () => create('all', onCreated), keys: onCreated ? undefined : keyText('newNote') } },
+      { section: 'all', option: { key: 'spreadsheet', group: 'notes', label: t('shell:fileTypes.spreadsheet'), icon: <NEW_GLYPHS.spreadsheet />, onSelect: () => create('all', onCreated, { board: 'spreadsheet' }) } },
       { section: 'journal', option: { key: 'journal', group: 'notes', label: t('newMenu.journal'), icon: <NEW_GLYPHS.journal />, onSelect: () => create('journal', onCreated) } },
       { section: 'all', option: { key: 'template', group: 'notes', label: t('templates.label'), icon: <ClipboardText />, onSelect: () => templates.setTemplatesModal({ mode: 'create', inNewTab: !!onCreated }) } },
       { section: 'tasks', option: { key: 'task', group: 'tasks', label: t('newMenu.task'), icon: <NEW_GLYPHS.task />, onSelect: inSection('tasks', () => onCreated && taskPort.writable ? setDialog('tasks') : create('tasks')) } },
-      { section: 'tasks', option: { key: 'listDocument', group: 'tasks', label: t('shell:standalone.document'), icon: <ListChecks />, onSelect: () => create('tasks', onCreated, { listDocument: true }) } },
+      { section: 'tasks', option: { key: 'listDocument', group: 'tasks', label: t('canvas.tools.checklist'), icon: <ListChecks />, onSelect: () => create('tasks', onCreated, { listDocument: true }) } },
       { section: 'tasks', option: { key: 'kanban', group: 'tasks', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => create('tasks', onCreated, { board: 'kanban' }) } },
-      { section: 'tasks', option: { key: 'matrix', group: 'tasks', label: t('editor:callout.types.matrix'), icon: <NEW_GLYPHS.matrix />, onSelect: () => create('tasks', onCreated, { board: 'matrix' }) } },
+      { section: 'tasks', option: { key: 'matrix', group: 'tasks', label: t('newMenu.matrix'), icon: <NEW_GLYPHS.matrix />, onSelect: () => create('tasks', onCreated, { board: 'matrix' }) } },
       { section: 'files', option: { key: 'file', group: 'web', label: t('shell:fileTypes.file'), icon: <NEW_GLYPHS.file />, onSelect: inSection('files', () => {
         if (onCreated) filePicker.current?.click();
         else {
@@ -146,7 +147,6 @@ export function useNewMenu(args: {
           onSelect: () => {},
           subpage: {
             title: t('newMenu.vaultItemsTitle'),
-            searchable: true,
             options: buildVaultMoreOptions({
               t,
               isPro,

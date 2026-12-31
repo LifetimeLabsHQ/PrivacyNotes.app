@@ -21,7 +21,7 @@ export function render(t: Translate, locale: string) {
       data-reset="${esc(t('alpine.reset'))}">
       ${pairs.map(([first, second, badge], i) => `<div class="ex-note ex-layout-row" role="group" aria-label="${esc(first)}">
         <div><span class="ex-badge">${esc(badge)}</span> <b>${esc(first)}</b><br>${esc(second)}</div>
-        ${i === 2 ? '<small dir="ltr">github.com/LifetimeLabsHQ/PrivacyNotes.app</small>' : ''}
+        ${i === 2 ? '<small dir="ltr">github.com/<wbr>LifetimeLabsHQ/<wbr>PrivacyNotes.app</small>' : ''}
         <div class="ex-chips">
           <button type="button">${esc(t('alpineExamples.duplicates.keep'))}</button>
           <button type="button" data-trash>${esc(t('alpineExamples.duplicates.trash'))}</button>

@@ -29,12 +29,16 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /**
- * True below the `lg` breakpoint. Inputs use it for `tabIndex={-1}` so iOS Safari
- * shows no form-assistant toolbar above the keyboard.
- * A WIDTH test: a narrowed desktop window counts. For a finger, use `useIsTouchDevice()`.
+ * A width test below `lg`. A narrow desktop window counts too.
  */
 export function useIsMobile(): boolean {
   return useMediaQuery(MQ);
+}
+
+/** Keep narrow touch screens out of the iOS form assistant's field chain.
+ *  A narrow desktop window still needs its normal keyboard navigation. */
+export function useMobileTabIndex(): -1 | undefined {
+  return useMediaQuery(`${MQ} and ${TOUCH_MQ}`) ? -1 : undefined;
 }
 
 /** The phone layout: below the md breakpoint, where an open item fills the

@@ -84,7 +84,7 @@
     "appRestart": "En reiniciar l'app"
   },
   "pinInfo": {
-    "body": "Quan està actiu, aquest element et demana el PIN abans d'obrir-se, tret que l'hagis introduït dins del temps definit a Configuració > Privadesa i seguretat > Bloqueig de l'app (5 minuts si no el canvies). Fes-lo servir per als teus elements més sensibles."
+    "body": "Quan està actiu, aquest element et demana el PIN abans d'obrir-se, tret que l'hagis introduït dins del temps definit a Configuració > Seguretat > Bloqueig (5 minuts si no el canvies). Fes-lo servir per als teus elements més sensibles."
   },
   "removePinDialog": {
     "introWithBio": "Introdueix el PIN actual per confirmar-ne l'eliminació. El desbloqueig biomètric continuarà actiu, però l'única alternativa que et quedarà serà la frase de recuperació.",
@@ -244,8 +244,8 @@
     "pinLabel": "PIN de PrivacyNotes",
     "passcodeLabel": "Codi d'accés de PrivacyNotes",
     "demoCallout": "Inicia la sessió en un compte real per fer servir l'Emplenament automàtic al telèfon.",
-    "pinPromptEnable": "Introdueix el PIN que has configurat a PrivacyNotes, a Configuració > Privadesa i seguretat > PIN.",
-    "passcodePromptEnable": "Introdueix el codi d'accés que has configurat a PrivacyNotes, a Configuració > Privadesa i seguretat > PIN.",
+    "pinPromptEnable": "Introdueix el PIN que has configurat a PrivacyNotes, a Configuració > Seguretat > PIN.",
+    "passcodePromptEnable": "Introdueix el codi d'accés que has configurat a PrivacyNotes, a Configuració > Seguretat > PIN.",
     "pinPromptRestore": "Introdueix el PIN nou per restaurar l'accés alternatiu amb PIN per a l'emplenament automàtic.",
     "passcodePromptRestore": "Introdueix el codi d'accés nou per restaurar l'accés alternatiu amb codi d'accés per a l'emplenament automàtic.",
     "pinPromptBio": "Introdueix el PIN per activar el desbloqueig biomètric per a l'emplenament automàtic.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Aquest dispositiu no ha pogut desar la teva frase de recuperació, així que no s'ha canviat res. Torna-ho a provar.",
-    "phraseInMemoryOnly": "Aquest navegador no ha pogut protegir la teva frase de recuperació, així que no s'ha desat en aquest dispositiu. Si tornes a carregar o tanques aquesta pestanya, es tancarà la sessió, així que tingues la frase de recuperació a mà. Per mantenir la sessió iniciada aquí, activa el bloqueig de l'app a Configuració > Privadesa i seguretat > Bloqueig de l'app.",
+    "phraseInMemoryOnly": "Aquest navegador no ha pogut protegir la teva frase de recuperació, així que no s'ha desat en aquest dispositiu. Si tornes a carregar o tanques aquesta pestanya, es tancarà la sessió, així que tingues la frase de recuperació a mà. Per mantenir la sessió iniciada aquí, activa el bloqueig de l'app a Configuració > Seguretat > Bloqueig.",
     "untrustedSignIn": "No has confiat en aquest dispositiu, així que el teu inici de sessió no s'hi desa. Si tanques o tornes a carregar l'app, es tancarà la sessió, així que tingues la frase de recuperació a mà.",
     "presenceGateRemoved": "El desbloqueig amb empremta o cara està desactivat: aquest navegador en guardava la clau al costat de la teva frase de recuperació. El teu PIN o codi d'accés continua desbloquejant l'app."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "És la mateixa clau que conté el codi QR. Pots introduir-la manualment o fer-la servir per recuperar els codis si perds l'app d'autenticació. Guarda-la en un lloc segur, fora de PrivacyNotes.",
     "savedAcknowledgment": "He desat la clau de còpia de seguretat.",
     "confirmBackup": "Torna a escriure la clau de còpia de seguretat del pas anterior i després introdueix el codi de l'app.",
-    "disconnectsConnections": "En activar el 2FA es desconnecten l'extensió del navegador i la línia d'ordres. Torna a connectar l'extensió a Configuració > Apps i connectors > Extensió del navegador, i la línia d'ordres a Configuració > Apps i connectors > CLI.",
+    "disconnectsConnections": "En activar el 2FA es desconnecten l'extensió del navegador i la línia d'ordres. Torna a connectar l'extensió a Configuració > Navegador, i la línia d'ordres a Configuració > CLI.",
     "codeLabel": "Codi de l'app",
     "cancelSetup": "Cancel·la",
     "enabled": "El 2FA està activat",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Visió general",
-    "keyCustody": "Custòdia de la clau",
-    "accounts": "Comptes"
+    "keyCustody": "Custòdia de la clau"
   },
   "demoTeaser": {
     "accounts": "Crea un compte per connectar Google, Apple o GitHub a la teva caixa forta.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Longitud de la frase",
-    "lengthLater": "Pots canviar la longitud o la frase més endavant a Configuració > Privadesa i seguretat > Frase.",
+    "lengthLater": "Pots canviar la longitud o la frase més endavant a Configuració > Seguretat > Frase.",
     "badgeMargin": "Marge extra",
     "rowWrite": "Per apuntar",
     "write12": "Ràpida de copiar a mà.",
@@ -627,7 +626,7 @@
     "doneTitle": "El teu compte ara fa servir la frase nova",
     "doneBackground": "Les dades més antigues es tornen a xifrar en segon pla.",
     "doneConnect": "Torna a connectar els navegadors i la línia d'ordres.",
-    "doneDevices": "Revisa Configuració > Compte i sincronització > «Dispositius registrats» per si hi ha algun dispositiu que no coneixes.",
+    "doneDevices": "Revisa Configuració > Compte > «Dispositius registrats» per si hi ha algun dispositiu que no coneixes.",
     "doneTwoFactor": "El 2FA està desactivat. Activa'l, perquè una persona que conegui aquesta frase també necessiti el teu telèfon.",
     "unknownTitle": "No ha arribat la resposta",
     "unknownBody": "Pot ser que el canvi ja s'hagi fet. Torna-ho a comprovar abans de tancar aquesta finestra.",
@@ -641,10 +640,10 @@
     "failedTwoFactor": "No s'ha acceptat el codi 2FA. Torna-ho a provar.",
     "failedKeyRing": "Aquest dispositiu no té les claus d'una frase anterior. Fes el canvi en un dispositiu que les tingui.",
     "failedBiometric": "La teva empremta o la teva cara és l'únic bloqueig d'aquest dispositiu. Confirma-ho per fer el canvi.",
-    "failedCannotBind": "La teva empremta o la teva cara és l'únic bloqueig d'aquest dispositiu, i en aquest dispositiu no pot protegir la frase nova. Primer defineix un PIN o un codi d'accés a Configuració > Privadesa i seguretat > PIN i després fes el canvi.",
+    "failedCannotBind": "La teva empremta o la teva cara és l'únic bloqueig d'aquest dispositiu, i en aquest dispositiu no pot protegir la frase nova. Primer defineix un PIN o un codi d'accés a Configuració > Seguretat > PIN i després fes el canvi.",
     "failedUnsynced": "Part de la configuració d'aquest dispositiu encara no s'ha sincronitzat. Espera un moment i torna-ho a provar.",
     "failedStorageMoved": "La configuració del teu propi emmagatzematge ha canviat en un altre dispositiu mentrestant. Torna-ho a provar.",
-    "failedStorageUnreadable": "Aquest dispositiu no pot obrir la configuració del teu propi emmagatzematge, així que no pot canviar la frase. Fes el canvi en un dispositiu que la pugui obrir o, si cap no pot, elimina-la a Configuració > Còpia de seguretat i emmagatzematge > Espai d'emmagatzematge > Emmagatzematge propi.",
+    "failedStorageUnreadable": "Aquest dispositiu no pot obrir la configuració de l'emmagatzematge propi, així que no pot canviar la frase. Fes el canvi en un dispositiu que la pugui obrir o, si cap dispositiu no ho pot fer, elimina-la a Configuració > Emmagatzematge > Emmagatzematge propi.",
     "failedOffline": "Ara mateix el servidor no ha pogut acceptar el canvi. Comprova la connexió i torna-ho a provar.",
     "signInPasskeysReset_other": "Les teves {{count}} claus d'accés d'inici de sessió deixen de funcionar. Torna-les a afegir després del canvi.",
     "signInPasskeysReset_one": "La teva clau d'accés d'inici de sessió deixa de funcionar. Torna-la a afegir després del canvi."

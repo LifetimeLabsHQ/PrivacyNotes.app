@@ -22,6 +22,7 @@ import { deriveProof } from './proof';
 import { activeTab } from './tabs';
 import { notSavedEdits, overlayPending, readPending, withPendingStore, type NotSavedEdit, type PendingSyncState, type ReadyPendingFollowUp } from './pending';
 import { PENDING_RESOLVED_KEY, rememberResolvedPending } from './pendingFollowUp';
+import { CLIP_STUDIO_SESSION_KEYS } from './sessionKeys';
 import type { BackgroundMessage } from './messages';
 import { clearNoMatchHolds, PASSKEY_COUNT_KEY } from './passkeyDoor';
 import { passkeysReleased } from './passkeyRelease';
@@ -157,7 +158,7 @@ export function lockLogins(ticket?: string, expected?: Connection): Promise<void
     if (draft && typeof draft === 'object' && draft.folderId) {
       await browser.storage.session.set({ noteDraft: { ...draft, folderId: null } });
     }
-    const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, PASSKEY_TRACE_KEY, PENDING_RESOLVED_KEY];
+    const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, PASSKEY_TRACE_KEY, PENDING_RESOLVED_KEY, ...CLIP_STUDIO_SESSION_KEYS];
     if (isVaultOnlyView(savedView)) drop.push(POPUP_VIEW_KEY);
     await browser.storage.session.remove(drop);
     await browser.alarms.clear(KEEP_ALARM);

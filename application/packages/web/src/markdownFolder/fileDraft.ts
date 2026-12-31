@@ -25,6 +25,15 @@ type Pane = {
 const openings = new WeakMap<OpenedMarkdownFile, FileDraft>();
 let serial = 0;
 
+// A write can finish after its editor has closed or switched to another file.
+type SavedFileListener = (file: OpenedMarkdownFile, folder: OpenedDirectoryRef) => void;
+const savedListeners = new Set<SavedFileListener>();
+
+export function onFileSaved(listener: SavedFileListener) {
+  savedListeners.add(listener);
+  return () => { savedListeners.delete(listener); };
+}
+
 export function findDraft(ref: OpenedFileRef, folder?: OpenedDirectoryRef) {
   for (const draft of currentDrafts()) {
     const other = draft.file.ref;
@@ -150,6 +159,7 @@ export class FileDraft {
         this.report({ kind: 'error', message: this.failed });
         return;
       }
+      if (this.folder) for (const notify of savedListeners) notify(this.file, this.folder);
     }
   }
 

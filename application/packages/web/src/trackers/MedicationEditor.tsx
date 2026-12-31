@@ -149,6 +149,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
             marked={NO_DAYS}
             selected={day}
             initialMonth={day ?? startedAt}
+            maxDay={which === 'start' ? endsOn : undefined}
             onPick={(d) => {
               if (which === 'start') setStartedAt(d);
               else setEndsOn(d < startedAt ? startedAt : d);
@@ -324,7 +325,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
           </>
         )}
         <FieldPair
-          cols="grid-cols-2"
+          cols="grid-cols-1 @xs:grid-cols-2"
           first={{ icon: CalendarDots, label: t('medication.started'), children: <div className="w-full @lg:w-40">{dayButton('start', startedAt, startRef)}</div> }}
           second={{ icon: CalendarDots, label: t('medication.ends'), children: <div className="w-full @lg:w-40">{dayButton('end', endsOn, endRef)}</div> }}
         />

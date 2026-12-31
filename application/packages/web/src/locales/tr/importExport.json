@@ -133,7 +133,7 @@
     "diarium": "Diarium'da Export seçeneğini seçin, Attachments açıkken JSON'u seçin ve yerel depolamaya kaydedin. .zip dosyasını veya eksiz bir .json dosyasını bırakın. Kayıtlar puanlarını ruh hali olarak, etiketlerini, kişilerini, takiplerini, yerlerini ve eklerini korur.",
     "googleJournal": "Pixel'inizdeki Journal uygulamasında Settings > Back up your journal seçeneğini açın. Ardından Google Takeout'ta Journal'ı seçin ve gönderdiği .zip dosyasını bırakın. Kayıtlar günlerini, başlıklarını, metinlerini, fotoğraflarını ve videolarını korur.",
     "excalidraw": "excalidraw.com'dan kaydedilmiş çizimler: tek bir .excalidraw dosyası veya birkaçı birlikte sıkıştırılmış hâlde. Obsidian'ın Excalidraw eklentisinden gelen .excalidraw.md dosyaları da çalışır. Çizimin içindeki görseller de birlikte gelir.",
-    "evernote": "Tek başına bir .enex veya birkaçı birlikte sıkıştırılmış hâlde. Biçimlendirmeyi, etiketleri, ekleri, not bağlantılarını ve not defterlerini korur. Evernote görevleri .enex dosyasına koymaz.",
+    "evernote": "Tek bir .enex dosyası veya bir ZIP arşivinde birden fazla .enex dosyası. Biçimlendirme, etiketler, görevler, ekler, not bağlantıları ve not defterleri korunur.",
     "samsungNotes": "Word (.docx) veya Metin (.txt) olarak dışa aktarın. Toplu aktarım için birden fazla dosyayı sıkıştırın.",
     "simplenote": "Simplenote'tan dışa aktarın (Ayarlar -> Araçlar -> Notları Dışa Aktar). .zip dosyasını bırakın.",
     "standardNotes": "Standard Notes'tan alınmış şifresi çözülmüş .zip veya .txt yedeği (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Geri yükleme, bu cihaz çevrimiçi olup bir eşitlemeyi tamamlayana kadar bekler; böylece yedeğinizdeki notlar iki kez eklenmek yerine hesabınızda zaten bulunan notlarla eşleştirilir.",
-    "paused": "Geri yükleme eşitlemeyi bekler; böylece yedeğinizdeki notlar hesabınızda zaten bulunan notlarla eşleştirilir. Bu cihazda eşitleme duraklatıldı: Ayarlar > Hesap ve eşitleme > Eşitleme seçenekleri bölümünde “Eşitlemeyi duraklat” seçeneğini kapatın.",
+    "paused": "Yedeğinizdeki notları hesabınızdaki notlarla eşleştirmek için geri yükleme işlemi eşitlemeyi bekliyor. Bu cihazda eşitleme duraklatılmış. Ayarlar > ID & Sync bölümünde “Eşitlemeyi duraklat” seçeneğini kapatın.",
     "belowFloor": "Geri yükleme eşitlemeyi bekler; böylece yedeğinizdeki notlar hesabınızda zaten bulunan notlarla eşleştirilir. Uygulamanın bu sürümü eşitleme için çok eski: önce uygulamayı güncelleyin."
   },
   "encryptedBackupLabel": "Şifreli yedek",

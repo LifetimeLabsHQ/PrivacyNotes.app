@@ -171,6 +171,8 @@
     "deleteRow": "Excluir linha",
     "deleteColumn": "Excluir coluna",
     "deleteTable": "Excluir tabela",
+    "openSheet": "Abrir como planilha",
+    "sheetButton": "Planilha",
     "insertFormula": "Inserir fórmula",
     "formulaNoMatch": "Nenhuma fórmula corresponde",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "A constante tau",
       "PHI": "A proporção áurea"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Controles da planilha",
+    "clearFill": "Remover cor da célula",
+    "selectedCell": "Célula selecionada",
+    "formulaBarLabel": "Barra de fórmulas",
+    "formulaBarPlaceholder": "Valor ou =SUM(B2:B7)",
+    "dimensions": "Linhas: {{rows}} · Colunas: {{cols}}",
+    "addRow": "Adicionar linha",
+    "warnSoft": "Esta planilha grande ({{rows}} linhas) pode deixar a edição da nota mais lenta na visualização de documento.",
+    "warnHigh": "Planilha muito grande ({{rows}} linhas, {{share}}% do limite de sincronização de 1 MB). Considere passar parte dela para outra nota.",
+    "warnLimit": "O limite de sincronização de 1 MB foi ultrapassado. Esta nota fica só neste dispositivo até você reduzir o conteúdo ou dividir a nota."
   },
   "find": {
     "previous": "Resultado anterior",

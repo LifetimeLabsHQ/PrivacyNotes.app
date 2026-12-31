@@ -82,7 +82,7 @@ Carrega em `/` em qualquer nota para inserir um bloco. Carrega em `⌘K` para ch
 > - :icon[desktop] **Computador** - abre ao iniciar sessão, continua a correr na área de notificação e abre ficheiros `.md` com o PrivacyNotes.
 
 > [!fold]+ Plugins no dispositivo
-> Obtém cada um em Definições > Apps e plugins > Gerir plugins. Funciona no teu dispositivo, sem nuvem.
+> Obtém cada um em Definições > Plugins. Funciona no teu dispositivo, sem nuvem.
 >
 > - **Conexões inteligentes** (Pro) - notas relacionadas pelo significado, sugestões de etiquetas e pastas, e um detetor de notas e marcadores duplicados.
 > - **Texto em imagens** (Pro) - OCR para fotos e PDF digitalizados, em escritas latina, CJK, cirílica, árabe, tailandesa e coreana.
@@ -105,7 +105,7 @@ Carrega em `/` em qualquer nota para inserir um bloco. Carrega em `⌘K` para ch
 > - **Tipografia** - os teus próprios tipos de letra, tamanho do texto, espaçamento entre linhas e largura do editor.
 > - **Cores** - uma cor e um ícone para qualquer pasta ou etiqueta.
 > - **Atalhos** - para escrever, desenhar e para o Ninja, com atalhos de uma só tecla e uma folha de consulta para imprimir.
-> - **Idioma** - a app fala o teu. Escolhe-o em Definições > Este dispositivo > Idioma.
+> - **Idioma** - a app fala o teu. Escolhe-o em Definições > Idioma.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Abre uma: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ballo
 
 ## :icon[check-circle] Tarefas
 
-- [ ] Escreve a tua frase de recuperação, em **Definições > Privacidade e segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Escreve a tua frase de recuperação, em **Definições > Segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Traz as tuas notas antigas :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Carrega em Tab para criar uma subtarefa
 - [ ] Revisão semanal :p[3] :remind[{{day+7}} 09:00 weekly]

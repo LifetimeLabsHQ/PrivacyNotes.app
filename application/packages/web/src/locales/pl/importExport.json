@@ -141,7 +141,7 @@
     "diarium": "W Diarium wybierz Export, wybierz JSON z włączoną opcją Attachments i zapisz w pamięci lokalnej. Upuść plik .zip albo plik .json bez załączników. Wpisy zachowują ocenę jako nastrój, tagi, osoby, trackery, miejsce i załączniki.",
     "googleJournal": "W aplikacji Journal na swoim Pixelu włącz Settings > Back up your journal. Potem wybierz Journal w Google Takeout i upuść plik .zip, który dostaniesz. Wpisy zachowują dzień, tytuł, tekst, zdjęcia i filmy.",
     "excalidraw": "Rysunki zapisane z excalidraw.com: jeden plik .excalidraw albo kilka spakowanych w zip. Działają też rysunki z wtyczki Excalidraw do Obsidiana, jako pliki .excalidraw.md. Obrazy wewnątrz rysunku przechodzą razem z nim.",
-    "evernote": "Pojedynczy plik .enex albo kilka spakowanych w zip. Zachowuje formatowanie, tagi, załączniki, linki do notatek i notatniki. Zadań Evernote nie zapisuje w .enex.",
+    "evernote": "Jeden plik .enex lub kilka w archiwum .zip. Zachowuje formatowanie, tagi, zadania, załączniki, linki do notatek i notatniki.",
     "samsungNotes": "Wyeksportuj jako Word (.docx) lub tekst (.txt). Spakuj wiele plików w .zip do importu zbiorczego.",
     "simplenote": "Wyeksportuj z Simplenote (Settings -> Tools -> Export Notes). Upuść plik .zip.",
     "standardNotes": "Odszyfrowana kopia .zip lub .txt ze Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -245,7 +245,7 @@
   },
   "restoreGate": {
     "wait": "Przywracanie czeka, aż to urządzenie będzie online i ukończy synchronizację, żeby dopasować kopię zapasową do notatek, które już są na Twoim koncie, zamiast dodawać je po raz drugi.",
-    "paused": "Przywracanie czeka na synchronizację, żeby dopasować kopię zapasową do notatek, które już są na Twoim koncie, a synchronizacja jest na tym urządzeniu wstrzymana: wyłącz „Wstrzymaj synchronizację” w Ustawienia > Konto i synchronizacja > Opcje synchronizacji.",
+    "paused": "Przywracanie czeka na synchronizację, aby dopasować kopię zapasową do notatek na Twoim koncie. Na tym urządzeniu synchronizacja jest wstrzymana. Wyłącz opcję „Wstrzymaj synchronizację” w menu Ustawienia > ID & Sync.",
     "belowFloor": "Przywracanie czeka na synchronizację, żeby dopasować kopię zapasową do notatek, które już są na Twoim koncie, a ta wersja aplikacji jest za stara, aby synchronizować: najpierw zaktualizuj aplikację."
   },
   "encryptedBackupLabel": "Zaszyfrowana kopia zapasowa",
@@ -426,7 +426,7 @@
     "zipBackupDesc": "Notatki, dzienniki, elementy sejfu, zadania, obrazy, dźwięk, pliki, leki i trackery. Każdy może go otworzyć. Przechowuj go w bezpiecznym miejscu. Zachowaj oryginalny plik ZIP, aby przywracać pliki do 5 GB każdy. Historia notatki i Twój PIN blokady aplikacji nie są dołączane.",
     "encryptedZipBackupTitle": "Wszystko, zaszyfrowane (.pnbackupz)",
     "encryptedZipBackupDesc": "Zapieczętowane kluczem z Twojej frazy. Duże pliki o rozmiarze około 200 MB lub więcej mogą zostać pominięte. Sprawdź listę po eksporcie. W przypadku większych plików zachowaj oryginały albo zabezpiecz zwykły plik ZIP.",
-    "encryptedBackupTitle": "Tylko tekst, zaszyfrowane (.pnbackup)",
+    "encryptedBackupTitle": "Tylko tekst, zaszyfrowany (.pnbackup)",
     "encryptedBackupDesc": "Cała treść tekstowa i metadane, bez obrazów i plików. Mały plik, zapieczętowany kluczem z Twojej frazy. Możesz go trzymać gdziekolwiek.",
     "notesMarkdownTitle": "Tylko notatki (.zip)",
     "notesMarkdownDesc": "Tylko Twoje notatki, każda jako osobny plik Markdown, w tych samych folderach co w aplikacji, razem z ich obrazami i plikami. Bez zadań, wpisów w dzienniku, wydarzeń i elementów sejfu, i nic z kosza. Nie są zaszyfrowane, więc przechowuj je w bezpiecznym miejscu.",

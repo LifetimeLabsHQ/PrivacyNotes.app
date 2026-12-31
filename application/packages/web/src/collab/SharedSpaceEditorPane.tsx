@@ -15,6 +15,8 @@ import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import type { SharedMediaHost } from '../image/sharedMediaBridge';
 import { Editor, type EditorHandle } from '../Editor';
+import { ConnectionsPill } from '../ConnectionsPill';
+import { buildLinkIndex } from '../connectionsIndex';
 import { TagInput, type TagInputHandle } from '../TagInput';
 import { WordCount } from '../WordCount';
 import type { SelectionCounts } from '../wordCountUtils';
@@ -26,14 +28,14 @@ import type { ContactEdit } from '../useNoteEditing';
 import { parseNoteLinkTarget } from '../noteLinks';
 import { setWikiLinkNavigator } from '../NoteLink';
 import { setWikiLinkNoteContext, setWikiLinkNoteTitles, type NoteTitleEntry } from '../NoteLinkSuggestion';
-import { entryDayOf, noteLinkName, type JournalDays } from '../notesViewUtils';
+import { deriveExcerpt, entryDayOf, noteLinkName, type JournalDays } from '../notesViewUtils';
 import { applyScheduleEdit, SCHEDULE_KEYS } from '../schedule';
 import { isTemplateTargetType, readTemplateMeta } from '../templates/templateMeta';
 import type { useSharedTemplates } from './useSharedTemplates';
 import { NoteOptionsMenu, type NoteOptionsView } from '../NoteOptionsMenu';
 import { ShareMenu } from '../notesView/ShareMenu';
 import { HoverLabel } from '../HoverLabel';
-import { bindingKeyText } from '../shortcutMatch';
+import { bindingKeyText, keyText } from '../shortcutMatch';
 import { NOTE_FONT_KEY, readHeadingSizes, readNoteFont, serializeNoteFont } from '../noteFont';
 import { setNoteSpellcheck, useNoteFullWidth, useNoteSpellcheckOff, useTheme } from '../theme';
 import { textDirection } from '../textDirection';
@@ -42,6 +44,7 @@ import type { ConvertTarget } from '../noteTypes';
 import {
   ArrowCounterClockwise,
   ArrowLeft,
+  ArrowRight,
   CaretDown,
   DotsThreeOutlineVertical,
   DownloadSimple,
@@ -52,15 +55,21 @@ import {
   MarkdownLogo,
   PencilSimpleSlash,
   Trash,
+  X,
 } from '../icons';
 import { Button, RowChip } from '../ui';
+import { HeaderDivider } from '../notesView/NoteQuickActions';
 import {
+  ContentWidthButton,
   HEADER_BTN,
   HEADER_BTN_ACTIVE,
   HEADER_BTN_BASE,
   HEADER_BTN_COMPACT_BASE,
+  HEADER_BTN_NARROW,
   HEADER_BTN_REST,
   HEADER_ICON,
+  ZEN_BTN_ON,
+  ZEN_BTN_REST,
 } from '../notesView/noteEditorPane/headerButtons';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { TITLE_MAX_LENGTH } from '../useNoteEditing';
@@ -82,6 +91,12 @@ import {
 import { useSharedFileUpload, type UploadSharedBlob } from './useSharedItemActions';
 import type { useSharedExports } from './useSharedExports';
 import './collabCarets.css';
+
+const EMPTY_DISMISSED: readonly string[] = [];
+const EMPTY_STYLES = {};
+const NOOP = () => {};
+const NEVER_LOCKED = () => false;
+const SHARED_MEANING_DOOR = { pro: false, onOpen: NOOP };
 
 const VaultItemLazy = lazyPart(() => import('../VaultItem').then((m) => m.VaultItem));
 const TemplateEditorBanner = lazyPart(() => import('../templates/TemplateEditorBanner').then(m => m.TemplateEditorBanner));
@@ -272,6 +287,10 @@ export function SharedSpaceEditorPane({
   bookmarkKeys,
   isTrash = false,
   readOnly,
+  zenMode = false,
+  onExitZen,
+  history,
+  showHistory = true,
   user,
   onlinePeers = [],
   exportsApi,
@@ -312,6 +331,10 @@ export function SharedSpaceEditorPane({
   bookmarkKeys: Map<string, string>;
   isTrash?: boolean;
   readOnly: boolean;
+  zenMode?: boolean;
+  onExitZen?: () => void;
+  history?: { canGoBack: boolean; canGoForward: boolean; step: (direction: 1 | -1) => void };
+  showHistory?: boolean;
   user: { name: string; color: string };
   onlinePeers?: readonly { clientId: number; name: string; color: string }[];
   exportsApi: ReturnType<typeof useSharedExports>;
@@ -382,6 +405,13 @@ export function SharedSpaceEditorPane({
   // Scope `[[` note-link autocomplete and clicks strictly to this Shared Space.
   const sharedNoteTitles = useMemo<NoteTitleEntry[]>(
     () => allNotes.map((n) => ({ id: n.id, title: n.title, type: n.type, archived: n.archived === 1 })),
+    [allNotes],
+  );
+  const sharedLinkIndex = useMemo(
+    () => buildLinkIndex(allNotes, {
+      nameOf: (n) => noteLinkName(n, false),
+      isSource: (n) => n.type !== 'drawing' && n.type !== 'canvas' && n.type !== 'doodle' && n.type !== 'file',
+    }),
     [allNotes],
   );
   const currentNoteEntry = useMemo<NoteTitleEntry>(
@@ -502,7 +532,7 @@ export function SharedSpaceEditorPane({
         className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 md:h-14 border-b border-divider shrink-0 select-none"
       >
         <div className={`flex items-center gap-0.5 px-2 sm:px-6 min-w-0 ${column}`}>
-          {onBack && (
+          {onBack && !zenMode && (
             <button
               type="button"
               onClick={onBack}
@@ -511,6 +541,31 @@ export function SharedSpaceEditorPane({
             >
               <ArrowLeft size={HEADER_ICON} aria-hidden="true" />
             </button>
+          )}
+          {showHistory && history && !zenMode && (
+            <div className="hidden md:flex shrink-0 items-center md:-ms-2">
+              {([-1, 1] as const).map((direction) => {
+                const command = direction === -1 ? 'historyBack' : 'historyForward';
+                const enabled = direction === -1 ? history.canGoBack : history.canGoForward;
+                const label = t(`common:palette.commands.${command}`);
+                return (
+                  <HoverLabel key={command} label={label} keys={keyText(command)} position="below-start">
+                    <button
+                      type="button"
+                      aria-label={label}
+                      aria-disabled={!enabled}
+                      onClick={() => { if (enabled) history.step(direction); }}
+                      className={`${HEADER_BTN_NARROW} aria-disabled:opacity-30`}
+                    >
+                      {direction === -1
+                        ? <ArrowLeft size={HEADER_ICON} className="rtl:-scale-x-100" aria-hidden="true" />
+                        : <ArrowRight size={HEADER_ICON} className="rtl:-scale-x-100" aria-hidden="true" />}
+                    </button>
+                  </HoverLabel>
+                );
+              })}
+              <HeaderDivider className="ms-1 me-0.5" />
+            </div>
           )}
           <div className="flex min-w-0 flex-1 me-1.5">
             <textarea
@@ -564,7 +619,7 @@ export function SharedSpaceEditorPane({
             </span>
           )}
 
-          {canToggleTagRow && (
+          {canToggleTagRow && !zenMode && (
             <HoverLabel label={t('shell:tagsRail.tags')} keys={bindingKeyText({ key: 'Tab' })} position="below">
               <button
                 type="button"
@@ -614,29 +669,32 @@ export function SharedSpaceEditorPane({
             </>
           ) : (
             <>
-              <ShareMenu
-                open={showShareMenu}
-                onClose={() => setShowShareMenu(false)}
-                onToggle={() => {
-                  setShowNoteOptions(false);
-                  setShowShareMenu((v) => !v);
-                }}
-                triggerHidden={false}
-                fallbackAnchorRef={noteOptionsButtonRef}
-                selected={note}
-                exportSingleMarkdown={exportsApi.exportSingleMarkdown}
-                exportSingleHtml={exportsApi.exportSingleHtml}
-                exportSingleImage={exportsApi.exportSingleImage}
-                exportSingleDocx={exportsApi.exportSingleDocx}
-                printNote={exportsApi.printNote}
-                exportDrawing={exportsApi.exportDrawing}
-                exportCanvas={exportsApi.exportCanvas}
-                exportDoodle={exportsApi.exportDoodle}
-                isDark={theme === 'dark'}
-                onCopyNoteLink={linkLabel ? onCopyNoteLink : null}
-              />
+              {!zenMode && (
+                <ShareMenu
+                  open={showShareMenu}
+                  onClose={() => setShowShareMenu(false)}
+                  onToggle={() => { setShowNoteOptions(false); setShowShareMenu((v) => !v); }}
+                  triggerHidden={false}
+                  fallbackAnchorRef={noteOptionsButtonRef}
+                  selected={note}
+                  exportSingleMarkdown={exportsApi.exportSingleMarkdown}
+                  exportSingleHtml={exportsApi.exportSingleHtml}
+                  exportSingleImage={exportsApi.exportSingleImage}
+                  exportSingleDocx={exportsApi.exportSingleDocx}
+                  exportSingleXlsx={exportsApi.exportSingleXlsx}
+                  exportSingleCsv={exportsApi.exportSingleCsv}
+                  printNote={exportsApi.printNote}
+                  exportDrawing={exportsApi.exportDrawing}
+                  exportCanvas={exportsApi.exportCanvas}
+                  exportDoodle={exportsApi.exportDoodle}
+                  isDark={theme === 'dark'}
+                  onCopyNoteLink={linkLabel ? onCopyNoteLink : null}
+                />
+              )}
 
-              {isRichText && (
+              {isRichText && (zenMode ? (
+                <ContentWidthButton contentWidth={contentWidth} onCycle={cycleContentWidth} />
+              ) : (
                 <HoverLabel label={widthNextLabel} position="below-end">
                   <button
                     type="button"
@@ -649,7 +707,7 @@ export function SharedSpaceEditorPane({
                     <FrameCorners size={HEADER_ICON} aria-hidden="true" />
                   </button>
                 </HoverLabel>
-              )}
+              ))}
 
               {isRichText && !effectiveReadOnly && (
                 <HoverLabel label={toolbarVisible ? t('notes:editor.hideToolbar') : t('notes:editor.showToolbar')} position="below-end">
@@ -659,7 +717,7 @@ export function SharedSpaceEditorPane({
                     onClick={() => setToolbarVisible((v) => !v)}
                     aria-label={toolbarVisible ? t('notes:editor.hideToolbar') : t('notes:editor.showToolbar')}
                     aria-pressed={toolbarVisible}
-                    className={`${HEADER_BTN_COMPACT_BASE} ${toolbarVisible ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+                    className={zenMode ? (toolbarVisible ? ZEN_BTN_ON : ZEN_BTN_REST) : `${HEADER_BTN_COMPACT_BASE} ${toolbarVisible ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
                   >
                     <MarkdownLogo size={20} aria-hidden="true" />
                   </button>
@@ -680,7 +738,7 @@ export function SharedSpaceEditorPane({
                 }}
                 aria-label={t('shell:noteOptionsMenu.noteOptions')}
                 aria-expanded={showNoteOptions}
-                className={`${HEADER_BTN_BASE} w-8 -me-1 sm:me-0 ${showNoteOptions ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+                className={zenMode ? (showNoteOptions ? ZEN_BTN_ON : ZEN_BTN_REST) : `${HEADER_BTN_BASE} w-8 -me-1 sm:me-0 ${showNoteOptions ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
               >
                 <DotsThreeOutlineVertical size={HEADER_ICON} aria-hidden="true" />
               </button>
@@ -744,6 +802,19 @@ export function SharedSpaceEditorPane({
               />
             )}
           </div>
+          {zenMode && onExitZen && (
+            <HoverLabel label={t('notes:zen.exitHover')} keys={keyText('escape')} position="below-end">
+              <button
+                type="button"
+                onClick={onExitZen}
+                aria-label={t('notes:zen.exitHover')}
+                className="ms-1 shrink-0 inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-3 rounded-md border border-divider bg-surface-2 text-body font-medium text-pn-soft hover:text-accent hover:border-accent/50 transition"
+              >
+                <X aria-hidden="true" />
+                <span className="hidden sm:inline">{t('notes:zen.exit')}</span>
+              </button>
+            </HoverLabel>
+          )}
         </div>
       </div>
 
@@ -812,6 +883,16 @@ export function SharedSpaceEditorPane({
                   }
                   allTags={tagCounts.tags}
                   onSelectTag={onSelectTag}
+                  connections={(open, onOpenChange) => (
+                    <ConnectionsPill
+                      note={note} notes={allNotes} index={sharedLinkIndex} relatedIndexVersion={0}
+                      linkSuggestions={false} dismissedSuggestions={EMPTY_DISMISSED} liveBody={note.body}
+                      onHideSuggestions={NOOP} onDismissSuggestion={NOOP} onRestoreSuggestion={NOOP}
+                      meaningDoor={SHARED_MEANING_DOOR} itemStyles={EMPTY_STYLES} folders={folders}
+                      isPro={true} isNoteLocked={NEVER_LOCKED} onOpen={(target) => onSelectNote(target.id)}
+                      open={open} onOpenChange={onOpenChange}
+                    />
+                  )}
                   onReady={editor => {
                     setEditorState({ noteId: note.id, editor });
                     if (effectiveReadOnly || !templates?.hasPendingInit) return;
@@ -828,59 +909,43 @@ export function SharedSpaceEditorPane({
               </div>
             </div>
           </div>
-          <div className="shrink-0 border-t border-divider/60 bg-surface-2 px-4 py-1.5 sm:px-6">
-            <div className="pn-content-col flex items-center justify-between gap-2">
-              <WordCount key={note.id} body={note.body} selection={selectionCounts} />
+          {!zenMode && (
+            <div className="shrink-0 border-t border-divider/60 bg-surface-2 px-4 py-1.5 sm:px-6">
+              <div className="pn-content-col flex items-center justify-between gap-2">
+                <WordCount key={note.id} body={note.body} selection={selectionCounts} />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : isCanvasFamily ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          {tagInput && (
-            <div className="pn-content-col px-4 pt-2 sm:px-6">{tagInput}</div>
-          )}
+          {tagInput && <div className="pn-content-col px-4 pt-2 sm:px-6">{tagInput}</div>}
           {note.type === 'drawing' ? (
-            <DrawingItem
-              key={note.id}
-              note={note}
-              shared={true}
-              readOnly={effectiveReadOnly}
-              onBodyChange={onBodySave}
-            />
+            <DrawingItem key={note.id} note={note} shared={true} readOnly={effectiveReadOnly} onBodyChange={onBodySave} />
           ) : note.type === 'canvas' ? (
             <Suspense fallback={null}>
               <CanvasItemLazy
-                key={note.id}
-                note={note}
-                shared={true}
-                readOnly={effectiveReadOnly}
+                key={note.id} note={note} shared={true} readOnly={effectiveReadOnly}
                 onBodyChange={onBodySave}
-                lookupNote={() => null}
+                lookupNote={(rawTitle) => {
+                  const needle = parseNoteLinkTarget(rawTitle.trim()).note.trim().toLowerCase();
+                  if (!needle) return null;
+                  const hit = allNotes.find((n) => noteLinkName(n, false).trim().toLowerCase() === needle);
+                  return hit ? { id: hit.id, title: noteLinkName(hit, false), excerpt: deriveExcerpt(hit, false), locked: false } : null;
+                }}
                 isProtected={false}
               />
             </Suspense>
           ) : (
             <Suspense fallback={null}>
-              <DoodleItemLazy
-                key={note.id}
-                note={note}
-                shared={true}
-                readOnly={effectiveReadOnly}
-                onBodyChange={onBodySave}
-              />
+              <DoodleItemLazy key={note.id} note={note} shared={true} readOnly={effectiveReadOnly} onBodyChange={onBodySave} />
             </Suspense>
           )}
         </div>
       ) : note.type === 'file' ? (
         <SharedFileBody
-          session={session}
-          note={note}
-          readOnly={effectiveReadOnly}
-          blobTransport={blobTransport}
-          sharedMedia={sharedMedia}
-          onUploadBlob={onUploadBlob}
-          onDownloadBlob={onDownloadBlob}
-          onDeleteBlob={onDeleteBlob}
+          session={session} note={note} readOnly={effectiveReadOnly} blobTransport={blobTransport}
+          sharedMedia={sharedMedia} onUploadBlob={onUploadBlob} onDownloadBlob={onDownloadBlob} onDeleteBlob={onDeleteBlob}
         />
       ) : (
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
@@ -889,37 +954,19 @@ export function SharedSpaceEditorPane({
             <Suspense fallback={null}>
               {isVault ? (
                 <VaultItemLazy
-                  key={note.id}
-                  note={note}
-                  isTrash={isTrash}
-                  shared={true}
-                  isPro={true}
-                  onTitleChange={onTitleChange}
-                  onSave={(id, body, trackers) => onVaultSave(id, body, trackers)}
-                  onPinProtectedChange={() => {}}
-                  onOpenUpgrade={() => {}}
-                  onDraftName={setDraftName}
+                  key={note.id} note={note} isTrash={isTrash} shared={true} isPro={true}
+                  onTitleChange={onTitleChange} onSave={(id, body, trackers) => onVaultSave(id, body, trackers)}
+                  onPinProtectedChange={NOOP} onOpenUpgrade={NOOP} onDraftName={setDraftName}
                 />
               ) : note.type === 'contact' ? (
                 <ContactItemLazy
-                  key={note.id}
-                  note={note}
-                  isTrash={isTrash}
-                  shared={true}
-                  readNote={(id) => notesById.get(id)}
-                  onDraftName={setDraftName}
-                  onBodyChange={(id, build) => onContactSave(id, build)}
-                  onPinProtectedChange={() => {}}
+                  key={note.id} note={note} isTrash={isTrash} shared={true} readNote={(id) => notesById.get(id)}
+                  onDraftName={setDraftName} onBodyChange={(id, build) => onContactSave(id, build)} onPinProtectedChange={NOOP}
                 />
               ) : (
                 <BookmarkItemLazy
-                  key={note.id}
-                  note={note}
-                  bookmarkKeys={bookmarkKeys}
-                  isTrash={isTrash}
-                  shared={true}
-                  onBodyChange={onBodySave}
-                  onPinProtectedChange={() => {}}
+                  key={note.id} note={note} bookmarkKeys={bookmarkKeys} isTrash={isTrash} shared={true}
+                  onBodyChange={onBodySave} onPinProtectedChange={NOOP}
                 />
               )}
             </Suspense>

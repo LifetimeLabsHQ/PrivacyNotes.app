@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Ouvre PrivacyNotes pour synchroniser les éléments en attente";
 "blindDropTooLong" = "Raccourcis le titre ou le texte et réessaie.";
 "tasksTitle" = "Tâches du jour";
-"pinnedNoteEmptyWidget" = "Choisis une note dans Paramètres > Cet appareil > Système";
+"pinnedNoteEmptyWidget" = "Choisis une note dans Paramètres > Système";
 "stateLocked" = "Coffre verrouillé";
 "stateLockedSub" = "Déverrouille le Coffre pour voir tes widgets";
-"stateEnable" = "Active les widgets dans Paramètres > Cet appareil > Système";
+"stateEnable" = "Activer dans Paramètres > Système";
 "stateSignIn" = "Connecte-toi à PrivacyNotes";
 "mood1" = "Horrible";
 "mood3" = "Difficile";

@@ -96,10 +96,11 @@ export function TemplateEditorBanner({
         data-split={split ? '' : undefined}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <HoverLabel label={t('templates.bannerHint')} position="below-start">
+          <HoverLabel label={t('templates.manageTemplates')} position="below-start">
             <Button
               variant="secondary"
               icon={<ClipboardText aria-hidden="true" />}
+              aria-label={t('templates.manageTemplates')}
               onClick={onOpenTemplates}
             >
               {t('templates.label')}

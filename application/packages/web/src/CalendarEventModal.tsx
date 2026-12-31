@@ -1,5 +1,5 @@
 import { useEventSaveGuard, type EventDestination } from './useEventSaveGuard';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSaveHotkey } from './useSaveHotkey';
 import { useTranslation } from 'react-i18next';
 import {
@@ -407,8 +407,9 @@ function EventForm({
   // Mod+Enter saves, as in the Vault and contact forms.
   const saveKeys = useSaveHotkey(!saving, () => void save('close'), true);
 
-  const [picker, setPicker] = useState<'day' | 'end' | 'repeat' | 'alerts' | 'color' | 'folder' | null>(null);
-  const [repeatCustom, setRepeatCustom] = useState(false);
+  const [picker, setPicker] = useState<'day' | 'end' | 'repeat' | 'customRepeat' | 'alerts' | 'color' | 'folder' | null>(null);
+  const repeatCustom = picker === 'customRepeat';
+  const repeatOpen = picker === 'repeat' || repeatCustom;
   const dayBtnRef = useRef<HTMLButtonElement>(null);
   const endBtnRef = useRef<HTMLButtonElement>(null);
   const repeatBtnRef = useRef<HTMLButtonElement>(null);
@@ -515,7 +516,8 @@ function EventForm({
         repeat,
         alerts: alertsUnlocked ? alerts : opening.sched?.alerts ?? [],
       }, anchorDay);
-      const result = schedEdit ? await onEditSchedule(item.id, occurrence, schedEdit, content)
+      const result = schedEdit || (content && occurrence && opening.sched?.repeat)
+        ? await onEditSchedule(item.id, occurrence, schedEdit ?? {}, content)
         : content ? await onSaveContent(item.id, content) : true;
       if (result === false) return;
       const copy = typeof result === 'object' ? result : undefined;
@@ -533,11 +535,32 @@ function EventForm({
     }
   }
 
+  // Keep CustomRepeat above the popover. Crossing the phone breakpoint
+  // remounts the popover contents when the sheet replaces the floating panel.
+  const repeatMenu = (children: ReactNode) => (
+    <Popover
+      open={repeatOpen}
+      anchorRef={repeatBtnRef}
+      onClose={() => setPicker(null)}
+      label={t('repeat.label')}
+      contentKey={repeatCustom ? 'custom' : 'presets'}
+      className={`z-[60] ${repeatCustom ? 'w-72 p-0' : 'w-68 p-1.5'}`}
+    >
+      {children}
+    </Popover>
+  );
+  function applyRepeat(rule: Repeat | null) {
+    setRepeat(rule);
+    setPicker(null);
+  }
+
   const heading = mode === 'create' ? t('notes:header.newEvent') : t('calendar.editEvent');
 
   return (
     <Modal
       onClose={onClose}
+      escape={!saving}
+      closeOnBackdrop={!saving}
       title={heading}
       header="bar"
       icon={
@@ -652,11 +675,8 @@ function EventForm({
         <button
           ref={repeatBtnRef}
           type="button"
-          onClick={() => {
-            setRepeatCustom(false);
-            setPicker((p) => (p === 'repeat' ? null : 'repeat'));
-          }}
-          aria-expanded={picker === 'repeat'}
+          onClick={() => setPicker(repeatOpen ? null : 'repeat')}
+          aria-expanded={repeatOpen}
           className={DETAIL_ROW}
         >
           <RepeatGlyph aria-hidden="true" className="shrink-0 text-accent" />
@@ -771,12 +791,13 @@ function EventForm({
         {mode === 'edit' && item && (
           <button
             type="button"
+            disabled={saving}
             aria-label={t('calendar.deleteEvent')}
             onClick={() => {
               onClose();
               onDeleteEvent(item, occurrence, !!opening.sched?.repeat);
             }}
-            className="inline-flex items-center gap-1.5 text-compact text-pn-muted hover:text-danger transition"
+            className="inline-flex items-center gap-1.5 text-compact text-pn-muted hover:text-danger transition disabled:opacity-45"
           >
             <Trash aria-hidden="true" className="shrink-0" />
             <span>{t('common:actions.delete')}</span>
@@ -786,7 +807,7 @@ function EventForm({
       </div>
 
       <ModalFooter bar>
-        <Button action="cancel" onClick={onClose} />
+        <Button action="cancel" disabled={saving} onClick={onClose} />
         <Button action="save" disabled={saving} onClick={() => void save('close')} keys={saveKeys} />
       </ModalFooter>
 
@@ -841,72 +862,47 @@ function EventForm({
         )}
       </Popover>
 
-      {/* Nested Repeat popover: presets + shared CustomRepeat from ScheduleView */}
-      <Popover
-        open={picker === 'repeat'}
-        anchorRef={repeatBtnRef}
-        onClose={() => {
-          setRepeatCustom(false);
-          setPicker(null);
-        }}
-        label={t('repeat.label')}
-        contentKey={repeatCustom ? 'custom' : 'presets'}
-        className={`z-[60] ${repeatCustom ? 'w-72 p-0' : 'w-68 p-1.5'}`}
-      >
-        {repeatCustom ? (
-          <CustomRepeat
-            ui={POPOVER_MENU_UI}
-            day={day}
-            current={repeat}
-            onBack={() => setRepeatCustom(false)}
-            onApply={(rule) => {
-              setRepeat(rule);
-              setRepeatCustom(false);
-              setPicker(null);
-            }}
-          />
-        ) : (
-          <div className="flex flex-col gap-0.5">
-            {presets.map((p) => {
-              const active = sameRule(repeat, p.repeat) && !repeat?.until && !repeat?.count;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => {
-                    setRepeat(p.repeat);
-                    setPicker(null);
-                  }}
-                  className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-compact text-start transition ${
-                    active ? 'bg-accent/10 text-accent font-medium' : 'text-pn hover:bg-pn/5'
-                  }`}
-                >
-                  <span className="truncate">{p.repeat ? describeRepeat(p.repeat, day, t) : t('repeat.never')}</span>
-                  {active && <Check aria-hidden="true" className="shrink-0 text-accent" />}
-                </button>
-              );
-            })}
-            <div className="my-1 border-t border-divider" />
-            <button
-              type="button"
-              onClick={() => setRepeatCustom(true)}
-              className="flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-compact text-start text-accent hover:bg-accent/10 transition"
-            >
-              <span>{t('repeat.custom')}</span>
-              <ArrowRight aria-hidden="true" className="shrink-0" />
-            </button>
-          </div>
-        )}
-      </Popover>
+      {repeatCustom ? (
+        <CustomRepeat
+          render={repeatMenu}
+          ui={POPOVER_MENU_UI}
+          day={day}
+          current={repeat}
+          onBack={() => setPicker('repeat')}
+          onApply={applyRepeat}
+        />
+      ) : repeatMenu(
+        <div className="flex flex-col gap-0.5">
+          {presets.map((p) => {
+            const active = sameRule(repeat, p.repeat) && !repeat?.until && !repeat?.count;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => applyRepeat(p.repeat)}
+                className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-compact text-start transition ${
+                  active ? 'bg-accent/10 text-accent font-medium' : 'text-pn hover:bg-pn/5'
+                }`}
+              >
+                <span className="truncate">{p.repeat ? describeRepeat(p.repeat, day, t) : t('repeat.never')}</span>
+                {active && <Check aria-hidden="true" className="shrink-0 text-accent" />}
+              </button>
+            );
+          })}
+          <div className="my-1 border-t border-divider" />
+          <button
+            type="button"
+            onClick={() => setPicker('customRepeat')}
+            className="flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-compact text-start text-accent hover:bg-accent/10 transition"
+          >
+            <span>{t('repeat.custom')}</span>
+            <ArrowRight aria-hidden="true" className="shrink-0" />
+          </button>
+        </div>
+      )}
 
       {/* Nested Alerts popover: shared AlertsView from ScheduleView (multi-alerts, custom, specific date) */}
-      <Popover
-        open={picker === 'alerts'}
-        anchorRef={alertsBtnRef}
-        onClose={() => setPicker(null)}
-        label={t('alerts.label')}
-        className="z-[60] w-72 p-0"
-      >
+      {picker === 'alerts' && (
         <AlertsView
           ui={POPOVER_MENU_UI}
           day={day}
@@ -917,8 +913,19 @@ function EventForm({
             setAlertsTouched(true);
             setAlerts(next);
           }}
+          render={(form) => (
+            <Popover
+              open
+              anchorRef={alertsBtnRef}
+              onClose={() => setPicker(null)}
+              label={t('alerts.label')}
+              className="z-[60] w-72 p-0"
+            >
+              {form}
+            </Popover>
+          )}
         />
-      </Popover>
+      )}
 
       {/* Nested event color popover (FREE) */}
       <Popover

@@ -171,6 +171,8 @@
     "deleteRow": "Suprimeix la fila",
     "deleteColumn": "Suprimeix la columna",
     "deleteTable": "Suprimeix la taula",
+    "openSheet": "Obre com a full de càlcul",
+    "sheetButton": "Full",
     "insertFormula": "Insereix una fórmula",
     "formulaNoMatch": "Cap fórmula coincideix",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "La constant tau",
       "PHI": "La proporció àuria"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Controls del full de càlcul",
+    "clearFill": "Esborra el color de la cel·la",
+    "selectedCell": "Cel·la seleccionada",
+    "formulaBarLabel": "Barra de fórmules",
+    "formulaBarPlaceholder": "Valor o =SUM(B2:B7)",
+    "dimensions": "Files: {{rows}} · Columnes: {{cols}}",
+    "addRow": "Afegeix una fila",
+    "warnSoft": "Aquest full és gran ({{rows}} files) i pot alentir l'edició de la nota en la vista de document.",
+    "warnHigh": "El full és molt gran ({{rows}} files, {{share}}% del límit de sincronització d'1 MB). Pots passar-ne una part a una altra nota.",
+    "warnLimit": "Se supera el límit de sincronització d'1 MB. La nota es queda en aquest dispositiu fins que l'escurcis o la divideixis."
   },
   "find": {
     "previous": "Coincidència anterior",

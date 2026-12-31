@@ -84,7 +84,7 @@
     "appRestart": "Beim Neustart der App"
   },
   "pinInfo": {
-    "body": "Wenn aktiv, fragt dieser Eintrag vor dem Öffnen nach deiner PIN, außer du hast die PIN innerhalb der Zeit eingegeben, die unter Einstellungen > Datenschutz & Sicherheit > App-Sperre festgelegt ist (5 Minuten, solange du das nicht änderst). Nutze das für deine sensibelsten Einträge."
+    "body": "Ist diese Option aktiviert, fragt der Eintrag beim Öffnen nach deiner PIN. Das entfällt, wenn du die PIN innerhalb der unter Einstellungen > Sicherheit > Sperre festgelegten Zeit eingegeben hast (standardmäßig 5 Minuten). Nutze diese Option für deine sensibelsten Einträge."
   },
   "removePinDialog": {
     "introWithBio": "Gib deine aktuelle PIN ein, um das Entfernen zu bestätigen. Die biometrische Entsperrung bleibt aktiv, aber deine einzige Rückfalloption ist dann deine Wiederherstellungsphrase.",
@@ -244,8 +244,8 @@
     "pinLabel": "PrivacyNotes-PIN",
     "passcodeLabel": "PrivacyNotes-Passcode",
     "demoCallout": "Melde dich bei einem echten Konto an, um Handy-Autofill zu nutzen.",
-    "pinPromptEnable": "Gib die PIN ein, die du in PrivacyNotes unter Einstellungen > Datenschutz & Sicherheit > PIN festgelegt hast.",
-    "passcodePromptEnable": "Gib den Passcode ein, den du in PrivacyNotes unter Einstellungen > Datenschutz & Sicherheit > PIN festgelegt hast.",
+    "pinPromptEnable": "Gib die PIN ein, die du in PrivacyNotes unter Einstellungen > Sicherheit > PIN festgelegt hast.",
+    "passcodePromptEnable": "Gib den Passcode ein, den du in PrivacyNotes unter Einstellungen > Sicherheit > PIN festgelegt hast.",
     "pinPromptRestore": "Gib deine neue PIN ein, um den PIN-Fallback für Autofill wiederherzustellen.",
     "passcodePromptRestore": "Gib deinen neuen Passcode ein, um den Passcode-Fallback für Autofill wiederherzustellen.",
     "pinPromptBio": "Gib deine PIN ein, um die biometrische Entsperrung für Autofill einzuschalten.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Dieses Gerät konnte deine Wiederherstellungsphrase nicht speichern, deshalb wurde nichts geändert. Versuche es noch einmal.",
-    "phraseInMemoryOnly": "Dieser Browser konnte deine Wiederherstellungsphrase nicht schützen, deshalb ist sie auf diesem Gerät nicht gespeichert. Wenn du diesen Tab neu lädst oder schließt, wirst du abgemeldet, also halte deine Wiederherstellungsphrase bereit. Um hier angemeldet zu bleiben, schalte die App-Sperre unter Einstellungen > Datenschutz & Sicherheit > App-Sperre ein.",
+    "phraseInMemoryOnly": "Dieser Browser konnte deine Wiederherstellungsphrase nicht schützen, deshalb ist sie auf diesem Gerät nicht gespeichert. Wenn du diesen Tab neu lädst oder schließt, wirst du abgemeldet, also halte deine Wiederherstellungsphrase bereit. Um hier angemeldet zu bleiben, schalte die App-Sperre unter Einstellungen > Sicherheit > Sperre ein.",
     "untrustedSignIn": "Du hast diesem Gerät nicht vertraut, deshalb ist deine Anmeldung hier nicht gespeichert. Wenn du die App schließt oder neu lädst, wirst du abgemeldet, also halte deine Wiederherstellungsphrase bereit.",
     "presenceGateRemoved": "Die Entsperrung per Fingerabdruck oder Gesicht ist aus: Dieser Browser hat ihren Schlüssel neben deiner Wiederherstellungsphrase aufbewahrt. Deine PIN oder dein Passcode entsperrt die App weiterhin."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "Das ist derselbe Schlüssel wie im QR-Code. Du kannst ihn von Hand eingeben oder damit deine Codes wiederherstellen, falls du deine Authenticator-App verlierst. Bewahre ihn sicher außerhalb von PrivacyNotes auf.",
     "savedAcknowledgment": "Ich habe den Sicherungsschlüssel gespeichert.",
     "confirmBackup": "Gib deinen Sicherungsschlüssel aus dem vorigen Schritt noch einmal ein und dann den Code aus deiner App.",
-    "disconnectsConnections": "Wenn du 2FA einschaltest, werden die Browser-Erweiterung und die Kommandozeile getrennt. Verbinde die Erweiterung erneut unter Einstellungen > Apps & Plugins > Browser-Erweiterung. Die Kommandozeile verbindest du unter Einstellungen > Apps & Plugins > CLI neu.",
+    "disconnectsConnections": "Wenn du 2FA einschaltest, werden die Browser-Erweiterung und die Kommandozeile getrennt. Verbinde die Erweiterung erneut unter Einstellungen > Browser. Die Kommandozeile verbindest du unter Einstellungen > CLI neu.",
     "codeLabel": "Code aus deiner App",
     "cancelSetup": "Abbrechen",
     "enabled": "2FA ist an",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Übersicht",
-    "keyCustody": "Schlüsselverwaltung",
-    "accounts": "Konten"
+    "keyCustody": "Schlüsselverwaltung"
   },
   "demoTeaser": {
     "accounts": "Erstelle ein Konto, um Google, Apple oder GitHub mit deinem Tresor zu verbinden.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Länge der Phrase",
-    "lengthLater": "Du kannst die Länge oder die Phrase später unter Einstellungen > Datenschutz & Sicherheit > Phrase ändern.",
+    "lengthLater": "Du kannst die Länge oder die Phrase später unter Einstellungen > Sicherheit > Phrase ändern.",
     "badgeMargin": "Extra Reserve",
     "rowWrite": "Zum Aufschreiben",
     "write12": "Schnell von Hand abgeschrieben.",
@@ -624,7 +623,7 @@
     "doneTitle": "Dein Konto nutzt jetzt die neue Phrase",
     "doneBackground": "Ältere Daten werden im Hintergrund neu verschlüsselt.",
     "doneConnect": "Verbinde deine Browser und die Kommandozeile wieder.",
-    "doneDevices": "Prüfe unter Einstellungen > Konto & Sync > „Registrierte Geräte“, ob dort ein Gerät steht, das du nicht kennst.",
+    "doneDevices": "Prüfe unter Einstellungen > Konto > „Registrierte Geräte“, ob dort ein Gerät steht, das du nicht kennst.",
     "doneTwoFactor": "2FA ist aus. Schalte es ein, damit jemand, der diese Phrase erfährt, auch dein Handy braucht.",
     "unknownTitle": "Die Antwort ist nicht angekommen",
     "unknownBody": "Die Änderung ist vielleicht schon erfolgt. Prüfe es erneut, bevor du dieses Fenster schließt.",
@@ -638,10 +637,10 @@
     "failedTwoFactor": "Der 2FA-Code wurde nicht akzeptiert. Versuche es erneut.",
     "failedKeyRing": "Dieses Gerät hat die Schlüssel einer früheren Phrase nicht. Nimm die Änderung auf einem Gerät vor, das sie hat.",
     "failedBiometric": "Dein Fingerabdruck oder dein Gesicht ist die einzige Sperre dieses Geräts. Bestätige die biometrische Entsperrung, um die Änderung vorzunehmen.",
-    "failedCannotBind": "Dein Fingerabdruck oder dein Gesicht ist die einzige Sperre dieses Geräts, und auf diesem Gerät kann sie die neue Phrase nicht schützen. Lege zuerst unter Einstellungen > Datenschutz & Sicherheit > PIN eine PIN oder einen Passcode fest und nimm dann die Änderung vor.",
+    "failedCannotBind": "Du entsperrst dieses Gerät nur mit deinem Fingerabdruck oder Gesicht. Damit lässt sich die neue Phrase auf diesem Gerät nicht schützen. Lege zuerst unter Einstellungen > Sicherheit > PIN eine PIN oder einen Passcode fest und ändere dann die Phrase.",
     "failedUnsynced": "Einige Einstellungen auf diesem Gerät sind noch nicht synchronisiert. Warte einen Moment und versuche es dann erneut.",
     "failedStorageMoved": "Deine Einstellungen für eigenen Speicher wurden inzwischen auf einem anderen Gerät geändert. Versuch es noch einmal.",
-    "failedStorageUnreadable": "Dieses Gerät kann deine Einstellungen für eigenen Speicher nicht öffnen und die Phrase daher nicht ändern. Nimm die Änderung auf einem Gerät vor, das sie öffnen kann, oder entferne sie unter Einstellungen > Backup & Speicher > Speicherplatz > Eigener Speicher, falls keines es kann.",
+    "failedStorageUnreadable": "Dieses Gerät kann die Einstellungen für deinen eigenen Speicher nicht öffnen und daher die Phrase nicht ändern. Ändere die Phrase auf einem Gerät, das diese Einstellungen öffnen kann. Geht das auf keinem Gerät, entferne sie unter Einstellungen > Speicher > Eigener Speicher.",
     "failedOffline": "Der Server konnte die Änderung gerade nicht annehmen. Prüfe deine Verbindung und versuche es erneut.",
     "signInPasskeysReset_other": "Deine {{count}} Passkeys zum Anmelden funktionieren nicht mehr. Füge sie nach der Änderung erneut hinzu.",
     "signInPasskeysReset_one": "Dein Passkey zum Anmelden funktioniert nicht mehr. Füge ihn nach der Änderung erneut hinzu.",

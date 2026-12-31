@@ -23,6 +23,8 @@ const SNAP_COVER = 0.5;
 /** The loupe on touch: its size in CSS pixels and how much it magnifies. */
 const LOUPE_PX = 110;
 const LOUPE_ZOOM = 2.5;
+// Limit the height through width so the photo, overlay and handles share the same rectangle.
+const MAX_PHOTO_VH = 60;
 const CLEAN_KEY = 'privacynotes.scan.cleanUp';
 
 /** `page` is the warped page before any clean-up, as a JPEG: OCR reads that one, never the cleaned page. */
@@ -346,7 +348,7 @@ function CornerEditor({ photo, quad, onChange, onEnter }: {
   const [loupeAt, setLoupeAt] = useState<{ x: number; y: number; p: Point } | null>(null);
   const ok = isConvex(quad);
 
-  const scale = () => photo.w / (box.current?.clientWidth || photo.w);
+  const scale = () => photo.w / (box.current?.getBoundingClientRect().width || photo.w);
   const clamp = (p: Point): Point => ({ x: Math.max(0, Math.min(photo.w, p.x)), y: Math.max(0, Math.min(photo.h, p.y)) });
   /** Handles 0 to 3 are corners; 4 to 7 the sides after each corner. */
   const move = (handle: number, dx: number, dy: number): Quad => {
@@ -355,7 +357,11 @@ function CornerEditor({ photo, quad, onChange, onEnter }: {
     for (const i of ids) next[i] = clamp({ x: next[i]!.x + dx, y: next[i]!.y + dy });
     return next;
   };
-  const handlePoint = (i: number): Point => (i < 4 ? quad[i]! : { x: (quad[i - 4]!.x + quad[(i - 3) % 4]!.x) / 2, y: (quad[i - 4]!.y + quad[(i - 3) % 4]!.y) / 2 });
+  const handlePoint = (i: number, q: Quad): Point => {
+    if (i < 4) return q[i]!;
+    const a = q[i - 4]!, b = q[(i - 3) % 4]!;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
 
   const down = (i: number) => (e: ReactPointerEvent) => {
     e.preventDefault();
@@ -369,7 +375,7 @@ function CornerEditor({ photo, quad, onChange, onEnter }: {
     const next = move(d.handle, (e.clientX - d.last.x) * s, (e.clientY - d.last.y) * s);
     d.last = { x: e.clientX, y: e.clientY };
     onChange(next);
-    if (d.touch) setLoupeAt({ x: e.clientX, y: e.clientY, p: d.handle < 4 ? next[d.handle]! : next[d.handle - 4]! });
+    if (d.touch) setLoupeAt({ x: e.clientX, y: e.clientY, p: handlePoint(d.handle, next) });
   };
   const up = () => {
     drag.current = null;
@@ -406,19 +412,22 @@ function CornerEditor({ photo, quad, onChange, onEnter }: {
 
   const pts = quad.map((p) => `${p.x},${p.y}`).join(' ');
   return (
-    <div ref={box} className="relative mx-auto w-full select-none touch-none" style={{ aspectRatio: `${photo.w} / ${photo.h}`, maxHeight: '60vh' }} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}>
+    <div ref={box} className="relative mx-auto w-full select-none touch-none"
+      style={{ aspectRatio: `${photo.w} / ${photo.h}`, maxWidth: `${MAX_PHOTO_VH * photo.w / photo.h}vh` }}
+      onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}>
       <img src={photo.url} alt="" className="absolute inset-0 h-full w-full rounded-md object-contain" draggable={false} />
       <svg viewBox={`0 0 ${photo.w} ${photo.h}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
         <path d={`M0,0 H${photo.w} V${photo.h} H0 Z M${pts.replace(/ /g, ' L')} Z`} fill="rgba(0,0,0,0.45)" fillRule="evenodd" />
         <polygon points={pts} fill="none" stroke={ok ? 'rgb(var(--pn-accent))' : 'rgb(var(--pn-danger))'} strokeWidth={photo.w / 300} />
       </svg>
       {Array.from({ length: 8 }, (_, i) => {
-        const p = handlePoint(i);
+        const p = handlePoint(i, quad);
         return (
           <button
             key={i}
             type="button"
             aria-label={t('dragCorner')}
+            data-swipe-step=""
             onPointerDown={down(i)}
             onKeyDown={key(i)}
             className="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"

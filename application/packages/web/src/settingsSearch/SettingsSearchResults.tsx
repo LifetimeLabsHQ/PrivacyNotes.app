@@ -8,15 +8,14 @@ import { captureBlockSupported } from '../privacyScreen';
 import { clearClipboardSupported } from '../clipboard';
 import { isPhoneAutofillShown } from '../phoneAutofillRelease';
 import { canUseHealthSync } from '../healthSyncRelease';
+import { wifiOnlyAvailable } from '../wifiOnly';
 import { commandLineShown, localAccessShown } from '../cliRelease';
 import { ownRecordHere, ownStorageOpen } from '../ownStorageRelease';
 import { pluginsShown } from '../onDeviceAi';
 import { isDemoMode } from '../demo';
 import { exemptOpts } from '../i18nExempt';
-import type { Topic } from '../SettingsOverview';
 import { Highlighted } from '../search/Highlights';
-import { textMatcher } from '../textMatch';
-import { ArrowSquareOut, CaretRight, X } from '../icons';
+import { ArrowSquareOut, X } from '../icons';
 import { helpPath } from '../localeRoutes';
 import { SETTINGS_EYEBROW } from '../settingsUI';
 import { Button, EmptyState } from '../ui';
@@ -51,6 +50,7 @@ function isShown(entry: SettingEntry, small: boolean): boolean {
   if (entry.shownOn === 'phoneApp') return canReadPosition();
   if (entry.shownOn === 'phoneAutofill') return isPhoneAutofillShown();
   if (entry.shownOn === 'healthSync') return canUseHealthSync();
+  if (entry.shownOn === 'wifiOnly') return !isDemoMode() && wifiOnlyAvailable();
   if (entry.shownOn === 'ownStorageOpen') return ownStorageOpen() || ownRecordHere();
   // vimPlatformOk's rule (vim/vimAllowed.ts) written out: imported into
   // this lazy file, vimAllowed.ts became a boot chunk of its own.
@@ -108,7 +108,6 @@ export function runSettingsSearch(
   return raw.filter(({ entry, label, tier }) => {
     if (entry.isSection && tier === 2 && rowLabelsBySection.has(entry.section)) return false;
     if (entry.isSection && rowLabelsBySection.get(entry.section)?.has(label)) return false;
-    if (entry.id === 'section.downloads' && ids.has('downloads.plugins')) return false;
     if (entry.id === 'about.favicons' && ids.has('appearance.favicons')) return false;
     if (entry.id === 'appearance.smartConnectionsLink' && ids.has('plugins.smartConnections')) return false;
     if (entry.id === 'appearance.confirmLeakCheck' && ids.has('appearance.leakChecks')) return false;
@@ -119,21 +118,6 @@ export function runSettingsSearch(
 // Ninja needs the same section labels even when Settings is closed.
 export function railLabels(): Map<string, string> {
   return new Map(Object.entries(SECTION_LABEL).map(([section, key]) => [section, i18n.t(key, exemptOpts(key))]));
-}
-
-export type WindowHit = SettingHit | { topic: Topic };
-
-/** The window also offers the topics shown on its home screen. A precise
- * topic name takes priority, while a cue comes after the matching controls. */
-export function withTopics(query: string, topics: Topic[], hits: SettingHit[]): WindowHit[] {
-  const match = textMatcher(query);
-  const rows: WindowHit[] = [...hits];
-  for (const topic of topics) {
-    const title = match(topic.label);
-    if (title && title.start === 0 && title.end === topic.label.length) rows.unshift({ topic });
-    else if (title || topic.cues.some(cue => match(cue.label))) rows.push({ topic });
-  }
-  return rows;
 }
 
 /** The id the results list gives each option, for `aria-activedescendant`. */
@@ -166,9 +150,9 @@ export function SettingsSearchResults({
 }: {
   query: string;
   controls: Record<string, ReactNode>;
-  hits: WindowHit[];
+  hits: SettingHit[];
   activeIndex: number;
-  onPick: (hit: WindowHit) => void;
+  onPick: (hit: SettingHit) => void;
   onHover: (index: number) => void;
   onClear: () => void;
   sectionLabel: (id: SectionId) => string;
@@ -176,7 +160,6 @@ export function SettingsSearchResults({
 }) {
   const { t } = useTranslation('settingsSearch');
   const listRef = useRef<HTMLDivElement | null>(null);
-  const match = textMatcher(query);
 
   useEffect(() => {
     listRef.current?.querySelector(`#${resultOptionId(activeIndex)}`)?.scrollIntoView({ block: 'nearest' });
@@ -213,11 +196,11 @@ export function SettingsSearchResults({
       <div ref={listRef} role="grid" aria-colcount={1} id="settings-search-results" aria-label={t('common:actions.search')}>
         {hits.map((hit, i) => {
           const previous = hits[i - 1];
-          const newGroup = !('topic' in hit) && (!previous || 'topic' in previous || hit.entry.section !== previous.entry.section);
-          const control = 'topic' in hit ? undefined : controls[hit.entry.id];
-          const crumb = 'topic' in hit ? null : tabOf(hit);
+          const newGroup = !previous || hit.entry.section !== previous.entry.section;
+          const control = controls[hit.entry.id];
+          const crumb = tabOf(hit);
           return (
-            <Fragment key={'topic' in hit ? hit.topic.id : hit.entry.id}>
+            <Fragment key={hit.entry.id}>
               {newGroup && (
                 <div role="presentation" className={`flex items-center gap-1.5 px-2 pt-3 pb-1 first:pt-1 ${SETTINGS_EYEBROW}`}>
                   <span className="shrink-0">{sectionIcon(hit.entry.section)}</span>
@@ -232,20 +215,7 @@ export function SettingsSearchResults({
                 className={`rounded-lg px-3 text-start [overflow-wrap:anywhere] ${i === activeIndex ? 'bg-surface-1' : ''}`}
               >
                 <div role="gridcell" className="text-body">
-                  {'topic' in hit ? (
-                    <button type="button" className="flex items-center gap-2 w-full text-start py-3 font-medium" onClick={() => onPick(hit)}>
-                      <span className="text-accent">{hit.topic.icon}</span>
-                      <span>
-                        <Highlighted text={hit.topic.label} mark={match(hit.topic.label)} />
-                        <span className="block text-small font-normal text-pn-soft">
-                          {hit.topic.cues.map((c, j) => (
-                            <Fragment key={j}>{j > 0 && ' · '}<Highlighted text={c.label} mark={match(c.label)} /></Fragment>
-                          ))}
-                        </span>
-                      </span>
-                      <CaretRight aria-hidden="true" className="ms-auto text-pn-muted" />
-                    </button>
-                  ) : control ?? (
+                  {control ?? (
                     <button type="button" className="w-full text-start py-2" onClick={() => onPick(hit)}>
                       <Highlighted text={hit.label} mark={hit.why ? null : hit.mark} />
                       {crumb && <span className="text-small text-pn-soft"> · {crumb}</span>}
@@ -279,7 +249,8 @@ function accentColor(alpha: number): string {
  * restores the row's styles; reduced motion skips the fade.
  */
 function flashRow(el: HTMLElement): void {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof el.animate !== 'function') return;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
   const before = { position: el.style.position, isolation: el.style.isolation };
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
   el.style.isolation = 'isolate';

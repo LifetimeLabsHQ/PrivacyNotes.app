@@ -16,13 +16,12 @@ import { FolderNamesContext } from '../folderNames';
 import {
   ClipboardText,
   CreditCard,
+  DotsThree,
   IdentificationCard,
   NEW_GLYPHS,
-  SquaresFour,
-  Terminal,
-  UserCircleDashed,
-  WifiHigh,
 } from '../icons';
+import type { CustomPresetId } from '../customPresets';
+import { buildVaultMoreOptions } from '../customNewMenuOptions';
 import { LooksContext, type LooksValue } from '../looks/LookGlyph';
 import type { NewMenuOption } from '../NewButton';
 import { LeakCheckAsk } from '../PasswordHealth';
@@ -45,34 +44,59 @@ const SHARED_CHECK_IN_UNITS = {};
 
 export function buildSharedNewOptions(
   t: TFunction,
-  addItem: (type: NoteType) => void,
+  addItem: (
+    type: NoteType,
+    customPreset?: CustomPresetId,
+    initialDay?: string,
+    backfill?: boolean,
+    boardTemplate?: 'kanban' | 'matrix' | 'spreadsheet',
+  ) => void,
   allowedViews?: ReadonlySet<View>,
   onOpenTemplates?: () => void,
 ): NewMenuOption[] {
+  const hasTemplateTarget = !allowedViews
+    || (['all', 'tasks', 'journal', 'calendar'] as const).some((v) => allowedViews.has(v));
   const all: Array<{ section: View; option: NewMenuOption }> = [
     { section: 'all', option: { key: 'note', label: t('notes:newMenu.note'), icon: <NEW_GLYPHS.note size={16} aria-hidden="true" />, group: 'notes', onSelect: () => addItem('note') } },
-    { section: 'files', option: { key: 'file', label: t('shell:fileTypes.file'), icon: <NEW_GLYPHS.file size={16} aria-hidden="true" />, group: 'notes', onSelect: () => addItem('file') } },
+    { section: 'journal', option: { key: 'journal', label: t('notes:newMenu.journal'), icon: <NEW_GLYPHS.journal size={16} aria-hidden="true" />, group: 'notes', onSelect: () => addItem('journal') } },
+    ...(onOpenTemplates && hasTemplateTarget
+      ? [{ section: 'all' as View, option: { key: 'templates', label: t('notes:templates.label'), icon: <ClipboardText size={16} aria-hidden="true" />, group: 'notes' as const, onSelect: onOpenTemplates } }]
+      : []),
     { section: 'tasks', option: { key: 'task', label: t('notes:newMenu.task'), icon: <NEW_GLYPHS.task size={16} aria-hidden="true" />, group: 'tasks', onSelect: () => addItem('task') } },
+    { section: 'tasks', option: { key: 'kanban', label: t('notes:newMenu.kanban'), icon: <NEW_GLYPHS.kanban size={16} aria-hidden="true" />, group: 'tasks', onSelect: () => addItem('task', undefined, undefined, false, 'kanban') } },
+    { section: 'tasks', option: { key: 'matrix', label: t('notes:newMenu.matrix'), icon: <NEW_GLYPHS.matrix size={16} aria-hidden="true" />, group: 'tasks', onSelect: () => addItem('task', undefined, undefined, false, 'matrix') } },
+    { section: 'files', option: { key: 'file', label: t('shell:fileTypes.file'), icon: <NEW_GLYPHS.file size={16} aria-hidden="true" />, group: 'web', onSelect: () => addItem('file') } },
     { section: 'bookmarks', option: { key: 'link', label: t('notes:newMenu.bookmark'), icon: <NEW_GLYPHS.bookmark size={16} aria-hidden="true" />, group: 'web', onSelect: () => addItem('link') } },
-    { section: 'contacts', option: { key: 'contact', label: t('notes:newMenu.contact'), icon: <NEW_GLYPHS.contact size={16} aria-hidden="true" />, group: 'web', onSelect: () => addItem('contact') } },
+    { section: 'vault', option: { key: 'login', label: t('notes:newMenu.login'), icon: <NEW_GLYPHS.login size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('login') } },
+    { section: 'vault', option: { key: 'card', label: t('shell:vaultItem.badgeCard'), icon: <CreditCard size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('card') } },
+    { section: 'vault', option: { key: 'identity', label: t('shell:vaultItem.badgeIdentity'), icon: <IdentificationCard size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('identity') } },
+    {
+      section: 'vault',
+      option: {
+        key: 'vault-more',
+        label: t('auth:loginForm.signInMore'),
+        ariaLabel: t('notes:newMenu.moreVaultItems'),
+        icon: <DotsThree size={16} aria-hidden="true" />,
+        group: 'vault',
+        onSelect: () => {},
+        subpage: {
+          title: t('notes:newMenu.vaultItemsTitle'),
+          options: buildVaultMoreOptions({
+            t,
+            isPro: true,
+            includeNativeVault: true,
+            onSelectVault: (vaultType, customPreset) => addItem(vaultType, customPreset),
+          }),
+        },
+      },
+    },
     { section: 'drawings', option: { key: 'drawing', label: t('notes:newMenu.drawing'), icon: <NEW_GLYPHS.drawing size={16} aria-hidden="true" />, group: 'canvas', onSelect: () => addItem('drawing') } },
     { section: 'drawings', option: { key: 'canvas', label: t('notes:newMenu.canvas'), icon: <NEW_GLYPHS.mindmap size={16} aria-hidden="true" />, group: 'canvas', onSelect: () => addItem('canvas') } },
     { section: 'drawings', option: { key: 'doodle', label: t('editor:doodle.title'), icon: <NEW_GLYPHS.doodle size={16} aria-hidden="true" />, group: 'canvas', onSelect: () => addItem('doodle') } },
-    { section: 'vault', option: { key: 'login', label: t('notes:newMenu.login'), icon: <NEW_GLYPHS.login size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('login') } },
-    { section: 'vault', option: { key: 'card', label: t('shell:vaultItem.badgeCard'), icon: <CreditCard size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('card') } },
-    { section: 'vault', option: { key: 'wifi', label: t('shell:vaultItem.badgeWifi'), icon: <WifiHigh size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('wifi') } },
-    { section: 'vault', option: { key: 'identity', label: t('shell:vaultItem.badgeIdentity'), icon: <IdentificationCard size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('identity') } },
-    { section: 'vault', option: { key: 'ssh-key', label: t('shell:vaultItem.badgeSshKey'), icon: <Terminal size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('ssh-key') } },
-    { section: 'vault', option: { key: 'persona', label: t('shell:vaultItem.badgePersona'), icon: <UserCircleDashed size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('persona') } },
-    { section: 'vault', option: { key: 'custom', label: t('shell:vaultItem.badgeCustom'), icon: <SquaresFour size={16} aria-hidden="true" />, group: 'vault', onSelect: () => addItem('custom') } },
-    { section: 'journal', option: { key: 'journal', label: t('notes:newMenu.journal'), icon: <NEW_GLYPHS.journal size={16} aria-hidden="true" />, group: 'plan', onSelect: () => addItem('journal') } },
     { section: 'calendar', option: { key: 'event', label: t('notes:newMenu.event'), icon: <NEW_GLYPHS.event size={16} aria-hidden="true" />, group: 'plan', onSelect: () => addItem('event') } },
+    { section: 'contacts', option: { key: 'contact', label: t('notes:newMenu.contact'), icon: <NEW_GLYPHS.contact size={16} aria-hidden="true" />, group: 'plan', onSelect: () => addItem('contact') } },
   ];
-  const options = all.filter((entry) => !allowedViews || allowedViews.has(entry.section)).map((entry) => entry.option);
-  if (onOpenTemplates && options.some(({ key }) => ['note', 'task', 'journal', 'event'].includes(key))) {
-    options.push({ key: 'templates', label: t('notes:templates.title'), icon: <ClipboardText />, onSelect: onOpenTemplates });
-  }
-  return options;
+  return all.filter((entry) => !allowedViews || allowedViews.has(entry.section)).map((entry) => entry.option);
 }
 
 export function buildSharedCanvasNewOptions(

@@ -19,6 +19,7 @@ export type SectionId =
   | 'tasks'
   | 'formatBar'
   | 'lists'
+  | 'spaces'
   | 'trackers'
   | 'language'
   | 'date'
@@ -27,6 +28,8 @@ export type SectionId =
   | 'system'
   | 'autofill'
   | 'downloads'
+  | 'plugins'
+  | 'extension'
   | 'commandLine'
   | 'about'
   | 'help';
@@ -43,7 +46,7 @@ export type SettingEntry = {
   /** The entry has a list under `settingsSearch:keywords.<id with dots as underscores>`. */
   keywords?: true;
   /** The pane's own rule for a row some devices never show; read through `isShown` in SettingsSearchResults.tsx, which keeps this file data. */
-  shownOn?: 'wide' | 'storeBuild' | 'keyboard' | 'realAccount' | 'desktopApp' | 'appSize' | 'captureBlock' | 'clearClipboard' | 'localAccess' | 'commandLine' | 'phoneApp' | 'phoneAutofill' | 'healthSync' | 'plugins' | 'ownStorageOpen' | 'vim';
+  shownOn?: 'wide' | 'storeBuild' | 'keyboard' | 'realAccount' | 'desktopApp' | 'appSize' | 'captureBlock' | 'clearClipboard' | 'localAccess' | 'commandLine' | 'phoneApp' | 'phoneAutofill' | 'healthSync' | 'wifiOnly' | 'plugins' | 'ownStorageOpen' | 'vim';
   /** An entry for a whole section: it opens the pane and flashes nothing. */
   isSection?: true;
 };
@@ -63,6 +66,7 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   tasks: 'shell:tagsRail.tasks',
   formatBar: 'notes:settings.formatBarLabel',
   lists: 'notes:settings.listsLabel',
+  spaces: 'settings:appearance.spacesTitle',
   trackers: 'notes:settings.trackersLabel',
   language: 'notes:settings.languageLabel',
   date: 'notes:settings.calendarLabel',
@@ -70,7 +74,9 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   hotkeys: 'landing:about.tabs.hotkeys',
   system: 'settings:system.railLabel',
   autofill: 'security:phoneAutofill.heading',
-  downloads: 'shell:tagsRail.downloads',
+  downloads: 'settings:downloads.appsTab',
+  plugins: 'notes:settings.pluginsLabel',
+  extension: 'settings:devices.browser',
   commandLine: 'shell:cli.railLabel',
   about: 'notes:settings.aboutLabel',
   help: 'notes:settings.helpLabel',
@@ -93,7 +99,7 @@ export const TAB_LABEL: Record<string, string> = {
   'security/biometric': 'security:modal.tabBiometricShort',
   'security/phrase': 'security:modal.tabPhrase',
   'security/twoFactor': passkeysReleased() ? 'security:modal.tabTwoFactorPasskeys' : 'security:modal.tabTwoFactor',
-  'plan/connectedAccounts': 'security:accountTabs.accounts',
+  'plan/connectedAccounts': 'auth:loginForm.oauth',
   'plan/keyCustody': 'security:accountTabs.keyCustody',
   'plan/overview': 'security:accountTabs.overview',
   'storage/usage': 'settings:storage.usage.tab',
@@ -104,7 +110,8 @@ export const TAB_LABEL: Record<string, string> = {
   'editor/behavior': 'settings:appearance.editorTabBehavior',
   'lists/general': 'settings:appearance.listsTabGeneral',
   'lists/sidebar': 'settings:appearance.listsTabSidebar',
-  'lists/spaces': 'settings:appearance.spacesTitle',
+  'spaces/private': 'shell:spaces.privateSpaces',
+  'spaces/shared': 'settings:appearance.spacesTabShared',
   'trackers/trackers': 'settings:appearance.listsTabGeneral',
   'trackers/questions': 'settings:appearance.listsTabGeneral',
   'trackers/checkIn': 'settings:appearance.listsTabGeneral',
@@ -120,9 +127,6 @@ export const TAB_LABEL: Record<string, string> = {
   'formatBar/drawing': 'notes:newMenu.drawing',
   'hotkeys/typing': 'settings:appearance.toolbarTabTyping',
   'hotkeys/drawing': 'notes:newMenu.drawing',
-  'downloads/extension': 'shell:apps.title',
-  'downloads/plugins': 'notes:settings.pluginsLabel',
-  'downloads/apps': 'settings:downloads.appsTab',
   'about/rating': 'landing:about.tabs.rating',
 };
 
@@ -134,6 +138,9 @@ const SECTION_OPTIONS: Partial<Record<SectionId, string[]>> = {
   me: ['settings:overview.syncOptions'],
   tasks: ['settings:overview.taskOptions'],
   language: ['settings:overview.languageRegion'],
+  downloads: ['shell:tagsRail.downloads', 'settings:overview.apps'],
+  plugins: ['settings:overview.managePlugins'],
+  extension: ['shell:apps.title', 'shell:apps.railLabel'],
 };
 
 const SECTION_ENTRIES: SettingEntry[] = (Object.keys(SECTION_LABEL) as SectionId[]).map((section) => ({
@@ -149,6 +156,8 @@ const SECTION_ENTRIES: SettingEntry[] = (Object.keys(SECTION_LABEL) as SectionId
   ...(section === 'system' ? { shownOn: 'appSize' as const } : {}),
   // Settings > Phone autofill shows on iOS & Android builds only.
   ...(section === 'autofill' ? { shownOn: 'phoneAutofill' as const } : {}),
+  // Settings > Plugins shows where on-device plugins are available.
+  ...(section === 'plugins' ? { shownOn: 'plugins' as const } : {}),
   // Settings > Command line shows where `privacynotes` can be installed (cliRelease.ts).
   ...(section === 'commandLine' ? { shownOn: 'commandLine' as const } : {}),
 }));
@@ -306,7 +315,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   // found under S3, bucket, NAS, WebDAV, Nextcloud, Synology and self-hosting (own-storage.md, O7).
   { id: 'storage.own', section: 'storage', tab: 'own', label: 'settings:ownStorage.title', keywords: true, shownOn: 'ownStorageOpen' },
 
-  { id: 'account.connectedAccounts', section: 'plan', tab: 'connectedAccounts', label: 'security:connectedAccounts.title', options: ['security:connectedAccounts.providers.google', 'security:connectedAccounts.providers.apple', 'security:connectedAccounts.providers.github'], shownOn: 'realAccount' },
+  { id: 'account.connectedAccounts', section: 'plan', tab: 'connectedAccounts', label: 'security:connectedAccounts.title', options: ['auth:loginForm.oauth', 'security:connectedAccounts.providers.google', 'security:connectedAccounts.providers.apple', 'security:connectedAccounts.providers.github'], shownOn: 'realAccount' },
 
   // Security
   { id: 'security.vault', section: 'security', tab: 'vault', label: 'settings:overview.privacyTab' },
@@ -337,7 +346,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   // ID & Sync
   { id: 'me.thisDevice', section: 'me', label: 'settings:devices.thisDevice', options: ['settings:syncPanel.syncNow'] },
   { id: 'me.pauseSync', section: 'me', label: 'settings:syncPanel.pauseSync', keywords: true },
-  { id: 'me.filesWifiOnly', section: 'me', label: 'settings:syncPanel.filesWifiOnly', keywords: true },
+  { id: 'me.filesWifiOnly', section: 'me', label: 'settings:syncPanel.filesWifiOnly', keywords: true, shownOn: 'wifiOnly' },
   { id: 'me.where', section: 'me', label: 'settings:syncPanel.whereTitle', keywords: true },
   { id: 'me.accountId', section: 'me', label: 'settings:accountId.heading', keywords: true },
   { id: 'me.activity', section: 'me', label: 'settings:syncPanel.activity', keywords: true },
@@ -369,14 +378,14 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.linkSuggestions', section: 'editor', tab: 'behavior', label: 'notes:connections.related', keywords: true },
   // Behind the release switch in onDeviceAi.ts.
   { id: 'appearance.smartConnectionsLink', section: 'editor', tab: 'behavior', label: 'settings:onDeviceAi.title', shownOn: 'plugins' },
-  { id: 'plugins.smartConnections', section: 'downloads', tab: 'plugins', label: 'settings:onDeviceAi.title', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.ocr', section: 'downloads', tab: 'plugins', label: 'settings:plugins.ocr.title', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.searchFiles', section: 'downloads', tab: 'plugins', label: 'notes:search.files.title', keywords: true, shownOn: 'realAccount' },
-  { id: 'plugins.translate', section: 'downloads', tab: 'plugins', label: 'settings:plugins.translate.title', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.voice', section: 'downloads', tab: 'plugins', label: 'settings:plugins.voice.title', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.cleanup', section: 'downloads', tab: 'plugins', label: 'settings:plugins.cleanup.title', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.duplicates', section: 'downloads', tab: 'plugins', label: 'settings:plugins.smart.duplicates', keywords: true, shownOn: 'plugins' },
-  { id: 'plugins.suggestions', section: 'downloads', tab: 'plugins', label: 'settings:plugins.smart.suggestions', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.smartConnections', section: 'plugins', label: 'settings:onDeviceAi.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.ocr', section: 'plugins', label: 'settings:plugins.ocr.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.searchFiles', section: 'plugins', label: 'notes:search.files.title', keywords: true, shownOn: 'realAccount' },
+  { id: 'plugins.translate', section: 'plugins', label: 'settings:plugins.translate.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.voice', section: 'plugins', label: 'settings:plugins.voice.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.cleanup', section: 'plugins', label: 'settings:plugins.cleanup.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.duplicates', section: 'plugins', label: 'settings:plugins.smart.duplicates', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.suggestions', section: 'plugins', label: 'settings:plugins.smart.suggestions', keywords: true, shownOn: 'plugins' },
   { id: 'appearance.noteFont', section: 'editor', label: 'settings:appearance.noteFontTitle', keywords: true },
   { id: 'appearance.nestedNumbers', section: 'editor', label: 'settings:appearance.nestedNumbersTitle', options: ['settings:appearance.nestedNumbersFlat', 'settings:appearance.nestedNumbersOutline'], keywords: true },
   { id: 'appearance.favicons', section: 'security', tab: 'vault', label: 'settings:appearance.faviconsTitle', keywords: true },
@@ -410,8 +419,9 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'trackers.medications', section: 'trackers', tab: 'medications', label: 'trackers:config.medicationsTitle', keywords: true },
   { id: 'trackers.medicationCard', section: 'trackers', tab: 'medications', label: 'trackers:config.medicationCard' },
   { id: 'trackers.healthSync', section: 'trackers', tab: 'health', label: 'trackers:healthSync.searchLabel', keywords: true, shownOn: 'healthSync' },
-  { id: 'appearance.spaces', section: 'lists', tab: 'spaces', label: 'settings:appearance.spacesTitle', keywords: true },
-  { id: 'appearance.spaceTrackers', section: 'lists', tab: 'spaces', label: 'shell:spaces.showTrackersIn', keywords: true },
+  { id: 'appearance.spaces', section: 'spaces', tab: 'private', label: 'settings:appearance.spacesTitle', keywords: true },
+  { id: 'appearance.spaceTrackers', section: 'spaces', tab: 'private', label: 'shell:spaces.showTrackersIn', keywords: true },
+  { id: 'spaces.seats', section: 'spaces', tab: 'shared', label: 'settings:appearance.spacesTabShared', keywords: true },
   { id: 'appearance.sidebar', section: 'lists', tab: 'sidebar', label: 'settings:appearance.sidebarTitle', options: ['settings:appearance.custom.seed.sidebar', 'shell:tagsRail.allItems'], keywords: true },
 
   // Language
@@ -446,14 +456,13 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'hotkeys.vimKeys', section: 'hotkeys', tab: 'vim', label: 'editor:vim.settings.title', keywords: true, shownOn: 'vim' },
   { id: 'hotkeys.drawing', section: 'hotkeys', tab: 'drawing', label: 'notes:drawing.hotkeysTitle', shownOn: 'keyboard' },
 
-  // Downloads (Browser extension, Plugins, Apps)
-  { id: 'browser.install', section: 'downloads', tab: 'extension', label: 'shell:apps.stepInstall', options: ['shell:apps.title'] },
-  { id: 'browser.features', section: 'downloads', tab: 'extension', label: 'shell:apps.stepFeatures', options: ['shell:extensionConnect.clips', 'shell:tagsRail.vault'], shownOn: 'realAccount' },
-  { id: 'browser.connect', section: 'downloads', tab: 'extension', label: 'shell:apps.makeCode', shownOn: 'realAccount' },
+  // Apps, Browser extension, CLI
+  { id: 'browser.install', section: 'extension', label: 'shell:apps.stepInstall', options: ['shell:apps.title'] },
+  { id: 'browser.features', section: 'extension', label: 'shell:apps.stepFeatures', options: ['shell:extensionConnect.clips', 'shell:tagsRail.vault'], shownOn: 'realAccount' },
+  { id: 'browser.connect', section: 'extension', label: 'shell:apps.makeCode', shownOn: 'realAccount' },
   { id: 'commandLine.setup', section: 'commandLine', label: 'shell:cli.aiSetupTitle', keywords: true, shownOn: 'commandLine' },
   { id: 'commandLine.local', section: 'commandLine', label: 'shell:cli.localTitle', keywords: true, shownOn: 'localAccess' },
-  { id: 'downloads.plugins', section: 'downloads', tab: 'plugins', label: 'notes:settings.pluginsLabel', keywords: true, shownOn: 'plugins', options: ['settings:overview.managePlugins'] },
-  { id: 'downloads.apps', section: 'downloads', tab: 'apps', label: 'settings:downloads.appsTab', keywords: true },
+  { id: 'downloads.apps', section: 'downloads', label: 'settings:downloads.appsTab', keywords: true },
 
   // About
   { id: 'about.about', section: 'about', tab: 'about', label: 'landing:about.tabs.about' },

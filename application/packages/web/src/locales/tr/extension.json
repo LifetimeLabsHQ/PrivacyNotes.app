@@ -6,6 +6,7 @@
     "commandSaveNote": "Sayfayı not olarak kaydet",
     "commandLock": "Kasayı kilitle",
     "commandGenerate": "Parola oluştur ve kopyala",
+    "commandNinja": "Ninja hızlı erişimini aç",
     "commandSaveBookmark": "Sayfayı yer imi olarak kaydet",
     "commandSaveTabs": "Açık sekmeleri yer imi olarak kaydet",
     "commandNewNote": "Yeni bir not yaz",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Bu tarayıcıyı bağlayın",
     "step1": "Bu bilgisayarda PrivacyNotes'u veya use.privacynotes.app adresini açın.",
-    "step2": "Ayarlar > Uygulamalar ve eklentiler > Tarayıcı uzantısı bölümünü açın ve Kod oluştur'u seçin.",
+    "step2": "Ayarlar > Tarayıcı bölümünü açın ve Kod oluştur'u seçin.",
     "step3": "Kodu buraya yapıştırın.",
     "codeLabel": "Uygulamadan alınan kod",
     "paste": "Yapıştır",
     "connect": "Bağlan",
     "badCode": "Bu kod eksik. Uygulamadan tekrar kopyalayın.",
-    "usedCode": "Bu kod daha önce kullanılmış veya oluşturulalı 10 dakikadan fazla olmuş. Uygulamada yeni bir kod oluşturun. Bağlı tarayıcılarınız Ayarlar > Uygulamalar ve eklentiler > Tarayıcı uzantısı bölümünde.",
+    "usedCode": "Bu kod daha önce kullanılmış veya oluşturulalı 10 dakikadan fazla olmuş. Uygulamada yeni bir kod oluşturun. Bağlı tarayıcılarınız Ayarlar > Tarayıcı bölümünde.",
     "offline": "PrivacyNotes'a ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
     "connected": "Bağlandı",
     "connectedClips": "Kırpmalar hazır.",
@@ -68,9 +69,16 @@
     "pick": "Seç",
     "pickParts": "Bölüm seç",
     "pickHelp": "Saklamak istediğiniz bölümleri seçin. Sayfadaki sıra korunur.",
+    "pickHint": "Saklamak istediğiniz bölümlere tıklayın. Seçtiğiniz bölümden bir parçayı çıkarmak için o parçaya tıklayın.",
+    "pickCounts": "{{words}} kelime · {{pictures}} görsel",
+    "pickTooBig": "Seçim çok büyük. Kırpmak için bir bölümü çıkarın.",
+    "pickUnavailable": "Bu sekmede sayfa seçici başlatılamadı.",
     "capture": "Yakala",
     "screenshot": "Alanı yakala",
     "cropHelp": "Görselde kaydetmek istediğiniz kısmın üzerinde sürükleyin.",
+    "shotDrag": "Saklamak istediğiniz alanı sürükleyerek seçin.",
+    "shotWhole": "Görünen sayfanın tamamı",
+    "shotSaved": "Ekran görüntüsü kaydedildi.",
     "cropUnavailable": "Bu sekmenin görüntüsü alınamadı. Uzantıyı sayfada açıp tekrar deneyin.",
     "pageChanged": "Sayfa değişti. Kırpmayı yeniden açın.",
     "selection": "Seçim",
@@ -234,6 +242,9 @@
     "label": "Kırp veya Kasa",
     "clip": "Kırp"
   },
+  "header": {
+    "popOut": "Yeni pencerede aç"
+  },
   "notice": {
     "clearsIn": "{{seconds}} sn içinde temizlenir",
     "copyFailed": "Kopyalanamadı",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Çevrimiçi olduğunuzda gönderilir"
   },
   "fill": {
+    "filled": "Dolduruldu",
     "notFilled": "Doldurulmadı",
     "couldNot": "Doldurulamadı",
     "nothing": "Bu sayfada giriş alanı yok",
@@ -379,5 +391,10 @@
     "savedButton_one": "{{count}} sekme kaydedildi",
     "saveButton_one": "{{count}} sekmeyi kaydet",
     "collapsed_one": "Yinelenen {{count}} açık sekme birleştirildi"
+  },
+  "palette": {
+    "placeholder": "Kasa'da arayın veya bir işlem çalıştırın...",
+    "actionCross": "Bu form giriş bilgilerinizi başka bir siteye gönderdiği için işlem engellendi.",
+    "noAlias": "Önce üreticide bir e-posta takma adı ayarlayın."
   }
 }

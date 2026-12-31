@@ -80,6 +80,8 @@ const MIRROR_STYLES = [
  */
 function textareaCaretRect(el: HTMLTextAreaElement): { top: number; bottom: number } {
   const cs = getComputedStyle(el);
+  // A title scrolls horizontally. Wrapping its text would invent another line.
+  if (cs.whiteSpace === 'nowrap') return el.getBoundingClientRect();
   const mirror = document.createElement('div');
   for (const p of MIRROR_STYLES) mirror.style.setProperty(p, cs.getPropertyValue(p));
   mirror.style.cssText += ';position:absolute;top:0;left:-9999px;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;border-style:solid';
@@ -97,6 +99,90 @@ function textareaCaretRect(el: HTMLTextAreaElement): { top: number; bottom: numb
 
 const STICKY_BAR_VARS = ['--pn-tagrow-h', '--pn-editor-toolbar-h', '--pn-notice-h'] as const;
 
+const KEYBOARD_LIFT = '--pn-keyboard-lift';
+const KEYBOARD_OVERHANG = '--pn-keyboard-overhang';
+let caretColumnObserver: ResizeObserver | undefined;
+let caretObservedColumn: HTMLElement | undefined;
+
+function resetKeyboardPan() {
+  caretColumnObserver?.disconnect();
+  caretColumnObserver = undefined;
+  caretObservedColumn = undefined;
+  document.documentElement.style.removeProperty(KEYBOARD_LIFT);
+  document.documentElement.style.removeProperty(KEYBOARD_OVERHANG);
+}
+
+function handleKeyboardFocusOut(e: FocusEvent) {
+  const next = e.relatedTarget;
+  const shell = next instanceof HTMLElement ? next.closest('.pn-shell-root') : null;
+  if (next instanceof HTMLElement && shell && next.closest('.pn-shell-root .pn-shell-panes') && !insideFixedOverlay(next, shell)) return;
+  resetKeyboardPan();
+}
+
+function resetKeyboardFrame() {
+  document.documentElement.style.removeProperty('--pn-app-h');
+  resetKeyboardPan();
+}
+
+// Fixed overlays (Settings, modals) do not move when the background shell lifts.
+function insideFixedOverlay(el: HTMLElement, shell: Element): boolean {
+  if (el.closest('.pn-mac-modal-backdrop, [role="dialog"]')) return true;
+  for (let node: HTMLElement | null = el; node && node !== shell; node = node.parentElement) {
+    if (getComputedStyle(node).position === 'fixed') return true;
+  }
+  return false;
+}
+
+// Landscape Safari can leave less room than the header alone. Make space for
+// one line inside the clipped shell. A deep field still scrolls in its column.
+function makeCaretRoom(el: HTMLElement, rect: { top: number; bottom: number }, columnTop?: number, col?: HTMLElement) {
+  const style = document.documentElement.style;
+  const height = parseFloat(style.getPropertyValue('--pn-app-h'));
+  const line = rect.bottom - rect.top;
+  const shell = el.closest('.pn-shell-root');
+  if (!height || line <= 0 || el !== document.activeElement || !shell || !el.closest('.pn-shell-root .pn-shell-panes')) return 0;
+  if (insideFixedOverlay(el, shell)) return 0;
+
+  // The bottom format bar lives outside the scroller. If even one line and
+  // the bar cannot both fit, let the keyboard cover the bar until dismissal.
+  const row = col?.parentElement?.lastElementChild;
+  const bar = row && row !== col && row.querySelector('.pn-toolbar-bottom') ? row.getBoundingClientRect().height : 0;
+  const overhang = height < bar + line + 2 ? bar : 0;
+  const available = height - bar + overhang;
+  const previous = parseFloat(style.getPropertyValue(KEYBOARD_LIFT)) || 0;
+  const needed = previous + (columnTop ?? rect.top) + line;
+  let lift = 0;
+  if (needed > available) {
+    const gap = Math.max(0, Math.min(12, Math.floor((available - line) / 2)));
+    const banners = shell.querySelector('.pn-mac-banners');
+    lift = Math.max(banners?.getBoundingClientRect().height ?? 0, Math.ceil(needed - available + (col ? 2 * gap : gap)));
+  }
+  if (lift === previous && overhang === (parseFloat(style.getPropertyValue(KEYBOARD_OVERHANG)) || 0)) return 0;
+  const before = el.getBoundingClientRect().top;
+  style.setProperty(KEYBOARD_LIFT, lift ? `${lift}px` : '');
+  style.setProperty(KEYBOARD_OVERHANG, overhang ? `${overhang}px` : '');
+  const delta = el.getBoundingClientRect().top - before;
+  // Never leave the shell lifted if lifting did not move the active field.
+  if (lift > previous && delta === 0) {
+    style.setProperty(KEYBOARD_LIFT, previous ? `${previous}px` : '');
+    return 0;
+  }
+  // The footer can leave after the first keyboard layout, resizing the column.
+  if (col && lift && typeof ResizeObserver !== 'undefined') {
+    if (caretObservedColumn !== col) {
+      caretColumnObserver?.disconnect();
+      caretColumnObserver = new ResizeObserver(keepCaretVisible);
+      caretColumnObserver.observe(col);
+      caretObservedColumn = col;
+    }
+  } else if (!lift && caretColumnObserver) {
+    caretColumnObserver.disconnect();
+    caretColumnObserver = undefined;
+    caretObservedColumn = undefined;
+  }
+  return delta;
+}
+
 // Only sticky bars written on wrappers strictly inside `col` cover `col`
 // (outer pane bars do not cover nested scrollers such as split preview).
 // Sticky or fixed descendants of `col` stay put when `col` scrolls, so skip them.
@@ -104,22 +190,36 @@ export function scrollKeyboardCaret(el: HTMLElement, rect: { top: number; bottom
   if (!el.parentElement) return;
   const col = scrollParentOf(el.parentElement);
   // Scrolling the page fires another visualViewport scroll and shakes the page.
-  if (col === document.scrollingElement || col === document.documentElement || col === document.body) return;
+  const page = col === document.scrollingElement || col === document.documentElement || col === document.body;
   const heights: Partial<Record<(typeof STICKY_BAR_VARS)[number], number>> = {};
   for (let node: HTMLElement | null = el; node && node !== col; node = node.parentElement) {
     const pos = getComputedStyle(node).position;
-    if (pos === 'sticky' || pos === 'fixed') return;
+    if (pos === 'fixed') return;
+    if (pos === 'sticky') {
+      makeCaretRoom(el, rect, undefined, page ? undefined : col);
+      return;
+    }
+    if (page) continue;
     for (const name of STICKY_BAR_VARS) {
       if (heights[name] !== undefined) continue;
       const value = node.style.getPropertyValue(name).trim();
       if (value) heights[name] = parseFloat(value) || 0;
     }
   }
-  const box = col.getBoundingClientRect();
-  const top = box.top
-    + (heights['--pn-tagrow-h'] ?? 0)
+  if (page) {
+    makeCaretRoom(el, rect);
+    return;
+  }
+  const bars = (heights['--pn-tagrow-h'] ?? 0)
     + (heights['--pn-editor-toolbar-h'] ?? 0)
     + (heights['--pn-notice-h'] ?? 0);
+  let box = col.getBoundingClientRect();
+  const shift = makeCaretRoom(el, rect, box.top + bars, col);
+  if (shift) {
+    box = col.getBoundingClientRect();
+    rect = { top: rect.top + shift, bottom: rect.bottom + shift };
+  }
+  const top = box.top + bars;
   if (top >= box.bottom || rect.bottom <= rect.top) return;
 
   // Leave room for the line itself even in a one-line pane. Round away from
@@ -133,7 +233,10 @@ export function scrollKeyboardCaret(el: HTMLElement, rect: { top: number; bottom
 function keepCaretVisible() {
   if (!isSoftKeyboardUp()) return;
   const el = document.activeElement as HTMLElement | null;
-  if (!el) return;
+  if (!el || el === document.body || el.closest('[inert]')) {
+    resetKeyboardPan();
+    return;
+  }
   let rect: { top: number; bottom: number };
   if (el instanceof HTMLTextAreaElement) {
     rect = textareaCaretRect(el);
@@ -210,7 +313,8 @@ export function useKeyboardOpen(): boolean {
         maxHeight.current = h;
         publish();
       }
-      const up = maxHeight.current - h > THRESHOLD;
+      const nativeImeUp = Boolean(window.__pnKeyboard?.isVisible?.());
+      const up = nativeImeUp || maxHeight.current - h > THRESHOLD;
       setSoftKeyboardUp(up);
       setOpen(up);
     };
@@ -220,7 +324,7 @@ export function useKeyboardOpen(): boolean {
       // Only a keyboard counts: the same baseline as `check`, so a desktop
       // zoom or a scrollbar never cuts the shell.
       if (maxHeight.current - vv.height <= THRESHOLD) {
-        root.style.removeProperty('--pn-app-h');
+        resetKeyboardFrame();
         return;
       }
       const h = `${Math.round(vv.height)}px`;
@@ -235,7 +339,7 @@ export function useKeyboardOpen(): boolean {
     // Firefox on macOS).
     const zoomed = () => {
       if (!((vv.scale ?? 1) > 1.01)) return false;
-      document.documentElement.style.removeProperty('--pn-app-h');
+      resetKeyboardFrame();
       setSoftKeyboardUp(false);
       setOpen(false);
       return true;
@@ -258,6 +362,7 @@ export function useKeyboardOpen(): boolean {
     vv.addEventListener('scroll', onScroll);
     window.addEventListener('resize', onResize);
     document.addEventListener('focusin', onFocusIn);
+    if (activeKeyboardHooks === 1) document.addEventListener('focusout', handleKeyboardFocusOut);
     onResize();
     return () => {
       vv.removeEventListener('resize', onResize);
@@ -266,7 +371,8 @@ export function useKeyboardOpen(): boolean {
       document.removeEventListener('focusin', onFocusIn);
       activeKeyboardHooks = Math.max(0, activeKeyboardHooks - 1);
       if (activeKeyboardHooks === 0) {
-        document.documentElement.style.removeProperty('--pn-app-h');
+        document.removeEventListener('focusout', handleKeyboardFocusOut);
+        resetKeyboardFrame();
         setSoftKeyboardUp(false);
       }
     };
@@ -302,26 +408,49 @@ export function useKeyboardRect(enabled: boolean): { top: number; height: number
   return rect;
 }
 
-/**
- * Keep an expanded inline form scrolled into view when the soft keyboard rises
- * on Android/iOS (e.g. Duress PIN setup at the bottom of Settings > PIN, #1192).
- */
+// Keep an inline form/input inside its own scroll parent when the soft keyboard
+// rises (#1192, #1469). Never scrolls window so iOS visualViewport stays stable (#509).
 export function useRevealOnKeyboard(active: boolean, ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!active) return;
     const reveal = () => {
-      ref.current?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+      const el = ref.current;
+      if (!el) return;
+      const col = scrollParentOf(el.parentElement ?? el);
+      const isPage = col === document.scrollingElement || col === document.documentElement || col === document.body;
+      if (isPage) {
+        el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+        return;
+      }
+      const box = col.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      if (box.bottom <= box.top || rect.bottom <= rect.top) return;
+      const targetTop = box.top + Math.max(0, (box.height - rect.height) / 2);
+      const delta = rect.top - targetTop;
+      if (Math.abs(delta) > 1) {
+        col.scrollTop = Math.max(0, col.scrollTop + Math.round(delta));
+      }
     };
     const raf = requestAnimationFrame(reveal);
     const timer = window.setTimeout(reveal, 280);
     const vv = window.visualViewport;
     vv?.addEventListener('resize', reveal);
     window.addEventListener('resize', reveal);
+    let ro: ResizeObserver | undefined;
+    const el = ref.current;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      const col = scrollParentOf(el.parentElement ?? el);
+      if (col && col !== document.scrollingElement && col !== document.documentElement && col !== document.body) {
+        ro = new ResizeObserver(reveal);
+        ro.observe(col);
+      }
+    }
     return () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       vv?.removeEventListener('resize', reveal);
       window.removeEventListener('resize', reveal);
+      ro?.disconnect();
     };
   }, [active, ref]);
 }

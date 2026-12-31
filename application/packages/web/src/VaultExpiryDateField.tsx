@@ -169,6 +169,7 @@ function DateCalendarPopover({
 
   return (
     <Popover
+      containFocus
       open={open}
       anchorRef={anchorRef}
       onClose={onClose}

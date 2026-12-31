@@ -39,7 +39,6 @@ export type SettingsShellProps = {
    */
   initialSetting?: { id: string; tab?: string; flash?: boolean };
   bind?: import('./userSettings').BindSetting;
-  overview?: { usedBytes: number; maxBytes?: number; isPro: boolean; localOnly: boolean };
   footer?: ReactNode;
   /** Escape dismisses a standalone pane opened from a contextual shortcut. */
   solo?: boolean;

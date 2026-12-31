@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight } from '../../icons';
 import { formatDay } from '../../intlFormat';
 import { stripToPlainText } from '../../notesViewUtils/previewText';
 import { deriveDisplayTitle } from '../../notesViewUtils/titlesAndExcerpts';
-import { Button, CloseButton } from '../../ui';
+import { Button, Modal, ModalFooter } from '../../ui';
 import { isVaultItemType } from '../../vaultExpiry';
 import { PILLAR_LABEL_KEY } from './stage';
 import type { PillarKey } from './types';
@@ -53,40 +53,35 @@ export function RewindPreviewSheet({
   const tags = (note.tags ?? []).filter(Boolean).slice(0, 6);
 
   return (
-    <div
-      className="rw-preview-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <Modal
+      title={(
+        <span className="rw-preview-heading">
+          <span className="rw-preview-meta">
+            <span>{t(PILLAR_LABEL_KEY[pillar])}</span>
+            {created && <span>· {created}</span>}
+          </span>
+          <span className="rw-preview-title" dir="auto">{title}</span>
+        </span>
+      )}
+      className="rw-preview-card"
+      onClose={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
     >
-      <div className="rw-preview-card">
-        <div className="rw-preview-head">
-          <div className="min-w-0">
-            <div className="rw-preview-meta">
-              <span>{t(PILLAR_LABEL_KEY[pillar])}</span>
-              {created && <span>· {created}</span>}
-            </div>
-            <h3 className="rw-preview-title" dir="auto">{title}</h3>
-          </div>
-          <div className="rw-close-slot"><CloseButton onClick={onClose} /></div>
-        </div>
-        {url && <div className="rw-preview-url" dir="ltr">{url}</div>}
-        <div className="rw-preview-body" dir="auto">
-          {lines.length > 0
-            ? lines.map((line, i) => <p key={i}>{line}</p>)
-            : <p className="opacity-70">{t('stats:rewind.previewEmpty')}</p>}
-        </div>
-        {tags.length > 0 && (
-          <div className="rw-chip-row">
-            {tags.map((tag) => <span key={tag} className="rw-source-chip" dir="auto">#{tag}</span>)}
-          </div>
-        )}
-        <div className="rw-preview-foot">
-          <Button icon={<ArrowLeft />} className="rw-btn-ghost" onClick={onClose}>{t('stats:rewind.backToRewind')}</Button>
-          <Button icon={<ArrowRight />} iconEnd onClick={() => onOpenInEditor(note.id)}>{t('stats:rewind.openInEditor')}</Button>
-        </div>
+      {url && <div className="rw-preview-url" dir="ltr">{url}</div>}
+      <div className="rw-preview-body" dir="auto">
+        {lines.length > 0
+          ? lines.map((line, i) => <p key={i}>{line}</p>)
+          : <p className="opacity-70">{t('stats:rewind.previewEmpty')}</p>}
       </div>
-    </div>
+      {tags.length > 0 && (
+        <div className="rw-chip-row">
+          {tags.map((tag) => <span key={tag} className="rw-source-chip" dir="auto">#{tag}</span>)}
+        </div>
+      )}
+      <ModalFooter>
+        <Button icon={<ArrowLeft />} className="rw-btn-ghost" onClick={onClose}>{t('stats:rewind.backToRewind')}</Button>
+        <Button icon={<ArrowRight />} iconEnd onClick={() => onOpenInEditor(note.id)}>{t('stats:rewind.openInEditor')}</Button>
+      </ModalFooter>
+    </Modal>
   );
 }

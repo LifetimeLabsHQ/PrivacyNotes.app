@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Автозаповнення призупинено</string>
     <string name="pn_af_phrase_suspended_body">Відкрийте PrivacyNotes, щоб завершити зміну фрази відновлення та знову ввімкнути автозаповнення.</string>
     <string name="pn_af_not_set_up_title">Налаштуйте в PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Відкрийте PrivacyNotes &gt; Налаштування &gt; Цей пристрій &gt; Автозаповнення на телефоні, щоб увімкнути автозаповнення на телефоні.</string>
+    <string name="pn_af_not_set_up_body">Відкрийте PrivacyNotes &gt; Налаштування &gt; Автозаповнення на телефоні, щоб увімкнути автозаповнення на телефоні.</string>
     <string name="pn_af_unencrypted_page">Незашифрована сторінка HTTP. Знайдіть логін або код, щоб підставити його.</string>
     <string name="pn_af_for_this_site">Для цього сайту</string>
     <string name="pn_af_all_matches">Усі збіги</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Закріпити сертифікат підпису {{package}} за «{{name}}», щоб наступного разу збіг визначався автоматично.</string>
     <string name="pn_af_pin_app_confirm_button">Заповнити й пов’язати застосунок</string>
     <string name="pn_af_config_title">Автозаповнення PrivacyNotes</string>
-    <string name="pn_af_config_body">Керуйте автозаповненням на телефоні, біометрією та підказками над клавіатурою в PrivacyNotes &gt; Налаштування &gt; Цей пристрій &gt; Автозаповнення на телефоні.</string>
+    <string name="pn_af_config_body">Керуйте автозаповненням на телефоні, біометрією та підказками над клавіатурою в PrivacyNotes &gt; Налаштування &gt; Автозаповнення на телефоні.</string>
     <string name="pn_af_biometric_prompt_reason">Розблокуйте PrivacyNotes, щоб заповнити облікові дані</string>
     <string name="pn_af_cxp_export_account_sub">Збережені логіни та ключі доступу</string>
     <string name="pn_af_cxp_export_title">Експортувати в {{app}}?</string>

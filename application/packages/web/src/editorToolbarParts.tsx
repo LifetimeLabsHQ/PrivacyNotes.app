@@ -57,6 +57,12 @@ export function endComposition(editor: TipTapEditor): void {
   view.focus();
 }
 
+/** A deferred toolbar action belongs to the document and selection that opened it. */
+export function captureSelection(editor: TipTapEditor) {
+  const { doc, selection } = editor.state;
+  return () => !editor.isDestroyed && editor.isEditable && editor.state.doc === doc && editor.state.selection.eq(selection);
+}
+
 /**
  * Start a toolbar command chain that focuses the editor on desktop and while
  * the soft keyboard is already up, but leaves focus untouched when the soft

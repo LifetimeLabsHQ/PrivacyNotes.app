@@ -133,7 +133,7 @@
     "diarium": "En Diarium, elige Export, selecciona JSON con Attachments activado y guárdalo en el almacenamiento local. Suelta el .zip, o un .json sin adjuntos. Las entradas conservan su valoración como ánimo, sus etiquetas, sus personas, sus registros, su lugar y sus adjuntos.",
     "googleJournal": "En Journal en tu Pixel, activa Settings > Back up your journal. Luego elige Journal en Google Takeout y suelta el .zip que te envía. Las entradas conservan su día, su título, su texto, sus fotos y sus vídeos.",
     "excalidraw": "Dibujos guardados desde excalidraw.com: un archivo .excalidraw, o varios dentro de un zip. Los dibujos del plugin Excalidraw de Obsidian también funcionan, como archivos .excalidraw.md. Las imágenes dentro de un dibujo vienen con él.",
-    "evernote": "Un solo .enex, o varios dentro de un zip. Conserva el formato, las etiquetas, los adjuntos, los enlaces entre notas y los cuadernos. Evernote deja las tareas fuera del .enex.",
+    "evernote": "Un archivo .enex o varios dentro de un zip. Se conservan el formato, las etiquetas, las tareas, los adjuntos, los enlaces entre notas y las libretas.",
     "samsungNotes": "Exporta como Word (.docx) o Texto (.txt). Comprime varios archivos en un zip para importación masiva.",
     "simplenote": "Exporta desde Simplenote (Ajustes -> Herramientas -> Exportar notas). Suelta el .zip.",
     "standardNotes": "Copia de seguridad descifrada .zip o .txt de Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "La restauración espera a que este dispositivo esté en línea y haya completado una sincronización, para que tu copia de seguridad se empareje con las notas que ya están en tu cuenta en lugar de añadirlas dos veces.",
-    "paused": "La restauración espera a la sincronización, para que tu copia de seguridad se empareje con las notas que ya están en tu cuenta, y la sincronización está en pausa en este dispositivo: desactiva “Pausar sincronización” en Ajustes > Cuenta y sincronización > Opciones de sincronización.",
+    "paused": "Para asociar la copia de seguridad con las notas que ya tienes en tu cuenta, la restauración debe esperar a que termine la sincronización. En este dispositivo está en pausa. Desactiva «Pausar sincronización» en Ajustes > ID & Sync.",
     "belowFloor": "La restauración espera a la sincronización, para que tu copia de seguridad se empareje con las notas que ya están en tu cuenta, y esta versión de la app es demasiado antigua para sincronizar: actualiza primero la app."
   },
   "encryptedBackupLabel": "Copia de seguridad cifrada",

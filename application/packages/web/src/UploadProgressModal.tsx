@@ -576,7 +576,7 @@ export function UploadProgressModal({
                             )}
                             {entry.id && entry.status === 'failed' && entry.canRetry && onRetry && (
                               <Button action="retry" onClick={() => onRetry(entry.id!)}>
-                                {entry.completedParts ? t('trackers:config.resume') : t('auth:tryAgain')}
+                                {entry.completedParts ? t('trackers:config.resume') : t('auth:signIn.tryAgain')}
                               </Button>
                             )}
                             {entry.id && (entry.status === 'uploading' || entry.status === 'paused') && canRemove && onCancel && (

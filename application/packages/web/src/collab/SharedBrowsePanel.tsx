@@ -10,7 +10,7 @@ import { flattenFolderRows, INDENT_PX, MAX_INDENT_LEVEL, useFolderExpansion } fr
 import { CaretRight, DotsThree, Folder, FolderPlus, Hash, PencilSimple, Prohibit, Trash } from '../icons';
 import { SIDEBAR_ACTIVE, SIDEBAR_ICON_PX, SIDEBAR_ROW_MENU_BUTTON } from '../sidebarUI';
 import { TOUCH_ROW } from '../touchTarget';
-import { Button, DashedAddButton, DeleteButton, InlineRenameField, TextField } from '../ui';
+import { Button, DashedAddButton, InlineRenameField, TextField } from '../ui';
 
 export function SharedBrowsePanel({
   mode,
@@ -91,14 +91,22 @@ export function SharedBrowsePanel({
         },
       });
     }
-    items.push({
-      label: t('common:actions.rename'),
-      icon: <PencilSimple aria-hidden="true" />,
-      onSelect: () => {
-        setRenamingFolderId(folder.id);
-        setRenameFolderDraft(folder.name);
+    items.push(
+      {
+        label: t('common:actions.rename'),
+        icon: <PencilSimple aria-hidden="true" />,
+        onSelect: () => {
+          setRenamingFolderId(folder.id);
+          setRenameFolderDraft(folder.name);
+        },
       },
-    });
+      {
+        label: t('shell:folders.delete'),
+        icon: <Trash aria-hidden="true" />,
+        destructive: true,
+        onSelect: () => onDeleteFolder(folder.id),
+      },
+    );
     rowMenu.open(e, items);
   };
 
@@ -135,7 +143,9 @@ export function SharedBrowsePanel({
               return (
                 <div
                   key={tag}
-                  className="group flex items-center gap-0.5"
+                  className={`group flex items-center rounded text-row transition ${
+                    editing ? '' : active ? SIDEBAR_ACTIVE : 'text-pn hover:bg-pn/5'
+                  }`}
                   onContextMenu={(e) => {
                     if (readOnly) return;
                     e.preventDefault();
@@ -169,26 +179,27 @@ export function SharedBrowsePanel({
                           onSelectTag(active ? null : tag);
                           onPick?.();
                         }}
-                        className={`min-w-0 flex-1 flex items-center justify-between gap-2 rounded px-2 py-1.5 text-row transition ${TOUCH_ROW} ${
-                          active ? SIDEBAR_ACTIVE : 'text-pn hover:bg-pn/5'
-                        }`}
+                        className={`min-w-0 flex-1 flex items-center gap-2 px-2 py-2 lg:py-1.5 text-start ${TOUCH_ROW}`}
                       >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Hash size={SIDEBAR_ICON_PX} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
-                          <span dir="auto" className="truncate">{tag}</span>
-                        </span>
-                        <span className="text-small tabular-nums text-pn-muted">{count}</span>
+                        <Hash size={SIDEBAR_ICON_PX} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
+                        <span dir="auto" className="truncate">{tag}</span>
                       </button>
                       {!readOnly && (
                         <button
                           type="button"
                           aria-label={t('common:actions.more', { defaultValue: 'More' })}
-                          onClick={(e) => openTagMenu(e, tag)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTagMenu(e, tag);
+                          }}
                           className={SIDEBAR_ROW_MENU_BUTTON}
                         >
-                          <DotsThree size={16} aria-hidden="true" />
+                          <DotsThree />
                         </button>
                       )}
+                      <span className="text-small text-pn-muted group-hover:text-pn-soft tabular-nums ms-2 me-2 shrink-0">
+                        {count}
+                      </span>
                     </>
                   )}
                 </div>
@@ -201,7 +212,7 @@ export function SharedBrowsePanel({
                   onSelectTag(selectedTag === '__untagged__' ? null : '__untagged__');
                   onPick?.();
                 }}
-                className={`w-full flex items-center justify-between gap-2 rounded px-2 py-1.5 text-row transition ${TOUCH_ROW} ${
+                className={`w-full flex items-center justify-between gap-2 rounded px-2 py-2 lg:py-1.5 text-row transition ${TOUCH_ROW} ${
                   selectedTag === '__untagged__' ? SIDEBAR_ACTIVE : 'text-pn-muted hover:bg-pn/5'
                 }`}
               >
@@ -268,7 +279,9 @@ export function SharedBrowsePanel({
         return (
           <div key={f.id}>
             <div
-              className="group flex items-center gap-0.5"
+              className={`group flex items-center rounded text-row transition ${
+                editing ? '' : active ? SIDEBAR_ACTIVE : 'text-pn hover:bg-pn/5'
+              }`}
               style={padPx ? { paddingInlineStart: `${padPx}px` } : undefined}
               onContextMenu={(e) => {
                 if (readOnly) return;
@@ -292,7 +305,7 @@ export function SharedBrowsePanel({
               )}
 
               {editing ? (
-                <div className="flex-1 py-0.5">
+                <div className="flex-1 py-0.5 pe-2">
                   <InlineRenameField
                     value={renameFolderDraft}
                     aria-label={f.name}
@@ -317,35 +330,27 @@ export function SharedBrowsePanel({
                       onSelectFolder(active ? null : f.id);
                       onPick?.();
                     }}
-                    className={`min-w-0 flex-1 flex items-center justify-between gap-2 rounded px-1.5 py-1.5 text-row transition ${TOUCH_ROW} ${
-                      active ? SIDEBAR_ACTIVE : 'text-pn hover:bg-pn/5'
-                    }`}
+                    className={`min-w-0 flex-1 flex items-center gap-2 py-2 lg:py-1.5 pe-1 text-start ${TOUCH_ROW}`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Folder size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
-                      <span dir="auto" className="truncate">{f.name}</span>
-                    </span>
-                    <span className="text-small tabular-nums text-pn-muted">{count}</span>
+                    <Folder size={SIDEBAR_ICON_PX} weight={active ? 'fill' : undefined} className={active ? 'text-accent shrink-0' : 'text-pn-muted shrink-0'} aria-hidden="true" />
+                    <span dir="auto" className="truncate">{f.name}</span>
                   </button>
                   {!readOnly && (
-                    <div className="flex shrink-0 items-center">
-                      <button
-                        type="button"
-                        aria-label={t('common:actions.more', { defaultValue: 'More' })}
-                        onClick={(e) => openFolderMenu(e, f)}
-                        className={SIDEBAR_ROW_MENU_BUTTON}
-                      >
-                        <DotsThree size={16} aria-hidden="true" />
-                      </button>
-                      <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
-                        <DeleteButton
-                          label={t('shell:folders.delete')}
-                          confirmLabel={t('common:actions.deleteConfirm')}
-                          onConfirm={() => onDeleteFolder(f.id)}
-                        />
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      aria-label={t('common:actions.more', { defaultValue: 'More' })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openFolderMenu(e, f);
+                      }}
+                      className={SIDEBAR_ROW_MENU_BUTTON}
+                    >
+                      <DotsThree />
+                    </button>
                   )}
+                  <span className="text-small text-pn-muted group-hover:text-pn-soft tabular-nums ms-1 me-2 shrink-0">
+                    {count}
+                  </span>
                 </>
               )}
             </div>
@@ -361,11 +366,14 @@ export function SharedBrowsePanel({
             onSelectFolder(selectedFolder === '__unfiled__' ? null : '__unfiled__');
             onPick?.();
           }}
-          className={`w-full flex items-center justify-between gap-2 rounded px-2 py-1.5 text-row transition ${TOUCH_ROW} ${
+          className={`w-full flex items-center justify-between gap-2 rounded px-2 py-2 lg:py-1.5 text-row transition ${TOUCH_ROW} ${
             selectedFolder === '__unfiled__' ? SIDEBAR_ACTIVE : 'text-pn-muted hover:bg-pn/5'
           }`}
         >
-          <span className="truncate">{t('shell:folders.unfiled')}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Prohibit size={SIDEBAR_ICON_PX} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('shell:folders.unfiled')}</span>
+          </span>
           <span className="text-small tabular-nums">{unfiledCount}</span>
         </button>
       )}

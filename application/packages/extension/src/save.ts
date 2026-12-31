@@ -60,7 +60,7 @@ import {
   type SshPendingBase,
 } from './pending';
 import { customEditBase } from './pendingCustom';
-import { cropPicture, fetchPictures } from './pictures';
+import { cropPicture, fetchPictures, type Picture } from './pictures';
 import {
   commitPendingEdit,
   PLACEHOLDER_ITEM_ID,
@@ -107,15 +107,15 @@ export interface TabsRequest {
   groupFolders?: boolean;
 }
 
-export async function saveClip(req: SaveRequest, incognito = false): Promise<SaveResult> {
+export async function saveClip(req: SaveRequest, incognito = false, preloadedPicture?: Picture): Promise<SaveResult> {
   const connection = await readConnection();
   if (!connection) return { state: 'notConnected' };
   if (!connection.clips) return { state: 'notAllowed' };
   if (!validWebUrl(req.url) || typeof req.title !== 'string') return { state: 'failed' };
-  return saveConnectedClip(req, connection, incognito);
+  return saveConnectedClip(req, connection, incognito, preloadedPicture);
 }
 
-async function saveConnectedClip(req: SaveRequest, connection: Connection, incognito: boolean): Promise<SaveResult> {
+async function saveConnectedClip(req: SaveRequest, connection: Connection, incognito: boolean, preloadedPicture?: Picture): Promise<SaveResult> {
   const clipId = crypto.randomUUID();
   const rows: Queued[] = [];
   let pictureIds: (string | null)[] = [];
@@ -135,13 +135,14 @@ async function saveConnectedClip(req: SaveRequest, connection: Connection, incog
   const clip = req.mode === 'bookmark' ? undefined : checkedClip(req.clip, parsed.url)?.clip ?? null;
   if (clip === null) return { state: 'failed' };
   if (clip) payload.clip = clip;
-  if ('crop' in req && (req.mode !== 'selection' || !req.pictures || clip?.images.length !== 1 ||
-    clip.images[0]?.src !== req.url || clip.markdown !== '![](pn-clip:0)')) return { state: 'failed' };
+  const isSingleShot = 'crop' in req || preloadedPicture !== undefined;
+  if (isSingleShot && (req.mode !== 'selection' || !req.pictures || clip?.images.length !== 1 ||
+    clip.images[0]?.src !== req.url || !/^!\[(?:\\.|[^[\]\\])*\]\(pn-clip:0\)$/.test(clip.markdown))) return { state: 'failed' };
   let failedPictures = 0;
   if (clip && req.mode !== 'bookmark' && req.pictures) {
     failedPictures = req.clip.images.length - clip.images.length;
-    const crop = req.crop !== undefined ? await cropPicture(req.crop) : null;
-    if ('crop' in req && !crop) return { state: 'failed' };
+    const crop = preloadedPicture ?? ('crop' in req && req.crop !== undefined ? await cropPicture(req.crop) : null);
+    if (isSingleShot && !crop) return { state: 'failed' };
     const pictures = crop ? [crop] : clip.images.length ? await fetchPictures(clip.images.map((i) => i.src)) : [];
     pictureIds = pictures.map((pic) => {
       if (!pic) {

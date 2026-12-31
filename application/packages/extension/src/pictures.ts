@@ -50,7 +50,7 @@ async function fetchOne(src: string): Promise<Picture | null> {
 }
 
 /** Scale a picture until it fits one row, as a JPEG; null when it cannot. */
-async function fitRow(pic: Picture): Promise<Picture | null> {
+export async function fitRow(pic: Picture): Promise<Picture | null> {
   if (pic.bytes.length <= ROW_PICTURE_MAX) return pic;
   try {
     const bitmap = await createImageBitmap(new Blob([pic.bytes as BlobPart], { type: pic.type }));

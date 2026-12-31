@@ -142,7 +142,7 @@ export function RewindSankeyCanvas({ flow, elapsed, onInteract }: { flow: Sankey
       onTouchStart={(e) => e.stopPropagation()}
       onPointerDown={(e) => pickAt(e)}
       onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons > 0) pickAt(e); }}
-      onPointerLeave={() => { if (hover !== null) setHover(null); }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse' && hover !== null) setHover(null); }}
     >
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
     </div>
@@ -325,7 +325,7 @@ export function RewindPlacesCanvas({
         if (best) { setHovered(best.place.name); onPinPlace?.(best.place); onInteract?.(); }
       }}
       onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons > 0) hoverAt(e); }}
-      onPointerLeave={() => { if (hovered !== null) { setHovered(null); onHoverPlace?.(null); } }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse' && hovered !== null) { setHovered(null); onHoverPlace?.(null); } }}
     >
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
     </div>

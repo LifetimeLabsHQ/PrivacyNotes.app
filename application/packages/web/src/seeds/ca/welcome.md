@@ -82,7 +82,7 @@ Prem `/` en qualsevol nota per inserir un bloc. Prem `⌘K` per arribar a qualse
 > - :icon[desktop] **Escriptori** - obre en iniciar la sessió, continua funcionant a la safata i obre fitxers `.md` amb PrivacyNotes.
 
 > [!fold]+ Connectors al dispositiu
-> Aconsegueix-los a Configuració > Apps i connectors > Gestiona els connectors. Funcionen al teu dispositiu, sense núvol.
+> Aconsegueix-los a Configuració > Connectors. Funcionen al teu dispositiu, sense núvol.
 >
 > - **Connexions intel·ligents** (Pro) - notes relacionades pel significat, suggeriments d'etiquetes i carpetes, i un cercador de notes i marcadors duplicats.
 > - **Text de les imatges** (Pro) - OCR per a fotos i PDF escanejats, en escriptures llatina, CJK, ciríl·lica, àrab, tailandesa i coreana.
@@ -105,7 +105,7 @@ Prem `/` en qualsevol nota per inserir un bloc. Prem `⌘K` per arribar a qualse
 > - **Tipografia** - les teves pròpies lletres, mida del text, interlineat i amplada de l'editor.
 > - **Colors** - un color i una icona per a qualsevol carpeta o etiqueta.
 > - **Dreceres** - per escriure, dibuixar i Ninja, amb dreceres d'una sola tecla i un full de referència per imprimir.
-> - **Llengua** - l'app parla la teva. Tria-la a Configuració > Aquest dispositiu > Llengua.
+> - **Llengua** - l'app parla la teva. Tria-la a Configuració > Llengua.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Obre'n un: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ball
 
 ## :icon[check-circle] Tasques
 
-- [ ] Escriu la frase de recuperació, a **Configuració > Privadesa i seguretat > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Escriu la frase de recuperació, a **Configuració > Seguretat > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Porta aquí les teves notes antigues :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Prem Tab per fer una subtasca
 - [ ] Revisió setmanal :p[3] :remind[{{day+7}} 09:00 weekly]

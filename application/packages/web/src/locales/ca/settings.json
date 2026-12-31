@@ -398,15 +398,17 @@
     "lineSpacingTitle": "Interlineat",
     "noteColorsTitle": "Colors de carpetes i etiquetes",
     "noteColorsPickerTitle": "Per a totes les carpetes i etiquetes",
-    "noteColorsDesc": "Com mostra una nota el color de la seva carpeta o etiqueta: tota la nota, només la icona o gens.",
+    "noteColorsDesc": "Com mostra una nota el color de la seva carpeta o etiqueta: tota la nota, només la icona o gens. El color que tries directament en una nota o plantilla sempre n'omple tot el fons.",
     "noteColorsExampleTitle": "Cap de setmana a Lisboa",
     "noteColorsExampleFolder": "Viatges, una carpeta verda",
     "noteColorsAccent": "Només la icona",
     "noteColorsOff": "Desactivat",
     "checkboxesTitle": "Caselles",
     "taskConfettiTitle": "Efectes especials en marcar",
-    "taskConfettiDesc": "Reprodueix un efecte quan marques una casella. Marca'n qualsevol a sota per previsualitzar-lo i afegir-lo a la teva selecció.",
+    "taskConfettiDesc": "Mostra un efecte quan marques una casella.",
     "checkboxEffects": {
+      "pickerHint": "Marca una casella per provar l'efecte i afegir-lo a la selecció.",
+      "noneSelected": "Cap efecte seleccionat. Marca una casella per veure'n l'efecte.",
       "random": "Aleatori (tots)",
       "searchPlaceholder": "Filtra els efectes...",
       "filterLabel": "Categories d'efectes",
@@ -670,6 +672,7 @@
     },
     "spacesTitle": "Espais",
     "spacesDesc": "Divideix la teva biblioteca en espais separats i mostra'n un cada vegada.",
+    "spacesTabShared": "Compartits i places",
     "lineSpacingDesc": "L'espai entre línies i paràgrafs mentre escrius.",
     "lineSpacingTight": "Ajustat",
     "resetDefaults": "Restableix els valors per defecte",
@@ -1035,7 +1038,7 @@
     "localOnlyNotes_one": "{{count}} nota en aquest dispositiu"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: activa la sincronització a Configuració > Compte i sincronització > Opcions de sincronització per fer servir aquesta funció en línia.",
+    "body": "{{feature}}: activa la sincronització a Configuració > ID & Sync per fer servir aquesta funció en línia.",
     "cta": "Vés a ID & Sync",
     "features": {
       "multiDevice": "Gestió de diversos dispositius",

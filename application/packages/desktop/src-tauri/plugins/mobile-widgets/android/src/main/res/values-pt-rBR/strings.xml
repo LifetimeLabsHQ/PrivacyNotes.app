@@ -12,9 +12,9 @@
     <string name="widget_tasks">Tarefas de hoje</string>
     <string name="widget_no_tasks">Nenhuma tarefa para hoje</string>
     <string name="widget_pinned_note">Nota fixada</string>
-    <string name="widget_choose_note">Escolha uma nota em Configurações &gt; Este dispositivo &gt; Sistema</string>
+    <string name="widget_choose_note">Escolha uma nota em Configurações &gt; Sistema</string>
     <string name="widget_sign_in">Entre no PrivacyNotes</string>
-    <string name="widget_enable">Ative em Configurações &gt; Este dispositivo &gt; Sistema</string>
+    <string name="widget_enable">Ative em Configurações &gt; Sistema</string>
     <string name="widget_locked">Cofre bloqueado</string>
     <string name="widget_blind_drop">Captura discreta</string>
     <string name="widget_title">Título (opcional)</string>

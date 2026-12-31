@@ -16,7 +16,7 @@ import { settleStoredSession } from './sessionSeal';
 import { signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { settingsLocalKey } from './settingsLocalKey';
 import { buf, prfOutput, prfResultsOf, type PublicKeyCredentialRequestOptionsWithHints } from './webauthn';
-import { BIO_CREDENTIAL_ID, BIO_ENROLLMENT, BIO_IV, BIO_WRAPPED, BIO_WRAP_KEY, NATIVE_CREDENTIAL_ID, PHRASE_STORAGE_KEY, PIN_WRAPPED, aesGcmDecrypt, aesGcmEncrypt, commitBoundEnrollment, enrollmentStamp, hasBiometricCredential, hasStoredPhrase, invokeTauri, isBiometricKeyBound, nativeKeyDelete, readEnrollment, removeBiometricCredential, unwrapStoredPhrase } from './biometric/storage';
+import { BIO_CREDENTIAL_ID, BIO_ENROLLMENT, BIO_IV, BIO_WRAPPED, BIO_WRAP_KEY, NATIVE_CREDENTIAL_ID, PHRASE_CHANGE_KEY, PHRASE_STORAGE_KEY, PIN_WRAPPED, aesGcmDecrypt, aesGcmEncrypt, commitBoundEnrollment, enrollmentStamp, hasBiometricCredential, hasStoredPhrase, invokeTauri, isBiometricKeyBound, nativeKeyDelete, readEnrollment, removeBiometricCredential, unwrapStoredPhrase } from './biometric/storage';
 import type { BiometricEnrollResult, BiometricUnlockResult, BoundEnrollment, NativeBoundEnrollment } from './biometric/storage';
 import { assertWithPrf, buildBoundEnrollment, createWebCredential, markNoPrfHere, noPrfHere, promptFailure, signalCredentialGone, unlockBound } from './biometric/webAuthn';
 import { biometricKeyInSoftware, buildNativeEnrollment, canUseNativeBiometric, enrollNative, nativeKeyCreate, unlockNativeBound, unlockNativePresence } from './biometric/nativeKey';
@@ -293,6 +293,18 @@ export function dropDoorsLeftBySignOut(): boolean {
 export function removeStoredPhrase(): void {
   try { localStorage.removeItem(PHRASE_STORAGE_KEY); } catch { /* */ }
   try { tabSecrets.removeItem(PHRASE_STORAGE_KEY); } catch { /* */ }
+  // Strip any unprompted phrase envelope from a pending phrase-change handover
+  // so arming App Lock leaves no device-wrapped phrase on disk (THREAT_MODEL.md).
+  for (const store of [localStorage, tabSecrets]) {
+    try {
+      const raw = store.getItem(PHRASE_CHANGE_KEY);
+      if (!raw) continue;
+      const rec = JSON.parse(raw) as Record<string, unknown> | null;
+      if (rec && typeof rec === 'object' && rec.phrase != null) {
+        store.setItem(PHRASE_CHANGE_KEY, JSON.stringify({ ...rec, phrase: null }));
+      }
+    } catch { /* ignore unreadable handover or unavailable store */ }
+  }
   // The settings write that arms the lock comes after this in some paths;
   // it settles the session again (userSettings.ts writeLocal).
   settleStoredSession();

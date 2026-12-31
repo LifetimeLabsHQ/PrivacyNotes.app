@@ -18,6 +18,7 @@ import type { TaskPort } from '../notesView/useStandalone';
 import type { TaskAction, TaskFields as Changes } from './taskChanges';
 import { listSections, type TaskRow } from './taskViews';
 import { useTaskForm } from './useTaskForm';
+import { setVaultLeaveGuard } from '../editorMergeGuard';
 import { TaskFields, type FieldChange } from './TaskFields';
 import { TaskNotes, TaskSteps, TaskTags } from './TaskEditor';
 import { sameTaskRevision, standaloneOf } from './standaloneProjection';
@@ -127,6 +128,26 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
   const available = !busy && !revisionChanged && !owner.locked;
   const edit = available && port.writable && !past && !owner.trashed && !owner.archived && !!value;
   const dirty = !!Object.keys(patch).length || !!newStep;
+  const pendingLeave = useRef<(() => void) | null>(null);
+  const releaseGuard = useRef<(() => void) | null>(null);
+  const guardId = embedded ? owner.id : '';
+  useLayoutEffect(() => {
+    if (!dirty) return;
+    const ask = (proceed: () => void) => {
+      if (!busy && !submitting.current) {
+        pendingLeave.current = proceed;
+        setPrompt('discard');
+      }
+      return true;
+    };
+    setVaultLeaveGuard(ask, undefined, guardId, form.reset);
+    const release = () => {
+      setVaultLeaveGuard(null, ask, guardId);
+      releaseGuard.current = null;
+    };
+    releaseGuard.current = release;
+    return release;
+  }, [dirty, busy, guardId, form.reset]);
   useLayoutEffect(() => {
     if (!dirty && !busy && !prompt && !form.original && revisionChanged) setOpened(owner);
   }, [dirty, busy, prompt, form.original, revisionChanged, owner]);
@@ -138,6 +159,19 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
   const title = patch.title ?? past?.title ?? source?.title ?? start.title;
   const reminder = patch.reminder === undefined ? fields?.reminder : patch.reminder ?? undefined;
   const priority = patch.priority === undefined ? fields?.priority : patch.priority ?? undefined;
+  const dismissPrompt = () => {
+    pendingLeave.current = null;
+    setPrompt(null);
+  };
+  function discard() {
+    const proceed = pendingLeave.current;
+    dismissPrompt();
+    if (proceed) proceed();
+    else {
+      releaseGuard.current?.();
+      form.discard(onClose);
+    }
+  }
   const close = () => {
     if (busy) return;
     if (dirty) setPrompt('discard');
@@ -163,6 +197,9 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
         setSavingFrom(owner);
         setOpened(result.rows[0]!);
       } else {
+        // The shell checks drafts synchronously inside onSaved, before the next render.
+        releaseGuard.current?.();
+        form.reset();
         if (action.kind === 'complete') onCompleted?.();
         onSaved(result.operation);
       }
@@ -331,16 +368,16 @@ function Contents({ port, owner, row, today, groups, steps: finish, embedded, ne
       )}
       {prompt && prompt !== 'move' && (
         <Modal title={t(prompt === 'steps' ? 'standalone.openSteps' : prompt === 'trash' ? 'standalone.trash' : prompt === 'history' ? 'standalone.seriesHistory' : 'standalone.discard')}
-          data-tasks-confirm={prompt} layer="z-[60]" className="max-w-sm p-5 space-y-4" onClose={() => setPrompt(null)} escape={!busy}>
+          data-tasks-confirm={prompt} layer="z-[60]" className="max-w-sm p-5 space-y-4" onClose={dismissPrompt} escape={!busy}>
           <p className="text-body text-pn" dir="auto">
             {prompt === 'history' ? t('standalone.seriesConfirm', { count: value?.history?.length ?? 0 }) : title}
           </p>
           <ModalFooter>
-            <Button action="cancel" disabled={busy} onClick={() => setPrompt(null)}>
+            <Button action="cancel" disabled={busy} onClick={dismissPrompt}>
               {prompt === 'steps' ? t('standalone.reviewSteps') : prompt === 'discard' ? t('standalone.keepEditing') : t('common:actions.cancel')}
             </Button>
             {prompt === 'discard' ? (
-              <Button action="delete" onClick={() => { setPrompt(null); form.discard(onClose); }}>{t('standalone.discardConfirm')}</Button>
+              <Button action="delete" disabled={busy} onClick={discard}>{t('standalone.discardConfirm')}</Button>
             ) : prompt === 'steps' ? (
               <Button action="done" disabled={!edit} onClick={() => toggle(true)}>{t('standalone.finishAll')}</Button>
             ) : prompt === 'history' ? (

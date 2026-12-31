@@ -420,15 +420,17 @@
     "lineSpacingTitle": "Interlinia",
     "noteColorsTitle": "Kolory folderów i tagów",
     "noteColorsPickerTitle": "Dla wszystkich folderów i tagów",
-    "noteColorsDesc": "Jak notatka pokazuje kolor swojego folderu lub tagu: cała notatka, tylko jej ikona albo wcale.",
+    "noteColorsDesc": "Jak notatka pokazuje kolor swojego folderu lub tagu: cała notatka, tylko jej ikona albo wcale. Kolor wybrany bezpośrednio dla notatki lub szablonu zawsze wypełnia całe tło.",
     "noteColorsExampleTitle": "Weekend w Lizbonie",
     "noteColorsExampleFolder": "Podróże, zielony folder",
     "noteColorsAccent": "Tylko ikona",
     "noteColorsOff": "Wyłączone",
     "checkboxesTitle": "Pola wyboru",
     "taskConfettiTitle": "Efekty specjalne po zaznaczeniu",
-    "taskConfettiDesc": "Odtwarza efekt po zaznaczeniu pola wyboru. Zaznacz dowolne poniżej, aby podejrzeć i dodać do swojego zestawu.",
+    "taskConfettiDesc": "Wyświetl efekt po zaznaczeniu pola.",
     "checkboxEffects": {
+      "pickerHint": "Zaznacz dowolny efekt poniżej, by go zobaczyć i dodać do zestawu.",
+      "noneSelected": "Nie wybrano efektów. Zaznacz dowolny efekt poniżej, by go zobaczyć.",
       "random": "Losowo (wszystkie)",
       "searchPlaceholder": "Filtruj efekty...",
       "filterLabel": "Kategorie efektów",
@@ -692,6 +694,7 @@
     },
     "spacesTitle": "Przestrzenie",
     "spacesDesc": "Podziel bibliotekę na osobne przestrzenie i pokazuj jedną naraz.",
+    "spacesTabShared": "Wspólne i stanowiska",
     "lineSpacingDesc": "Odstęp między wierszami i akapitami podczas pisania.",
     "lineSpacingTight": "Ciasna",
     "resetDefaults": "Przywróć domyślne",
@@ -1093,7 +1096,7 @@
     "passHalted_many": "zatrzymana, {{count}} czeka"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: włącz synchronizację w Ustawienia > Konto i synchronizacja > Opcje synchronizacji, aby korzystać z tej funkcji online.",
+    "body": "{{feature}}: aby korzystać z tej funkcji online, włącz synchronizację w menu Ustawienia > ID & Sync.",
     "cta": "Przejdź do ID & Sync",
     "features": {
       "multiDevice": "Zarządzanie wieloma urządzeniami",

@@ -3,7 +3,8 @@ import type { AutofillSpace } from '@notes/shared/extension';
 import { Select } from '@web/ui/fields';
 import { spaceLabel } from '../../src/loginSpaces';
 
-export function SpaceSelect({ spaces, value, onChange, filter, disabled }: {
+export function SpaceSelect({ id, spaces, value, onChange, filter, disabled }: {
+  id?: string;
   spaces: AutofillSpace[];
   value: string;
   onChange: (id: string) => void;
@@ -12,7 +13,7 @@ export function SpaceSelect({ spaces, value, onChange, filter, disabled }: {
 }) {
   const { t } = useTranslation('extension');
   return (
-    <Select aria-label={t('shell:spaces.label')} value={value} disabled={disabled} className="w-full !bg-surface-2"
+    <Select id={id} aria-label={t('shell:spaces.label')} value={value} disabled={disabled} className="w-full !bg-surface-2"
       onChange={e => onChange(e.target.value)}>
       {filter && <option value="">{t('autofill:allMatches')}</option>}
       {[false, true].map(shared => {

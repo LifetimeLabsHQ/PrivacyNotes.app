@@ -88,7 +88,7 @@ export function visibleBox(el: HTMLElement) {
 }
 
 const EDGE = 4;
-const PLACED = ['left', 'right', 'top', 'bottom', 'translate', 'transform', 'margin-top', 'margin-bottom', 'inset-inline-start', 'inset-inline-end', 'margin-inline-start', 'margin-inline-end'];
+const PLACED = ['left', 'right', 'top', 'bottom', 'translate', 'transform', 'margin-top', 'margin-bottom', 'inset-inline-start', 'inset-inline-end', 'margin-inline-start', 'margin-inline-end', 'width', 'white-space', 'overflow-wrap'];
 
 /** Narrows `box` past any sticky bars (such as the editor's tag row, format
  *  bar, notice row or pinned footer) that sit above or below `host` inside its
@@ -133,6 +133,13 @@ export function fitTip(tip: HTMLElement, host: HTMLElement) {
   const h = host.getBoundingClientRect();
   const info = visibleBoxInfo(host);
   let box = info.box;
+  const available = box.right - box.left - EDGE * 2;
+  if (available > 0 && t.width > available) {
+    s.width = `${available}px`;
+    s.whiteSpace = 'normal';
+    s.overflowWrap = 'anywhere';
+    t = tip.getBoundingClientRect();
+  }
   if (t.right <= h.left + 1 || t.left >= h.right - 1) {
     // Side tips only need horizontal clearance; sticky bars only narrow top/bottom.
     if (t.right <= box.right - EDGE && t.left >= box.left + EDGE) return;

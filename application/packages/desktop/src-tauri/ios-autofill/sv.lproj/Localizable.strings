@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Autofyll pausat";
 "phraseSuspendedBody" = "Öppna PrivacyNotes för att slutföra bytet av återställningsfras och slå på autofyll igen.";
 "notSetUpTitle" = "Ställ in i PrivacyNotes";
-"notSetUpBody" = "Öppna PrivacyNotes > Inställningar > Den här enheten > Autofyll på telefonen för att slå på Autofyll på telefonen.";
+"notSetUpBody" = "Öppna PrivacyNotes > Inställningar > Autofyll på telefonen och slå på funktionen.";
 "unencryptedPage" = "Okrypterad HTTP-sida. Sök för att fylla i en inloggning eller kod.";
 "forThisSite" = "För den här webbplatsen";
 "allMatches" = "Alla träffar";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Fäst signeringscertifikatet för {{package}} vid \"{{name}}\" så att det matchar automatiskt nästa gång.";
 "pinAppConfirmButton" = "Fyll i och koppla app";
 "configTitle" = "PrivacyNotes Autofyll";
-"configBody" = "Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes > Inställningar > Den här enheten > Autofyll på telefonen.";
+"configBody" = "Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes > Inställningar > Autofyll på telefonen.";
 "biometricPromptReason" = "Lås upp PrivacyNotes för att fylla i dina inloggningsuppgifter";
 "cxpExportAccountSub" = "Sparade inloggningar och passkeys";
 "cxpExportTitle" = "Exportera till {{app}}?";

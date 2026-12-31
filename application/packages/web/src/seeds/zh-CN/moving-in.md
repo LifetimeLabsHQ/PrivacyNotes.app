@@ -7,7 +7,7 @@ title: 搬家
 
 你可以把四类东西搬过来：笔记、日记条目、书签和密码。
 
-打开**设置 > 备份与存储空间**，选择**从其他 App 导入**。
+打开**设置 > 迁移**，选择**导入**。
 
 ## 可以搬过来的东西
 
@@ -41,7 +41,7 @@ title: 搬家
 ## 书签
 
 - [ ] 把浏览器书签导出为 `.html` 文件
-- [ ] 导入这个文件：**设置 > 备份与存储空间 > 从其他 App 导入 > 浏览器书签**
+- [ ] 导入这个文件：**设置 > 迁移 > 导入 > 浏览器书签**
 
 你也可以把链接粘贴到一条空白笔记里。标题和网站图标会自动出现：[privacynotes.app/cn/help/import/browser-bookmarks](https://privacynotes.app/cn/help/import/browser-bookmarks)
 

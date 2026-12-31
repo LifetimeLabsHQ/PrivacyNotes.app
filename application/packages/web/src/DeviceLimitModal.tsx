@@ -79,7 +79,12 @@ export function DeviceLimitModal() {
     setError(null);
     const result = await resolveDeviceLimit(targetDeviceId);
     if (!result.ok) {
-      setError(result.error);
+      if (result.error === 'share_inbox_not_cleared') {
+        console.warn('[auth] device-limit sign-in failure:', result.error);
+        setError(t('auth:signIn.failedUnexpectedly'));
+      } else {
+        setError(result.error);
+      }
       setBusy(null);
       return;
     }

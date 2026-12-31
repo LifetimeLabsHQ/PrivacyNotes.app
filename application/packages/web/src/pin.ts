@@ -57,6 +57,7 @@ let heldRehash: HeldPinRehash | null = null;
  *  A rehash started under another generation holds nothing, also when an
  *  equal secret was cached again since (`holdRehash`). */
 let pinGeneration = 0;
+let duressGeneration = 0;
 /** A wrap upgrade held the same way (`holdPinWrapUpgrade`). */
 let heldWrapUpgrade: HeldPinWrapUpgrade | null = null;
 /** Open PIN screens holding a proof (`holdPinSurface`). */
@@ -137,6 +138,7 @@ export function syncPinCache(settings: UserSettings): void {
  */
 export function clearPinCache(): void {
   pinGeneration += 1;
+  duressGeneration += 1;
   heldRehash = null;
   heldWrapUpgrade = null;
   ownUpgrades.clear();
@@ -249,6 +251,7 @@ function stageCachedHash(h: PinHash, target: 'main' | 'duress'): (() => void) | 
   // Putting the old values back returns the store to a size it already held.
   const putBack = () => {
     if (target === 'main') pinGeneration += 1;
+    else duressGeneration += 1;
     keys.forEach((k, i) => {
       try {
         const v = previous[i];
@@ -258,6 +261,7 @@ function stageCachedHash(h: PinHash, target: 'main' | 'duress'): (() => void) | 
     });
   };
   if (target === 'main') pinGeneration += 1;
+  else duressGeneration += 1;
   try {
     pinCache.setItem(salt, h.pinSalt);
     pinCache.setItem(hash, h.pinHash);
@@ -423,11 +427,18 @@ export async function verifyPin(pin: string): Promise<{ valid: boolean; needsReh
   const expected = base64ToBytes(hashB64);
 
   const proven: PinCredential = { pinSalt: saltB64, pinHash: hashB64 };
+  const stamp = credentialStamp(proven);
+  const unchanged = () => generation === pinGeneration && pinCredentialStamp() === stamp;
+
   // Try the stored iteration count first.
   if (constantTimeEqual(await derive(pin, salt, storedIterations), expected)) {
+    if (!unchanged()) return { valid: false, needsRehash: false };
     if (storedIterations < ITERATIONS) void holdRehash(pin, proven, generation).catch(() => { /* the next check tries again */ });
     return { valid: true, needsRehash: storedIterations < ITERATIONS };
   }
+
+  // Stop before a second derivation if another tab or sync replaced the PIN.
+  if (!unchanged()) return { valid: false, needsRehash: false };
 
   // Auto-recovery: if the cache has the wrong iteration count (e.g.
   // syncPinCache wrote the legacy fallback because pinIterations was
@@ -435,6 +446,7 @@ export async function verifyPin(pin: string): Promise<{ valid: boolean; needsReh
   // count. Fixes the cache on success so subsequent verifies are fast.
   const altIterations = storedIterations === ITERATIONS ? LEGACY_ITERATIONS : ITERATIONS;
   if (constantTimeEqual(await derive(pin, salt, altIterations), expected)) {
+    if (!unchanged()) return { valid: false, needsRehash: false };
     // Fix the stale cache so this only costs one extra derive once.
     try { pinCache.setItem(CACHE_ITERATIONS, String(altIterations)); } catch { /* */ }
     if (altIterations < ITERATIONS) void holdRehash(pin, proven, generation).catch(() => { /* the next check tries again */ });
@@ -513,9 +525,19 @@ export function snapshotDuressPin(): DuressPinSnapshot {
   }
 }
 
+/** Comparable stamp of the cached duress credential (salt, hash, iterations). */
+export function duressCredentialStamp(): string {
+  try {
+    return `${pinCache.getItem(DURESS_SALT) ?? ''}:${pinCache.getItem(DURESS_HASH) ?? ''}:${pinCache.getItem(DURESS_ITERATIONS) ?? ''}`;
+  } catch {
+    return '::';
+  }
+}
+
 /** Restore a previously snapshotted duress secret when a tentative PIN removal failed to save. */
 export function restoreDuressPin(snap: DuressPinSnapshot): void {
   if (!snap) return;
+  duressGeneration += 1;
   try {
     pinCache.setItem(DURESS_SALT, snap.salt);
     pinCache.setItem(DURESS_HASH, snap.hash);
@@ -526,6 +548,7 @@ export function restoreDuressPin(snap: DuressPinSnapshot): void {
 
 /** Remove this device's duress PIN or passcode. */
 export function clearDuressPin(): void {
+  duressGeneration += 1;
   try {
     pinCache.removeItem(DURESS_SALT);
     pinCache.removeItem(DURESS_HASH);
@@ -533,20 +556,18 @@ export function clearDuressPin(): void {
   } catch { /* storage disabled */ }
 }
 
+function duressRuntimeAllowed(): boolean {
+  if (isDemoMode()) return true;
+  if (!isTrustedDevice()) return false;
+  if (isLocalTruthOnly()) { clearDuressPin(); return false; }
+  return !isNeverSyncedPausedVault();
+}
+
 /** Verify a candidate secret against this device's stored duress hash. */
 export async function verifyDuressPin(candidate: string): Promise<boolean> {
-  // Runtime enforcement of the design invariants:
-  // - Never wipe an unsynced local-only vault (clear any stale hash on local-truth-only).
-  // - On a never-synced paused vault, refuse without erasing (cursor resets can transiently clear lastSync).
-  // - On an untrusted tab, refuse without touching localStorage keys that may belong to a trusted tab.
-  if (!isDemoMode()) {
-    if (!isTrustedDevice()) return false;
-    if (isLocalTruthOnly()) {
-      clearDuressPin();
-      return false;
-    }
-    if (isNeverSyncedPausedVault()) return false;
-  }
+  // Never wipe an untrusted tab, unsynced local-truth vault, or never-synced paused vault.
+  if (!duressRuntimeAllowed()) return false;
+  const generation = duressGeneration;
   let saltB64: string | null;
   let hashB64: string | null;
   let iterStr: string | null;
@@ -558,6 +579,7 @@ export async function verifyDuressPin(candidate: string): Promise<boolean> {
     return false;
   }
   if (!saltB64 || !hashB64) return false;
+  const stamp = `${saltB64}:${hashB64}:${iterStr ?? ''}`;
   try {
     const rawIter = iterStr ? Math.floor(Number(iterStr)) : ITERATIONS;
     const iterations =
@@ -568,6 +590,9 @@ export async function verifyDuressPin(candidate: string): Promise<boolean> {
     const expected = base64ToBytes(hashB64);
     if (salt.length === 0 || expected.length !== 32) return false;
     const derived = await derive(candidate, salt, iterations);
+    if (!duressRuntimeAllowed() || generation !== duressGeneration || duressCredentialStamp() !== stamp) {
+      return false;
+    }
     return constantTimeEqual(derived, expected);
   } catch {
     return false;

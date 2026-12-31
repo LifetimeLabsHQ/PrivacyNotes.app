@@ -19,6 +19,7 @@ import { bindingKeyText } from '@web/shortcutMatch';
 import { isCommonPin, isValidPasscode } from '@web/secretKind';
 import { readCode, redeem, type Connection, type RedeemResult, type SecretKind } from '../../src/connection';
 import { biometricPossible, startEnrollment } from '../../src/biometric';
+import { closePopupSurface } from '../../src/popout';
 import { clearConnectDraft, clearPopupView, readConnectDraft, writeConnectDraft } from '../../src/draft';
 import { unlock } from '../../src/logins';
 import type { BackgroundMessage, ConnectMessageResult } from '../../src/messages';
@@ -102,8 +103,8 @@ export function ConnectView({ onConnected }: { onConnected: (c: Connection, note
       // which closes this toolbar popup as soon as it takes focus.
       if (import.meta.env.FIREFOX) await clearPopupView();
       const ok = await startEnrollment(result.proof, result.connection);
-      if (import.meta.env.FIREFOX) return window.close();
-      note = ok ? t('biometric.enrolledHere') : t('biometric.failed');
+      if (import.meta.env.FIREFOX && closePopupSurface()) return;
+      note = import.meta.env.FIREFOX ? undefined : ok ? t('biometric.enrolledHere') : t('biometric.failed');
     } else result.proof?.fill(0);
     setBusy(false);
     onConnected(result.connection, note);

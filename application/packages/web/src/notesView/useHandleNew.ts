@@ -10,6 +10,7 @@ import { emptyDoodleBody } from '../doodle/doodleBody';
 import { emptyDrawingBody } from '../drawing/scene';
 import i18n from '../i18n';
 import { kanbanEmptyBody, matrixEmptyBody } from '../kanbanLayout';
+import { spreadsheetEmptyBody } from '../spreadsheet/spreadsheetLayout';
 import { activeLocale } from '../languages';
 import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newJournalTitle } from '../newItem';
 import { getNote, updateNote } from '../notesRepo';
@@ -98,7 +99,7 @@ export function useHandleNew(args: {
   } = shell;
   const { shutViews, userSettings } = settingsBag;
   const { focusBody, pendingFocus } = paneState;
-  async function handleNew(vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix', titleOverride?: string, loginUrl?: string, skipEmptyReuse = false, skipDefaultTemplate = false, canvasKind?: CanvasItemKind,
+  async function handleNew(vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban' | 'matrix' | 'spreadsheet', titleOverride?: string, loginUrl?: string, skipEmptyReuse = false, skipDefaultTemplate = false, canvasKind?: CanvasItemKind,
     options: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId } = {}) {
     const { listDocument, onCreated, customPreset } = options;
     // overrideView: when the context menu "New X" fires from a different
@@ -130,7 +131,7 @@ export function useHandleNew(args: {
     // explicit override for the same stale-closure reason as overrideView.
     const inheritFolderId = overrideFolderId ?? inheritedFolderId();
     if (inheritFolderId === false) return;
-    const defaultTemplateTarget = !skipDefaultTemplate && template !== 'kanban' && template !== 'matrix' && (
+    const defaultTemplateTarget = !skipDefaultTemplate && template !== 'kanban' && template !== 'matrix' && template !== 'spreadsheet' && (
       targetItemType === 'note' || targetItemType === 'task' || targetItemType === 'journal' || targetItemType === 'event'
     )
       ? targetItemType
@@ -145,6 +146,7 @@ export function useHandleNew(args: {
     // draft is discarded below.
     const reuseEmptyDraft =
       !onCreated && !skipEmptyReuse &&
+      template !== 'spreadsheet' &&
       !hasDefaultTemplate &&
       effectiveView !== 'trash' &&
       effectiveView !== 'vault' && effectiveView !== 'tasks' && effectiveView !== 'journal' && effectiveView !== 'calendar' && effectiveView !== 'drawings';
@@ -203,6 +205,7 @@ export function useHandleNew(args: {
     // A Kanban or Eisenhower matrix task starts as a board, named after it.
     const kanban = isTasks && template === 'kanban';
     const matrix = isTasks && template === 'matrix';
+    const spreadsheet = targetItemType === 'note' && template === 'spreadsheet';
     // A name typed in the quick add wins over every default title, and a
     // board keeps its name. Date titles (#1262) come next; a type they leave
     // out keeps the title it always had.
@@ -211,6 +214,8 @@ export function useHandleNew(args: {
       ? t('newMenu.kanban')
       : matrix
       ? t('editor:callout.types.matrix')
+      : spreadsheet
+      ? t('shell:fileTypes.spreadsheet')
       : isJournal
       ? newJournalTitle(today, userSettings, locale)
       : newDateTitle(targetItemType, today, userSettings, locale)
@@ -227,6 +232,7 @@ export function useHandleNew(args: {
       ? (VAULT_EMPTY_BODIES[effectiveVaultType] ?? '')
       : kanban ? kanbanEmptyBody((key) => i18n.t(key))
       : matrix ? matrixEmptyBody((key) => i18n.t(key))
+      : spreadsheet ? spreadsheetEmptyBody()
       : effectiveCanvasKind === 'drawing' ? emptyDrawingBody()
       : effectiveCanvasKind === 'doodle' ? emptyDoodleBody()
       : effectiveCanvasKind ? serializeCanvas(createCanvasPreset(effectiveCanvasKind, (key) => i18n.t(key)))

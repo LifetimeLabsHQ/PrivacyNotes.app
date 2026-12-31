@@ -84,7 +84,7 @@
     "appRestart": "Bij herstart van de app"
   },
   "pinInfo": {
-    "body": "Als dit aanstaat, vraagt dit item om je PIN voordat het opent, tenzij je de PIN hebt ingevoerd binnen de tijd die is ingesteld onder Instellingen > Privacy & beveiliging > App-vergrendeling (5 minuten, tenzij je dat wijzigt). Gebruik het voor je meest gevoelige items."
+    "body": "Als dit aanstaat, vraagt dit item om je PIN voordat het opent, tenzij je de PIN hebt ingevoerd binnen de tijd die is ingesteld onder Instellingen > Beveiliging > Slot (5 minuten, tenzij je dat wijzigt). Gebruik het voor je meest gevoelige items."
   },
   "removePinDialog": {
     "introWithBio": "Voer je huidige PIN in om het verwijderen te bevestigen. Biometrisch ontgrendelen blijft actief, maar je enige terugvaloptie wordt dan je herstelzin.",
@@ -244,8 +244,8 @@
     "pinLabel": "PrivacyNotes-PIN",
     "passcodeLabel": "PrivacyNotes-toegangscode",
     "demoCallout": "Meld je aan bij een echt account om Automatisch invullen op telefoon te gebruiken.",
-    "pinPromptEnable": "Voer de PIN in die je in PrivacyNotes hebt ingesteld onder Instellingen > Privacy & beveiliging > PIN.",
-    "passcodePromptEnable": "Voer de toegangscode in die je in PrivacyNotes hebt ingesteld onder Instellingen > Privacy & beveiliging > PIN.",
+    "pinPromptEnable": "Voer de PIN in die je in PrivacyNotes hebt ingesteld onder Instellingen > Beveiliging > PIN.",
+    "passcodePromptEnable": "Voer de toegangscode in die je in PrivacyNotes hebt ingesteld onder Instellingen > Beveiliging > PIN.",
     "pinPromptRestore": "Voer je nieuwe PIN in om PIN als terugvaloptie voor automatisch invullen te herstellen.",
     "passcodePromptRestore": "Voer je nieuwe toegangscode in om je toegangscode als terugvaloptie voor automatisch invullen te herstellen.",
     "pinPromptBio": "Voer je PIN in om biometrisch ontgrendelen voor automatisch invullen aan te zetten.",
@@ -317,7 +317,7 @@
   },
   "appLock": {
     "phraseNotSaved": "Dit apparaat kon je herstelzin niet opslaan, dus er is niets veranderd. Probeer het opnieuw.",
-    "phraseInMemoryOnly": "Deze browser kon je herstelzin niet beveiligen, dus die is niet op dit apparaat opgeslagen. Als je dit tabblad herlaadt of sluit, word je afgemeld, dus houd je herstelzin bij de hand. Om hier aangemeld te blijven, zet je de app-vergrendeling aan in Instellingen > Privacy & beveiliging > App-vergrendeling.",
+    "phraseInMemoryOnly": "Deze browser kon je herstelzin niet beveiligen, dus die is niet op dit apparaat opgeslagen. Als je dit tabblad herlaadt of sluit, word je afgemeld, dus houd je herstelzin bij de hand. Om hier aangemeld te blijven, zet je de app-vergrendeling aan in Instellingen > Beveiliging > Slot.",
     "untrustedSignIn": "Je hebt dit apparaat niet vertrouwd, dus je aanmelding is er niet op opgeslagen. Als je de app sluit of herlaadt, word je afgemeld, dus houd je herstelzin bij de hand.",
     "presenceGateRemoved": "Ontgrendelen met vingerafdruk of gezicht staat uit: deze browser bewaarde de sleutel ervan naast je herstelzin. Je PIN of toegangscode ontgrendelt de app nog steeds."
   },
@@ -551,7 +551,7 @@
     "backupWarning": "Dit is dezelfde sleutel als in de QR-code. Je kunt hem handmatig invoeren of er je codes mee herstellen als je je authenticator-app kwijtraakt. Bewaar hem op een veilige plek buiten PrivacyNotes.",
     "savedAcknowledgment": "Ik heb de reservesleutel opgeslagen.",
     "confirmBackup": "Typ je reservesleutel uit de vorige stap opnieuw en voer daarna de code uit je app in.",
-    "disconnectsConnections": "Als je 2FA aanzet, worden de browserextensie en de opdrachtregel losgekoppeld. Verbind de extensie opnieuw via Instellingen > Apps & plug-ins > Browserextensie, en de opdrachtregel via Instellingen > Apps & plug-ins > CLI.",
+    "disconnectsConnections": "Als je 2FA aanzet, worden de browserextensie en de opdrachtregel losgekoppeld. Verbind de extensie opnieuw via Instellingen > Browser, en de opdrachtregel via Instellingen > CLI.",
     "codeLabel": "Code uit je app",
     "cancelSetup": "Annuleren",
     "enabled": "2FA staat aan",
@@ -570,8 +570,7 @@
   },
   "accountTabs": {
     "overview": "Overzicht",
-    "keyCustody": "Sleutelbeheer",
-    "accounts": "Accounts"
+    "keyCustody": "Sleutelbeheer"
   },
   "demoTeaser": {
     "accounts": "Maak een account aan om Google, Apple of GitHub aan je kluis te koppelen.",
@@ -581,7 +580,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Lengte van de herstelzin",
-    "lengthLater": "Je kunt de lengte of de herstelzin later wijzigen in Instellingen > Privacy & beveiliging > Herstelzin.",
+    "lengthLater": "Je kunt de lengte of de herstelzin later wijzigen in Instellingen > Beveiliging > Herstelzin.",
     "badgeMargin": "Extra marge",
     "rowWrite": "Opschrijven",
     "write12": "Snel met de hand over te schrijven.",
@@ -627,7 +626,7 @@
     "doneTitle": "Je account gebruikt nu de nieuwe herstelzin",
     "doneBackground": "Oudere gegevens worden op de achtergrond opnieuw versleuteld.",
     "doneConnect": "Koppel je browsers en de opdrachtregel opnieuw.",
-    "doneDevices": "Kijk bij Instellingen > Account & synchronisatie > \"Geregistreerde apparaten\" of er een apparaat tussen staat dat je niet kent.",
+    "doneDevices": "Kijk bij Instellingen > Account > \"Geregistreerde apparaten\" of er een apparaat tussen staat dat je niet kent.",
     "doneTwoFactor": "2FA staat uit. Zet het aan, zodat iemand die deze herstelzin te weten komt ook je telefoon nodig heeft.",
     "unknownTitle": "Het antwoord is niet aangekomen",
     "unknownBody": "De wijziging is misschien al gedaan. Controleer het opnieuw voordat je dit venster sluit.",
@@ -641,10 +640,10 @@
     "failedTwoFactor": "De 2FA-code werd niet geaccepteerd. Probeer het opnieuw.",
     "failedKeyRing": "Dit apparaat heeft de sleutels van een eerdere herstelzin niet. Doe de wijziging op een apparaat dat ze wel heeft.",
     "failedBiometric": "Je vingerafdruk of gezicht is het enige slot van dit apparaat. Bevestig die om de wijziging te doen.",
-    "failedCannotBind": "Je vingerafdruk of gezicht is het enige slot van dit apparaat, en op dit apparaat kan die de nieuwe herstelzin niet beveiligen. Stel eerst een PIN of toegangscode in via Instellingen > Privacy & beveiliging > PIN en doe daarna de wijziging.",
+    "failedCannotBind": "Op dit apparaat is je vingerafdruk of gezicht het enige slot. Daarmee kan dit apparaat de nieuwe herstelzin niet beveiligen. Stel eerst een PIN of toegangscode in via Instellingen > Beveiliging > PIN en wijzig daarna je herstelzin.",
     "failedUnsynced": "Sommige instellingen op dit apparaat zijn nog niet gesynchroniseerd. Wacht even en probeer het dan opnieuw.",
     "failedStorageMoved": "Je instellingen voor eigen opslag zijn ondertussen op een ander apparaat gewijzigd. Probeer het opnieuw.",
-    "failedStorageUnreadable": "Dit apparaat kan je instellingen voor eigen opslag niet openen, dus het kan de herstelzin niet wijzigen. Doe de wijziging op een apparaat dat ze wel kan openen, of verwijder ze onder Instellingen > Back-up & opslag > Opslagruimte > Eigen opslag als geen enkel apparaat dat kan.",
+    "failedStorageUnreadable": "Dit apparaat kan je instellingen voor eigen opslag niet openen en kan je herstelzin dus niet wijzigen. Wijzig je herstelzin op een apparaat dat die instellingen wel kan openen. Lukt dat op geen enkel apparaat, verwijder de instellingen dan via Instellingen > Opslag > Eigen opslag.",
     "failedOffline": "De server kon de wijziging nu niet verwerken. Controleer je verbinding en probeer het opnieuw.",
     "signInPasskeysReset_other": "Je {{count}} passkeys om je aan te melden werken niet meer. Voeg ze na de wijziging opnieuw toe.",
     "signInPasskeysReset_one": "Je passkey om je aan te melden werkt niet meer. Voeg hem na de wijziging opnieuw toe."

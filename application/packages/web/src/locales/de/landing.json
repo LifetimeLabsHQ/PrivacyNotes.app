@@ -824,7 +824,7 @@
     "dataStorageBody": "Verschlüsselte Notizen, Tagebücher und alles andere gespeichert in Zürich, <flag/> Schweiz. Neue Bilder und Dateien aus der aktuellen App gespeichert in der EU.",
     "faviconsHeading": "Website-Icons",
     "faviconsBody1": "Website-Icons (Favicons) kommen von DuckDuckGo und Google, von unserem Server in deinem Auftrag geladen. Dein Browser kontaktiert keinen von beiden, sie sehen also unseren Server nach einer Domain fragen und nie dich.",
-    "faviconsBody2": "Symbole werden 90 Tage lang auf deinem Gerät zwischengespeichert. Keine Anfrage enthält deine Identität, und du kannst Symbole unter Einstellungen > Datenschutz & Sicherheit ausschalten."
+    "faviconsBody2": "Symbole werden 90 Tage lang auf deinem Gerät zwischengespeichert. Keine Anfrage enthält Angaben zu deiner Identität. Unter Einstellungen > Sicherheit > Datenschutz kannst du die Symbole ausschalten."
   },
   "feedback": {
     "title": "Feedback senden",

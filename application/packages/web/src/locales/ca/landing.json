@@ -824,7 +824,7 @@
     "dataStorageBody": "Les notes, els diaris i la resta, xifrats, emmagatzemats a Zuric, <flag/> Suïssa. Les imatges i els fitxers nous de l'app actual, emmagatzemats a la UE.",
     "faviconsHeading": "Icones dels llocs web",
     "faviconsBody1": "Les icones dels llocs web (favicons) provenen de DuckDuckGo i de Google, i les recupera el nostre servidor en nom teu. El teu navegador no contacta mai amb cap dels dos, així que veuen el nostre servidor demanant un domini i no et veuen mai a tu.",
-    "faviconsBody2": "Les icones es desen a la memòria cau del teu dispositiu durant 90 dies. Cap petició no inclou la teva identitat, i pots desactivar les icones a Configuració > Privadesa i seguretat."
+    "faviconsBody2": "Les icones es desen a la memòria cau del teu dispositiu durant 90 dies. Cap petició no inclou la teva identitat, i pots desactivar les icones a Configuració > Seguretat > Privadesa."
   },
   "feedback": {
     "title": "Envia comentaris",

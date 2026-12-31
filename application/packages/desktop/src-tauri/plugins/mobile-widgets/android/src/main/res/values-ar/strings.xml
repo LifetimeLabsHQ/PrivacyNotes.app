@@ -12,9 +12,9 @@
     <string name="widget_tasks">مهام اليوم</string>
     <string name="widget_no_tasks">لا توجد مهام مستحقة اليوم</string>
     <string name="widget_pinned_note">ملاحظة مثبتة</string>
-    <string name="widget_choose_note">اختر ملاحظة من الإعدادات &gt; هذا الجهاز &gt; النظام</string>
+    <string name="widget_choose_note">اختر ملاحظة من الإعدادات &gt; النظام</string>
     <string name="widget_sign_in">سجّل الدخول إلى PrivacyNotes</string>
-    <string name="widget_enable">فعّلها من الإعدادات &gt; هذا الجهاز &gt; النظام</string>
+    <string name="widget_enable">فعّلها من الإعدادات &gt; النظام</string>
     <string name="widget_locked">الخزنة مقفلة</string>
     <string name="widget_blind_drop">تدوين دون فتح القفل</string>
     <string name="widget_title">العنوان (اختياري)</string>

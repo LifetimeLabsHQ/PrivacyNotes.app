@@ -133,7 +133,7 @@
     "diarium": "Välj Export i Diarium, välj JSON med Attachments påslaget och spara till lokal lagring. Släpp .zip-filen, eller en .json utan bilagor. Posterna behåller sitt betyg som humör, sina taggar, personer, mätvärden, platser och bilagor.",
     "googleJournal": "Slå på Settings > Back up your journal i Journal på din Pixel. Välj sedan Journal i Google Takeout och släpp .zip-filen du får. Posterna behåller sin dag, titel, text, sina foton och videor.",
     "excalidraw": "Teckningar sparade från excalidraw.com: en .excalidraw-fil, eller flera zippade tillsammans. Teckningar från Obsidians Excalidraw-plugin fungerar också, som .excalidraw.md-filer. Bilder i en teckning följer med.",
-    "evernote": "En ensam .enex, eller flera zippade tillsammans. Behåller formatering, taggar, bilagor, anteckningslänkar och anteckningsböcker. Evernote tar inte med uppgifter i .enex.",
+    "evernote": "En .enex-fil eller flera i en zip-fil. Formatering, taggar, uppgifter, bilagor, anteckningslänkar och anteckningsböcker följer med.",
     "samsungNotes": "Exportera som Word (.docx) eller text (.txt). Zippa flera filer för att importera många på en gång.",
     "simplenote": "Exportera från Simplenote (Inställningar -> Verktyg -> Exportera anteckningar). Släpp .zip-filen här.",
     "standardNotes": "Dekrypterad .zip- eller .txt-säkerhetskopia från Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Återställningen väntar tills den här enheten är online och har slutfört en synkning, så att din säkerhetskopia matchas mot anteckningarna som redan finns i ditt konto i stället för att de läggs till två gånger.",
-    "paused": "Återställningen väntar på synkningen, så att din säkerhetskopia matchas mot anteckningarna som redan finns i ditt konto, och synkningen är pausad på den här enheten: stäng av ”Pausa synkning” under Inställningar > Konto och synk > Synkalternativ.",
+    "paused": "Återställningen väntar på synk för att matcha säkerhetskopian mot anteckningarna som redan finns på ditt konto. Synken är pausad på den här enheten. Stäng av ”Pausa synkning” under Inställningar > ID & Sync.",
     "belowFloor": "Återställningen väntar på synkningen, så att din säkerhetskopia matchas mot anteckningarna som redan finns i ditt konto, och den här versionen av appen är för gammal för att synka: uppdatera appen först."
   },
   "encryptedBackupLabel": "Krypterad säkerhetskopia",

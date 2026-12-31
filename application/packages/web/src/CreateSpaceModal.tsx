@@ -11,7 +11,7 @@ import { viewRows } from './viewRows';
 import { Button, Callout, GlyphTile, IconButton, Modal, ModalFooter, SectionEyebrow, SettingsSegmented, TextField } from './ui';
 
 export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void; initialMode?: 'private' | 'shared' }) {
-  const { t } = useTranslation(['shell', 'trackers', 'notes']);
+  const { t } = useTranslation(['shell', 'trackers', 'notes', 'collab']);
   const { t: tShell } = useTranslation('shell');
   const { spaceSlots, emptyOffSlot, spaceHiddenSections, createSpace } = useSpaces();
   const shared = useSharedSpacesContext();
@@ -20,6 +20,7 @@ export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void
   const previewSlot = draftSlot && (emptyOffSlot ?? draftSlot);
   const isShared = previewSlot === null;
   const [name, setName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [icon, setIcon] = useState<string | null>(null);
   const [pickingIcon, setPickingIcon] = useState(false);
   const [privateHidden, setPrivateHidden] = useState<SpaceSection[]>();
@@ -46,7 +47,8 @@ export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void
   const error = !isShared && !check.ok && name.trim().length > 0
     ? t(check.error === 'reserved' ? 'spaces.nameReserved' : 'spaces.nameTaken')
     : undefined;
-  const canSubmit = check.ok && !privateFull && !sharedBlocker && !creating;
+  const ownerMissing = isShared && ownerName.trim().length === 0;
+  const canSubmit = check.ok && !ownerMissing && !privateFull && !sharedBlocker && !creating;
 
   function toggleSection(sec: SpaceSection) {
     const setHidden = isShared ? setSharedHidden : setPrivateHidden;
@@ -61,7 +63,11 @@ export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void
       setCreating(true);
       setSharedFailed(false);
       try {
-        if (await shared.createSharedSpace(check.value, icon, sharedHidden)) onClose();
+        const trimmedOwner = ownerName.trim();
+        const created = trimmedOwner
+          ? await shared.createSharedSpace(check.value, icon, sharedHidden, trimmedOwner)
+          : await shared.createSharedSpace(check.value, icon, sharedHidden);
+        if (created) onClose();
         else setSharedFailed(true);
       } catch {
         setSharedFailed(true);
@@ -98,37 +104,70 @@ export function CreateSpaceModal({ onClose, initialMode }: { onClose: () => void
               ]}
             />
           )}
-          <div className="flex items-start gap-3">
-            <IconButton
-              label={t('trackers:config.chooseIcon')}
-              onClick={() => setPickingIcon(true)}
-              className="!h-10 !w-10 shrink-0 hover:!bg-transparent"
-            >
-              <GlyphTile size={40} color="var(--color-accent)">
-                {isShared ? (
-                  <SharedSpaceGlyph icon={icon} size={20} />
-                ) : (
-                  <SpaceGlyph space={previewSlot} iconOverride={icon} size={20} />
-                )}
-              </GlyphTile>
-            </IconButton>
-            <div className="min-w-0 flex-1">
-              <TextField
-                autoFocus
-                dir="auto"
-                className="w-full"
-                aria-label={t('spaces.label')}
-                placeholder={t('spaces.namePlaceholder')}
-                value={name}
-                onChange={(e) => setName(clipGraphemes(e.target.value, SPACE_NAME_MAX))}
-                error={error}
-              />
+          {isShared && (
+            <Callout tone="info" title={t('spaces.sharedEmptyTitle')}>
+              {t('spaces.sharedEmptyBody')}
+            </Callout>
+          )}
+          <div className="space-y-1">
+            {isShared && (
+              <span className="text-small font-medium text-pn">
+                {t('collab:people.spaceNameLabel', { defaultValue: 'Space name' })} <span className="text-danger" aria-hidden="true">*</span>
+              </span>
+            )}
+            <div className="flex items-start gap-3">
+              <IconButton
+                label={t('trackers:config.chooseIcon')}
+                onClick={() => setPickingIcon(true)}
+                className="!h-10 !w-10 shrink-0 hover:!bg-transparent"
+              >
+                <GlyphTile size={40} color="var(--color-accent)">
+                  {isShared ? (
+                    <SharedSpaceGlyph icon={icon} size={20} />
+                  ) : (
+                    <SpaceGlyph space={previewSlot} iconOverride={icon} size={20} />
+                  )}
+                </GlyphTile>
+              </IconButton>
+              <div className="min-w-0 flex-1">
+                <TextField
+                  autoFocus
+                  dir="auto"
+                  className="w-full"
+                  aria-label={t('spaces.label')}
+                  placeholder={isShared ? t('spaces.sharedNamePlaceholder') : t('spaces.namePlaceholder')}
+                  value={name}
+                  onChange={(e) => setName(clipGraphemes(e.target.value, SPACE_NAME_MAX))}
+                  error={error}
+                />
+              </div>
             </div>
           </div>
+          {isShared && (
+            <div className="space-y-1">
+              <span className="text-small font-medium text-pn">
+                {t('collab:join.nameLabelSpace', { defaultValue: 'Your name in this Space' })}{' '}
+                <span className="text-danger" aria-hidden="true">*</span>
+              </span>
+              <TextField
+                dir="auto"
+                required
+                className="w-full"
+                aria-label={t('collab:join.nameLabelSpace', { defaultValue: 'Your name in this Space' })}
+                placeholder={t('collab:defaults.yourName', { defaultValue: 'Your name' })}
+                value={ownerName}
+                onChange={(e) => setOwnerName(clipGraphemes(e.target.value, 40))}
+              />
+              <p className={SETTINGS_HELP}>
+                {t('collab:join.nameRequiredHelp', { defaultValue: 'Required. Shown on live cursors and in the member list.' })}
+              </p>
+            </div>
+          )}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <SectionEyebrow>{t('spaces.sectionsHeading')}</SectionEyebrow>
+              <SectionEyebrow>{isShared ? t('spaces.sharedSectionsHeading') : t('spaces.sectionsHeading')}</SectionEyebrow>
               <span className="text-meta text-pn-muted tabular-nums">
+                {isShared ? `${t('spaces.sharedSectionsAllEmpty')} · ` : ''}
                 {hiddenSections.length === 0 && (isShared || trackersOn)
                   ? t('spaces.sectionsAllOn')
                   : `${SPACE_SECTIONS.length - hiddenSections.length + (!isShared && trackersOn ? 1 : 0)}/${SPACE_SECTIONS.length + (isShared ? 0 : 1)}`}

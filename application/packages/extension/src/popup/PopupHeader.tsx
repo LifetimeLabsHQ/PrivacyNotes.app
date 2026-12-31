@@ -16,10 +16,11 @@ import type { Connection } from '../connection';
 import { isHealthFilter, isLoginFilter, writePrefs, type PopupTab, type TypeFilter } from '../prefs';
 import type { Shortcuts } from '../shortcuts';
 import { HELP_URL, HOME_URL } from '../config';
+import { canPopOut } from '../popout';
 import { ADD_LOGIN_KEY, readAddLoginPrefillDraft, type PopupView } from './popupViewState';
 import { ConnectView } from '../../entrypoints/popup/ConnectView';
 import { SettingsView, type ViewPrefs } from '../../entrypoints/popup/SettingsView';
-import { SheetHeader } from '../../entrypoints/popup/Sheet';
+import { PopOutButton, SheetHeader } from '../../entrypoints/popup/Sheet';
 import { ShortcutsView } from '../../entrypoints/popup/ShortcutsView';
 import { TYPE_ICONS, typeFilterOrder, typeLabel as kindLabel } from '../../entrypoints/popup/VaultView';
 
@@ -76,9 +77,10 @@ export function DisconnectedShell({ view, setView, viewPrefs, changeView, onConn
             <IconButton label={t('connect.help')} position="below" onClick={() => void browser.tabs.create({ url: HELP_URL })}>
               <Question aria-hidden="true" />
             </IconButton>
-            <IconButton label={t('notes:footer.settings')} keys={keyText('openSettings')} position="below-end" onClick={() => setView({ kind: 'settings' })}>
+            <IconButton label={t('notes:footer.settings')} keys={keyText('openSettings')} position={canPopOut() ? 'below' : 'below-end'} onClick={() => setView({ kind: 'settings' })}>
               <GearSix aria-hidden="true" />
             </IconButton>
+            <PopOutButton />
           </header>
           <ConnectView onConnected={onConnected} />
         </>
@@ -365,9 +367,10 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
             <IconButton label={t('auth:loginForm.generatePassword')} keys={keys['generate-password']} position="below" onClick={() => setView({ kind: 'generator' })}>
               <Password aria-hidden="true" />
             </IconButton>
-            <IconButton label={t('notes:footer.settings')} keys={keyText('openSettings')} position="below-end" onClick={() => setView({ kind: 'settings' })}>
+            <IconButton label={t('notes:footer.settings')} keys={keyText('openSettings')} position={canPopOut() ? 'below' : 'below-end'} onClick={() => setView({ kind: 'settings' })}>
               <GearSix aria-hidden="true" />
             </IconButton>
+            <PopOutButton />
           </div>
         </div>
       </header>

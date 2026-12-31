@@ -77,7 +77,14 @@ interface UseMultiSelectArgs {
  *  the modal explains rather than asks. */
 type TrashRequest = { ids: string[]; skipped: number; hidden?: number; checked?: boolean };
 
+/** Files tracks individual attachments, so the note order alone cannot select its rows. */
+export interface FileSelection {
+  selectAll: () => void;
+  visibleNoteIds: () => string[];
+}
+
 interface UseMultiSelectReturn {
+  fileSelectionRef: React.RefObject<FileSelection | null>;
   selectionMode: boolean;
   selectedIds: Set<string>;
   selectionAllStarred: boolean;
@@ -183,6 +190,7 @@ export function useMultiSelect({
   // We read it via a ref so the memoized callbacks below always see the
   // current filtered list without refiring their effect deps.
   const displayNotesRef = useRef<LocalNote[]>([]);
+  const fileSelectionRef = useRef<FileSelection | null>(null);
   const taskOrder = useRef<string[] | null>(null);
   const setTaskOrder = useCallback((ids: string[] | null) => { taskOrder.current = ids; }, []);
 
@@ -229,6 +237,7 @@ export function useMultiSelect({
   );
 
   const selectAllVisible = useCallback(() => {
+    if (fileSelectionRef.current) return fileSelectionRef.current.selectAll();
     const ids = taskOrder.current ?? displayNotesRef.current.map((n) => n.id);
     if (ids.length === 0) {
       if (taskOrder.current) deselectAll();
@@ -312,11 +321,12 @@ export function useMultiSelect({
   function requestBulkTrash(checked = false) {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
-    const filter = new Set(taskOrder.current ?? displayNotesRef.current.map((n) => n.id));
+    const filter = new Set(fileSelectionRef.current?.visibleNoteIds() ?? taskOrder.current ?? displayNotesRef.current.map((n) => n.id));
     const request = splitTrashable(ids);
     if (!request.ids.length && !request.skipped) return;
     const hidden = request.ids.filter((id) => !filter.has(id)).length;
-    if (checked === true || hidden) {
+    // Files acts on whole items, so ask even when all selected files are visible.
+    if (checked === true || hidden || view === 'files') {
       setBulkTrashPending({ ...request, checked: true, hidden });
       return;
     }
@@ -621,7 +631,7 @@ export function useMultiSelect({
     deselectAll,
     toggleSelected,
     rangeSelect,
-    selectAllVisible, setTaskOrder,
+    selectAllVisible, setTaskOrder, fileSelectionRef,
     handleRowClick,
     beginLongPress,
     cancelLongPress,

@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Espaçamento entre linhas",
     "noteColorsTitle": "Cores de pastas e etiquetas",
     "noteColorsPickerTitle": "Para todas as pastas e etiquetas",
-    "noteColorsDesc": "Como uma nota mostra a cor da pasta ou etiqueta dela: a nota inteira, só o ícone ou nada.",
+    "noteColorsDesc": "Como uma nota mostra a cor da pasta ou etiqueta dela: a nota inteira, só o ícone ou nada. A cor que você escolhe diretamente em uma nota ou em um modelo sempre preenche todo o fundo.",
     "noteColorsExampleTitle": "Fim de semana em Lisboa",
     "noteColorsExampleFolder": "Viagens, uma pasta verde",
     "noteColorsAccent": "Só o ícone",
     "noteColorsOff": "Desativado",
     "checkboxesTitle": "Caixas de seleção",
     "taskConfettiTitle": "Efeitos especiais ao marcar",
-    "taskConfettiDesc": "Reproduz um efeito quando você marca uma caixa. Marque qualquer um abaixo para testar e adicionar à sua seleção.",
+    "taskConfettiDesc": "Mostra um efeito ao marcar uma caixa.",
     "checkboxEffects": {
+      "pickerHint": "Marque um efeito abaixo para testá-lo e adicioná-lo à seleção.",
+      "noneSelected": "Nenhum efeito selecionado. Marque um abaixo para vê-lo em ação.",
       "random": "Aleatório (Todos)",
       "searchPlaceholder": "Filtrar efeitos...",
       "filterLabel": "Categorias de efeitos",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Espaços",
     "spacesDesc": "Divida sua biblioteca em espaços separados e mostre um por vez.",
+    "spacesTabShared": "Compartilhados e vagas",
     "lineSpacingDesc": "O espaço entre linhas e parágrafos enquanto você escreve.",
     "lineSpacingTight": "Apertado",
     "resetDefaults": "Restaurar padrões",
@@ -1030,7 +1033,7 @@
     "localOnlyAccountIdHint": "Ainda não registrado nos nossos servidores."
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: ative a sincronização em Configurações > Conta e sincronização > Opções de sincronização para usar este recurso online.",
+    "body": "{{feature}}: ative a sincronização em Configurações > ID & Sync para usar este recurso online.",
     "cta": "Ir para ID & Sync",
     "features": {
       "multiDevice": "Gerenciamento de vários dispositivos",

@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "Otevři PrivacyNotes a synchronizuj položky ve frontě";
 "blindDropTooLong" = "Zkrať název nebo text a zkus to znovu.";
 "tasksTitle" = "Dnešní úkoly";
-"pinnedNoteEmptyWidget" = "Vyber poznámku v Nastavení > Toto zařízení > Systém";
+"pinnedNoteEmptyWidget" = "Vyber poznámku v Nastavení > Systém";
 "stateLocked" = "Trezor je zamčený";
 "stateLockedSub" = "Odemkni Trezor a uvidíš obsah widgetů";
-"stateEnable" = "Zapni v Nastavení > Toto zařízení > Systém";
+"stateEnable" = "Zapni v Nastavení > Systém";
 "stateSignIn" = "Přihlas se do PrivacyNotes";
 "mood1" = "Hrozně";
 "mood3" = "Špatně";

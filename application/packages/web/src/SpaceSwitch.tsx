@@ -216,7 +216,7 @@ export function SpaceMenu({
   const showHeaderGlyph = Boolean(sharedOpen) || shouldShowSpaceHeaderGlyph(active, noAll, activeCustomIcon, customIcons);
   useFitName(nameRef, compact || rail ? '' : headerName, showHeaderGlyph);
   const tip = noAll ? t('spaces.label') : `${t('spaces.label')}: ${name}`;
-  const toggle = () => {
+  const toggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (menu) { setMenu(null); return; }
     if (buttonRef.current && closedMenuJustNow(buttonRef.current)) return;
     const rect = buttonRef.current?.getBoundingClientRect();
@@ -293,9 +293,9 @@ export function SpaceMenu({
         });
       }
     }
-    if (footer && !noAll) {
+    if (footer && (!noAll || shared.enabled)) {
       items.push({ type: 'separator' });
-      if (emptyOffSlot !== null || shared.enabled) {
+      if (!noAll && (emptyOffSlot !== null || shared.enabled)) {
         items.push({
           label: t('spaces.newSpace'),
           icon: <Plus aria-hidden="true" />,
@@ -320,23 +320,26 @@ export function SpaceMenu({
           },
         });
       }
-      items.push({
-        label: t('spaces.manageSpaces'),
-        icon: <SlidersHorizontal aria-hidden="true" />,
-        pro: locked,
-        onSelect: () => {
-          runAfterDraftLeave(() => {
-            if (sharedOpen) shared.closeSharedSpace();
-            onBeforeAction?.();
-            openManageSpaces();
-          });
-        },
-      });
+      if (!noAll) {
+        items.push({
+          label: t('spaces.manageSpaces'),
+          icon: <SlidersHorizontal aria-hidden="true" />,
+          pro: locked,
+          onSelect: () => {
+            runAfterDraftLeave(() => {
+              if (sharedOpen) shared.closeSharedSpace();
+              onBeforeAction?.();
+              openManageSpaces();
+            });
+          },
+        });
+      }
     }
     const rtl = document.documentElement.dir === 'rtl';
     setMenu({
       x: rail ? (rtl ? rect.left - 8 : rect.right + 8) : (rtl ? rect.right : rect.left),
       y: rail ? rect.top : rect.bottom + 4,
+      keyboard: event.detail === 0,
       items,
     });
   };

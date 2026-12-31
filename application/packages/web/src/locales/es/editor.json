@@ -171,6 +171,8 @@
     "deleteRow": "Eliminar fila",
     "deleteColumn": "Eliminar columna",
     "deleteTable": "Eliminar tabla",
+    "openSheet": "Abrir como hoja de cálculo",
+    "sheetButton": "Hoja",
     "insertFormula": "Insertar fórmula",
     "formulaNoMatch": "Ninguna fórmula coincide",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "La constante tau",
       "PHI": "La proporción áurea"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Controles de la hoja de cálculo",
+    "clearFill": "Quitar color de celda",
+    "selectedCell": "Celda seleccionada",
+    "formulaBarLabel": "Barra de fórmulas",
+    "formulaBarPlaceholder": "Valor o =SUM(B2:B7)",
+    "dimensions": "{{rows}} filas × {{cols}} columnas",
+    "addRow": "Añadir fila",
+    "warnSoft": "Esta hoja es grande ({{rows}} filas). Editar la nota en la vista de documento puede ser más lento.",
+    "warnHigh": "La hoja es muy grande ({{rows}} filas, {{share}} % del límite de sincronización de 1 MB). Puedes dividirla en dos notas.",
+    "warnLimit": "Se ha superado el límite de sincronización de 1 MB. La nota se quedará en este dispositivo hasta que la reduzcas o la dividas."
   },
   "find": {
     "previous": "Coincidencia anterior",

@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useProgressiveReveal, type ProgressiveReveal } from './useProgressiveReveal';
+import { useMediaQuery } from './useIsMobile';
 import { listTop, rememberListTop } from './notesView/listPlace';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import type { ListPrefs, ListPrefsStore } from './listPrefs';
@@ -59,6 +60,33 @@ export interface PillarListProps {
  *  and every mini-tile rule in index.css; `content-start` keeps a short grid
  *  at the top of the pane. */
 const GRID_CLASS = 'grid content-start gap-3 p-4 pn-notes-grid';
+
+/** Keep the title and input in place. The other controls can crowd out every row. */
+export function useShortList(): boolean {
+  return useMediaQuery('(max-height: 500px)');
+}
+
+/** Rotation can move quick add into the scroll area while the draft is being edited. */
+export function useListDraftRef(ref: RefObject<HTMLInputElement | null>) {
+  const caret = useRef<[number, number, 'forward' | 'backward' | 'none'] | null>(null);
+  return useCallback((input: HTMLInputElement | null) => {
+    const old = ref.current;
+    if (old && old === document.activeElement) {
+      caret.current = [old.selectionStart ?? 0, old.selectionEnd ?? 0, old.selectionDirection ?? 'none'];
+      // If the input unmounts without immediately remounting in the same commit,
+      // discard the saved caret so a later mount cannot steal focus.
+      queueMicrotask(() => {
+        if (!ref.current) caret.current = null;
+      });
+    }
+    ref.current = input;
+    if (input && caret.current) {
+      input.focus();
+      input.setSelectionRange(...caret.current);
+      caret.current = null;
+    }
+  }, [ref]);
+}
 
 export function itemGridClass(grid: boolean): string {
   return grid ? GRID_CLASS : '';
@@ -204,9 +232,10 @@ export function useItemList(
  * The list element: a `ul` of `li` items, or a `div` for the Files pane,
  * whose items are buttons. It scrolls, and in grid mode it is the grid.
  */
-export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', className = '', style, onMouseDown, onContextMenu, children }: {
+export function ItemList({ list, grid, tools, pullToSync = false, as: Root = 'ul', className = '', style, onMouseDown, onContextMenu, children }: {
   list: ItemListState;
   grid: boolean;
+  tools?: ReactNode;
   /** Enable pull-down-to-sync on touch devices above this list. */
   pullToSync?: boolean;
   as?: 'ul' | 'div';
@@ -218,6 +247,7 @@ export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', clas
   children: ReactNode;
 }) {
   const pull = usePullToSync(list.ref, pullToSync);
+  const ToolWrap = Root === 'ul' ? 'li' : 'div';
   const root = (
     <Root
       ref={list.ref as React.RefObject<HTMLUListElement & HTMLDivElement>}
@@ -227,8 +257,13 @@ export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', clas
       style={style}
       className={`flex-1 overflow-y-auto ${pullToSync ? 'overscroll-y-contain ' : ''}list-none m-0 ${grid ? GRID_CLASS : 'p-0'} ${className}`.trim()}
     >
+      {tools && (
+        <ToolWrap role="presentation" className={grid ? 'col-span-full min-w-0 -mx-4 -mt-4 empty:hidden' : 'empty:hidden'}>
+          {tools}
+        </ToolWrap>
+      )}
       {children}
-      {list.reveal.reserved > 0 && <li aria-hidden="true" style={{ height: list.reveal.reserved }} />}
+      {list.reveal.reserved > 0 && <ToolWrap aria-hidden="true" style={{ height: list.reveal.reserved }} />}
     </Root>
   );
   if (!pullToSync) return root;
@@ -246,7 +281,7 @@ export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', clas
  *  `preventDefault()` runs. Attach to a list's scroll container; it fires only
  *  while shift is held. */
 export function suppressShiftTextSelection(e: React.MouseEvent) {
-  if (e.shiftKey) e.preventDefault();
+  if (e.shiftKey && !(e.target instanceof HTMLInputElement)) e.preventDefault();
 }
 
 /**

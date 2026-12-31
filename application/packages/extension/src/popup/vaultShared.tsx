@@ -17,6 +17,7 @@ import { allEntries, dismissNotSaved, isUnlocked, lockLogins, pull, ROWS_KEY, SE
 import { DROPPED_KEY, PENDING_KEY, type NotSavedEdit, type PendingSyncState } from '../pending';
 import { flush, QUEUE_KEY } from '../queue';
 import { faviconOf } from '../favicon';
+import { closePopupSurface } from '../popout';
 import { loginsOf, lookalikeSite } from '../match';
 import { clippable } from '../clipping';
 import { INLINE_CLICK_GUARD_MS } from '../inlineSecurity';
@@ -373,7 +374,10 @@ export function usePopupFill(vault: Vault, tabId: number | null, url: string, se
     challenge.current = null;
     setPrompt(null);
     if (reply === 'locked') return vault.lock();
-    if (reply === 'filled' || reply === 'waiting') return window.close();
+    if (reply === 'filled' || reply === 'waiting') {
+      if (!closePopupSurface()) notify({ title: t('fill.filled') });
+      return;
+    }
     if (reply === 'lookalike' && msg.type === 'fill') return request({ type: 'siteWarning', tabId: msg.tabId, pageUrl: msg.pageUrl });
     if (reply !== 'trusted' && msg.type !== 'siteWarning') {
       notify(fillNotice(msg.type === 'trustSite' ? 'pageChanged' : reply ?? 'nothing', t, kind));

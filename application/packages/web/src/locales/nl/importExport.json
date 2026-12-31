@@ -133,7 +133,7 @@
     "diarium": "Kies in Diarium Export, kies JSON met Attachments aan en sla op in de lokale opslag. Sleep de .zip hierheen, of een .json zonder bijlagen. Items behouden hun beoordeling als stemming, en hun tags, personen, trackers, plaats en bijlagen.",
     "googleJournal": "Zet in Journal op je Pixel Settings > Back up your journal aan. Kies daarna Journal in Google Takeout en sleep de .zip die je ontvangt hierheen. Items behouden hun dag, titel, tekst, foto's en video's.",
     "excalidraw": "Tekeningen opgeslagen vanaf excalidraw.com: één .excalidraw-bestand, of meerdere samen in een zip. Tekeningen uit de Excalidraw-plug-in van Obsidian werken ook, als .excalidraw.md-bestanden. Afbeeldingen in een tekening gaan mee.",
-    "evernote": "Eén .enex los, of meerdere samen in een zip. Behoudt opmaak, tags, bijlagen, notitiekoppelingen en notitieblokken. Taken laat Evernote uit de .enex weg.",
+    "evernote": "Eén los .enex-bestand of meerdere samen in een zip. Opmaak, tags, taken, bijlagen, notitielinks en notitieboeken blijven behouden.",
     "samsungNotes": "Exporteer als Word (.docx) of tekst (.txt). Zip meerdere bestanden om ze in één keer te importeren.",
     "simplenote": "Exporteer uit Simplenote (Settings -> Tools -> Export Notes). Sleep de .zip hierheen.",
     "standardNotes": "Ontsleutelde back-up in .zip of .txt uit Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -237,7 +237,7 @@
   },
   "restoreGate": {
     "wait": "Herstellen wacht tot dit apparaat online is en een synchronisatie heeft voltooid, zodat je back-up wordt gekoppeld aan de notities die al in je account staan, in plaats van ze dubbel toe te voegen.",
-    "paused": "Herstellen wacht op synchronisatie, zodat je back-up wordt gekoppeld aan de notities die al in je account staan, en de synchronisatie is op dit apparaat gepauzeerd: zet “Synchronisatie pauzeren” uit in Instellingen > Account & synchronisatie > Synchronisatie-opties.",
+    "paused": "Herstellen wacht op synchronisatie om je back-up te koppelen aan de notities die al in je account staan. De synchronisatie is op dit apparaat gepauzeerd. Zet ‘Synchronisatie pauzeren’ uit in Instellingen > ID & Sync.",
     "belowFloor": "Herstellen wacht op synchronisatie, zodat je back-up wordt gekoppeld aan de notities die al in je account staan, en deze versie van de app is te oud om te synchroniseren: werk de app eerst bij."
   },
   "encryptedBackupLabel": "Versleutelde back-up",

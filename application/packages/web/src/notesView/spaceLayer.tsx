@@ -8,7 +8,7 @@ import type { useSettingsState } from './useShellState';
 import type { useSpaceMoves } from './useSpaceMoves';
 import type { useSpaceActions, useSpacesState } from './useSpacesState';
 
-const CreateSpaceModalLazy = lazyModal(() => import('../CreateSpaceModal').then((m) => m.CreateSpaceModal));
+const CreateSpaceModalLazy = lazyModal(() => import('../i18n').then((i) => i.ensureCollabLoaded()).then(() => import('../CreateSpaceModal')).then((m) => m.CreateSpaceModal));
 const SpacePickerModalLazy = lazyModal(() => import('../SpacePickerModal').then((m) => m.SpacePickerModal));
 
 export function renderSpacePicker(args: Pick<ReturnType<typeof useSpaceMoves>, 'spacePicker' | 'setSpacePicker'>) {

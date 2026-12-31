@@ -420,15 +420,17 @@
     "lineSpacingTitle": "Řádkování",
     "noteColorsTitle": "Barvy složek a značek",
     "noteColorsPickerTitle": "Pro všechny složky a značky",
-    "noteColorsDesc": "Jak poznámka ukazuje barvu své složky nebo značky: celá poznámka, jen její ikona, nebo vůbec.",
+    "noteColorsDesc": "Jak poznámka ukazuje barvu své složky nebo značky: celá poznámka, jen její ikona, nebo vůbec. Barva vybraná přímo pro poznámku nebo šablonu vždy vyplní celé její pozadí.",
     "noteColorsExampleTitle": "Víkend v Lisabonu",
     "noteColorsExampleFolder": "Cestování, zelená složka",
     "noteColorsAccent": "Jen ikona",
     "noteColorsOff": "Vypnuto",
     "checkboxesTitle": "Zaškrtávací políčka",
     "taskConfettiTitle": "Speciální efekty při zaškrtnutí",
-    "taskConfettiDesc": "Přehraje efekt, když zaškrtneš políčko. Zaškrtnutím libovolného efektu níže si ho zobrazíš v náhledu a přidáš do svého výběru.",
+    "taskConfettiDesc": "Při zaškrtnutí políčka se přehraje efekt.",
     "checkboxEffects": {
+      "pickerHint": "Zaškrtni některý z efektů níže. Uvidíš náhled a přidáš ho do výběru.",
+      "noneSelected": "Není vybraný žádný efekt. Zaškrtni některý z nich a přehraje se.",
       "random": "Náhodný (Všechny)",
       "searchPlaceholder": "Filtrovat efekty...",
       "filterLabel": "Kategorie efektů",
@@ -692,6 +694,7 @@
     },
     "spacesTitle": "Prostory",
     "spacesDesc": "Rozděl svou knihovnu na samostatné prostory a zobrazuj vždy jen jeden z nich.",
+    "spacesTabShared": "Sdílení a licence",
     "lineSpacingDesc": "Mezera mezi řádky a odstavci, když píšeš.",
     "lineSpacingTight": "Těsné",
     "resetDefaults": "Obnovit výchozí",
@@ -1093,7 +1096,7 @@
     "passHalted_many": "zastavena, {{count}} čeká"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: pro používání této online funkce zapni synchronizaci v Nastavení > Účet a synchronizace > Možnosti synchronizace.",
+    "body": "{{feature}}: pokud chceš tuto online funkci používat, zapni synchronizaci v Nastavení > ID & Sync.",
     "cta": "Přejít do ID & Sync",
     "features": {
       "multiDevice": "Správa více zařízení",

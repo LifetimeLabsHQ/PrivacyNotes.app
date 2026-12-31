@@ -2,6 +2,7 @@ import {
   openCollabMessage, sealCollabMessage, unwrapSpaceKey, type CollabDeviceIdentity, type CollabWireEnvelope,
   type CollabWriteReceipt, type WrappedSpaceKey,
 } from '@notes/shared/collab';
+import { encodeAwarenessUpdate, type Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { InMemoryBlindRelay, MAX_RELAY_UPDATES, type CollabRelayTransport } from './blindRelay';
 import type { StoredPendingOfflineState } from './collabStore';
@@ -56,6 +57,7 @@ export class CollabDelivery {
   private waiters: Completion[] = [];
   private sentWaiters: Completion[] = [];
   private deferred: Array<() => Promise<void>> = [];
+  private deferredAwareness = new Set<number>();
   private ciphertext = '';
   flight: Write | null = null;
   retry: Write | null = null;
@@ -63,8 +65,56 @@ export class CollabDelivery {
   constructor(private readonly relay: CollabRelayTransport) {}
 
   get hasGap() { return this.ahead.size > 0; }
+  get hasUnsent() { return this.pending.length > 0 && this.flight?.through !== this.pending.at(-1); }
   get settled() { return !this.hasGap && !this.flight && !this.retry && !this.snapshotPending; }
   get snapshotPending() { return !!(this.snapshotRequest || this.preparingSnapshot || (this.flight ?? this.retry)?.snapshot); }
+
+  /** Coalesce queued updates that fit safely in one relay frame while keeping oversized edits isolated. */
+  nextBatchEnd(): Uint8Array | undefined {
+    if (this.pending.length <= 1) return this.pending[0];
+    let total = 0;
+    let end = this.pending[0];
+    for (const u of this.pending) {
+      total += u.byteLength;
+      if (total > MAX_UPDATE_BYTES / 2) break;
+      end = u;
+    }
+    return end;
+  }
+
+  deferAwareness(clients: readonly number[]) {
+    for (const id of clients) this.deferredAwareness.add(id);
+  }
+
+  /** Consume deferred awareness clients when the current batch covers every local edit. */
+  takeDeferredAwareness(batchEnd?: Uint8Array): number[] {
+    if (!this.deferredAwareness.size) return [];
+    const coversAll = batchEnd !== undefined ? batchEnd === this.pending.at(-1) : !this.hasUnsent;
+    if (!coversAll) return [];
+    const out = [...this.deferredAwareness];
+    this.deferredAwareness.clear();
+    return out;
+  }
+
+  /** Snapshot matching awareness synchronously when this batch covers every local edit. */
+  prepareBatchTarget(awareness: Awareness, through?: Uint8Array): {
+    batchEnd?: Uint8Array; clients: number[]; payload: Uint8Array | null;
+  } {
+    const clients = this.takeDeferredAwareness(through ?? this.pending.at(-1));
+    return { batchEnd: through, clients, payload: clients.length ? encodeAwarenessUpdate(awareness, clients) : null };
+  }
+
+  /** Resolve a pre-encoded payload or encode client IDs when no unsent edits remain. */
+  resolveAwarenessPayload(awareness: Awareness, target: number[] | Uint8Array): Uint8Array | null {
+    if (target instanceof Uint8Array) return target;
+    if (!target.length) return null;
+    if (this.hasUnsent) { this.deferAwareness(target); return null; }
+    return encodeAwarenessUpdate(awareness, target);
+  }
+
+  clearDeferredAwareness() {
+    this.deferredAwareness.clear();
+  }
 
   scheduleCompaction() {
     if (this.retry?.snapshot === 'required') return;
@@ -107,6 +157,11 @@ export class CollabDelivery {
       this.draft = prior;
       throw error;
     }
+    return prior;
+  }
+
+  restoreDraft(prior: SnapshotDraft | undefined) {
+    this.draft = prior;
   }
 
   beginReplay() { this.ciphertext = ''; this.replay = this.draft?.previous; }

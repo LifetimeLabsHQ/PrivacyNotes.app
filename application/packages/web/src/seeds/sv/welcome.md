@@ -82,7 +82,7 @@ Tryck `/` i valfri anteckning för att infoga ett block. Tryck `⌘K` för att n
 > - :icon[desktop] **Skrivbord** - öppna vid inloggning, fortsätt köra i systemfältet och öppna `.md`-filer med PrivacyNotes.
 
 > [!fold]+ Plugins på enheten
-> Skaffa var och en under Inställningar > Appar och plugins > Hantera plugins. De körs på din enhet, utan moln.
+> Ladda ner dem under Inställningar > Plugins. De körs på din enhet, utan moln.
 >
 > - **Smarta kopplingar** (Pro) - relaterade anteckningar efter innebörd, tagg- och mappförslag och en sökare för dubbletter bland anteckningar och bokmärken.
 > - **Text i bilder** (Pro) - OCR för foton och skannade PDF:er, i latinsk, CJK-, kyrillisk, arabisk, thailändsk och koreansk skrift.
@@ -105,7 +105,7 @@ Tryck `/` i valfri anteckning för att infoga ett block. Tryck `⌘K` för att n
 > - **Text** - egna typsnitt, textstorlek, radavstånd och redigerarens bredd.
 > - **Färger** - en färg och en ikon för valfri mapp eller tagg.
 > - **Snabbtangenter** - för att skriva, rita och för Ninja, med kortkommandon på en tangent och en fusklapp att skriva ut.
-> - **Språk** - appen talar ditt. Välj det under Inställningar > Den här enheten > Språk.
+> - **Språk** - appen talar ditt. Välj det under Inställningar > Språk.
 
 &nbsp;
 
@@ -121,7 +121,7 @@ Tankekartor, tavlor, flödesscheman, teckningar och klotter. Gratis i alla plane
 
 ## :icon[check-circle] Uppgifter
 
-- [ ] Skriv ner din återställningsfras, under **Inställningar > Integritet och säkerhet > Fras** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Skriv ner din återställningsfras från **Inställningar > Säkerhet > Fras** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Ta med dina gamla anteckningar :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Tryck Tab för att göra en deluppgift
 - [ ] Veckogenomgång :p[3] :remind[{{day+7}} 09:00 weekly]

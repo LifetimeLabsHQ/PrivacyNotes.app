@@ -97,6 +97,7 @@ import {
   TB_SPLIT_CARET,
   TB_SPLIT_MAIN,
   ToolbarBtn,
+  captureSelection,
   endComposition,
   normalizeCssColor,
   runOnCaretWord,
@@ -108,6 +109,7 @@ import { CustomLookPicker, useCustomIconLock, prepareBadgeInsert, type InsertBad
 import type { EditorProps } from './editorTypes';
 import { prepareCalloutLook } from './Callout';
 import { insertInlineIcon } from './editorIcon';
+import { NoteLinkPicker, allowNoteLinkSuggestion } from './NoteLinkSuggestion';
 
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
 const ScanEditor = lazy(() => import('./scan/ScanEditor').then((m) => ({ default: m.ScanEditor })));
@@ -458,10 +460,7 @@ function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNoteP
   const ninjaActionsRef = useRef<readonly LiveEditorAction[]>([]);
   useLayoutEffect(() => {
     if (idle) return;
-    const capture = () => {
-      const { doc, selection } = editor.state;
-      return () => !editor.isDestroyed && editor.isEditable && editor.state.doc === doc && editor.state.selection.eq(selection);
-    };
+    const capture = () => captureSelection(editor);
     const publish = () => {
       const actions = registerEditorActions(() => ninjaActionsRef.current, capture, commandScope);
       const insert = registerEditorTextInserter((text) => insertPlainText(editor, text), capture, commandScope);
@@ -483,6 +482,7 @@ function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNoteP
     useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
   const [picker, setPicker] = useState<
+    { kind: 'noteLink'; editor: TipTapEditor; current: () => boolean } |
     { kind: 'badge'; pick: InsertBadge } | { kind: 'icon' } |
     { kind: 'custom'; insert: InsertBadge } | { kind: 'callout'; look: ReturnType<typeof prepareCalloutLook> } | null
   >(null);
@@ -578,13 +578,13 @@ function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNoteP
       <LinkIcon size={TB_ICON} />
     </ToolbarBtn>
   );
-  // The two kinds of link are one pair and sit together: the chain reaches a
-  // site, the brackets reach another note. This one only types "[[" and leaves
-  // the rest to the suggestion plugin, so it could live in the '+' menu as
-  // well - it sits in the row because its twin has to, and a pair split across
-  // two homes reads as two unrelated controls.
+  // Inserting [[ over a selection would autosave the deletion before a choice.
+  const openNoteLink = () => {
+    if (editor.state.selection.empty) toolbarChain(editor).insertContent('[[').run();
+    else if (editor.schema.nodes.wikiLink && allowNoteLinkSuggestion(editor.state, editor.state.selection.from) && !editor.isActive('codeBlock') && !editor.isActive('code')) setPicker({ kind: 'noteLink', editor, current: captureSelection(editor) });
+  };
   const noteLink = (
-    <ToolbarBtn key="notelink" onClick={() => { toolbarChain(editor).insertContent('[[').run(); }} label={t('toolbar.noteLink')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="notelink" onClick={openNoteLink} label={t('toolbar.noteLink')} tabIndex={mobileTabIndex}>
       <BracketsIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -845,7 +845,7 @@ function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNoteP
     italic: { hint: FORMAT_BAR_HINT.italic, active: isActive('italic'), run: () => toolbarChain(editor).toggleItalic().run() },
     underline: { hint: kbHint(keyText('underline')), active: isActive('underline'), run: () => toolbarChain(editor).toggleUnderline().run() },
     tasks: { hint: FORMAT_BAR_HINT.tasks, active: isActive('taskList'), run: () => toolbarChain(editor).toggleTaskList().run() },
-    notelink: { hint: FORMAT_BAR_HINT.notelink, active: false, run: () => { toolbarChain(editor).insertContent('[[').run(); } },
+    notelink: { hint: FORMAT_BAR_HINT.notelink, active: false, run: openNoteLink },
     customize: { hint: null, active: false, run: () => onCustomize?.() },
     markdownView: { hint: kbHint(keyText('markdownView')), active: false, run: () => onShowMarkdown?.() },
     strike: { hint: FORMAT_BAR_HINT.strike, active: isActive('strike'), run: () => toolbarChain(editor).toggleStrike().run() },
@@ -1345,6 +1345,13 @@ function ToolbarBody({ editor, idle, commandScope = 'private', place, onSetNoteP
             }}
           />
         </Popover>
+      )}
+      {picker?.kind === 'noteLink' && picker.editor === editor && !idle && createPortal(
+        <NoteLinkPicker editor={editor} onClose={() => setPicker(null)} onPick={(target) => {
+          setPicker(null);
+          if (picker.current()) toolbarChain(editor).insertContent({ type: 'wikiLink', attrs: { target, label: null } }).run();
+        }} />,
+        document.body,
       )}
       {picker?.kind === 'badge' && createPortal(
         <SlashBadgePicker editor={editor} insertBadge={picker.pick} onIcon={pickCustomIcon} onClose={() => setPicker(null)} />,

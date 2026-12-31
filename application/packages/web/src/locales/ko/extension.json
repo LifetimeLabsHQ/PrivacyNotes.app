@@ -6,6 +6,7 @@
     "commandSaveNote": "페이지를 노트로 저장",
     "commandLock": "보관함 잠금",
     "commandGenerate": "비밀번호 생성 후 복사",
+    "commandNinja": "Ninja 바로 열기",
     "commandSaveBookmark": "페이지를 북마크로 저장",
     "commandSaveTabs": "열린 탭을 북마크로 저장",
     "commandNewNote": "새 노트 쓰기",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "이 브라우저 연결",
     "step1": "이 컴퓨터에서 PrivacyNotes를 열거나 use.privacynotes.app을 사용하세요.",
-    "step2": "설정 > 앱 및 플러그인 > 브라우저 확장 프로그램을 열고 코드 만들기를 선택하세요.",
+    "step2": "설정 > 브라우저를 열고 코드 만들기를 선택하세요.",
     "step3": "여기에 코드를 붙여넣으세요.",
     "codeLabel": "앱에서 받은 코드",
     "paste": "붙여넣기",
     "connect": "연결",
     "badCode": "코드가 완전하지 않아요. 앱에서 다시 복사하세요.",
-    "usedCode": "이미 사용했거나 만든 지 10분이 넘은 코드예요. 앱에서 새 코드를 만드세요. 연결된 브라우저는 설정 > 앱 및 플러그인 > 브라우저 확장 프로그램에서 볼 수 있어요.",
+    "usedCode": "이미 사용했거나 만든 지 10분이 넘은 코드예요. 앱에서 새 코드를 만드세요. 연결된 브라우저는 설정 > 브라우저에서 볼 수 있어요.",
     "offline": "PrivacyNotes에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도하세요.",
     "connected": "연결됨",
     "connectedClips": "스크랩을 사용할 수 있어요.",
@@ -68,9 +69,16 @@
     "pick": "선택",
     "pickParts": "부분 선택",
     "pickHelp": "남길 부분을 선택하세요. 페이지에 나온 순서대로 저장돼요.",
+    "pickHint": "남길 부분을 클릭하세요. 선택한 부분 안에서 제외할 곳을 클릭하면 그 부분만 빠져요.",
+    "pickCounts": "단어 {{words}}개 · 이미지 {{pictures}}개",
+    "pickTooBig": "선택 영역이 너무 커요. 스크랩하려면 일부를 제외하세요.",
+    "pickUnavailable": "이 탭에서 부분 선택을 시작하지 못했어요.",
     "capture": "캡처",
     "screenshot": "영역 캡처",
     "cropHelp": "이미지에서 저장할 부분을 드래그하세요.",
+    "shotDrag": "남길 부분을 드래그하세요.",
+    "shotWhole": "화면에 보이는 전체 영역",
+    "shotSaved": "스크린샷을 저장했어요.",
     "cropUnavailable": "이 탭을 캡처하지 못했어요. 해당 페이지에서 확장 프로그램을 열고 다시 시도하세요.",
     "pageChanged": "페이지가 바뀌었어요. 스크랩을 다시 여세요.",
     "selection": "선택한 내용",
@@ -230,6 +238,9 @@
     "label": "스크랩 또는 보관함",
     "clip": "스크랩"
   },
+  "header": {
+    "popOut": "새 창으로 분리"
+  },
   "notice": {
     "clearsIn": "{{seconds}}초 후 지워져요",
     "copyFailed": "복사할 수 없어요",
@@ -249,6 +260,7 @@
     "goesOutOnline": "온라인이 되면 전송돼요"
   },
   "fill": {
+    "filled": "채웠어요",
     "notFilled": "채우지 않았어요",
     "couldNot": "채울 수 없어요",
     "nothing": "이 페이지에는 로그인 입력란이 없어요",
@@ -370,5 +382,10 @@
     "noticeSaved_other": "탭 {{count}}개를 저장했어요",
     "bookmarksNextSync": "다음 동기화 때 북마크에 나타나요",
     "failed": "이 탭들을 저장할 수 없어요. 다시 시도하세요."
+  },
+  "palette": {
+    "placeholder": "보관함 검색 또는 작업 실행...",
+    "actionCross": "이 양식은 로그인 정보를 다른 사이트로 보내므로 자동 완성을 차단했어요.",
+    "noAlias": "먼저 생성기에서 이메일 별칭을 설정하세요."
   }
 }

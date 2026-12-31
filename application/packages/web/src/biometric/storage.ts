@@ -26,6 +26,7 @@ export const PIN_PBKDF2_SALT = credentialKey('privacynotes.pin.pbkdf2Salt');
 export const PIN_IV = credentialKey('privacynotes.pin.iv');
 export const PIN_WRAPPED = credentialKey('privacynotes.pin.wrapped');
 export const PIN_ITERATIONS_KEY = credentialKey('privacynotes.pin.iterations');
+export const PHRASE_CHANGE_KEY = credentialKey('privacynotes.phraseChange');
 
 const AES_GCM_IV_BYTES = 12;
 export const AES_KEY_BITS = 256;

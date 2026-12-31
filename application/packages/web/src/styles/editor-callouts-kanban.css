@@ -427,12 +427,14 @@
       color: rgb(var(--pn-text));
     }
   }
-  /* Editable board and column title icons match the sidebar .pn-look-glyph hover ring. */
+  /* Editable board and column title icons match the sidebar .pn-look-glyph hover ring.
+     Flex containers ignore the child SVG's vertical-align, so carry the same -0.18em offset here. */
   .ProseMirror:not([contenteditable='false']):not([data-pn-ro-select='1']) {
     & .pn-callout-kanban[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon,
     & .pn-callout-column[data-has-lead-icon='1'] > .pn-callout-content > div > [data-callout-title] > span.node-inlineIcon:first-of-type .pn-inline-icon {
       display: inline-flex;
       align-items: center;
+      vertical-align: -0.18em;
       border-radius: 4px;
       cursor: pointer;
     }
@@ -604,6 +606,34 @@
         margin-bottom: 0.5rem;
       }
     }
+    &.pn-table-toolbar-split {
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      & .pn-table-toolbar-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 0 0 8px 8px;
+        background: rgb(var(--pn-track));
+        border: 1px solid rgb(var(--pn-divider));
+        flex-shrink: 0;
+        pointer-events: auto;
+      }
+      &[data-scroll] {
+        pointer-events: auto;
+      }
+      &[data-pinned='true'] .pn-table-toolbar-pill {
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 0.14);
+      }
+    }
     &[data-scroll] {
       overflow-x: auto;
       & .pn-tip {
@@ -640,6 +670,25 @@
       background: rgb(var(--pn-text) / 0.08);
       color: rgb(var(--pn-text));
     }
+  }
+  .pn-table-toolbar-sheet {
+    width: auto;
+    gap: 5px;
+    padding: 0 8px;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: rgb(var(--pn-accent-strong, var(--pn-accent)));
+    &:hover {
+      background: rgb(var(--pn-accent) / 0.12);
+      color: rgb(var(--pn-accent-strong, var(--pn-accent)));
+    }
+  }
+  .pn-table-toolbar-export {
+    width: auto;
+    gap: 4px;
+    padding: 0 7px;
+    font-size: var(--fs-small);
+    font-weight: 500;
   }
 }
 

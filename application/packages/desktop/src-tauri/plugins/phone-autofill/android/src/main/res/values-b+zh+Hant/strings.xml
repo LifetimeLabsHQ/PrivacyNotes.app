@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">自動填入已暫停</string>
     <string name="pn_af_phrase_suspended_body">開啟 PrivacyNotes 以完成更換復原助憶詞，並重新開啟自動填入。</string>
     <string name="pn_af_not_set_up_title">在 PrivacyNotes 中設定</string>
-    <string name="pn_af_not_set_up_body">開啟「PrivacyNotes &gt; 設定 &gt; 此裝置 &gt; 手機自動填入」以開啟手機自動填入。</string>
+    <string name="pn_af_not_set_up_body">請到「PrivacyNotes &gt; 設定 &gt; 手機自動填入」開啟這項功能。</string>
     <string name="pn_af_unencrypted_page">未加密的 HTTP 網頁。請搜尋以填入登入資訊或驗證碼。</string>
     <string name="pn_af_for_this_site">適用於這個網站</string>
     <string name="pn_af_all_matches">所有符合項目</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">將 {{package}} 的簽章憑證釘選至「{{name}}」，下次就會自動比對。</string>
     <string name="pn_af_pin_app_confirm_button">填入並連結應用程式</string>
     <string name="pn_af_config_title">PrivacyNotes 自動填入</string>
-    <string name="pn_af_config_body">在「PrivacyNotes &gt; 設定 &gt; 此裝置 &gt; 手機自動填入」中管理手機自動填入、生物辨識與鍵盤建議。</string>
+    <string name="pn_af_config_body">在「PrivacyNotes &gt; 設定 &gt; 手機自動填入」中管理手機自動填入、生物辨識與鍵盤建議。</string>
     <string name="pn_af_biometric_prompt_reason">解鎖 PrivacyNotes 以填入你的憑證</string>
     <string name="pn_af_cxp_export_account_sub">已儲存的登入資訊和密碼金鑰</string>
     <string name="pn_af_cxp_export_title">要匯出到 {{app}} 嗎？</string>

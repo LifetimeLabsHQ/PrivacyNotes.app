@@ -11,7 +11,7 @@ journalDay: today
 
 Preniesť sem môžeš štyri druhy vecí: poznámky, záznamy v denníku, záložky a heslá.
 
-Otvor **Nastavenia > Zálohovanie a úložisko** a vyber **Import z inej aplikácie**.
+Otvor **Nastavenia > Prenos** a vyber **Import**.
 
 ## Čo si môžeš preniesť
 
@@ -45,7 +45,7 @@ Záznam v denníku obsahuje viac ako text. Nad plochou na písanie sú sledovan�
 ## Záložky
 
 - [ ] Exportuj záložky z prehliadača ako súbor `.html`
-- [ ] Importuj ten súbor: **Nastavenia > Zálohovanie a úložisko > Import z inej aplikácie > Záložky z prehliadača**
+- [ ] Importuj súbor v časti **Nastavenia > Prenos > Import > Záložky z prehliadača**
 
 Môžeš aj vložiť odkaz do prázdnej poznámky. Názov a ikona stránky sa doplnia samy: [privacynotes.app/sk/help/import/browser-bookmarks](https://privacynotes.app/sk/help/import/browser-bookmarks)
 

@@ -12,9 +12,9 @@
     <string name="widget_tasks">Tasques d\'avui</string>
     <string name="widget_no_tasks">No hi ha cap tasca per avui</string>
     <string name="widget_pinned_note">Nota fixada</string>
-    <string name="widget_choose_note">Tria una nota a Configuració &gt; Aquest dispositiu &gt; Sistema</string>
+    <string name="widget_choose_note">Tria una nota a Configuració &gt; Sistema</string>
     <string name="widget_sign_in">Inicia la sessió a PrivacyNotes</string>
-    <string name="widget_enable">Activa-ho a Configuració &gt; Aquest dispositiu &gt; Sistema</string>
+    <string name="widget_enable">Activa-ho a Configuració &gt; Sistema</string>
     <string name="widget_locked">Caixa forta bloquejada</string>
     <string name="widget_blind_drop">Anota sense desbloquejar</string>
     <string name="widget_title">Títol (opcional)</string>

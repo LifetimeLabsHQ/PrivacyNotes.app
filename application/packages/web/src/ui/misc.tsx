@@ -8,6 +8,25 @@ import { keyboardViewportHeightClass } from '../useKeyboardOpen';
 import { usePopoverPosition } from '../usePopoverPosition';
 import { CloseButton, IconButton } from './Button';
 import type { Tone } from './feedback';
+import { keepTabInside, useWindowFocus } from './Modal';
+
+/** The close button belongs to the sheet, outside its list of choices. */
+export function moveMenuFocus(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  const items = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled], [data-close-button])'),
+  );
+  if (items.length === 0) return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  const next =
+    e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+        : e.key === 'ArrowDown' ? (i + 1) % items.length
+          : i <= 0 ? items.length - 1 : i - 1;
+  items[next]?.focus();
+}
 
 /** Downward drag distance (px) or flick velocity (px/ms) that dismisses a PhoneSheet. */
 const SHEET_DISMISS_PX = 80;
@@ -52,6 +71,7 @@ export function PhoneSheet({
   children: ReactNode;
 }) {
   const localPanelRef = useRef<HTMLDivElement | null>(null);
+  useWindowFocus(localPanelRef, role === 'dialog');
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const downOnBackdrop = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -171,7 +191,12 @@ export function PhoneSheet({
       }}
     >
       <div
+        tabIndex={role === 'dialog' ? -1 : undefined}
         {...panelProps}
+        onKeyDown={(event) => {
+          panelProps?.onKeyDown?.(event);
+          if (role === 'dialog') keepTabInside(event, localPanelRef.current);
+        }}
         ref={(el) => {
           localPanelRef.current = el;
           if (typeof panelRef === 'function') panelRef(el);
@@ -221,6 +246,7 @@ export function Popover({
   panelRef,
   matchAnchorWidth = false,
   stickyTitle = false,
+  containFocus = false,
   className = 'w-72',
   children,
 }: {
@@ -246,6 +272,8 @@ export function Popover({
   matchAnchorWidth?: boolean;
   /** Keep the heading and Close button visible in a long picker. */
   stickyTitle?: boolean;
+  /** Move the keyboard into a desktop dialog and return it to its opener. */
+  containFocus?: boolean;
   /** The panel's width. */
   className?: string;
   children: ReactNode;
@@ -254,6 +282,7 @@ export function Popover({
   const isPhone = useIsSmallScreen();
   const pos = usePopoverPosition(open && !isPhone, anchorRef, ref, { align, placement, gap, contentKey, shrink: true });
   const isTop = useEscapeToClose(onClose, open);
+  useWindowFocus(ref, containFocus && open && !isPhone && !!pos);
   const ignoreRef = useRef(ignoreRefs);
   ignoreRef.current = ignoreRefs;
   useEffect(() => {
@@ -305,9 +334,11 @@ export function Popover({
         if (panelRef) panelRef.current = el;
       }}
       role="dialog"
+      tabIndex={containFocus ? -1 : undefined}
+      onKeyDown={containFocus ? (event) => keepTabInside(event, ref.current) : undefined}
       data-pn-popover=""
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
-      className={`fixed ${layer}overflow-y-auto rounded-lg border border-divider bg-surface-2 p-2 text-pn shadow-lg ${className}`}
+      className={`fixed ${layer}overflow-y-auto rounded-lg border border-divider bg-surface-2 p-2 text-pn shadow-lg ${stickyTitle ? 'scroll-pt-14' : ''} ${className}`}
       style={{
         top: pos?.top ?? -9999,
         left: pos?.left ?? -9999,

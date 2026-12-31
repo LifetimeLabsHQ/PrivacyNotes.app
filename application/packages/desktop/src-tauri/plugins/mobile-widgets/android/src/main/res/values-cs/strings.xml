@@ -12,9 +12,9 @@
     <string name="widget_tasks">Dnešní úkoly</string>
     <string name="widget_no_tasks">Na dnešek nejsou žádné úkoly</string>
     <string name="widget_pinned_note">Připnutá poznámka</string>
-    <string name="widget_choose_note">Vyber poznámku v Nastavení &gt; Toto zařízení &gt; Systém</string>
+    <string name="widget_choose_note">Vyber poznámku v Nastavení &gt; Systém</string>
     <string name="widget_sign_in">Přihlas se do PrivacyNotes</string>
-    <string name="widget_enable">Zapni v Nastavení &gt; Toto zařízení &gt; Systém</string>
+    <string name="widget_enable">Zapni v Nastavení &gt; Systém</string>
     <string name="widget_locked">Trezor je zamčený</string>
     <string name="widget_blind_drop">Zápis bez odemknutí</string>
     <string name="widget_title">Název (nepovinné)</string>

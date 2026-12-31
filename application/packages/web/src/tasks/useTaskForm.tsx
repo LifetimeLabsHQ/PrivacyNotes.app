@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { LocalNote } from '../db';
 import type { TaskFields } from './taskChanges';
 
@@ -28,12 +28,12 @@ export function useTaskForm(kind: 'capture' | 'detail' | 'group', target?: Local
     setOriginal(editing && keep ? original ?? target : undefined);
   }
 
-  function reset() {
+  const reset = useCallback(() => {
     current.current = {};
     setValues({});
     setOriginal(undefined);
     setId(crypto.randomUUID());
-  }
+  }, []);
 
   function discard(done: () => void) {
     reset();

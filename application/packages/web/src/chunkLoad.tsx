@@ -79,12 +79,14 @@ export function isChunkLoadError(err: unknown): boolean {
     && /dynamically imported module|module script failed|unable to preload/i.test(err.message);
 }
 
+type RetryView = ComponentType<{ onRetry: () => void }>;
+
 /**
- * Catches a chunk that failed to load below it and renders nothing, so the
- * caller can close or retry. Any other error is rethrown to the boundary
+ * A missing chunk can close its modal or show a retry action inside a pane.
+ * Any other error is rethrown to the boundary
  * above: a bug in a component must not read as a missing chunk.
  */
-class ChunkBoundary extends Component<{ onError: () => void; children: ReactNode }, { error: unknown }> {
+class ChunkBoundary extends Component<{ onError: () => void; failure?: RetryView; children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
@@ -99,18 +101,39 @@ class ChunkBoundary extends Component<{ onError: () => void; children: ReactNode
     const { error } = this.state;
     if (error === null) return this.props.children;
     if (!isChunkLoadError(error)) throw error;
-    return null;
+    const Failure = this.props.failure;
+    return Failure ? <Failure onRetry={() => this.setState({ error: null })} /> : null;
   }
 }
 
 /** A lazy component that loads again after a failed load: React keeps a
  *  failed lazy load for good, so a fresh one replaces it. */
-function retryingLazy<P extends object>(load: () => Promise<ComponentType<P>>) {
-  const make = () => lazy(async () => ({ default: await load() }));
+function retryingLazy<P extends object>(load: () => Promise<ComponentType<P>>, inline = false) {
+  // WebKit can replay a failed offline import after reconnecting without
+  // fetching again. Retrying it must not reload the page over an open edit.
+  let failedOffline = false;
+  const make = () => lazy(async () => {
+    // A pane with a retry button explains the offline failure itself.
+    const quiet = failedOffline || (inline && typeof navigator !== 'undefined' && !navigator.onLine);
+    if (quiet) prefetches++;
+    try {
+      return { default: await load() };
+    } finally {
+      if (quiet) prefetches--;
+    }
+  });
   let Inner = make();
   return {
     Inner: () => Inner,
-    remake: () => { Inner = make(); },
+    remake: (notify = false) => {
+      if (typeof window !== 'undefined') {
+        if (!inline && (notify || failedOffline)) {
+          window.dispatchEvent(new Event(navigator.onLine ? 'pn:chunk-failed' : 'pn:chunk-offline'));
+        }
+        failedOffline ||= !navigator.onLine;
+      }
+      Inner = make();
+    },
   };
 }
 
@@ -127,10 +150,7 @@ export function lazyModal<P extends object>(
   return function LazyModal(props: P) {
     const Inner = lazyLoad.Inner();
     const failed = () => {
-      lazyLoad.remake();
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event(navigator.onLine ? 'pn:chunk-failed' : 'pn:chunk-offline'));
-      }
+      lazyLoad.remake(true);
       (props as { onClose?: () => void }).onClose?.();
     };
     return (
@@ -145,18 +165,23 @@ export function lazyModal<P extends object>(
 
 /**
  * A lazy-loaded part of a window that is already open. Its caller keeps its
- * own Suspense fallback. A chunk that fails to load leaves the part empty and
- * the next mount loads it again; the window stays open.
+ * own Suspense fallback. A missing part stays empty until the next mount
+ * unless it fills the pane, where the caller can offer a retry in place.
  */
 export function lazyPart<P extends object>(
   load: () => Promise<ComponentType<P>>,
+  failure?: RetryView,
 ): ComponentType<P> {
-  const lazyLoad = retryingLazy(load);
-  return function LazyPart(props: P) {
+  const lazyLoad = retryingLazy(load, !!failure);
+  // Read the fresh lazy component below the boundary on each retry.
+  function Part(props: P) {
     const Inner = lazyLoad.Inner();
+    return <Inner {...props} />;
+  }
+  return function LazyPart(props: P) {
     return (
-      <ChunkBoundary onError={lazyLoad.remake}>
-        <Inner {...props} />
+      <ChunkBoundary onError={lazyLoad.remake} failure={failure}>
+        <Part {...props} />
       </ChunkBoundary>
     );
   };

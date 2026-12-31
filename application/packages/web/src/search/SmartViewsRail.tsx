@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPart } from '../chunkLoad';
 import { useSmartViews } from './smartViewsContext';
 
-const SmartViewsRailList = lazy(() => import('./SmartViewsRailList'));
+const SmartViewsRailList = lazyPart(() => import('./SmartViewsRailList').then(m => m.default));
 
 /** The sidebar's pinned Smart Views; their rows and counts load after boot, and only when one is pinned. */
 export function SmartViewsRail() {

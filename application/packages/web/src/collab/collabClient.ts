@@ -20,6 +20,7 @@ interface ServerSharedSpaceRow {
   roster_revision: number;
   key_version: number;
   signed_roster: SignedCollabRoster;
+  bridge_roster?: SignedCollabRoster | null;
   created_at: string;
 }
 
@@ -31,6 +32,14 @@ interface ServerSharedMembershipRow {
   device_grant?: SignedCollabDeviceGrant | null;
   key_version: number;
   joined_at: string;
+  is_vault_identity?: boolean;
+}
+
+export interface ServerVaultStateRow {
+  version: number;
+  key_epoch: number;
+  nonce: string;
+  ciphertext: string;
 }
 
 interface ServerDeviceGrantRow {
@@ -109,6 +118,7 @@ export interface ServerSharedSpacesSnapshot {
   memberDeviceGroups?: Array<{ space_id: string; device_ids: string[]; is_self: boolean }>;
   deviceGrants?: ServerDeviceGrantRow[];
   seats: ServerOrganizerSeatRow[];
+  vaultState?: ServerVaultStateRow | null;
 }
 
 export interface CollabEdgeConfig {
@@ -149,8 +159,33 @@ export const collabServerClient = {
     deviceId: string;
     signedRoster: SignedCollabRoster;
     selfWrappedKey: WrappedSpaceKey;
+    isVaultIdentity?: boolean;
   }) {
     return invoke<{ ok: true; spaceId: string }>(cfg, { action: 'create-space', ...params });
+  },
+
+  saveVaultState(cfg: CollabEdgeConfig, params: {
+    expectedVersion: number;
+    keyEpoch: number;
+    nonce: string;
+    ciphertext: string;
+  }) {
+    return invoke<{ ok: true; version: number }>(cfg, { action: 'save-vault-state', ...params });
+  },
+
+  upgradeVaultIdentity(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    oldDeviceId: string;
+    newDeviceId: string;
+    boxPublicHex: string;
+    wrappedKey: WrappedSpaceKey;
+    signedRoster?: SignedCollabRoster;
+    deviceGrant?: SignedCollabDeviceGrant;
+  }) {
+    return invoke<{ ok: true; idempotent?: boolean; kind?: 'owner' | 'member' }>(cfg, {
+      action: 'upgrade-vault-identity',
+      ...params,
+    });
   },
 
   createInvite(cfg: CollabEdgeConfig, params: {
@@ -192,6 +227,7 @@ export const collabServerClient = {
     boxPublicHex: string;
     inviteeNonce: string;
     label: string;
+    isVaultIdentity?: boolean;
   }) {
     return invoke<{
       ok: true;

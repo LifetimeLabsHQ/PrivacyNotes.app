@@ -1,4 +1,3 @@
-import { WebsiteIcons } from '../PrivacySettings';
 import { List, SquaresFour, Sparkle, CaretDown, HouseLine, ClockCounterClockwise, Layout, Tabs } from '../icons';
 import { exemptOpts } from '../i18nExempt';
 import { ROW_TITLE, RowTitle, SETTINGS_HELP, settingsSegClass } from '../settingsUI';
@@ -8,7 +7,7 @@ import type { SheetT, SheetSettings, RowLayout, ListPrefs, StartRows } from './t
 
 /**
  * Settings > Lists > General: the start view, reopen where I left off, the
- * list or grid view, open items in tabs and website icons.
+ * list or grid view and open items in tabs.
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
@@ -110,8 +109,6 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
         onChange={setOpenItemsInTabs}
         className="gap-x-5 py-3"
       />
-
-      <WebsiteIcons example />
     </>
   );
   return generalRows;

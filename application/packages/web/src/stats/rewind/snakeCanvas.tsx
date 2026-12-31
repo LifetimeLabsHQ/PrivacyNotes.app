@@ -207,7 +207,7 @@ export function RewindSnakeCanvas({
       onTouchStart={(e) => e.stopPropagation()}
       onPointerDown={(e) => pickAt(e)}
       onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons > 0) pickAt(e); }}
-      onPointerLeave={() => { if (hovered !== null) { setHovered(null); onHoverChunk?.(null); } }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse' && hovered !== null) { setHovered(null); onHoverChunk?.(null); } }}
     >
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
     </div>

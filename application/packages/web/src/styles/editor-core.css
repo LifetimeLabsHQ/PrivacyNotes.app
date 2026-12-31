@@ -46,6 +46,7 @@
   }
   .pn-source-marks .pn-search-hit-current {
     background: rgb(245 158 11 / 0.65);
+    scroll-margin-top: calc(var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px) + var(--pn-source-find-h, 0px));
   }
   :root.dark .pn-source-marks .pn-search-hit {
     background: rgb(250 204 21 / 0.3);
@@ -296,6 +297,9 @@
       --pn-notice-bar-h: 0px;
       --pn-phone-bar-h: 0px;
       --pn-app-h: 0px;
+      --pn-keyboard-lift: 0px;
+      --pn-keyboard-overhang: 0px;
+      --pn-source-find-h: 0px;
       --pn-pane-start: 0px;
     }
     /* A note that opens with a picture drops the spacer, and the panel

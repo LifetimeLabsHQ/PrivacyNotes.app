@@ -98,6 +98,7 @@ export function CanvasToolbar({
   const [colorOpen, setColorOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState(state.selectedLink ?? '');
+  const [linkInvalid, setLinkInvalid] = useState(false);
 
   const addRef = useRef<HTMLButtonElement>(null);
   const bgRef = useRef<HTMLButtonElement>(null);
@@ -106,7 +107,18 @@ export function CanvasToolbar({
 
   useEffect(() => {
     setLinkDraft(state.selectedLink ?? '');
+    setLinkInvalid(false);
   }, [state.selectedLink, linkOpen]);
+
+  function saveLink() {
+    const link = normalizeUserCanvasLink(linkDraft);
+    if (linkDraft.trim() && !link) {
+      setLinkInvalid(true);
+      return;
+    }
+    onSetNodeLink(link);
+    setLinkOpen(false);
+  }
 
   useEffect(() => {
     if (!state.canColorBranch) setColorOpen(false);
@@ -252,13 +264,17 @@ export function CanvasToolbar({
             <TextField
               dir="auto"
               value={linkDraft}
-              placeholder={t('canvas.tools.linkPlaceholder')}
-              onChange={(e) => setLinkDraft(e.target.value)}
+              aria-label={t('canvas.tools.linkTarget')}
+              hint={t('canvas.tools.linkPlaceholder')}
+              error={linkInvalid && t('canvas.tools.linkInvalid')}
+              onChange={(e) => {
+                setLinkDraft(e.target.value);
+                setLinkInvalid(false);
+              }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  onSetNodeLink(normalizeUserCanvasLink(linkDraft));
-                  setLinkOpen(false);
+                  saveLink();
                 }
               }}
             />
@@ -275,13 +291,7 @@ export function CanvasToolbar({
                   {t('canvas.tools.clearLink')}
                 </Button>
               )}
-              <Button
-                action="save"
-                onClick={() => {
-                  onSetNodeLink(normalizeUserCanvasLink(linkDraft));
-                  setLinkOpen(false);
-                }}
-              />
+              <Button action="save" onClick={saveLink} />
             </ButtonRow>
           </div>
         </Popover>

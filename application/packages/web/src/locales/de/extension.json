@@ -6,6 +6,7 @@
     "commandSaveNote": "Seite als Notiz speichern",
     "commandLock": "Tresor sperren",
     "commandGenerate": "Passwort erzeugen und kopieren",
+    "commandNinja": "Ninja-Schnellzugriff öffnen",
     "commandSaveBookmark": "Seite als Lesezeichen speichern",
     "commandSaveTabs": "Offene Tabs als Lesezeichen speichern",
     "commandNewNote": "Neue Notiz schreiben",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Diesen Browser verbinden",
     "step1": "Öffne PrivacyNotes auf diesem Computer oder use.privacynotes.app.",
-    "step2": "Öffne Einstellungen > Apps & Plugins > Browser-Erweiterung und wähle Code erstellen.",
+    "step2": "Öffne Einstellungen > Browser und wähle „Code erstellen“.",
     "step3": "Füge den Code hier ein.",
     "codeLabel": "Code aus der App",
     "paste": "Einfügen",
     "connect": "Verbinden",
     "badCode": "Dieser Code ist unvollständig. Kopiere ihn noch einmal aus der App.",
-    "usedCode": "Dieser Code ist verbraucht oder älter als 10 Minuten. Erstelle in der App einen neuen. Deine verbundenen Browser findest du unter Einstellungen > Apps & Plugins > Browser-Erweiterung.",
+    "usedCode": "Dieser Code ist verbraucht oder älter als 10 Minuten. Erstelle in der App einen neuen. Deine verbundenen Browser findest du unter Einstellungen > Browser.",
     "offline": "PrivacyNotes ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.",
     "connected": "Verbunden",
     "connectedClips": "Clips bereit.",
@@ -68,9 +69,16 @@
     "pick": "Wählen",
     "pickParts": "Teile auswählen",
     "pickHelp": "Wähle die Abschnitte aus, die du behalten möchtest. Die Reihenfolge der Seite bleibt erhalten.",
+    "pickHint": "Klicke auf die Abschnitte, die du behalten möchtest. Klicke darin auf einzelne Teile, um sie auszulassen.",
+    "pickCounts": "{{words}} Wörter · {{pictures}} Bilder",
+    "pickTooBig": "Die Auswahl ist zu groß. Entferne einen Teil, um die Seite zu clippen.",
+    "pickUnavailable": "Die Seitenauswahl konnte in diesem Tab nicht gestartet werden.",
     "capture": "Aufnehmen",
     "screenshot": "Bereich aufnehmen",
     "cropHelp": "Ziehe einen Rahmen um den Bildausschnitt, den du speichern möchtest.",
+    "shotDrag": "Zieh einen Rahmen um den gewünschten Ausschnitt.",
+    "shotWhole": "Gesamter sichtbarer Bereich",
+    "shotSaved": "Screenshot gespeichert.",
     "cropUnavailable": "Dieser Tab konnte nicht aufgenommen werden. Öffne die Erweiterung auf der Seite und versuche es erneut.",
     "pageChanged": "Die Seite hat sich geändert. Öffne den Clip erneut.",
     "selection": "Auswahl",
@@ -234,6 +242,9 @@
     "label": "Clippen oder Tresor",
     "clip": "Clippen"
   },
+  "header": {
+    "popOut": "In eigenem Fenster öffnen"
+  },
   "notice": {
     "clearsIn": "Wird in {{seconds}} s geleert",
     "copyFailed": "Kopieren fehlgeschlagen",
@@ -253,6 +264,7 @@
     "goesOutOnline": "Wird gesendet, sobald du online bist"
   },
   "fill": {
+    "filled": "Ausgefüllt",
     "notFilled": "Nicht ausgefüllt",
     "couldNot": "Ausfüllen fehlgeschlagen",
     "nothing": "Kein Login-Feld auf dieser Seite",
@@ -379,5 +391,10 @@
     "savedButton_one": "{{count}} Tab gespeichert",
     "saveButton_one": "{{count}} Tab speichern",
     "collapsed_one": "{{count}} doppelter offener Tab zusammengefasst"
+  },
+  "palette": {
+    "placeholder": "Tresor durchsuchen oder Aktion ausführen...",
+    "actionCross": "Blockiert. Dieses Formular würde deine Anmeldedaten an eine andere Website senden.",
+    "noAlias": "Richte zuerst im Generator einen E-Mail-Alias ein."
   }
 }

@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Emplenament automàtic en pausa";
 "phraseSuspendedBody" = "Obre PrivacyNotes per acabar el canvi de frase de recuperació i tornar a activar l'emplenament automàtic.";
 "notSetUpTitle" = "Configura-ho a PrivacyNotes";
-"notSetUpBody" = "Obre PrivacyNotes > Configuració > Aquest dispositiu > Emplenament automàtic al telèfon per activar l'Emplenament automàtic al telèfon.";
+"notSetUpBody" = "Obre PrivacyNotes > Configuració > Emplenament automàtic al telèfon per activar l'Emplenament automàtic al telèfon.";
 "unencryptedPage" = "Pàgina HTTP sense xifrar. Cerca per emplenar un inici de sessió o un codi.";
 "forThisSite" = "Per a aquest lloc";
 "allMatches" = "Totes les coincidències";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Fixa el certificat de signatura de {{package}} a \"{{name}}\" perquè coincideixi automàticament la propera vegada.";
 "pinAppConfirmButton" = "Emplena i vincula l'app";
 "configTitle" = "Emplenament automàtic de PrivacyNotes";
-"configBody" = "Gestiona l'Emplenament automàtic al telèfon, la biometria i els suggeriments del teclat dins de PrivacyNotes > Configuració > Aquest dispositiu > Emplenament automàtic al telèfon.";
+"configBody" = "Gestiona l'Emplenament automàtic al telèfon, la biometria i els suggeriments del teclat dins de PrivacyNotes > Configuració > Emplenament automàtic al telèfon.";
 "biometricPromptReason" = "Desbloqueja PrivacyNotes per emplenar les teves credencials";
 "cxpExportAccountSub" = "Inicis de sessió i claus d'accés desats";
 "cxpExportTitle" = "Vols exportar a {{app}}?";

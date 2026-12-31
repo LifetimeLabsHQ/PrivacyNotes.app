@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Radavstånd",
     "noteColorsTitle": "Mapp- och taggfärger",
     "noteColorsPickerTitle": "För alla mappar och taggar",
-    "noteColorsDesc": "Hur en anteckning visar färgen på sin mapp eller tagg: hela anteckningen, bara ikonen eller inte alls.",
+    "noteColorsDesc": "Hur en anteckning visar färgen på sin mapp eller tagg: hela anteckningen, bara ikonen eller inte alls. En färg som du väljer direkt på en anteckning eller mall fyller alltid hela bakgrunden.",
     "noteColorsExampleTitle": "Helg i Lissabon",
     "noteColorsExampleFolder": "Resor, en grön mapp",
     "noteColorsAccent": "Bara ikon",
     "noteColorsOff": "Av",
     "checkboxesTitle": "Kryssrutor",
     "taskConfettiTitle": "Specialeffekter vid markering",
-    "taskConfettiDesc": "Spela upp en effekt när du bockar av en kryssruta. Markera valfria nedan för att förhandsgranska och lägga till i din mix.",
+    "taskConfettiDesc": "Visa en effekt när du kryssar i en ruta.",
     "checkboxEffects": {
+      "pickerHint": "Kryssa i en effekt nedan för att prova den och lägga till den i din mix.",
+      "noneSelected": "Inga effekter valda. Kryssa i en effekt nedan för att se den.",
       "random": "Slumpmässig (alla)",
       "searchPlaceholder": "Filtrera effekter...",
       "filterLabel": "Effektkategorier",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Utrymmen",
     "spacesDesc": "Dela upp ditt bibliotek i separata utrymmen och visa ett i taget.",
+    "spacesTabShared": "Delning och platser",
     "lineSpacingDesc": "Avståndet mellan rader och stycken när du skriver.",
     "lineSpacingTight": "Tät",
     "resetDefaults": "Återställ standard",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} anteckning på den här enheten"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: slå på synk under Inställningar > Konto och synk > Synkalternativ för att använda den här onlinefunktionen.",
+    "body": "{{feature}}: slå på synk under Inställningar > ID & Sync för att använda den här onlinefunktionen.",
     "cta": "Gå till ID & Sync",
     "features": {
       "multiDevice": "Hantering av flera enheter",

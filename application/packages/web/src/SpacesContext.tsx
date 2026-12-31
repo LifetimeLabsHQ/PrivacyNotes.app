@@ -37,7 +37,7 @@ export interface SpacesContextValue {
   effectiveHiddenViews: View[];
   spaceHiddenSections: (id: SpaceId) => SpaceSection[];
   isSpaceSectionOn: (id: SpaceId, section: SpaceSection) => boolean;
-  setSpaceSection: (id: SpaceId, section: SpaceSection, visible: boolean) => void;
+  setSpaceSection: (id: SpaceView, section: SpaceSection, visible: boolean, explain?: (message: string) => void) => void;
   setSpaceHiddenSections: (id: SpaceId, hidden: readonly SpaceSection[]) => void;
   hiddenSpaces: HiddenSpace[];
   occupied?: ReadonlySet<SpaceId>;

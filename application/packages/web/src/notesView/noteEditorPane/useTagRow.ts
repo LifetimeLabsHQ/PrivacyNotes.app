@@ -16,11 +16,11 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
   & Pick<NoteEditorPaneProps['paneRefs'], 'setStickyTagRow' | 'tagInputRef'>
   & {
     traits: ReturnType<typeof traitsOf>;
-    barHasHistory: boolean;
+    offerHistory: boolean;
     inFullScreen: boolean;
   }) {
   const {
-    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
+    selected, view, traits, folderChipFor, offerHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
   } = args;
   // The note whose place popover is open, so it closes when another note opens.
   const [locationOpenFor, setLocationOpenFor] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
   const [tagRowLatched, setTagRowLatched] = useState<string | null>(null);
   const [tagRowClosed, setTagRowClosed] = useState<string | null>(null);
   const folderChip = folderChipFor(selected);
-  const touchHistoryInRow = !finePointer && !barHasHistory && selected.locked !== 1;
+  const touchHistoryInRow = !finePointer && offerHistory;
   const tagRowHolds = selected.tags.length > 0
     || (!!folderChip && !!selected.folderId)
     || !!readLocation(selected.trackers as Record<string, unknown> | undefined)
@@ -121,15 +121,11 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
     tagRowEl.current?.scrollIntoView({ block: 'nearest' });
     setLocationOpenFor(selected.id);
   };
-  // The format bar's switch stays in the header at every width (#1092), where
-  // the tag row offered it: not on a locked note, in the trash, in zen (which
-  // has its own) or in full screen.
-  const toolbarSwitch = tagRowPlace && selected.locked !== 1;
   // The row can be toggled open or closed whenever its place is here and the
   // note is editable (read-only notes show their row as text only when used).
   const canToggleTagRow = tagRowPlace && selected.locked !== 1;
   return {
     locationOpenFor, setLocationOpenFor, photoPlaceOffer, setPhotoPlaceOffer, handlePhotoGps, folderChip, touchHistoryInRow,
-    tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, toolbarSwitch, canToggleTagRow,
+    tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, canToggleTagRow,
   };
 }

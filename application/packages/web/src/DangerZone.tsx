@@ -10,6 +10,7 @@ import { Trash } from './icons';
 import { SectionEyebrow } from './settingsUI';
 import { Button, ButtonRow, Callout, Checkbox, TextField } from './ui';
 import { isDemoMode } from './demo';
+import { appRootPath } from './hosts';
 import { HelpChip } from './HelpChip';
 import { ensureLevel2, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
 import { jwtPayloadPubkey, ownsLocalData, PHRASE_STORAGE_KEY } from './authStorage';
@@ -380,7 +381,7 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
 
       // Hard reload to onboarding. Both phrase and OAuth users land on
       // the clean signup page and can create a fresh account.
-      window.location.replace('/');
+      window.location.replace(appRootPath());
     } catch (err) {
       // Roll back the deletion flag - the user is still authenticated
       // and may want to keep using the app, so let sync resume.

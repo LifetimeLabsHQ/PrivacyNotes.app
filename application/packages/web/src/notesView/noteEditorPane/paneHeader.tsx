@@ -2,7 +2,7 @@ import { documentScheduleKey } from '../../scheduleText';
 import { canSaveIdentityAsContact } from '../../identityBody';
 import { useLayoutEffect, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useIsPhoneLayout } from '../../useIsMobile';
-import { X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, Hash, FrameCorners, CalendarDots, Repeat } from '../../icons';
+import { X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, Hash, ArrowsOut, CalendarDots, Repeat } from '../../icons';
 import { NoteOptionsMenu, type NoteOptionsView } from '../../NoteOptionsMenu';
 import { canEditCreatedAt, type traitsOf } from '../../noteTypes';
 import type { TaskPriority } from '../../taskPrioritySyntax';
@@ -94,17 +94,17 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
   & Pick<NoteEditorPaneProps,
     'handleCloseEditor' | 'view' | 'selected' | 'userSettings' | 'setTitleFocused' | 'titleLongPress' | 'isNoteLocked' |
     'auth' | 'setShowNoteOptions' | 'setDeleteConfirm' | 'showShareMenu' | 'setShowShareMenu' |
-    'exportSingleMarkdown' | 'exportSingleHtml' | 'exportSingleImage' | 'exportSingleDocx' | 'printNote' | 'handleBurnShare' | 'exportDrawing' |
+    'exportSingleMarkdown' | 'exportSingleHtml' | 'exportSingleImage' | 'exportSingleDocx' | 'exportSingleXlsx' | 'exportSingleCsv' | 'printNote' | 'handleBurnShare' | 'exportDrawing' |
     'exportCanvas' | 'exportDoodle' | 'mutateSettings' | 'toolbarVisible' | 'toggleToolbar' | 'showNoteOptions' | 'onLockProtected' |
     'selectedEditorMode' | 'spellcheck'
   >
-  & Pick<NoteEditorPaneProps['layout'], 'gridMode' | 'mobileTabIndex' | 'isMobile'>
+  & Pick<NoteEditorPaneProps['layout'], 'gridMode' | 'mobileTabIndex'>
   & Pick<NoteEditorPaneProps['headerNav'],
     'headerCompact' | 'history' | 'quickActionsTier' | 'headerShowCalendar'
   >
   & Pick<NoteEditorPaneProps['editing'], 'handleTitleChange' | 'handleTitleFocus' | 'handleTitleBlur' | 'handleTrackersPatch'>
   & Pick<ReturnType<typeof useTagRow>,
-    'canToggleTagRow' | 'openTagRow' | 'toggleTagRow' | 'tagRowShown' | 'toolbarSwitch' | 'addLocation'
+    'canToggleTagRow' | 'openTagRow' | 'toggleTagRow' | 'tagRowShown' | 'addLocation'
   >
   & Pick<ReturnType<typeof useBodyFocus>, 'focusBody'>
   & Pick<NoteEditorPaneProps['zen'], 'zenMode' | 'zenToolbar' | 'setZenToolbar' | 'setZenMode'>
@@ -141,6 +141,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     drawingFullScreen: RefObject<(() => void) | null>;
     column: string;
     markdownBody: boolean;
+    canShowToolbar: boolean;
     session: ReturnType<typeof useEditorSession>;
     optionsStartView: NoteOptionsView;
     readOnlyText: boolean;
@@ -153,10 +154,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, handleTrackersPatch, titleLongPress, titleSpellcheck,
     isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
     setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share, showShareMenu,
-    setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare,
+    setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, exportSingleXlsx, exportSingleCsv, printNote, handleBurnShare,
     exportDrawing, exportCanvas, exportDoodle, theme, onCopyShortcut, onCopyNoteLink, pageNumbers, mutateSettings,
     headerShowCalendar, schedule, openScheduleAt, isCanvasLike, hasPhoneBar, drawingFullScreen, markdownBody, zenToolbar,
-    setZenToolbar, contentWidth, cycleContentWidth, toolbarSwitch, toolbarVisible, isMobile, toggleToolbar, setScheduleSub,
+    setZenToolbar, contentWidth, cycleContentWidth, canShowToolbar, toolbarVisible, toggleToolbar, setScheduleSub,
     showNoteOptions, session, spaceMove, translateNote, saveIdentityAsContact, handleToggleStar, unarchive, handleToggleArchive,
     onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays, setNoteDate, setNotePriority, setCreatedAt,
     scheduleSub, noteColor, onPickNoteIcon, readOnlyText, addLocation, canSwitchEditorMode,
@@ -177,7 +178,8 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
       >
       <button
         onClick={() => void handleCloseEditor()}
-        aria-label={t('editor.backToList')}
+        aria-label={view === 'tasks' ? t('shell:standalone.backToTasks')
+          : view === 'calendar' ? t('shell:calendar.back') : t('editor.backToList')}
         className={`${gridMode ? 'hidden' : 'md:hidden'} ${HEADER_BTN} -ms-1`}
       >
         <ArrowLeft size={HEADER_ICON} />
@@ -420,10 +422,13 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           triggerHidden={share === 'menu'}
           fallbackAnchorRef={noteOptionsButtonRef}
           selected={selected}
+          liveBody={session.liveBody}
           exportSingleMarkdown={exportSingleMarkdown}
           exportSingleHtml={exportSingleHtml}
           exportSingleImage={exportSingleImage}
           exportSingleDocx={exportSingleDocx}
+          exportSingleXlsx={exportSingleXlsx}
+          exportSingleCsv={exportSingleCsv}
           printNote={printNote}
           handleBurnShare={handleBurnShare}
           exportDrawing={exportDrawing}
@@ -484,15 +489,15 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           screen already. */}
       {isCanvasLike && !hasPhoneBar && (
         <HoverLabel label={t('notes:drawing.fullScreen')} position="below">
-          <button type="button" onClick={() => drawingFullScreen.current?.()} aria-label={t('notes:drawing.fullScreen')} className={HEADER_BTN}>
-            <FrameCorners size={HEADER_ICON} aria-hidden="true" />
+          <button type="button" onClick={() => drawingFullScreen.current?.()} aria-label={t('notes:drawing.fullScreen')} className={zenMode ? ZEN_BTN_REST : HEADER_BTN}>
+            <ArrowsOut size={HEADER_ICON} aria-hidden="true" />
           </button>
         </HoverLabel>
       )}
       {/* The toolbar toggle holds this place in both views: the Markdown
           view has a bar of its own, which ends with the way back to
           formatted text. */}
-      {zenMode && markdownBody && (
+      {zenMode && canShowToolbar && (
         // Zen's only formatting affordance: borderless it read as a label
         // beside the bordered Exit Zen button, so it wears the same box.
         // MarkdownLogo's ink is roughly 2:1.25 in a square viewBox, so it
@@ -515,11 +520,11 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
       {/* The formatting-bar toggle, in both views: the Markdown view has a
           bar of its own, and the way between the two views sits at the end
           of each bar. The slot never changes its control (GitHub #493). */}
-      {toolbarSwitch && (
+      {!zenMode && canShowToolbar && (
         <HoverLabel label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
           <button
             type="button"
-            tabIndex={isMobile ? -1 : undefined}
+            tabIndex={mobileTabIndex}
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleToolbar}
             aria-label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')}

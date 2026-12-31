@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "대기 중인 항목을 동기화하려면 PrivacyNotes를 여세요.";
 "blindDropTooLong" = "제목이나 본문을 줄이고 다시 시도하세요.";
 "tasksTitle" = "오늘의 할 일";
-"pinnedNoteEmptyWidget" = "설정 > 이 기기 > 시스템에서 노트를 선택하세요";
+"pinnedNoteEmptyWidget" = "설정 > 시스템에서 노트를 선택하세요";
 "stateLocked" = "보관함 잠김";
 "stateLockedSub" = "위젯을 보려면 잠금을 해제하세요";
-"stateEnable" = "설정 > 이 기기 > 시스템에서 켜세요";
+"stateEnable" = "설정 > 시스템에서 켜세요";
 "stateSignIn" = "PrivacyNotes에 로그인";
 "mood1" = "최악";
 "mood3" = "힘듦";

@@ -15,6 +15,7 @@ import { effectiveNoteTags } from '../inlineTags';
 import { toLocalIso } from '../intlFormat';
 import i18n from '../i18n';
 import { kanbanEmptyBody, matrixEmptyBody } from '../kanbanLayout';
+import { spreadsheetEmptyBody } from '../spreadsheet/spreadsheetLayout';
 import { dayAtNoon } from '../localDate';
 import { newJournalTitle } from '../newItem';
 import { loadLocalSettings } from '../userSettings';
@@ -467,14 +468,17 @@ export function createCanonicalSharedItem(
   folderId: string | null,
   customPreset?: CustomPresetId,
   initialDay?: string,
-  boardTemplate?: 'kanban' | 'matrix',
+  boardTemplate?: 'kanban' | 'matrix' | 'spreadsheet',
 ): SharedItemMeta {
   const kind = noteTypeToSharedKind(type);
   const board = type === 'task' && (boardTemplate === 'kanban' || boardTemplate === 'matrix') ? boardTemplate : undefined;
+  const spreadsheet = type === 'note' && boardTemplate === 'spreadsheet';
   const emptyBody = board === 'kanban'
     ? kanbanEmptyBody((key) => i18n.t(key))
     : board === 'matrix'
     ? matrixEmptyBody((key) => i18n.t(key))
+    : spreadsheet
+    ? spreadsheetEmptyBody()
     : type === 'custom' && customPreset
     ? serializeCustomBody({ preset: customPreset, website: '', notes: '' })
     : VAULT_EMPTY_BODIES[type];

@@ -20,7 +20,7 @@ import type { AppearancePane } from '../AppearanceSheet';
 import { exemptOpts } from '../i18nExempt';
 import { appSizeSupported } from '../appZoom';
 import { mobileWidgetsAvailable, widgetPinnedCandidate } from '../mobileWidgets/avail';
-import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, Compass, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
+import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, Compass, CreditCard, Database, Desktop, Devices, Info, Key, Keyboard, Plug, PuzzlePiece, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, Stack, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
 import { NinjaIcon } from '../NinjaIcon';
 import type { TemplateTargetType } from '../templates/templateMeta';
 import type { StarterTemplateDef } from '../templates/starterTemplates';
@@ -109,6 +109,7 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   tasks: CheckSquare,
   formatBar: Toolbox,
   lists: ListBullets,
+  spaces: Stack,
   trackers: Heartbeat,
   language: Translate,
   date: Calendar,
@@ -116,7 +117,9 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   hotkeys: Keyboard,
   system: Desktop,
   autofill: Key,
-  downloads: DownloadSimple,
+  downloads: Devices,
+  plugins: Plug,
+  extension: PuzzlePiece,
   commandLine: TerminalWindow,
   about: Info,
   help: Question,
@@ -201,12 +204,7 @@ export function importCompletion({ t, setImportToast, mutateSettings, refresh, r
   };
 }
 
-/**
- * Build the SettingsShell categories array. Called inline where the array
- * literal used to sit - fresh on every render, deliberately NOT memoized:
- * the renders close over live view state, and a memoized array would hold
- * stale closures (same rule as contextMenus).
- */
+/** Rebuild on every render so pane callbacks capture the current view state. */
 export function buildSettingsCategories({
   t,
   notes,
@@ -433,9 +431,10 @@ export function buildSettingsCategories({
   const bind = settingsBinder(userSettings, mutateSettings);
   // Design, Editor and Lists are three panes of one sheet, one Settings
   // entry each.
-  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenQuickTasks?: () => void) => (
+  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenQuickTasks?: () => void, onOpenSpaces?: () => void) => (
     <AppearanceSheet
       onOpenPlugins={onOpenPlugins}
+      onOpenSpaces={onOpenSpaces}
       onOpenQuickTasks={onOpenQuickTasks}
       embedded
       pane={pane}
@@ -691,7 +690,7 @@ export function buildSettingsCategories({
               id: 'editor',
               label: t('settings.editorLabel'),
               icon: railIcon('editor'),
-              render: ({ initialTab, navigate }) => appearancePane('editor', initialTab, () => navigate('downloads', 'plugins')),
+              render: ({ initialTab, navigate }) => appearancePane('editor', initialTab, () => navigate('plugins')),
             },
             {
               id: 'tasks',
@@ -710,7 +709,13 @@ export function buildSettingsCategories({
               id: 'lists',
               label: t('settings.listsLabel'),
               icon: railIcon('lists'),
-              render: ({ initialTab }) => appearancePane('lists', initialTab),
+              render: ({ initialTab, navigate }) => appearancePane('lists', initialTab, undefined, undefined, () => navigate('spaces', 'private')),
+            },
+            {
+              id: 'spaces',
+              label: t('settings:appearance.spacesTitle'),
+              icon: railIcon('spaces'),
+              render: ({ initialTab }) => appearancePane('spaces', initialTab),
             },
             ...(trackersVisible ? [{
               id: 'trackers',
@@ -739,10 +744,8 @@ export function buildSettingsCategories({
             {
               id: 'language',
               label: t('settings.languageLabel'),
-              // No shell description: the language grid's subtitle sits
-              // inside LanguageSheet, directly above the grid it describes.
               icon: railIcon('language'),
-              render: () => <LanguageSheet embedded />,
+              render: ({ navigate }) => <LanguageSheet embedded onOpenDateFormat={sharedSpaceOnly ? undefined : () => navigate('date', 'format')} />,
             },
             {
               id: 'date',
@@ -816,16 +819,16 @@ export function buildSettingsCategories({
               icon: railIcon('security'),
               render: ({ initialTab, navigate }) => (
                 <SecurityModal
-                  embedded
-                  phrase={auth.phrase}
-                  bind={bind}
+                  embedded phrase={auth.phrase} bind={bind} pubkey={auth.pubkey}
                   defaultTab={initialTab === 'vault' || initialTab === 'biometric' || initialTab === 'phrase' || initialTab === 'twoFactor' || initialTab === 'passkeys' ? initialTab : 'pin'}
                   reason={settingsSecurityReason}
                   {...securityProps(userSettings, mutateSettings)}
                   onClose={() => setShowSettings(false)}
                   onOpenCustody={() => navigate('plan', 'keyCustody')}
                   onOpenSync={() => navigate('me', 'overview')}
-                  pubkey={auth.pubkey}
+                  onOpenPhotoLocation={() => navigate('storage', 'images', 'images.photoLocation')}
+                  onOpenAutoLocation={() => navigate('editor', 'behavior', 'appearance.autoLocationNotes')}
+                  onOpenReminderTitles={() => navigate('date', 'calendar', 'calendar.reminderTitles')}
                 />
               ),
             },
@@ -875,15 +878,17 @@ export function buildSettingsCategories({
               id: 'system',
               label: t('settings:system.railLabel'),
               icon: railIcon('system'),
-              render: () => <SystemPane
-                appLockEnabled={userSettings.appLockEnabled}
-                sharedSpaceOnly={sharedSpaceOnly}
-                pinnedNoteCandidates={mobileWidgetsAvailable() && !sharedSpaceOnly ? notes.filter(n => widgetPinnedCandidate(n, {
-                  userSettings, sharedSpaceOnly, protectedViews: userSettings.protectedViews, isItemProtected: isNoteLocked,
-                })) : []}
-              />,
+              render: ({ navigate }: { navigate: (id: string, tab?: string, settingId?: string) => void }) => (
+                <SystemPane
+                  appLockEnabled={userSettings.appLockEnabled} sharedSpaceOnly={sharedSpaceOnly}
+                  onOpenStartView={sharedSpaceOnly ? undefined : () => navigate('lists', 'general', 'appearance.startView')}
+                  pinnedNoteCandidates={mobileWidgetsAvailable() && !sharedSpaceOnly ? notes.filter(n => widgetPinnedCandidate(n, {
+                    userSettings, sharedSpaceOnly, protectedViews: userSettings.protectedViews, isItemProtected: isNoteLocked,
+                  })) : []}
+                />
+              ),
             }] : []),
-            // Phone Autofill & Passkeys (iOS & Android only): own top-level entry under This device.
+            // Phone Autofill & Passkeys (iOS & Android only): own top-level entry under Apps & device.
             ...(isPhoneAutofillShown() ? [{
               id: 'autofill',
               label: t('security:phoneAutofill.heading'),
@@ -897,31 +902,38 @@ export function buildSettingsCategories({
                 />
               ),
             }] : []),
-            // Settings > Downloads: Browser extension, Plugins, and native Apps on three tabs.
+            // Settings > Apps, Plugins, and Browser: direct top-level panes.
             {
               id: 'downloads',
-              label: t('shell:tagsRail.downloads'),
+              label: t('settings:downloads.appsTab'),
               icon: railIcon('downloads'),
               badgeTip: updateAvailable ? t('common:updateToast.available') : undefined,
-              render: ({ initialTab, navigate }) => (
-                <DownloadsPane
-                  initialTab={initialTab}
-                  extension={
-                    <BrowserPane
-                      extensionKeys={extensionKeys}
-                      isPro={auth.isPro}
-                      onUpgrade={() => setShowUpgrade({ trigger: 'browsers' })}
-                      onOpenSync={() => navigate('me', 'overview')}
-                    />
-                  }
-                  plugins={pluginsShown() ? (
-                    <PluginsPane
-                      isPro={auth.isPro}
-                      onUpgrade={(trigger: UpgradeTrigger) => setShowUpgrade({ trigger })}
-                      linkSuggestions={userSettings.linkSuggestions}
-                      onLinkSuggestionsChange={bind('linkSuggestions').onChange}
-                    />
-                  ) : undefined}
+              render: () => <DownloadsPane />,
+            },
+            ...(pluginsShown() ? [{
+              id: 'plugins',
+              label: t('settings.pluginsLabel'),
+              icon: railIcon('plugins'),
+              render: () => (
+                <PluginsPane
+                  isPro={auth.isPro}
+                  onUpgrade={(trigger: UpgradeTrigger) => setShowUpgrade({ trigger })}
+                  linkSuggestions={userSettings.linkSuggestions}
+                  onLinkSuggestionsChange={bind('linkSuggestions').onChange}
+                />
+              ),
+            }] : []),
+            {
+              id: 'extension',
+              label: t('settings:devices.browser'),
+              title: t('shell:apps.title'),
+              icon: railIcon('extension'),
+              render: ({ navigate }) => (
+                <BrowserPane
+                  extensionKeys={extensionKeys}
+                  isPro={auth.isPro}
+                  onUpgrade={() => setShowUpgrade({ trigger: 'browsers' })}
+                  onOpenSync={() => navigate('me', 'overview')}
                 />
               ),
             },

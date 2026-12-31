@@ -14,7 +14,7 @@
 "phraseSuspendedTitle" = "Autofill paused";
 "phraseSuspendedBody" = "Open PrivacyNotes to finish your recovery phrase change and turn autofill back on.";
 "notSetUpTitle" = "Set up in PrivacyNotes";
-"notSetUpBody" = "Open PrivacyNotes > Settings > This device > Phone autofill to turn on Phone autofill.";
+"notSetUpBody" = "Open PrivacyNotes > Settings > Phone autofill to turn on Phone autofill.";
 "unencryptedPage" = "Unencrypted HTTP page. Search to fill a login or code.";
 "forThisSite" = "For this site";
 "allMatches" = "All matches";
@@ -48,7 +48,7 @@
 "pinAppConfirmBody" = "Pin {{package}}'s signing certificate to \"{{name}}\" so it matches automatically next time.";
 "pinAppConfirmButton" = "Fill & link app";
 "configTitle" = "PrivacyNotes AutoFill";
-"configBody" = "Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes > Settings > This device > Phone autofill.";
+"configBody" = "Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes > Settings > Phone autofill.";
 "biometricPromptReason" = "Unlock PrivacyNotes to fill your credentials";
 "cxpExportAccountSub" = "Saved logins and passkeys";
 "cxpExportTitle" = "Export to {{app}}?";

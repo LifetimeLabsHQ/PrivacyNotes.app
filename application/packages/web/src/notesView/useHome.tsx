@@ -6,6 +6,7 @@ import { formatFileSize, validateAttachment } from '../attachmentValidation';
 import { checkInEntry } from '../checkIn';
 import { CheckInCard } from '../CheckInCard';
 import { lazyPart } from '../chunkLoad';
+import { PaneLoadError } from './PaneLoadError';
 import type { LinkIndex } from '../connectionsIndex';
 import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
 import { clearOwnHome, dashboardWidgets, hasOwnHome, homeKeyFor, writeDashboardSetting } from '../dashboard/dashboardLayout';
@@ -43,7 +44,7 @@ import type { useStorageQuota, useStorageSizes } from './useStorageUsage';
 import type { useTaskActions } from './useTaskActions';
 
 // Home's widgets load when Home first draws.
-const DashboardLazy = lazyPart(() => import('../dashboard/Dashboard').then((m) => m.default));
+const DashboardLazy = lazyPart(() => import('../dashboard/Dashboard').then((m) => m.default), PaneLoadError);
 
 /**
  * Home dashboard widgets, prebuilt Home cards, quick-capture/voice handlers,

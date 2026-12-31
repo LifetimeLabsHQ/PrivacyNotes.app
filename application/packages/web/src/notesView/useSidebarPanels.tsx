@@ -6,7 +6,7 @@ import { SidebarFooterRow, type FooterStorage } from './AppFooter';
 import { raiseDockedWindow, SETTINGS_DOCK_PREFIX } from '../ui/dockFront';
 import type { SidebarBrowseData } from '../SidebarBrowse';
 import { fromLockedRead } from '../settingsSeal';
-import { TagsRail } from '../TagsRail';
+import { TagsRail, type TagsRailProps } from '../TagsRail';
 import { MarkdownRail } from '../markdownFolder/MarkdownRail';
 import { buildLogoMenuItems } from '../HelpMenu';
 import { isTouchContextMenu, type ContextMenuItem } from '../ContextMenu';
@@ -98,7 +98,7 @@ export function useSidebarPanels(args: {
   openUnseen?: () => void;
   effectiveBrowseMode: "folders" | "tags";
   handleBrowseChange: (mode: 'tags' | 'folders') => void;
-  handleToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
+  handleToggleHiddenView: TagsRailProps['onToggleHidden'];
   onOpenViewTab?: (view: View) => void;
   sectionLockControls: SectionLockControls;
   openContextMenu: (e: MouseEvent, items: ContextMenuItem[]) => void;
@@ -138,9 +138,9 @@ export function useSidebarPanels(args: {
     onNinja: () => openSettingsDoor('ninja', { id: 'hotkeys.ninja', tab: 'overview', flash: false }),
     onQuickTasks: () => openSettingsDoor('ninja', { id: 'tasks.ninja', tab: 'tasks', flash: false }),
     onQuickEvents: () => openSettingsDoor('ninja', { id: 'date.ninja', tab: 'events', flash: false }),
-    onExtension: () => openSettingsDoor('downloads', { id: 'browser.install', tab: 'extension', flash: false }),
-    onPlugins: () => openSettingsDoor('downloads', { id: 'plugins.smartConnections', tab: 'plugins', flash: false }),
-    onDownloads: () => openSettingsDoor('downloads', { id: 'downloads.apps', tab: 'apps', flash: false }),
+    onExtension: () => openSettingsDoor('extension'),
+    onPlugins: () => openSettingsDoor('plugins'),
+    onDownloads: () => openSettingsDoor('downloads'),
     onCommandLine: () => openSettingsDoor('commandLine'),
     onImport: () => { setDrawerOpen(false); setImportExportModal({ open: true, tab: 'import' }); },
     onFeedback: () => setShowFeedback(true),

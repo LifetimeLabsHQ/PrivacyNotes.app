@@ -217,7 +217,7 @@ export function shouldReLock(state: ReLockState): boolean {
   if (!state.hasWrappedBlob) return false;
   // -1 is "On browser restart": the user asked for no idle re-lock at all.
   if (state.timeoutMinutes <= 0) return false;
-  return state.now - state.lastActivityAt >= state.timeoutMinutes * 60_000;
+  return state.now < state.lastActivityAt || state.now - state.lastActivityAt >= state.timeoutMinutes * 60_000;
 }
 
 /**

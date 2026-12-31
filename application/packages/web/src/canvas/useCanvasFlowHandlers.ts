@@ -2,7 +2,7 @@
  * The xyflow event handlers of `CanvasFlow.tsx`, called where they stood in the component
  * so the hook order is unchanged. Type-only `@xyflow/react` imports; refs come from the shell.
  */
-import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type {
   Connection, EdgeChangeset, NodeChangeset, OnConnectEnd, OnReconnect, ReactFlowInstance,
 } from '@xyflow/react';
@@ -18,6 +18,20 @@ import {
 import type { CanvasFlowNode } from './nodes';
 import type { CanvasFlowEdge } from './SmartEdge';
 import type { ApplyDocUpdate, CanvasDocState } from './useCanvasActions';
+
+// A collapsed child or undone copy no longer gets deselection events from xyflow.
+// Forget its selection before another command can target it, even after Redo.
+export function useCanvasSelection(items: readonly { id: string }[] | undefined) {
+  const [ids, setIds] = useState<string[]>([]);
+  const visible = useMemo(() => {
+    if (!ids.length) return ids;
+    const available = new Set(items?.map(item => item.id));
+    const kept = ids.filter(id => available.has(id));
+    return kept.length === ids.length ? ids : kept;
+  }, [ids, items]);
+  if (visible !== ids) setIds(visible);
+  return [visible, setIds] as const;
+}
 
 export function useCanvasFlowHandlers({
   readOnly,

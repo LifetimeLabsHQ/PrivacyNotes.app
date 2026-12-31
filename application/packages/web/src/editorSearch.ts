@@ -18,7 +18,7 @@
 // highlight classes lives in index.css.
 
 import { Extension } from '@tiptap/core';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { forEachInlineTagInDoc } from './editorInlineTags';
@@ -327,24 +327,29 @@ export function activeMatchRange(state: EditorState): { from: number; to: number
   return hit ? { from: hit.from, to: hit.to } : null;
 }
 
-/**
- * Rewrite the active match and move on to the next one. Returns false when
- * there is nothing to replace: no active match, a read-only note, or an
- * attachment chip - its filename is node metadata, not text, so there is no
- * range to write into.
- *
- * `storedMarks` is cleared first so the new text takes the marks at its own
- * position. A stale stored mark (bold toggled with an empty selection before
- * the bar opened) would otherwise paint every replacement in it. An empty
- * replacement deletes the match; `insertText` routes that to `deleteRange`.
- */
+// A text match spans consecutive siblings. ProseMirror's typing rules drop
+// a link at its right edge and can spread a leading bold run over plain text.
+// Keep exactly the marks shared by every part of this match.
+function replaceTextMatch(tr: Transaction, { from, to }: SearchMatch, replacement: string) {
+  const start = tr.doc.resolve(from);
+  const end = tr.doc.resolve(to).indexAfter();
+  let marks = start.parent.child(start.index()).marks;
+  for (let i = start.index() + 1; marks.length && i < end; i++) {
+    const next = start.parent.child(i);
+    marks = marks.filter(mark => mark.isInSet(next.marks));
+  }
+  tr.setStoredMarks(marks).insertText(replacement, from, to);
+}
+
+/** Advance after rewriting a text hit. A chip's filename is metadata, so skip it. */
 export function replaceActiveMatch(view: EditorView, replacement: string): boolean {
   if (!view.editable) return false;
   const st = searchPluginKey.getState(view.state);
   if (!st || st.active < 0) return false;
   const hit = st.matches[st.active];
   if (!hit || hit.node) return false;
-  const tr = view.state.tr.setStoredMarks(null).insertText(replacement, hit.from, hit.to);
+  const tr = view.state.tr;
+  replaceTextMatch(tr, hit, replacement);
   tr.setMeta(searchPluginKey, { kind: 'afterReplace', pos: hit.from + replacement.length });
   view.dispatch(tr);
   return true;
@@ -363,10 +368,9 @@ export function replaceAllMatches(view: EditorView, replacement: string): number
   if (!st || st.matches.length === 0) return 0;
   const text = st.matches.filter((m) => !m.node);
   if (text.length === 0) return 0;
-  const tr = view.state.tr.setStoredMarks(null);
+  const tr = view.state.tr;
   for (let i = text.length - 1; i >= 0; i--) {
-    const m = text[i]!;
-    tr.insertText(replacement, m.from, m.to);
+    replaceTextMatch(tr, text[i]!, replacement);
   }
   view.dispatch(tr);
   return text.length;

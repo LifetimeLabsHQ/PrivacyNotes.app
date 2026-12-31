@@ -2954,7 +2954,7 @@ dependencies = [
 
 [[package]]
 name = "privacynotes"
-version = "1.0.68"
+version = "1.0.95"
 dependencies = [
  "aho-corasick",
  "auto-launch",

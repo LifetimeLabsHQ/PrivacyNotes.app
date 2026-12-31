@@ -8,6 +8,17 @@ import { normalizeTag } from '../notesRepo';
 import { buildFolderTree } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import { readEnex, type EnexPayload, type EnexRecord } from './evernoteStream';
+import {
+  childOf,
+  childrenOf,
+  childText,
+  groupIdFromStyle,
+  parseEnexTasks,
+  prepareTaskGroups,
+  renderEnexTask,
+  sortEnexTasks,
+  type EnexTask,
+} from './evernoteTasks';
 import { isBlobReferenced } from './blobImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import { codeTicks, escapeTypedTags, formatMarkdownLinkTarget, isJunkEntry, isUnsafeUrl, noteLink } from './importHelpers';
@@ -19,10 +30,9 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:evernote.${key}`, options);
 
 /**
- * Evernote importer (.enex): one XML file per notebook, ENML bodies inline, attachments as base64. Other
- * exports are not parsed: the web-page HTML formats weigh ~900 KB per note, drop attachment names and links
- * and lack note boundaries; PDF fuses every note. Tasks are not exported (a "Content not supported"
- * placeholder is stripped and counted in a warning); `<en-crypt>` text stays encrypted.
+ * Evernote importer (.enex): one XML file per notebook, ENML bodies inline, attachments as base64.
+ * Structured ENEX v4 `<task>` records import via `evernoteTasks.ts`; placeholder-only task blocks
+ * warn, and `<en-crypt>` stays encrypted. HTML/PDF exports are rejected because they drop structure.
  */
 
 /* ------------------------------------------------------------------ */
@@ -45,11 +55,13 @@ function notebookName(path: string): string {
  */
 function parseEnexDate(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const m = raw
-    .trim()
-    .match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/);
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const m = trimmed.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/);
   if (!m) {
-    const loose = Date.parse(raw);
+    // Bare integers such as reminder-done-time=0 parse as a valid date in V8.
+    if (/^-?\d+$/.test(trimmed)) return null;
+    const loose = Date.parse(trimmed);
     return Number.isNaN(loose) ? null : new Date(loose).toISOString();
   }
   const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
@@ -183,8 +195,13 @@ interface ConvFlags {
   colors: number;
   droppedStyling: number;
   noteLinks: number;
+  tasks: number;
+  taskReminders: number;
+  taskUnsupportedRepeats: number;
+  taskUnsupportedReminders: number;
   taskBlocks: number;
   encrypted: number;
+  missingMedia: number;
   transcripts: number;
   reminders: number;
   sourceUrls: number;
@@ -194,14 +211,18 @@ interface ConvFlags {
 function emptyFlags(): ConvFlags {
   return {
     underline: 0, checklists: 0, tables: 0, codeBlocks: 0, formulas: 0,
-    highlights: 0, colors: 0, droppedStyling: 0, noteLinks: 0, taskBlocks: 0,
-    encrypted: 0, transcripts: 0, reminders: 0, sourceUrls: 0, places: 0,
+    highlights: 0, colors: 0, droppedStyling: 0, noteLinks: 0,
+    tasks: 0, taskReminders: 0, taskUnsupportedRepeats: 0, taskUnsupportedReminders: 0,
+    taskBlocks: 0, encrypted: 0, missingMedia: 0, transcripts: 0, reminders: 0, sourceUrls: 0, places: 0,
   };
 }
 
 interface ConvCtx {
   media: Map<string, EnexResource & { token: string }>;
   flags: ConvFlags;
+  taskGroupsById: Map<string, EnexTask[]>;
+  fallbackTaskGroups: EnexTask[][];
+  placedTaskIds: Set<number>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -209,10 +230,8 @@ interface ConvCtx {
 /* ------------------------------------------------------------------ */
 
 /**
- * Convert one note's ENML body to the markdown our editor stores. Evernote's newer editor marks most block
- * types with a CSS custom property (`--en-codeblock`, `--en-todo`) on a plain `<div>`, so the style checks
- * run before the tag switch or code blocks and checklists flatten into paragraphs. `--en-task-group` is
- * dropped (see the file header); `<en-crypt>` becomes a marker line.
+ * Convert ENML to Markdown. Style checks run before element names because Evernote encodes
+ * code blocks, checklists, and task groups with `--en-*` custom properties.
  */
 
 /** Past this element depth a block keeps its text and loses its structure,
@@ -237,6 +256,7 @@ function flatText(el: Element): string {
 function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   let depth = 0;
   let tableDepth = 0;
+  const consumedTodos = new Set<Element>();
   function inlineOnly(text: string): string {
     return text.replace(/\s*\n+\s*/g, ' ').trim();
   }
@@ -254,18 +274,41 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     return lines.join('\n').replace(/\n+$/, '');
   }
 
-  /** Is this checklist item ticked? Absence of the property means no. */
-  function isChecked(li: Element): boolean {
+  /** Explicit checked state on a list item, or null when it declares none. */
+  function explicitChecked(li: Element): boolean | null {
     const style = li.getAttribute('style') ?? '';
-    if (/--en-checked:\s*true/i.test(style)) return true;
-    return li.getAttribute('data-checked') === 'true';
+    const m = style.match(/--en-checked:\s*(true|false)/i);
+    if (m) return m[1]!.toLowerCase() === 'true';
+    const dataChecked = li.getAttribute('data-checked')?.trim().toLowerCase();
+    if (dataChecked === 'true') return true;
+    if (dataChecked === 'false') return false;
+    return null;
+  }
+
+  function findLeadingTodo(container: Element): Element | null {
+    for (const child of Array.from(container.childNodes)) {
+      if (child.nodeType === 3) {
+        if ((child.textContent ?? '').trim()) return null;
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const el = child as Element;
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'input' && el.hasAttribute('data-en-todo')) return el;
+      if (tag === 'ul' || tag === 'ol') return null;
+      if (tag === 'div' || tag === 'p' || tag === 'span' || tag === 'font') {
+        const inner = findLeadingTodo(el);
+        if (inner) return inner;
+      }
+      return null;
+    }
+    return null;
   }
 
   function renderList(el: Element, indent: string): string {
     const style = el.getAttribute('style') ?? '';
     const isChecklist = /--en-todo:\s*true/i.test(style);
     const ordered = el.tagName.toLowerCase() === 'ol';
-    if (isChecklist) ctx.flags.checklists++;
 
     const items = Array.from(el.children).filter(
       (c) => c.tagName.toLowerCase() === 'li'
@@ -273,10 +316,21 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     const lines: string[] = [];
     let n = Number(el.getAttribute('start') ?? '1');
     if (!Number.isFinite(n) || n < 1) n = 1;
+    let listHasChecklist = isChecklist;
 
     for (const li of items) {
-      const marker = isChecklist
-        ? isChecked(li)
+      const leadingTodo = findLeadingTodo(li);
+      if (leadingTodo) consumedTodos.add(leadingTodo);
+      const itemChecklist = isChecklist || Boolean(leadingTodo);
+      if (itemChecklist) listHasChecklist = true;
+      const liChecked = isChecklist ? explicitChecked(li) : null;
+      const todoChecked = leadingTodo
+        ? /^(true|checked)$/i.test(leadingTodo.getAttribute('checked') ?? '')
+        : false;
+      const itemChecked = liChecked ?? todoChecked;
+
+      const marker = itemChecklist
+        ? itemChecked
           ? '- [x] '
           : '- [ ] '
         : ordered
@@ -304,6 +358,7 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
         if (trimmed) lines.push(trimmed);
       }
     }
+    if (listHasChecklist) ctx.flags.checklists++;
     return lines.length > 0 ? `${lines.join('\n')}\n\n` : '';
   }
 
@@ -380,8 +435,12 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     const resource = ctx.media.get(hash);
 
     // A reference with no matching <resource> is a note Evernote exported
-    // while the attachment was still only in the cloud. Nothing to link.
-    if (!resource) return '';
+    // while the attachment was still only in the cloud (or an oversized
+    // resource dropped while streaming). Count it so it is never lost silently.
+    if (!resource) {
+      ctx.flags.missingMedia++;
+      return '';
+    }
     const { token } = resource;
 
     if (mime.startsWith('image/')) return `\n\n![](${token})\n\n`;
@@ -429,10 +488,28 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     // of every note written by the current editor.
     if (/display:\s*none/i.test(style)) return '';
 
-    // Task blocks. Evernote exported a "Content not supported" notice in
-    // place of the real tasks; there is nothing here to recover, so the
-    // notice goes and the count is reported to the user instead.
+    // Task blocks: replace with matching structured `<task>` records when the
+    // export carries them; warn only when the block is a placeholder with no
+    // task payload to recover.
     if (/--en-task-group:\s*true/i.test(style)) {
+      const id = groupIdFromStyle(style);
+      let group: EnexTask[] | undefined;
+      if (id) {
+        group = ctx.taskGroupsById.get(id);
+        ctx.taskGroupsById.delete(id);
+      } else {
+        group = ctx.fallbackTaskGroups.shift();
+      }
+      if (group && group.length > 0) {
+        const lines: string[] = [];
+        for (const task of group) {
+          if (ctx.placedTaskIds.has(task.idx)) continue;
+          ctx.placedTaskIds.add(task.idx);
+          ctx.flags.tasks++;
+          lines.push(renderEnexTask(task, ctx.flags, msg));
+        }
+        return lines.length > 0 ? `\n${lines.join('\n')}\n\n` : '';
+      }
       ctx.flags.taskBlocks++;
       return '';
     }
@@ -560,10 +637,8 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
       }
 
       case 'input': {
-        // Legacy inline checkbox: `<en-todo checked="true"/>text`. The
-        // marker is emitted here and the sibling text follows it on the
-        // same line, which is exactly the shape a task line needs.
-        if (!el.hasAttribute('data-en-todo')) return '';
+        // Legacy inline checkbox; skip items already lifted onto their parent list marker.
+        if (!el.hasAttribute('data-en-todo') || consumedTodos.has(el)) return '';
         ctx.flags.checklists++;
         const checked = /^(true|checked)$/i.test(
           el.getAttribute('checked') ?? ''
@@ -685,6 +760,7 @@ interface EnexNote {
   reminderTime: string | null;
   reminderDone: string | null;
   reminderOrder: string | null;
+  tasks: EnexTask[];
   resources: EnexResource[];
 }
 
@@ -699,22 +775,15 @@ function parseNoteChunk(chunk: EnexRecord): EnexNote | null {
   const note = doc.documentElement;
   if (!note) return null;
 
-  const text = (sel: string): string =>
-    (note.querySelector(sel)?.textContent ?? '').trim();
-
-  const attrs = note.querySelector('note-attributes');
-  const attr = (name: string): string =>
-    (attrs?.querySelector(name)?.textContent ?? '').trim();
+  const attrs = childOf(note, 'note-attributes');
+  const attr = (name: string): string => childText(attrs, name);
 
   const resources: EnexResource[] = [];
-  for (const res of Array.from(note.querySelectorAll('resource'))) {
-    const payload = chunk.payloads[Number(res.querySelector('data')?.textContent) - 1];
+  for (const res of childrenOf(note, 'resource')) {
+    const payload = chunk.payloads[Number(childText(res, 'data')) - 1];
     if (!payload) continue;
-    const mime = (res.querySelector('mime')?.textContent ?? '').trim()
-      || 'application/octet-stream';
-    const fileName = (
-      res.querySelector('resource-attributes > file-name')?.textContent ?? ''
-    ).trim();
+    const mime = childText(res, 'mime') || 'application/octet-stream';
+    const fileName = childText(childOf(res, 'resource-attributes'), 'file-name');
     resources.push({
       payload,
       mime,
@@ -722,15 +791,17 @@ function parseNoteChunk(chunk: EnexRecord): EnexNote | null {
     });
   }
 
+  const tasks = parseEnexTasks(note, parseEnexDate);
+
   return {
-    guid: text('guid'),
-    title: text('title'),
-    enml: (note.querySelector('content')?.textContent ?? '').trim(),
-    tags: Array.from(note.querySelectorAll('tag'))
+    guid: childText(note, 'guid'),
+    title: childText(note, 'title'),
+    enml: childText(note, 'content'),
+    tags: childrenOf(note, 'tag')
       .map((t) => normalizeTag(t.textContent ?? ''))
       .filter(Boolean),
-    createdAt: parseEnexDate(text('created')),
-    updatedAt: parseEnexDate(text('updated')),
+    createdAt: parseEnexDate(childText(note, 'created')),
+    updatedAt: parseEnexDate(childText(note, 'updated')),
     sourceUrl: attr('source-url'),
     // The place Evernote recorded when the note was made, with its name when
     // it has one.
@@ -738,6 +809,7 @@ function parseNoteChunk(chunk: EnexRecord): EnexNote | null {
     reminderTime: parseEnexDate(attr('reminder-time')),
     reminderDone: parseEnexDate(attr('reminder-done-time')),
     reminderOrder: attr('reminder-order') || null,
+    tasks,
     resources,
   };
 }
@@ -841,7 +913,27 @@ async function readEvernote(
         normalizeEnml(parsed.enml),
         'text/html'
       );
-      let body = enmlToMarkdown(doc.body, { media, flags });
+      const { taskGroupsById, fallbackTaskGroups } = prepareTaskGroups(doc.body, parsed.tasks);
+      const placedTaskIds = new Set<number>();
+      let body = enmlToMarkdown(doc.body, {
+        media,
+        flags,
+        taskGroupsById,
+        fallbackTaskGroups,
+        placedTaskIds,
+      });
+
+      // Keep any `<task>` records whose group was absent from `<content>` (e.g.
+      // exports without a `--en-task-group` placeholder or standalone note tasks).
+      const unplacedTasks = sortEnexTasks(parsed.tasks.filter((t) => !placedTaskIds.has(t.idx)));
+      if (unplacedTasks.length > 0) {
+        const taskLines = unplacedTasks.map((t) => {
+          flags.tasks++;
+          return renderEnexTask(t, flags, msg);
+        });
+        body = body ? `${body}\n\n${taskLines.join('\n')}` : taskLines.join('\n');
+      }
+
       for (const { token, payload, mime, name } of media.values()) {
         if (!isBlobReferenced(token, body)) continue;
         const data = payload.bytes();
@@ -851,14 +943,13 @@ async function readEvernote(
         else attachmentCount++;
       }
 
-      // A note-level reminder is the closest thing Evernote has to a task
-      // we can actually import, so it leads the note as one.
+      // A note-level reminder becomes a task at the top of the note.
       if (parsed.reminderTime || parsed.reminderOrder) {
         const done = Boolean(parsed.reminderDone);
         const due = parsed.reminderTime
           ? ` (due ${toLocalIso(new Date(parsed.reminderTime))})`
           : '';
-        const label = parsed.title.trim() || 'Reminder';
+        const label = escapeTypedTags(parsed.title.trim()) || 'Reminder';
         flags.reminders++;
         body = `- [${done ? 'x' : ' '}] ${label}${due}\n\n${body}`;
       }
@@ -907,9 +998,23 @@ async function readEvernote(
   /* ---------------- warnings & transforms ---------------- */
 
   if (oversizedMedia) warnings.push(mediaTooLargeWarning(oversizedMedia));
+  const missingUnaccountedMedia = Math.max(0, flags.missingMedia - oversizedMedia);
+  if (missingUnaccountedMedia > 0) {
+    warnings.push(msg('missingMedia', { count: missingUnaccountedMedia }));
+  }
   if (flags.taskBlocks > 0) {
     warnings.push(
       msg('taskBlocks', { count: flags.taskBlocks })
+    );
+  }
+  if (flags.taskUnsupportedRepeats > 0) {
+    warnings.push(
+      msg('taskUnsupportedRepeats', { count: flags.taskUnsupportedRepeats })
+    );
+  }
+  if (flags.taskUnsupportedReminders > 0) {
+    warnings.push(
+      msg('taskUnsupportedReminders', { count: flags.taskUnsupportedReminders })
     );
   }
   if (flags.encrypted > 0) {
@@ -942,6 +1047,12 @@ async function readEvernote(
     transforms.push(
       i18n.t('importLog:shared.checklists', { count: flags.checklists })
     );
+  }
+  if (flags.tasks > 0) {
+    transforms.push(msg('tasks', { count: flags.tasks }));
+  }
+  if (flags.taskReminders > 0) {
+    transforms.push(msg('taskReminders', { count: flags.taskReminders }));
   }
   if (flags.reminders > 0) {
     transforms.push(

@@ -98,7 +98,7 @@ function TemplateRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const meta = useMemo(() => readTemplateMeta(template.trackers), [template.trackers]);
-  const { icon: iconStyle, iconPaths: customIcon } = useItemLook(template.id, template.tags, template.folderId);
+  const { row: rowStyle, icon: iconStyle, iconPaths: customIcon } = useItemLook(template.id, template.tags, template.folderId);
   const FallbackGlyph = PILLAR_GLYPHS[TEMPLATE_PILLARS[targetType]];
   const tokens = useMemo(() => listTemplateTokenLabels(meta.defaultTitle, template.body, 3), [meta.defaultTitle, template.body]);
   const excerpt = useMemo(() => deriveExcerpt(template), [template]);
@@ -117,6 +117,7 @@ function TemplateRow({
           onSelect();
         }
       }}
+      style={rowStyle}
       className="group flex items-center gap-3 rounded-lg border border-divider bg-surface-2 px-3 py-2.5 text-start transition hover:border-accent/50 hover:bg-pn/5 cursor-pointer"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-track text-pn-soft" style={iconStyle}>
@@ -346,6 +347,7 @@ export function TemplatesModal({
             docked={docked}
             wide={wide}
             embedded={embedded}
+            isPro={isPro}
             atFreeCap={atFreeCap}
             onUseGalleryTemplate={(tpl) => onUseGalleryTemplate(tpl, keepOpts)}
             onSaveGalleryTemplate={onSaveGalleryTemplate ? (tpl) => onSaveGalleryTemplate(tpl, keepOpts) : undefined}

@@ -1,13 +1,14 @@
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useEscapeToClose } from './useEscapeToClose';
-import { swallowNextTouchClick } from './usePopoverPosition';
+import { swallowNextTouchClick, usePopoverPosition } from './usePopoverPosition';
 import { useIsSmallScreen } from './useIsMobile';
 import { HoverLabel } from './HoverLabel';
 import { HelpTip, ToggleChip } from './settingsUI';
 import { Switch } from './Switch';
-import { ViewModeContext } from './viewMode';
+import { useDismissCoveredListMenu, ViewModeContext } from './viewMode';
+import { keepTabInside, useWindowFocus } from './ui/Modal';
 import { ViewModeToggle } from './ViewModeToggle';
 import { useSpaces } from './SpacesContext';
 import { useSharedSpacesContext } from './collab/SharedSpacesContext';
@@ -43,7 +44,7 @@ type Props = {
   /** Called when the user clicks outside or presses Escape. */
   onClose: () => void;
   /** Anchor element - clicks on the trigger don't count as "outside". */
-  anchorRef?: React.RefObject<HTMLElement | null>;
+  anchorRef: React.RefObject<HTMLElement | null>;
   /**
    * Which copy of the prefs this menu edits. Defaults to the shared Global
    * copy, which is what Notes, Tasks, Markdown, All, Pinned and Trash use.
@@ -72,8 +73,6 @@ type Props = {
   /** The medication card's switch, under the check-in's, while a medication
    *  is set up (checkInCardSwitch.ts). */
   medicationCard?: { checked: boolean; onChange: (on: boolean) => void };
-  /** CSS classes merged onto the popover container. Positioning only. */
-  className?: string;
   /** Hide the VIEW toggles section (preview, date, tags). */
   hideViewSection?: boolean;
   singleTypeList?: boolean;
@@ -107,31 +106,11 @@ const IN_OTHER_ITEMS: Partial<Record<Pillar, {
   bookmarks: { key: 'showNoteLinks', label: 'bookmarks.fromNotesHeading', icon: <LinkSimple aria-hidden="true" className="shrink-0" /> },
 };
 
-/** The menu's width (w-72) and its gap to the list pane. */
-const MENU_W = 288;
-const MENU_GAP = 8;
-
-/** Where the menu sits beside its list pane, or null when the window has no
- *  room there. The end side of the pane: right, or left in a right-to-left
- *  language. */
-function besideList(anchor: HTMLElement | null): { top: number; left: number } | null {
-  const pane = anchor?.closest<HTMLElement>('.pn-list-panel');
-  if (!anchor || !pane) return null;
-  const a = anchor.getBoundingClientRect();
-  const p = pane.getBoundingClientRect();
-  if (p.width === 0) return null;
-  const rtl = getComputedStyle(pane).direction === 'rtl';
-  const room = rtl ? p.left : window.innerWidth - p.right;
-  if (room < MENU_W + MENU_GAP * 2) return null;
-  return { top: a.top, left: rtl ? p.left - MENU_GAP - MENU_W : p.right + MENU_GAP };
-}
-
 export function ListPrefsPopover({
   store,
   onChange,
   onClose,
   anchorRef,
-  className = '',
   hideViewSection = false,
   singleTypeList = false,
   hideOtherSection = false,
@@ -163,6 +142,11 @@ export function ListPrefsPopover({
   const layout = useContext(ViewModeContext);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const isPhone = useIsSmallScreen();
+  useDismissCoveredListMenu(onClose);
+  const pos = usePopoverPosition(!isPhone, anchorRef, popoverRef, {
+    placement: 'list', align: 'end', shrink: true, contentKey: layout?.mode,
+  });
+  useWindowFocus(popoverRef, !isPhone && !!pos);
 
   // Click-outside to close (desktop popover only; PhoneSheet owns backdrop dismiss on phones).
   useEffect(() => {
@@ -171,7 +155,7 @@ export function ListPrefsPopover({
       const target = e.target as Node | null;
       if (!target) return;
       if (popoverRef.current && popoverRef.current.contains(target)) return;
-      if (anchorRef?.current && anchorRef.current.contains(target)) return;
+      if (anchorRef.current?.contains(target)) return;
       if (target instanceof Element && target.closest('[data-pn-sheet-backdrop]')) return;
       if (e.pointerType === 'touch') swallowNextTouchClick(e.pointerId);
       onClose();
@@ -181,51 +165,6 @@ export function ListPrefsPopover({
   }, [isPhone, onClose, anchorRef]);
 
   useEscapeToClose(onClose);
-
-  // Every other overlay in the app caps its height; this one hangs off its
-  // trigger, so a viewport unit cannot express the room it has. Measure the
-  // top it was placed at and keep the bottom inside the window. The floor
-  // keeps a trigger near the window bottom from opening a menu too short to
-  // read, which then overflows the way it always did - the lesser of the two.
-  const [maxHeight, setMaxHeight] = useState<number | null>(null);
-
-  // Beside the list, not over it: the menu changes the rows, so it opens at
-  // the list pane's end edge, level with its button, where every switch shows
-  // its effect at once. Without room for it there (a phone, a narrow window)
-  // it hangs off its button inside the pane, as the pane's className says.
-  const [beside, setBeside] = useState<{ top: number; left: number } | null>(() => besideList(anchorRef?.current ?? null));
-  // Measured again after every render as well: a layout switch in this very
-  // menu re-renders it in the commit that moves the pane's edge. The state is
-  // set only when the place changed, so this cannot loop.
-  useLayoutEffect(() => {
-    const next = besideList(anchorRef?.current ?? null);
-    setBeside((cur) => (cur?.top === next?.top && cur?.left === next?.left ? cur : next));
-  });
-  useLayoutEffect(() => {
-    const place = () => setBeside(besideList(anchorRef?.current ?? null));
-    window.addEventListener('resize', place);
-    // The pane moves its edge without a window resize: a switch to the grid
-    // in this very menu widens it, and the menu must step aside with it.
-    const pane = anchorRef?.current?.closest('.pn-list-panel');
-    const ro = pane ? new ResizeObserver(place) : null;
-    if (pane) ro!.observe(pane);
-    return () => {
-      window.removeEventListener('resize', place);
-      ro?.disconnect();
-    };
-  }, [anchorRef]);
-
-  useLayoutEffect(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    function fit() {
-      const top = el!.getBoundingClientRect().top;
-      setMaxHeight(Math.max(240, window.innerHeight - top - 8));
-    }
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, [beside]);
 
   function update<K extends keyof ListPrefs>(key: K, value: ListPrefs[K]) {
     writePrefs({ ...prefs, [key]: value });
@@ -432,12 +371,11 @@ export function ListPrefsPopover({
     <div
       ref={popoverRef}
       role="dialog"
+      tabIndex={-1}
+      onKeyDown={(event) => keepTabInside(event, popoverRef.current)}
       aria-label={t('listPrefs.listPreferences')}
-      className={`z-50 w-72 rounded-lg border border-divider bg-surface-2 shadow-lg overflow-y-auto overscroll-contain ${beside ? '' : className}`}
-      style={{
-        ...(maxHeight === null ? {} : { maxHeight }),
-        ...(beside ? { position: 'fixed' as const, top: beside.top, left: beside.left } : {}),
-      }}
+      className="fixed z-50 w-72 rounded-lg border border-divider bg-surface-2 shadow-lg overflow-y-auto overscroll-contain"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }}
     >
       {/* Closing is one click away wherever the menu opens: beside the list it
           sits far from the button that opened it. Escape and a click outside
@@ -448,7 +386,7 @@ export function ListPrefsPopover({
       {body}
     </div>
   );
-  return beside ? createPortal(panel, document.body) : panel;
+  return createPortal(panel, document.body);
 }
 
 /* ────────────────────────────────────────────────────────────────

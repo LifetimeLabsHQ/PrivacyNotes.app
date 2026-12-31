@@ -49,10 +49,10 @@
 "blindDropQueueFull" = "PrivacyNotesを開いて保留中の項目を同期してください";
 "blindDropTooLong" = "タイトルか本文を短くして、もう一度お試しください。";
 "tasksTitle" = "今日のタスク";
-"pinnedNoteEmptyWidget" = "設定 > このデバイス > システム でノートを選択";
+"pinnedNoteEmptyWidget" = "設定 > システム でノートを選択";
 "stateLocked" = "保管庫はロック中です";
 "stateLockedSub" = "ロックを解除するとウィジェットを表示できます";
-"stateEnable" = "設定 > このデバイス > システム でオンにしてください";
+"stateEnable" = "設定 > システム でオンにしてください";
 "stateSignIn" = "PrivacyNotesにサインイン";
 "mood1" = "最悪";
 "mood3" = "つらい";

@@ -14,7 +14,7 @@ export function taskToggleKey(task: TaskItem): string {
  * per note, tracking insertions into earlier Done columns.
  */
 export function useDeferredTaskToggle(
-  tasks: readonly TaskItem[],
+  tasks: readonly TaskItem[] | ((task: TaskItem) => boolean),
   onToggleTask: (task: TaskToggle, checked: boolean) => void | Promise<void>,
   isReadOnly?: (task: TaskItem) => boolean,
 ): {
@@ -53,8 +53,35 @@ export function useDeferredTaskToggle(
     });
   }, []);
 
+  // Drop pending entries if the task was already checked, edited, or removed externally.
+  const source = useRef(tasks);
+  source.current = tasks;
+  const prune = useCallback(() => {
+    if (pendingRef.current.size === 0) return;
+    const live = source.current;
+    const open = new Map<string, string>();
+    if (typeof live !== 'function') {
+      for (const t of live) if (!t.checked) open.set(taskToggleKey(t), t.text);
+    }
+    let changed = false;
+    for (const [k, pendingTask] of pendingRef.current) {
+      if (typeof live === 'function' ? !live(pendingTask) : open.get(k) !== pendingTask.text) {
+        pendingRef.current.delete(k);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    if (pendingRef.current.size === 0) {
+      unsubIdleRef.current?.();
+      unsubIdleRef.current = null;
+    }
+    syncVisualChecked();
+  }, [syncVisualChecked]);
+  useEffect(prune, [prune, tasks]);
+
   const flushPending = useCallback((noteId?: string) => {
     if (pendingRef.current.size === 0) return;
+    prune();
     const batch: [string, TaskToggle][] = [];
     for (const [k, task] of pendingRef.current) {
       if (noteId !== undefined && task.noteId !== noteId) continue;
@@ -95,29 +122,7 @@ export function useDeferredTaskToggle(
         }
       }
     })();
-  }, [syncVisualChecked]);
-
-  // Drop pending entries if the task was already checked, edited, or removed externally.
-  useEffect(() => {
-    if (pendingRef.current.size === 0) return;
-    const liveOpen = new Map<string, string>();
-    for (const t of tasks) {
-      if (!t.checked) liveOpen.set(taskToggleKey(t), t.text);
-    }
-    let changed = false;
-    for (const [k, pendingTask] of pendingRef.current) {
-      if (liveOpen.get(k) !== pendingTask.text) {
-        pendingRef.current.delete(k);
-        changed = true;
-      }
-    }
-    if (!changed) return;
-    if (pendingRef.current.size === 0) {
-      unsubIdleRef.current?.();
-      unsubIdleRef.current = null;
-    }
-    syncVisualChecked();
-  }, [tasks, syncVisualChecked]);
+  }, [prune, syncVisualChecked]);
 
   // Flush pending ticks when leaving the page or unmounting the list.
   useEffect(() => {

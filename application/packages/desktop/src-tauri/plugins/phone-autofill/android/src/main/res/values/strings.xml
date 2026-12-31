@@ -16,7 +16,7 @@
     <string name="pn_af_phrase_suspended_title">Autofill paused</string>
     <string name="pn_af_phrase_suspended_body">Open PrivacyNotes to finish your recovery phrase change and turn autofill back on.</string>
     <string name="pn_af_not_set_up_title">Set up in PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Open PrivacyNotes &gt; Settings &gt; This device &gt; Phone autofill to turn on Phone autofill.</string>
+    <string name="pn_af_not_set_up_body">Open PrivacyNotes &gt; Settings &gt; Phone autofill to turn on Phone autofill.</string>
     <string name="pn_af_unencrypted_page">Unencrypted HTTP page. Search to fill a login or code.</string>
     <string name="pn_af_for_this_site">For this site</string>
     <string name="pn_af_all_matches">All matches</string>
@@ -50,7 +50,7 @@
     <string name="pn_af_pin_app_confirm_body">Pin {{package}}\'s signing certificate to \"{{name}}\" so it matches automatically next time.</string>
     <string name="pn_af_pin_app_confirm_button">Fill &amp; link app</string>
     <string name="pn_af_config_title">PrivacyNotes AutoFill</string>
-    <string name="pn_af_config_body">Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes &gt; Settings &gt; This device &gt; Phone autofill.</string>
+    <string name="pn_af_config_body">Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes &gt; Settings &gt; Phone autofill.</string>
     <string name="pn_af_biometric_prompt_reason">Unlock PrivacyNotes to fill your credentials</string>
     <string name="pn_af_cxp_export_account_sub">Saved logins and passkeys</string>
     <string name="pn_af_cxp_export_title">Export to {{app}}?</string>

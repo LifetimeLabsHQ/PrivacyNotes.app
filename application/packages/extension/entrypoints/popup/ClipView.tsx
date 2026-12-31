@@ -17,6 +17,7 @@ import { HoverLabel } from '@web/HoverLabel';
 import { countWords } from '@web/wordCountUtils';
 import { capturePage, type CapturedPage } from '../../src/capture';
 import { buildClip, clippable, type Built, type ClipMode } from '../../src/clipping';
+import { closePopupSurface, isPopoutWindow } from '../../src/popout';
 import { readPrefs, writePrefs } from '../../src/prefs';
 import { savedOn, type SaveRequest, type SaveResult } from '../../src/save';
 import type { Connection } from '../../src/connection';
@@ -24,7 +25,7 @@ import { displayHost } from '../../src/favicon';
 import { CLIP_FOLDER_SESSION_KEY, shortcutUrl } from '../../src/logins';
 import { organizeRequest } from './ItemSheet';
 import { OrganizeFields, type OrganizeFieldsProps } from './OrganizeFields';
-import { ClipCrop, ClipText, currentCapture, type ClipCropSelection, type ClipEdit, type ClipTarget } from './ClipCapture';
+import { ClipText, currentCapture, useClipStudioResults, type ClipEdit, type ClipTarget } from './ClipCapture';
 import { SaveButton } from './SaveButton';
 import { Tile } from './VaultView';
 
@@ -149,7 +150,8 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
   const [pictures, setPictures] = useState(true);
   const [mode, setMode] = useState<ClipMode>('note');
   const [preview, setPreview] = useState(false);
-  const [tool, setTool] = useState<'edit' | 'pick' | 'crop' | null>(null);
+  const [tool, setTool] = useState<'edit' | null>(null);
+  const [pickFailed, setPickFailed] = useState(false);
   const [cropFailed, setCropFailed] = useState(false);
   const [cropped, setCropped] = useState(false);
   const [edits, setEdits] = useState<Partial<Record<ClipMode, ClipEdit>>>({});
@@ -240,6 +242,23 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
     return () => window.clearTimeout(timer);
   }, [page]);
 
+  useClipStudioResults(
+    phase.at === 'ready' ? phase : null,
+    (edit) => {
+      setPicked(edit);
+      setShort(false);
+      setPickFailed(false);
+      setPreview(true);
+      setTool(null);
+    },
+    (state) => {
+      setCropped(true);
+      setCropFailed(false);
+      setTool(null);
+      setOutcomes({ latest: 'note', note: { which: 'note', state: 'done', result: { state, failedPictures: 0 } } });
+    },
+  );
+
   const saving = useRef(new Map<Which, SaveRequest>());
   const explainBookmark = useRef(false);
   const showOutcome = (action: Act, clear?: Which) => {
@@ -250,7 +269,7 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
       return next;
     });
   };
-  const send = async (which: Which, request: SaveRequest, tooLong = false, crop?: ClipCropSelection) => {
+  const send = async (which: Which, request: SaveRequest, tooLong = false) => {
     const prior = outcomes[which];
     if (prior?.state === 'done') {
       // An oversized note can use the bookmark already saved for this page.
@@ -262,19 +281,14 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
     saving.current.set(which, request);
     let result: SaveResult;
     try {
-      // Keep Cancel and the original crop deadline live until the final document check.
-      if (!crop) showOutcome({ which, state: 'busy' });
-      if (which === 'note' && (picked || edits[mode] || 'crop' in request)) {
+      showOutcome({ which, state: 'busy' });
+      if (which === 'note' && (picked || edits[mode])) {
         const now = phase.at === 'ready' && await currentCapture(phase);
-        if (!alive.current || ('crop' in request && !crop?.valid())) return;
-        if (!now || (crop && (now.x !== crop.viewport.x || now.y !== crop.viewport.y))) {
+        if (!alive.current) return;
+        if (!now) {
           setPhase({ at: 'changed' });
           return;
         }
-      }
-      if (crop) {
-        setTool(null);
-        showOutcome({ which, state: 'busy' });
       }
       result = ((await browser.runtime.sendMessage({ type: 'save', request, incognito: phase.at === 'ready' && phase.incognito }).catch(() => null)) as SaveResult | null) ?? { state: 'failed' };
     } finally {
@@ -304,11 +318,11 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
     if (b.kind === 'tooLong') return void saveBookmark(p, true);
     saveNote(p, b.clip);
   };
-  const saveNote = (p: CapturedPage, clip: Clip, crop?: ClipCropSelection) => {
-    setCropped(!!crop);
+  const saveNote = (p: CapturedPage, clip: Clip) => {
+    setCropped(false);
     const organized = organizeClip();
-    void send('note', { mode: crop || picked ? 'selection' : mode, url: p.url, title: p.title || clip.title,
-      clip, pictures: crop ? true : pictures, ...(crop ? { crop: crop.data } : {}), ...organized }, false, crop);
+    void send('note', { mode: picked ? 'selection' : mode, url: p.url, title: p.title || clip.title,
+      clip, pictures, ...organized }, false);
   };
 
   if (!connection.clips) return <p className={SETTINGS_HELP}>{t('clip.off')}</p>;
@@ -356,11 +370,28 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
     const same = await currentCapture(phase);
     if (!alive.current || attempt !== editAttempt.current) return;
     if (!same) return setPhase({ at: 'changed' });
-    if (tool === 'pick' || picked) setPicked(value);
+    if (picked) setPicked(value);
     else setEdits({ ...edits, [mode]: value });
     setShort(false);
     setPreview(true);
     setTool(null);
+  };
+
+  const startOnPagePick = async () => {
+    setPickFailed(false);
+    setCropFailed(false);
+    const ok = await browser.runtime.sendMessage({ type: 'pick:start', tabId: phase.tabId }).catch(() => false);
+    if (ok === true) closePopupSurface();
+    else setPickFailed(true);
+  };
+
+  const startOnPageShot = async () => {
+    setPickFailed(false);
+    setCropFailed(false);
+    const organized = organizeClip();
+    const ok = await browser.runtime.sendMessage({ type: 'shot:start', tabId: phase.tabId, ...organized }).catch(() => false);
+    if (ok === true) closePopupSurface();
+    else setCropFailed(true);
   };
 
   return (
@@ -401,21 +432,10 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
           ))}
         </div>
       )}
+      {pickFailed && !saved && !tool && <Callout tone="warning" look="card">{t('clip.pickUnavailable')}</Callout>}
       {cropFailed && !saved && !tool && <Callout tone="warning" look="card">{t('clip.cropUnavailable')}</Callout>}
-      {!saved && act?.state !== 'busy' && (tool === 'crop' ? (
-        <ClipCrop target={phase} onExit={(reason) => {
-          saving.current.delete('note');
-          setTool(null);
-          if (reason === 'changed') setPhase({ at: 'changed' });
-          if (reason === 'failed') setCropFailed(true);
-        }} onSave={(crop) => {
-          saveNote(p, {
-            title: p.title, byline: '', siteName: '', published: '', description: '',
-            markdown: '![](pn-clip:0)', images: [{ src: p.url, alt: '' }],
-          }, crop);
-        }} />
-      ) : tool ? (
-        <ClipText page={p} edit={tool === 'edit' ? edited?.source ?? clip ?? undefined : undefined} onApply={apply}
+      {!saved && act?.state !== 'busy' && (tool === 'edit' ? (
+        <ClipText page={p} edit={edited?.source ?? clip ?? undefined} onApply={apply}
           onCancel={() => { editAttempt.current++; setTool(null); }} />
       ) : (
         <>
@@ -426,10 +446,10 @@ function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys
                 <Button action="edit" onClick={() => setTool('edit')} />
               </>
             )}
-            <Button icon={<Scissors aria-hidden="true" />} onClick={() => setTool('pick')}>{t('clip.pick')}</Button>
-            <Button icon={<Camera aria-hidden="true" />} onClick={() => { setCropFailed(false); setTool('crop'); }}>{t('clip.capture')}</Button>
+            <Button icon={<Scissors aria-hidden="true" />} onClick={() => void startOnPagePick()}>{t('clip.pick')}</Button>
+            <Button icon={<Camera aria-hidden="true" />} onClick={() => void startOnPageShot()}>{t('clip.capture')}</Button>
           </ButtonRow>
-          {preview && clip && <pre dir="auto" className="max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere select-text rounded-lg border border-divider bg-surface-2 p-3 text-small">{clip.markdown}</pre>}
+          {preview && clip && <pre dir="auto" className={`${isPopoutWindow() ? 'max-h-[50vh]' : 'max-h-52'} overflow-auto whitespace-pre-wrap wrap-anywhere select-text rounded-lg border border-divider bg-surface-2 p-3 text-small`}>{clip.markdown}</pre>}
         </>
       ))}
       {short && !saved && !tool && <Callout look="card" tone="warning" title={t('clip.shortText')}>{t('clip.shortTextBody')}</Callout>}
@@ -489,7 +509,7 @@ function Saved({ result, pictureCount }: { result: Extract<SaveResult, { state: 
           {t('clip.savedBody')}
         </p>
       )}
-      <p className={SETTINGS_HELP}>{t('clip.closeHint')}</p>
+      {!isPopoutWindow() && <p className={SETTINGS_HELP}>{t('clip.closeHint')}</p>}
     </div>
   );
 }

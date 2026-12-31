@@ -210,8 +210,12 @@ export default defineConfig({
         suggested_key: { default: 'Alt+Shift+K', mac: 'MacCtrl+Shift+K' },
         description: '__MSG_commandLock__',
       },
+      'open-ninja': {
+        suggested_key: { default: 'Alt+Shift+F', mac: 'MacCtrl+Shift+F' },
+        description: '__MSG_commandNinja__',
+      },
       'generate-password': {
-        suggested_key: { default: 'Alt+Shift+G', mac: 'MacCtrl+Shift+G' },
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+G', mac: 'MacCtrl+Shift+G' } } : {}),
         description: '__MSG_commandGenerate__',
       },
       'save-bookmark': {
@@ -253,6 +257,8 @@ export default defineConfig({
           'inline-list.js',
           'inline-notify.html',
           'inline-notify.js',
+          'inline-palette.html',
+          'inline-palette.js',
         ],
         matches: ['http://*/*', 'https://*/*'],
       },
@@ -269,7 +275,7 @@ export default defineConfig({
         }
       : {
           sandbox: {
-            pages: ['inline-button.html', 'inline-list.html', 'inline-notify.html'],
+            pages: ['inline-button.html', 'inline-list.html', 'inline-notify.html', 'inline-palette.html'],
           },
           content_security_policy: {
             sandbox: "sandbox allow-scripts; script-src 'self'; img-src 'self' https://privacynotes.app data:; style-src 'self' 'unsafe-inline'",

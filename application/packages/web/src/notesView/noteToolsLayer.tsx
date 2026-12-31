@@ -46,8 +46,8 @@ export function renderPluginSheet(args: Pick<ReturnType<typeof useNoteIndexes>, 
       isPro={auth.isPro}
       onUpgrade={(trigger) => setShowUpgrade({ trigger })}
       onOpenCard={(setting) => {
-        setSettingsCategory('downloads');
-        setSettingsRow({ id: setting, tab: 'plugins' });
+        setSettingsCategory('plugins');
+        setSettingsRow({ id: setting });
         setShowSettings(true);
       }}
       duplicates={{

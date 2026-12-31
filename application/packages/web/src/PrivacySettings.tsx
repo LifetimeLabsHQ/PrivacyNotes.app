@@ -7,10 +7,9 @@ import { Switch } from './Switch';
 import { useTheme } from './theme';
 import type { BindSetting } from './userSettings';
 
-export function WebsiteIcons({ example = false, compact = false }: { example?: boolean; compact?: boolean }) {
+export function WebsiteIcons({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation('settings');
   const { favicons, setFavicons } = useTheme();
-  // Only Lists shows a real logo. Browsing Settings or searching makes no request.
   const src = faviconUrl('google.com');
   return (
     <div>
@@ -24,15 +23,6 @@ export function WebsiteIcons({ example = false, compact = false }: { example?: b
           <>
             {t('appearance.faviconsDesc')}
             {src && <> {t('appearance.faviconsProxy')}</>}
-            {example && (
-              <span className="flex gap-1.5 items-center mt-1">
-                {t('appearance.faviconsExample')}
-                {favicons && (src
-                  ? <img src={src} alt="" width={14} height={14} className="rounded-[3px]" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
-                  : <Globe aria-hidden="true" />)}
-                <span className="text-accent">google.com</span>
-              </span>
-            )}
           </>
         }
         checked={favicons}

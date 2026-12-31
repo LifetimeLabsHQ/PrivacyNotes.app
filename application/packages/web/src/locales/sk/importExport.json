@@ -140,7 +140,7 @@
     "diarium": "V Diarium zvoľ Export, vyber JSON so zapnutými Attachments a ulož ho do lokálneho úložiska. Pretiahni sem .zip, alebo .json bez príloh. Záznamy si zachovajú hodnotenie ako náladu, značky, ľudí, sledované hodnoty, miesto aj prílohy.",
     "googleJournal": "V aplikácii Journal na Pixeli zapni Settings > Back up your journal. Potom v Google Takeout vyber Journal a pretiahni sem .zip, ktorý ti pošle. Záznamy si zachovajú deň, názov, text, fotky aj videá.",
     "excalidraw": "Kresby uložené z excalidraw.com: jeden súbor .excalidraw, alebo viac zabalených do zipu. Fungujú aj kresby z pluginu Excalidraw pre Obsidian ako súbory .excalidraw.md. Obrázky v kresbe sa prenesú spolu s ňou.",
-    "evernote": "Jeden súbor .enex samostatne, alebo viac zabalených do zipu. Zachová formátovanie, značky, prílohy, odkazy na poznámky a zápisníky. Úlohy Evernote do .enex nedáva.",
+    "evernote": "Jeden súbor .enex alebo viac súborov v jednom archíve .zip. Zachová formátovanie, značky, úlohy, prílohy, odkazy na poznámky a zápisníky.",
     "samsungNotes": "Exportuj ako Word (.docx) alebo text (.txt). Na hromadný import zabaľ viac súborov do .zip.",
     "simplenote": "Exportuj zo Simplenote (Settings -> Tools -> Export Notes). Pretiahni sem .zip.",
     "standardNotes": "Dešifrovaná záloha .zip alebo .txt zo Standard Notes (Account settings > Backups > Data backups > Decrypted).",
@@ -244,7 +244,7 @@
   },
   "restoreGate": {
     "wait": "Obnova počká, kým toto zariadenie nebude online a nedokončí synchronizáciu, aby sa záloha spárovala s poznámkami, ktoré už máš v účte, a nepridala ich druhýkrát.",
-    "paused": "Obnova čaká na synchronizáciu, aby sa záloha spárovala s poznámkami, ktoré už máš v účte, a synchronizácia je na tomto zariadení pozastavená: vypni Pozastaviť synchronizáciu v časti Nastavenia > Účet a synchronizácia > Možnosti synchronizácie.",
+    "paused": "Obnova čaká na synchronizáciu, aby sa záloha spárovala s poznámkami, ktoré už máš v účte. Na tomto zariadení je synchronizácia pozastavená. V časti Nastavenia > ID & Sync vypni možnosť Pozastaviť synchronizáciu.",
     "belowFloor": "Obnova čaká na synchronizáciu, aby sa záloha spárovala s poznámkami, ktoré už máš v účte, a táto verzia aplikácie je na synchronizáciu príliš stará: najprv aplikáciu aktualizuj."
   },
   "encryptedBackupLabel": "Šifrovaná záloha",

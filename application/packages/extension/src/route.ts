@@ -8,7 +8,7 @@ import { browser } from 'wxt/browser';
 export const ROUTE_KEY = 'popupRoute';
 
 export interface PopupRoute {
-  view: 'addLogin' | 'editLogin' | 'viewItem' | 'generator' | 'search' | 'note' | 'saveTabs';
+  view: 'addLogin' | 'editLogin' | 'viewItem' | 'generator' | 'search' | 'note' | 'saveTabs' | 'clip' | 'clipPicked';
   /** The page the menu was opened on: a popup that falls back to a window
    *  has no active tab of its own. */
   url: string;

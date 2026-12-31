@@ -23,6 +23,7 @@ export function EditorSlotPill({
   keys,
   onClick,
   active,
+  showLabel,
   tabIndex,
   children,
 }: {
@@ -37,6 +38,8 @@ export function EditorSlotPill({
    * kind of button rather than the same button in another state.
    */
   active?: boolean;
+  /** Keep the label visible on sm+ instead of revealing only on hover. */
+  showLabel?: boolean;
   tabIndex?: number;
   children: ReactNode;
 }) {
@@ -70,7 +73,10 @@ export function EditorSlotPill({
           tried first and collapses here: `overflow-hidden` zeroes the
           track's min-content contribution, so 1fr resolves to free space
           rather than to the label. */}
-      <span className="max-w-0 overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[min(60vw,20rem)] transition-[max-width] duration-150 ease-out">
+      <span className={showLabel
+        ? 'max-w-0 sm:max-w-[min(60vw,20rem)] overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[min(60vw,20rem)] transition-[max-width] duration-150 ease-out'
+        : 'max-w-0 overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[min(60vw,20rem)] transition-[max-width] duration-150 ease-out'
+      }>
         <span className="ps-2.5 pe-1">{label}</span>
         {keys && <span className="ps-1 pe-1.5 text-pn-muted"><span dir="ltr">{keys}</span></span>}
       </span>

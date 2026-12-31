@@ -10,6 +10,7 @@ import { extractFilterChips, parseQuery, removeFilterChip } from '../searchQuery
 import { Popover, SettingsSegmented, settingsChipClass } from '../ui';
 import { DateInputField } from '../VaultExpiryDateField';
 import { itemTypeViewRows } from '../viewRows';
+import { useDismissCoveredListMenu } from '../viewMode';
 import { useWeekStart } from '../MonthGrid';
 import type { View } from '../views';
 import { useSmartViews } from './smartViewsContext';
@@ -28,7 +29,7 @@ const CONTENT: readonly (readonly [string, string])[] = [
   ['image', 'shell:fileTypes.image'], ['pdf', 'shell:fileTypes.pdf'], ['file', 'shell:fileTypes.file'], ['audio', 'shell:fileTypes.audio'],
   ['task', 'notes:newMenu.task'], ['link', 'editor:formatBar.items.link'], ['table', 'editor:toolbar.table'],
   ['code', 'searchIntel:filter.codeBlocks'], ['callout', 'editor:toolbar.callout'], ['location', 'notes:location.title'],
-  ['reminder', 'shell:alerts.reminder'],
+  ['reminder', 'shell:alerts.reminder'], ['totp', 'notes:vaultFilter.totp'],
 ];
 const DATES: readonly (readonly [string, string])[] = [
   ['today', 'shell:backfillPopover.today'], ['7d', 'searchIntel:filter.last7'], ['30d', 'stats:home.last30'],
@@ -83,6 +84,7 @@ export default function SearchFilterPopover({ anchorRef, onClose }: { anchorRef:
   const { t } = useTranslation(['searchIntel', 'notes', 'shell', 'common', 'editor', 'stats']);
   const { t: tShell } = useTranslation('shell');
   const api = useSmartViews();
+  useDismissCoveredListMenu(onClose);
   const weekStart = useWeekStart();
   const [field, setField] = useState<'edited' | 'created'>('edited');
   const tags = useMemo(() => {
@@ -113,7 +115,7 @@ export default function SearchFilterPopover({ anchorRef, onClose }: { anchorRef:
   const paths = [...new Set(folderSearchPaths(api.folders).values())].sort((a, b) => a.localeCompare(b));
   const folders = literalSuggestions('folder', paths);
   return (
-    <Popover open stickyTitle anchorRef={anchorRef} onClose={onClose} title={t('notes:search.filters')} className="w-96 max-h-[70dvh] overflow-y-auto">
+    <Popover open stickyTitle containFocus anchorRef={anchorRef} onClose={onClose} title={t('notes:search.filters')} className="w-96 max-h-[70dvh] overflow-y-auto">
       <div className="px-3 pb-2">
         <Section title={t('shell:quickAdd.syntax.type.label')}>
           {itemTypeViewRows(tShell).map((row) => (TYPE_OF[row.key] ? chip(`type:${TYPE_OF[row.key]}`, row.label) : null))}

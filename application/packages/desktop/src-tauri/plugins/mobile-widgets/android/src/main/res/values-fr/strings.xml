@@ -12,9 +12,9 @@
     <string name="widget_tasks">Tâches du jour</string>
     <string name="widget_no_tasks">Aucune tâche prévue aujourd\'hui</string>
     <string name="widget_pinned_note">Note épinglée</string>
-    <string name="widget_choose_note">Choisis une note dans Paramètres &gt; Cet appareil &gt; Système</string>
+    <string name="widget_choose_note">Choisis une note dans Paramètres &gt; Système</string>
     <string name="widget_sign_in">Connecte-toi à PrivacyNotes</string>
-    <string name="widget_enable">Active les widgets dans Paramètres &gt; Cet appareil &gt; Système</string>
+    <string name="widget_enable">Activer dans Paramètres &gt; Système</string>
     <string name="widget_locked">Coffre verrouillé</string>
     <string name="widget_blind_drop">Dépôt privé</string>
     <string name="widget_title">Titre (facultatif)</string>

@@ -6,10 +6,10 @@
 import { browser } from 'wxt/browser';
 import { KEY_OS } from '@web/shortcutMatch';
 
-export type ShortcutCommand = '_execute_action' | 'copy-login' | 'save-note' | 'lock-vault' | 'generate-password' | 'save-bookmark' | 'save-tabs' | 'new-note' | 'add-login';
+export type ShortcutCommand = '_execute_action' | 'open-ninja' | 'copy-login' | 'save-note' | 'lock-vault' | 'generate-password' | 'save-bookmark' | 'save-tabs' | 'new-note' | 'add-login';
 export type Shortcuts = Partial<Record<ShortcutCommand, string>>;
 
-export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = ['_execute_action', 'copy-login', 'save-note', 'save-bookmark', 'save-tabs', 'new-note', 'generate-password', 'add-login', 'lock-vault'];
+export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = ['_execute_action', 'open-ninja', 'copy-login', 'save-note', 'save-bookmark', 'save-tabs', 'new-note', 'generate-password', 'add-login', 'lock-vault'];
 
 const MAC_MODIFIERS = new Map<string, string>([
   ['command', '⌘'],

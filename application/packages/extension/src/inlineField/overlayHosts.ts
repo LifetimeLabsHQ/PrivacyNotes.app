@@ -7,6 +7,7 @@ import {
   verifyHostNotObscured,
 } from '../inlineSecurity';
 import type { InlineHostCommand, InlineRect, NotifyHostCommand } from '../inlineTypes';
+import { forgetOwnedHost, isSharedOwned, markOwnedHost } from '../ownedHosts';
 import { currentViewport, findModalContainer, makeOverlayHostTag, OVERLAY_EFFECTS, rectToCss, trySend } from './dom';
 
 // An important shadow reset would override the inline rectangle and display:none.
@@ -103,9 +104,9 @@ export function createOverlayHosts(opts: OverlayHostsOptions): OverlayHosts {
   const { isTopFrame } = opts;
   const ownedElements = new WeakSet<Element>();
   const isOwned = (el: Element): boolean => {
-    if (ownedElements.has(el)) return true;
+    if (ownedElements.has(el) || isSharedOwned(el)) return true;
     const root = el.getRootNode();
-    return root instanceof ShadowRoot && ownedElements.has(root.host);
+    return root instanceof ShadowRoot && (ownedElements.has(root.host) || isSharedOwned(root.host));
   };
   const list = new OverlayState();
   const notify = new OverlayState();
@@ -159,6 +160,7 @@ export function createOverlayHosts(opts: OverlayHostsOptions): OverlayHosts {
     notify.observer?.disconnect();
     notify.observer = null;
     if (notify.host) {
+      forgetOwnedHost(notify.host);
       try { notify.host.hidePopover?.(); } catch { /* ignore */ }
       notify.host.remove();
       notify.host = null;
@@ -229,12 +231,14 @@ export function createOverlayHosts(opts: OverlayHostsOptions): OverlayHosts {
     list.observer?.disconnect();
     list.observer = null;
     if (buttonHostEl) {
+      forgetOwnedHost(buttonHostEl);
       try { buttonHostEl.hidePopover?.(); } catch { /* ignore */ }
       buttonHostEl.remove();
       buttonHostEl = null;
       buttonNonce = '';
     }
     if (list.host) {
+      forgetOwnedHost(list.host);
       try { list.host.hidePopover?.(); } catch { /* ignore */ }
       list.host.remove();
       list.host = null;
@@ -258,6 +262,7 @@ export function createOverlayHosts(opts: OverlayHostsOptions): OverlayHosts {
     const existing = role === 'button' ? buttonHostEl : list.host;
     const mounted = role === 'button' ? buttonNonce : list.nonce;
     if (existing && mounted !== nonce) {
+      forgetOwnedHost(existing);
       try { existing.hidePopover?.(); } catch { /* ignore */ }
       existing.remove();
     } else if (existing) {
@@ -275,6 +280,7 @@ export function createOverlayHosts(opts: OverlayHostsOptions): OverlayHosts {
     overlayTag ??= makeOverlayHostTag();
     const host = document.createElement(overlayTag);
     ownedElements.add(host);
+    markOwnedHost(host);
     host.setAttribute('popover', 'manual');
     host.setAttribute('aria-hidden', 'false');
 

@@ -20,7 +20,7 @@
 import { MAX_CANVAS_PIXELS, OCR_MAX_SIDE } from './plugins/ocrLimits';
 import { nativeDevicePixelRatio, subscribeAppZoom } from './appZoom';
 import { useMediaRevision } from './mediaWipe';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   GlobalWorkerOptions,
@@ -34,7 +34,7 @@ import {
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { cachedPdfCover, cachedPdfStrip, loadPdfCover, loadPdfStrip, type PdfCoverImage } from './EncryptedAttachment';
 import { useNearScreen } from './useNearScreen';
-import { clampViewerZoom, doubleTapZoom, dragZoomValue, pdfScrollDelta, wheelZoomFactor } from './viewerZoom';
+import { clampViewerZoom, doubleTapZoom, dragZoomValue, nearestPdfPage, pdfScrollDelta, wheelZoomFactor } from './viewerZoom';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -165,30 +165,18 @@ type PageAnchor = {
   fy: number;
   targetX: number;
   targetY: number;
+  pinTop?: boolean;
 };
 
 /** Capture the normalized point under `(clientX, clientY)` on the closest PDF page. */
 function capturePageAnchor(pagesEl: HTMLElement, clientX: number, clientY: number): PageAnchor | null {
-  const pages = pagesEl.querySelectorAll<HTMLElement>('[data-pdf-page]');
-  let best: HTMLElement | null = null;
-  let bestRect: DOMRect | null = null;
-  let bestDist = Infinity;
-  for (const page of pages) {
-    const r = page.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) continue;
-    const dist = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = page;
-      bestRect = r;
-      if (dist === 0) break;
-    }
-  }
-  if (!best || !bestRect) return null;
+  const pages = pagesEl.children;
+  const hit = nearestPdfPage(clientY, pages.length, (i) => pages[i]!.getBoundingClientRect());
+  if (!hit) return null;
   return {
-    pageEl: best,
-    fx: (clientX - bestRect.left) / bestRect.width,
-    fy: (clientY - bestRect.top) / bestRect.height,
+    pageEl: pages[hit.index] as HTMLElement,
+    fx: (clientX - hit.rect.left) / hit.rect.width,
+    fy: (clientY - hit.rect.top) / hit.rect.height,
     targetX: clientX,
     targetY: clientY,
   };
@@ -227,9 +215,10 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const pendingAnchorRef = useRef<PageAnchor | null>(null);
-  const prevCssWidthRef = useRef(0);
+  const reading = useRef({ anchor: null as PageAnchor | null, top: 0, left: 0, width: 0, height: 0 });
+  const [pageWidth, setPageWidth] = useState(0);
   const [opened, setOpened] = useState<Opened>({ status: 'loading' });
-  const [fitWidth, setFitWidth] = useState(0);
+  const [fit, setFit] = useState({ width: 0, height: 0 });
   const [dpr, setDpr] = useState(1);
   // The first page's shape stands in for every page until each one is drawn,
   // so the scroll height is close to right before anything renders.
@@ -261,13 +250,17 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
     };
   }, []);
 
-  // Track scroll width, app zoom, and monitor DPR changes in one effect so
+  // Track the viewport, app zoom, and monitor DPR changes in one effect so
   // fitted pages redraw crisply even when CSS width stays unchanged.
   useEffect(() => {
     const el = scrollRef.current;
     let ro: ResizeObserver | null = null;
     if (el) {
-      const measure = () => setFitWidth(el.clientWidth);
+      const measure = () => {
+        const width = el.clientWidth;
+        const height = el.clientHeight;
+        setFit(prev => prev.width === width && prev.height === height ? prev : { width, height });
+      };
       measure();
       ro = new ResizeObserver(measure);
       ro.observe(el);
@@ -289,7 +282,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
   }, []);
 
   // 12px of gutter on each side at fit in normal mode; 0 in full-screen edge-to-edge mode (#1135).
-  const baseWidth = Math.max(0, Math.min(fitWidth - (edgeToEdge ? 0 : 24), fitMax));
+  const baseWidth = Math.max(0, Math.min(fit.width - (edgeToEdge ? 0 : 24), fitMax));
   const cssWidth = Math.max(0, Math.floor(baseWidth * zoom));
   const baseWidthRef = useRef(baseWidth);
   baseWidthRef.current = baseWidth;
@@ -314,47 +307,50 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
     return () => window.clearTimeout(timer);
   }, [cssWidth, renderWidth]);
 
-  // Keep the page point under the pointer/pinch midpoint anchored after zoom
-  // resizes the pages, and clear any live pinch preview transform in the same
-  // commit frame so there is no visual jump.
+  // A resize can clamp scrollTop before React sees the new viewport. Only
+  // replace the reading point when the reader moves, not when the browser
+  // clamps a restored offset at the bottom of the document.
+  const rememberPosition = useCallback((force = false) => {
+    const el = scrollRef.current;
+    const pages = pagesRef.current;
+    if (!el || !pages || pages.style.transform) return;
+    const last = reading.current;
+    const { scrollTop: top, scrollLeft: left, clientWidth: width, clientHeight: height } = el;
+    if (!force && last.height && (last.width !== width || last.height !== height)) return;
+    if (!force && top === last.top && left === last.left) return;
+    const r = el.getBoundingClientRect();
+    const point = top <= 2 && left <= 2 ? null : capturePageAnchor(pages, r.left + r.width / 2, r.top + r.height / 2);
+    reading.current = { top, left, width, height, anchor: point && { ...point, pinTop: top <= 2 } };
+  }, []);
+
   useLayoutEffect(() => {
-    const scrollEl = scrollRef.current;
-    const pagesEl = pagesRef.current;
-    if (pagesEl && pagesEl.style.transform) {
-      pagesEl.style.transform = '';
-      pagesEl.style.transformOrigin = '';
-    }
-    const anchor = pendingAnchorRef.current;
-    pendingAnchorRef.current = null;
-    const prevW = prevCssWidthRef.current;
-    prevCssWidthRef.current = cssWidth;
-    if (!scrollEl || cssWidth <= 0) return;
-    if (anchor && anchor.pageEl.isConnected) {
-      const { dx, dy } = pdfScrollDelta(
-        anchor.pageEl.getBoundingClientRect(),
-        anchor.fx,
-        anchor.fy,
-        anchor.targetX,
-        anchor.targetY,
-      );
-      scrollEl.scrollLeft += dx;
-      scrollEl.scrollTop += dy;
+    const el = scrollRef.current;
+    const pages = pagesRef.current;
+    if (pageWidth !== cssWidth) {
+      // A toolbar zoom can arrive before the last scroll event.
+      if (pageWidth && !pendingAnchorRef.current) rememberPosition();
+      setPageWidth(cssWidth);
       return;
     }
-    // External zoom or container width change (toolbar +/-, full-screen toggle,
-    // rotation): stay pinned to the top when already at the top of page 1,
-    // otherwise preserve the viewport center.
-    if (prevW > 0 && prevW !== cssWidth) {
-      const k = cssWidth / prevW;
-      const cx = scrollEl.clientWidth / 2;
-      const cy = scrollEl.clientHeight / 2;
-      const oldCenterX = scrollEl.scrollWidth / 2;
-      const nextScrollLeft = oldCenterX + (scrollEl.scrollLeft + cx - oldCenterX) * k - cx;
-      const nextScrollTop = scrollEl.scrollTop <= 2 ? 0 : (scrollEl.scrollTop + cy) * k - cy;
-      scrollEl.scrollLeft = nextScrollLeft;
-      scrollEl.scrollTop = nextScrollTop;
+    if (!el || !pages || !pageWidth) return;
+    pages.style.transform = '';
+    pages.style.transformOrigin = '';
+    const gesture = pendingAnchorRef.current;
+    pendingAnchorRef.current = null;
+    const anchor = gesture ?? reading.current.anchor;
+    if (anchor?.pageEl.isConnected) {
+      const r = el.getBoundingClientRect();
+      const { dx, dy } = pdfScrollDelta(
+        anchor.pageEl.getBoundingClientRect(), anchor.fx, anchor.fy,
+        gesture?.targetX ?? r.left + r.width / 2,
+        gesture?.targetY ?? r.top + r.height / 2,
+      );
+      el.scrollLeft += dx;
+      el.scrollTop = anchor.pinTop ? 0 : el.scrollTop + dy;
     }
-  }, [cssWidth, zoom]);
+    if (gesture) rememberPosition(true);
+    else reading.current = { anchor, top: el.scrollTop, left: el.scrollLeft, width: el.clientWidth, height: el.clientHeight };
+  }, [cssWidth, pageWidth, zoom, edgeToEdge, fit, rememberPosition]);
 
   // Interactive PDF zoom: Ctrl+wheel (also how Chrome/Firefox send trackpad
   // pinch), Safari gesture events, two-finger touch pinch (#1138), double-tap
@@ -666,18 +662,18 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
   useEffect(() => {
     setCurrentPage(1);
     const el = scrollRef.current;
-    if (!el || opened.status !== 'ready' || opened.doc.numPages <= 1) return;
+    if (!el || opened.status !== 'ready') return;
     let raf = 0;
     const update = () => {
       raf = 0;
-      const mid = el.scrollTop + el.clientHeight * 0.4;
-      const nodes = el.querySelectorAll<HTMLElement>('[data-pdf-page]');
-      let best = 1;
-      for (const node of nodes) {
-        if (node.offsetTop <= mid) best = Number(node.dataset.pdfPage) || best;
-        else break;
-      }
-      setCurrentPage(best);
+      rememberPosition();
+      if (opened.doc.numPages <= 1) return;
+      const nodes = pagesRef.current?.querySelectorAll<HTMLElement>('[data-pdf-page]');
+      if (!nodes?.length) return;
+      const midY = el.getBoundingClientRect().top + el.clientHeight * 0.4;
+      const hit = nearestPdfPage(midY, nodes.length, (i) => nodes[i]!.getBoundingClientRect());
+      if (!hit) return;
+      setCurrentPage(Number(nodes[hit.index]?.dataset.pdfPage) || hit.index + 1);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -687,7 +683,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
       el.removeEventListener('scroll', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [opened]);
+  }, [opened, rememberPosition]);
 
   // No background of its own: the pages sit on the viewer's dark stage.
   // touch-pan-x touch-pan-y keeps native 1-finger scrolling while letting our
@@ -701,7 +697,7 @@ export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = 
               key={i}
               doc={opened.doc}
               pageNumber={i + 1}
-              cssWidth={cssWidth}
+              cssWidth={pageWidth}
               renderWidth={renderWidth * dpr}
               initialAspect={firstAspect}
               root={scrollRef}
@@ -774,7 +770,8 @@ function PdfPage({ doc, pageNumber, cssWidth, renderWidth, initialAspect, root, 
     <div
       ref={holderRef}
       data-pdf-page={pageNumber}
-      className="shrink-0 bg-white shadow-sm"
+      // A rounded canvas height must not stretch the page and move the scroll limit on redraw.
+      className="min-h-0 shrink-0 bg-white shadow-sm"
       style={{ width: cssWidth || undefined, aspectRatio: `1 / ${aspect}` }}
     >
       <canvas ref={canvasRef} role="img" aria-label={label} className="block w-full h-full" />

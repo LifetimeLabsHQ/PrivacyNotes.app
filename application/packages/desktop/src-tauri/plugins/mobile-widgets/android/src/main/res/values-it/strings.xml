@@ -12,9 +12,9 @@
     <string name="widget_tasks">Attività di oggi</string>
     <string name="widget_no_tasks">Nessuna attività prevista per oggi</string>
     <string name="widget_pinned_note">Nota fissata</string>
-    <string name="widget_choose_note">Scegli una nota in Impostazioni &gt; Questo dispositivo &gt; Sistema</string>
+    <string name="widget_choose_note">Scegli una nota in Impostazioni &gt; Sistema</string>
     <string name="widget_sign_in">Accedi a PrivacyNotes</string>
-    <string name="widget_enable">Attiva i widget in Impostazioni &gt; Questo dispositivo &gt; Sistema</string>
+    <string name="widget_enable">Attiva i widget in Impostazioni &gt; Sistema</string>
     <string name="widget_locked">Cassaforte bloccata</string>
     <string name="widget_blind_drop">Deposito privato</string>
     <string name="widget_title">Titolo (facoltativo)</string>

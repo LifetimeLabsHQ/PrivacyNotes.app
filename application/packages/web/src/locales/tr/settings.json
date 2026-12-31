@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Satır aralığı",
     "noteColorsTitle": "Klasör ve etiket renkleri",
     "noteColorsPickerTitle": "Tüm klasörler ve etiketler için",
-    "noteColorsDesc": "Bir notun klasörünün veya etiketinin rengini nasıl gösterdiği: notun tamamı, yalnızca simgesi ya da hiç.",
+    "noteColorsDesc": "Bir notun klasörünün veya etiketinin rengini nasıl gösterdiği: notun tamamı, yalnızca simgesi ya da hiç. Bir not veya şablon için doğrudan seçtiğiniz renk her zaman arka planın tamamını kaplar.",
     "noteColorsExampleTitle": "Lizbon'da hafta sonu",
     "noteColorsExampleFolder": "Seyahat, yeşil bir klasör",
     "noteColorsAccent": "Yalnızca simge",
     "noteColorsOff": "Kapalı",
     "checkboxesTitle": "Onay kutuları",
     "taskConfettiTitle": "İşaretlenince özel efektler",
-    "taskConfettiDesc": "Bir kutuyu işaretlediğinizde bir efekt oynatın. Önizlemek ve karışıma eklemek için aşağıdakilerden istediklerinizi işaretleyin.",
+    "taskConfettiDesc": "Bir kutuyu işaretlediğinizde efekt oynatılır.",
     "checkboxEffects": {
+      "pickerHint": "Bir efekti önizleyip seçiminize eklemek için aşağıda işaretleyin.",
+      "noneSelected": "Efekt seçilmedi. Bir efekti oynatmak için aşağıda işaretleyin.",
       "random": "Rastgele (Tümü)",
       "searchPlaceholder": "Efektleri filtreleyin...",
       "filterLabel": "Efekt kategorileri",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Alanlar",
     "spacesDesc": "Kitaplığınızı ayrı alanlara bölün ve aynı anda yalnızca birini gösterin.",
+    "spacesTabShared": "Paylaşım ve kontenjanlar",
     "lineSpacingDesc": "Yazarken satırlar ve paragraflar arasındaki boşluk.",
     "lineSpacingTight": "Sıkı",
     "resetDefaults": "Varsayılanlara sıfırla",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "Bu cihazda {{count}} not"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: bu çevrimiçi özelliği kullanmak için Ayarlar > Hesap ve eşitleme > Eşitleme seçenekleri bölümünde eşitlemeyi açın.",
+    "body": "{{feature}}: bu çevrimiçi özelliği kullanmak için Ayarlar > ID & Sync bölümünde eşitlemeyi açın.",
     "cta": "ID & Sync bölümüne git",
     "features": {
       "multiDevice": "Çoklu cihaz yönetimi",

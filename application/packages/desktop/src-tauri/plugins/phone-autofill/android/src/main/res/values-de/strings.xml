@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Autofill pausiert</string>
     <string name="pn_af_phrase_suspended_body">Öffne PrivacyNotes, um die Änderung deiner Wiederherstellungsphrase abzuschließen und Autofill wieder einzuschalten.</string>
     <string name="pn_af_not_set_up_title">In PrivacyNotes einrichten</string>
-    <string name="pn_af_not_set_up_body">Öffne PrivacyNotes &gt; Einstellungen &gt; Dieses Gerät &gt; Handy-Autofill, um Handy-Autofill einzuschalten.</string>
+    <string name="pn_af_not_set_up_body">Öffne PrivacyNotes &gt; Einstellungen &gt; Handy-Autofill, um Handy-Autofill einzuschalten.</string>
     <string name="pn_af_unencrypted_page">Unverschlüsselte HTTP-Seite. Suche, um einen Login oder Code auszufüllen.</string>
     <string name="pn_af_for_this_site">Für diese Website</string>
     <string name="pn_af_all_matches">Alle Treffer</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Signaturzertifikat von {{package}} an „{{name}}“ binden, damit es beim nächsten Mal automatisch erkannt wird.</string>
     <string name="pn_af_pin_app_confirm_button">Ausfüllen &amp; App verknüpfen</string>
     <string name="pn_af_config_title">PrivacyNotes AutoFill</string>
-    <string name="pn_af_config_body">Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes &gt; Einstellungen &gt; Dieses Gerät &gt; Handy-Autofill.</string>
+    <string name="pn_af_config_body">Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes &gt; Einstellungen &gt; Handy-Autofill.</string>
     <string name="pn_af_biometric_prompt_reason">Entsperre PrivacyNotes, um deine Zugangsdaten auszufüllen</string>
     <string name="pn_af_cxp_export_account_sub">Gespeicherte Logins und Passkeys</string>
     <string name="pn_af_cxp_export_title">Nach {{app}} exportieren?</string>

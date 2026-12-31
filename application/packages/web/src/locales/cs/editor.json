@@ -171,6 +171,8 @@
     "deleteRow": "Smazat řádek",
     "deleteColumn": "Smazat sloupec",
     "deleteTable": "Smazat tabulku",
+    "openSheet": "Otevřít jako tabulkový list",
+    "sheetButton": "List",
     "insertFormula": "Vložit vzorec",
     "formulaNoMatch": "Žádný vzorec neodpovídá",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "Konstanta tau",
       "PHI": "Zlatý řez"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Ovládání listu",
+    "clearFill": "Zrušit barvu buňky",
+    "selectedCell": "Vybraná buňka",
+    "formulaBarLabel": "Řádek vzorců",
+    "formulaBarPlaceholder": "Hodnota nebo =SUM(B2:B7)",
+    "dimensions": "Řádky: {{rows}} × sloupce: {{cols}}",
+    "addRow": "Přidat řádek",
+    "warnSoft": "Velký list (počet řádků: {{rows}}) může zpomalit úpravy této poznámky v zobrazení dokumentu.",
+    "warnHigh": "Velmi velký list (počet řádků: {{rows}}, {{share}} % z limitu synchronizace 1 MB). Zvaž rozdělení do dvou poznámek.",
+    "warnLimit": "Poznámka přesahuje limit synchronizace 1 MB. Zůstane jen na tomto zařízení, dokud ji nezkrátíš nebo nerozdělíš."
   },
   "find": {
     "previous": "Předchozí výskyt",

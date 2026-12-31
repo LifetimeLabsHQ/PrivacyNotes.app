@@ -375,12 +375,12 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
     endSignOutMark(mark);
     return false;
   }
-  markPhoneShareInboxPending('device');
   const localOnlySync = !isWipe && isUnsyncedLocalVault();
   logAuthEvent('auth:boot-finish-signout');
   const departingOwner = isWipe ? marker : (markOwner ?? marker);
-  const forgotten = removeAccountKeys(!isWipe && !localOnlySync, departingOwner);
   if (isWipe) {
+    markPhoneShareInboxPending('device');
+    const forgotten = removeAccountKeys(false, departingOwner);
     clearAllStorageKeys(credentialKey('privacynotes.signOutBegun'));
     announceSignOut('wipe');
     trackSignOutFinish(
@@ -401,14 +401,17 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
     );
     return true;
   }
+  // Sweep keys synchronously only when both the mark and localStorage marker
+  // agree on the departing owner; otherwise verify the DB owner mirror first
+  // so a newer account's session and credentials are never cleared early.
+  const syncKeysConfirmed = markOwner !== null && marker === markOwner;
+  let forgotten: Promise<boolean> | null = null;
+  if (syncKeysConfirmed) {
+    markPhoneShareInboxPending('device');
+    forgotten = removeAccountKeys(!localOnlySync, departingOwner);
+  }
   trackSignOutFinish(
     (async () => {
-      const storageCleared = await forgotten;
-      const syncPaused = isSyncPaused() || readFlag('privacynotes.syncPaused');
-      const localOnlyMirror =
-        !localOnlySync &&
-        ((await db.kv.get(LOCAL_ONLY_OWNER_KEY)) !== undefined ||
-          (syncPaused && (await db.kv.get(NEVER_SYNCED_OWNER_KEY)) !== undefined));
       const readVerifiedMirror = async (): Promise<string | null> => {
         const value = (await db.kv.get('ownerPubkey'))?.value;
         return typeof value === 'string' ? value : null;
@@ -430,6 +433,20 @@ export function finishInterruptedSignOut(onSignOutCleared?: () => void): boolean
         const mirror = await readVerifiedMirror();
         return holdsSignOutMark(mark) && currentOwner() === null && mirror === null;
       };
+      if (!syncKeysConfirmed) {
+        if (!(await stillDeparting())) {
+          if (holdsSignOutMark(mark)) endSignOutMark(mark);
+          return;
+        }
+        markPhoneShareInboxPending('device');
+        forgotten = removeAccountKeys(!localOnlySync, departingOwner);
+      }
+      const storageCleared = await forgotten!;
+      const syncPaused = isSyncPaused() || readFlag('privacynotes.syncPaused');
+      const localOnlyMirror =
+        !localOnlySync &&
+        ((await db.kv.get(LOCAL_ONLY_OWNER_KEY)) !== undefined ||
+          (syncPaused && (await db.kv.get(NEVER_SYNCED_OWNER_KEY)) !== undefined));
       if (!holdsSignOutMark(mark)) return;
       if (!(await stillDeparting())) {
         if (holdsSignOutMark(mark)) endSignOutMark(mark);

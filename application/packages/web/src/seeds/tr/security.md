@@ -29,7 +29,7 @@ Her seçenekte notlarınız cihazınızda şifrelenir. Aralarındaki fark, ifade
 
 Alttaki ikisi sıfır bilgidir: sunucumuzda notlarınızı açacak bir anahtar yoktur, bu yüzden bir mahkeme kararı onları açamaz. İlki bunu rahatlığa takas eder: ifadeniz bizim bir anahtarımızın altında sunucumuzda durur, böylece yeni bir cihaza hesabınızdan başka bir şey gerekmez. Sunucumuz bir gün ele geçirilirse o anahtar açığa çıkabilir.
 
-Google, Apple veya GitHub ile mi giriş yaptınız? İlk ikisi arasında daha sonra **Ayarlar > Hesap ve eşitleme > Anahtar saklama** altından geçiş yapabilirsiniz. Yalnızca ifadeyle açılmış bir hesapta ifade her zaman sizde kalır.
+Google, Apple veya GitHub ile mi giriş yaptınız? İlk iki seçenek arasında daha sonra **Ayarlar > Hesap > Anahtar saklama** bölümünden geçiş yapabilirsiniz. Yalnızca ifadeyle açılmış bir hesapta ifade her zaman sizde kalır.
 
 > [!warning] İfadenin bir kopyasını kendiniz saklayın
 > İfadeniz notlarınızı açar. Kendi saklamada kaybolan bir ifadeyi kimse kurtaramaz. <span style="color: #e03131">Bugün kâğıda yazın.</span>

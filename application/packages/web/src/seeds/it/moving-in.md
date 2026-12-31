@@ -7,7 +7,7 @@ title: Il trasloco
 
 Puoi portare qui quattro tipi di cose: note, pagine di diario, segnalibri e password.
 
-Apri **Impostazioni > Backup e archiviazione** e scegli **Importa da un'altra app**.
+Apri **Impostazioni > Trasferimento** e scegli **Importa**.
 
 ## Cosa puoi portare
 
@@ -41,7 +41,7 @@ Una pagina di diario contiene più del testo. Sopra l'area di scrittura ci sono 
 ## Segnalibri
 
 - [ ] Esporta i segnalibri del browser come file `.html`
-- [ ] Importa quel file: **Impostazioni > Backup e archiviazione > Importa da un'altra app > Segnalibri del browser**
+- [ ] Importa quel file: **Impostazioni > Trasferimento > Importa > Segnalibri del browser**
 
 Puoi anche incollare un link in una nota vuota. Titolo e icona del sito arrivano da soli: [privacynotes.app/it/help/import/browser-bookmarks](https://privacynotes.app/it/help/import/browser-bookmarks)
 

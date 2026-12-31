@@ -60,8 +60,13 @@ export type MenuUi = {
   ToggleItem: ComponentType<{ label: string; icon: ReactNode; checked: boolean; pro?: boolean; onClick: () => void }>;
 };
 
+// Keep the draft above the responsive menu. Changing between a sheet and a
+// popover remounts the fields, so only pass the finished form to the wrapper.
+const inline = (form: ReactNode) => form;
+
 type Props = {
   ui: MenuUi;
+  render?: (form: ReactNode, back: () => void) => ReactNode;
   note: LocalNote;
   /** The occurrence a repeating item was opened on. */
   occurrence: string | null;
@@ -91,13 +96,13 @@ function TimeField({ day, value, onCommit, onDraft, label, className = TIME_FIEL
 
 export default function ScheduleView({
   ui, note, occurrence, journalDays, onSetJournalDate, onSetNoteDate, onEdit,
-  alertsUnlocked, showPro, onUpgrade, onBack, initialSub,
+  alertsUnlocked, showPro, onUpgrade, onBack, initialSub, render: menu = inline,
 }: Props) {
   const { t } = useTranslation(['shell', 'trackers']);
   const { BackRow, Group, ActionItem, ToggleItem } = ui;
   const [sub, setSub] = useState<Sub>(initialSub ?? 'main');
   const [autoOpenTime, setAutoOpenTime] = useState(false);
-  useEffect(() => (sub === 'main' ? undefined : pushEscapeHandler(() => setSub(sub === 'repeatCustom' ? 'repeat' : 'main'))), [sub]);
+  const render = (form: ReactNode) => menu(form, sub === 'main' ? onBack : () => setSub(sub === 'repeatCustom' ? 'repeat' : 'main'));
 
   const journal = note.type === 'journal';
   const event = note.type === 'event';
@@ -159,7 +164,7 @@ export default function ScheduleView({
   }
 
   if (sub === 'start' && task && shownDay && shownDue) {
-    return (
+    return render(
       <>
         <BackRow title={t('taskReminder.startDate')} onBack={() => setSub('main')} />
         <div className="px-3 pt-3 pb-2">
@@ -195,7 +200,7 @@ export default function ScheduleView({
   }
 
   if (sub === 'due' && task && shownDay && shownDue) {
-    return (
+    return render(
       <>
         <BackRow title={t('taskReminder.dueDate')} onBack={() => setSub('main')} />
         <div className="px-3 pt-3 pb-2">
@@ -216,7 +221,7 @@ export default function ScheduleView({
   }
 
   if (sub === 'starts' && event && shownDay) {
-    return (
+    return render(
       <>
         <BackRow title={t('noteOptionsMenu.starts')} onBack={() => setSub('main')} />
         <div className="px-3 pt-3 pb-2">
@@ -241,7 +246,7 @@ export default function ScheduleView({
   }
 
   if (sub === 'ends' && shownDay) {
-    return (
+    return render(
       <>
         <BackRow title={t('noteOptionsMenu.ends')} onBack={() => setSub('main')} />
         <div className="px-3 pt-3 pb-2">
@@ -271,7 +276,7 @@ export default function ScheduleView({
 
   if (sub === 'repeat' && shownDay) {
     const current = s?.repeat ?? null;
-    return (
+    return render(
       <>
         <BackRow title={t('repeat.label')} onBack={() => setSub('main')} />
         <Group>
@@ -302,15 +307,15 @@ export default function ScheduleView({
   }
 
   if (sub === 'repeatCustom' && s) {
-    return <CustomRepeat ui={ui} day={s.day} current={s.repeat ?? null} onBack={() => setSub('repeat')} onApply={(r) => { onEdit({ repeat: r }); setSub('main'); }} />;
+    return <CustomRepeat ui={ui} render={render} day={s.day} current={s.repeat ?? null} onBack={() => setSub('repeat')} onApply={(r) => { onEdit({ repeat: r }); setSub('main'); }} />;
   }
 
   if (sub === 'alerts' && s && shownDay) {
-    return <AlertsView ui={ui} day={shownDay} timed={!!s.time} alerts={s.alerts ?? []} onBack={() => setSub('main')} onChange={(alerts) => onEdit({ alerts })} />;
+    return <AlertsView ui={ui} render={render} day={shownDay} timed={!!s.time} alerts={s.alerts ?? []} onBack={() => setSub('main')} onChange={(alerts) => onEdit({ alerts })} />;
   }
 
   const title = t(documentScheduleKey(note.type));
-  return (
+  return render(
     <>
       <BackRow title={title} onBack={onBack} />
       {quickPresets.length > 0 && (
@@ -475,7 +480,15 @@ export default function ScheduleView({
 /** The alerts of an item: the presets as switches (five at most), then a
  *  custom row. A timed item counts in minutes before; an all-day item in
  *  days before, at a time. */
-export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; day: string; timed: boolean; alerts: Alert[]; onBack: () => void; onChange: (alerts: Alert[]) => void }) {
+export function AlertsView({ ui, day, timed, alerts, onBack, onChange, render = inline }: {
+  ui: MenuUi;
+  day: string;
+  timed: boolean;
+  alerts: Alert[];
+  onBack: () => void;
+  onChange: (alerts: Alert[]) => void;
+  render?: (form: ReactNode) => ReactNode;
+}) {
   const { t } = useTranslation('shell');
   const { BackRow, Group, ActionItem } = ui;
   const defaultAllDayAt = defaultAllDayAlertAt(loadLocalSettings().calendar);
@@ -519,7 +532,7 @@ export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: M
     }
   }
   if (pickDate) {
-    return (
+    return render(
       <>
         <BackRow title={t('alerts.specificDate')} onBack={() => setPickDate(false)} />
         <div className="px-3 pt-3 pb-2">
@@ -551,7 +564,7 @@ export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: M
       </>
     );
   }
-  return (
+  return render(
     <>
       <BackRow title={t('alerts.label')} onBack={onBack} />
       <Group>
@@ -652,7 +665,14 @@ export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: M
 
 /** Custom repeat: every N units, the weekdays of a weekly repeat, the day or
  *  the Nth weekday of a monthly one, and how it ends. */
-export function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi; day: string; current: Repeat | null; onBack: () => void; onApply: (r: Repeat) => void }) {
+export function CustomRepeat({ ui, day, current, onBack, onApply, render = inline }: {
+  ui: MenuUi;
+  day: string;
+  current: Repeat | null;
+  onBack: () => void;
+  onApply: (r: Repeat) => void;
+  render?: (form: ReactNode) => ReactNode;
+}) {
   const { t } = useTranslation('shell');
   const { BackRow } = ui;
   const [every, setEvery] = useState<RepeatUnit>(current?.every ?? 'week');
@@ -683,7 +703,7 @@ export function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi
     ...(current?.skip?.length ? { skip: current.skip } : {}),
   };
   const radio = (on: boolean) => `w-4 h-4 rounded-full border-2 ${on ? 'border-accent bg-accent' : 'border-divider'}`;
-  return (
+  return render(
     <>
       <BackRow title={t('repeat.custom')} onBack={onBack} />
       <div className="px-4 py-3 space-y-3 text-compact text-pn">

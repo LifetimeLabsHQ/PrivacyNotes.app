@@ -1,7 +1,7 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Check, type Icon } from './icons';
 import { TOUCH_ROW } from './touchTarget';
-import { Popover } from './ui';
+import { Callout, Popover } from './ui';
 import type { View } from './views';
 
 export interface SidebarOption {
@@ -41,33 +41,44 @@ export function SidebarOptionsPopover({
   options: SidebarOption[];
   /** The icon button this menu hangs from; also excluded from outside-click. */
   anchorRef: RefObject<HTMLElement | null>;
-  onToggle: (key: View) => void;
+  onToggle: (key: View, explain: (message: string) => void) => void;
   onClose: () => void;
 }) {
+  const [blocked, setBlocked] = useState<{ key: View; message: string } | null>(null);
   return (
     <Popover
       open
       anchorRef={anchorRef}
       onClose={onClose}
       label={title}
+      contentKey={blocked?.key}
       className="w-56 !px-0 !py-2 !z-[9999]"
     >
       <div className="px-3 pb-1.5 text-meta font-semibold tracking-wider uppercase text-pn-muted">
         {title}
       </div>
       {options.map((o) => (
-        <button
-          key={o.key}
-          type="button"
-          role="checkbox"
-          aria-checked={o.checked}
-          onClick={() => onToggle(o.key)}
-          className={`w-full flex items-center gap-2.5 px-3 py-1.5 ${TOUCH_ROW} text-body text-pn hover:bg-pn/5 transition`}
-        >
-          <o.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
-          <span className="flex-1 min-w-0 text-start truncate">{o.label}</span>
-          <ViewCheckBox checked={o.checked} />
-        </button>
+        <div key={o.key}>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={o.checked}
+            onClick={() => {
+              setBlocked(null);
+              onToggle(o.key, (message) => setBlocked({ key: o.key, message }));
+            }}
+            className={`w-full flex items-center gap-2.5 px-3 py-1.5 ${TOUCH_ROW} text-body text-pn hover:bg-pn/5 transition`}
+          >
+            <o.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
+            <span className="flex-1 min-w-0 text-start truncate">{o.label}</span>
+            <ViewCheckBox checked={o.checked} />
+          </button>
+          {blocked?.key === o.key && (
+            <div className="mx-2 my-1" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
+              <Callout tone="danger" className="[overflow-wrap:anywhere]">{blocked.message}</Callout>
+            </div>
+          )}
+        </div>
       ))}
     </Popover>
   );

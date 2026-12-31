@@ -7,7 +7,7 @@ title: A mudança
 
 Você pode trazer quatro tipos de coisa: notas, entradas de diário, marcadores e senhas.
 
-Abra **Configurações > Backup e armazenamento** e escolha **Importar de outro app**.
+Abra **Configurações > Transferência** e escolha **Importar**.
 
 ## O que dá para trazer
 
@@ -41,7 +41,7 @@ Uma entrada de diário guarda mais do que texto. Acima da área de escrita ficam
 ## Marcadores
 
 - [ ] Exporte os favoritos do seu navegador como arquivo `.html`
-- [ ] Importe esse arquivo: **Configurações > Backup e armazenamento > Importar de outro app > Favoritos do navegador**
+- [ ] Importe esse arquivo em **Configurações > Transferência > Importar > Favoritos do navegador**
 
 Você também pode colar um link em uma nota vazia. O título e o ícone do site chegam sozinhos: [privacynotes.app/br/help/import/browser-bookmarks](https://privacynotes.app/br/help/import/browser-bookmarks)
 

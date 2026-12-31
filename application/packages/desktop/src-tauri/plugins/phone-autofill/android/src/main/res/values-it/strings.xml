@@ -14,7 +14,7 @@
     <string name="pn_af_phrase_suspended_title">Compilazione automatica in pausa</string>
     <string name="pn_af_phrase_suspended_body">Apri PrivacyNotes per completare il cambio della frase di recupero e riattivare la compilazione automatica.</string>
     <string name="pn_af_not_set_up_title">Configura in PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">Apri PrivacyNotes &gt; Impostazioni &gt; Questo dispositivo &gt; Compilazione automatica sul telefono per attivare Compilazione automatica sul telefono.</string>
+    <string name="pn_af_not_set_up_body">Per attivare la compilazione automatica, apri PrivacyNotes &gt; Impostazioni &gt; Compilazione automatica sul telefono.</string>
     <string name="pn_af_unencrypted_page">Pagina HTTP non cifrata. Cerca per compilare un accesso o un codice.</string>
     <string name="pn_af_for_this_site">Per questo sito</string>
     <string name="pn_af_all_matches">Tutti i risultati</string>
@@ -48,7 +48,7 @@
     <string name="pn_af_pin_app_confirm_body">Associa il certificato di firma di {{package}} a \"{{name}}\" così verrà riconosciuta automaticamente la prossima volta.</string>
     <string name="pn_af_pin_app_confirm_button">Compila e collega app</string>
     <string name="pn_af_config_title">Compilazione automatica PrivacyNotes</string>
-    <string name="pn_af_config_body">Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes &gt; Impostazioni &gt; Questo dispositivo &gt; Compilazione automatica sul telefono.</string>
+    <string name="pn_af_config_body">Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes &gt; Impostazioni &gt; Compilazione automatica sul telefono.</string>
     <string name="pn_af_biometric_prompt_reason">Sblocca PrivacyNotes per compilare le tue credenziali</string>
     <string name="pn_af_cxp_export_account_sub">Accessi e passkey salvati</string>
     <string name="pn_af_cxp_export_title">Esportare in {{app}}?</string>

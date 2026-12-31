@@ -1,4 +1,4 @@
-import type { KeyboardEventHandler, ReactNode, RefObject } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { ListSearchInput } from '../ListSearchInput';
 import { Modal, ModalFooter } from './Modal';
 
@@ -25,14 +25,7 @@ export function PickerModal({
   icon?: ReactNode;
   subtitle?: ReactNode;
   onClose: () => void;
-  search?: {
-    value: string;
-    onChange: (v: string) => void;
-    placeholder: string;
-    ariaLabel?: string;
-    onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
-    inputRef?: RefObject<HTMLInputElement | null>;
-  };
+  search?: ComponentProps<typeof ListSearchInput>;
   subHeader?: ReactNode;
   footer?: ReactNode;
   maxWidth?: string;
@@ -54,14 +47,7 @@ export function PickerModal({
     >
       {search && (
         <div className="px-4 pt-3 pb-2 shrink-0">
-          <ListSearchInput
-            value={search.value}
-            onChange={search.onChange}
-            placeholder={search.placeholder}
-            ariaLabel={search.ariaLabel}
-            onKeyDown={search.onKeyDown}
-            inputRef={search.inputRef}
-          />
+          <ListSearchInput {...search} />
         </div>
       )}
       {subHeader}

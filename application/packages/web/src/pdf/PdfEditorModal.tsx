@@ -32,6 +32,7 @@ import {
   StatusLine,
 } from '../ui';
 import { DockableWindow } from '../ui/DockableWindow';
+import { useMediaQuery } from '../useIsMobile';
 import { formatFileSize } from '../attachmentValidation';
 import { saveBlob, saveFailureText } from '../saveFile';
 import { mediaWipeSignal } from '../mediaWipe';
@@ -147,6 +148,7 @@ function PdfDocumentModal({
 }: PdfEditorCallbacks & { request: PdfEditSingleRequest | PdfMergeRequest }) {
   const { t } = useTranslation(['media', 'settings', 'editor', 'shell', 'security', 'common']);
   const isMerge = request.kind === 'merge';
+  const short = useMediaQuery('(max-height: 500px)');
   const [session] = useState(mediaWipeSignal);
   const baseFilename = isMerge ? t('pdfEdit.mergedName') : request.filename;
 
@@ -654,6 +656,7 @@ function PdfDocumentModal({
       ? t('pdfEdit.compressDescSmall')
       : t('pdfEdit.compressDescTiny');
 
+  const pagesHint = <p className="min-w-24 flex-1 text-small text-pn-muted">{t('pdfEdit.pagesHint')}</p>;
   const headingText = isMerge ? t('pdfEdit.mergeTitle') : t('pdfEdit.title');
   const sizeText = sourceBytesTotal > 0 ? formatFileSize(sourceBytesTotal) : null;
   const headerTitle = (
@@ -674,6 +677,7 @@ function PdfDocumentModal({
     <DockableWindow
       storagePrefix="privacynotes.pdfEditor"
       title={headerTitle}
+      compactHeader={short}
       icon={<FilePdf />}
       onClose={safeClose}
       normalClassName="max-w-3xl h-[min(88vh,48rem)]"
@@ -684,20 +688,21 @@ function PdfDocumentModal({
           data-wide={!docked || undefined}
           className="group/window flex-1 min-h-0 flex flex-col"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+          <div className={`flex-1 min-h-0 overflow-y-auto ${short ? 'px-4 py-1 space-y-1' : 'px-6 py-4 space-y-4'}`}>
             {loadError ? (
               <Callout tone="danger">{loadError}</Callout>
             ) : loading ? (
               <StatusLine busy>{t('viewer.pdfLoading')}</StatusLine>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <SettingsSegmented
                     value={tab}
                     options={tabOptions}
                     onChange={setTab}
                     label={t('pdfEdit.tabsAria')}
                   />
+                  {short && tab === 'pages' && pages.length > 0 && pagesHint}
                   <div className="flex items-center gap-2">
                     <span className="text-small text-pn-muted tabular-nums">
                       {t('viewer.pageCount', { count: pages.length })}
@@ -721,9 +726,7 @@ function PdfDocumentModal({
                   <div className="space-y-3">
                     {pages.length === 0 ? (
                       <Callout tone="warning">{t('pdfEdit.allPagesRemoved')}</Callout>
-                    ) : (
-                      <p className="text-small text-pn-muted">{t('pdfEdit.pagesHint')}</p>
-                    )}
+                    ) : !short && pagesHint}
 
                     <div
                       className={`grid gap-3 ${
@@ -736,6 +739,7 @@ function PdfDocumentModal({
                     >
                       {pages.map((page, index) => {
                         const selected = selectedIds.has(page.id);
+                        const quarterTurn = page.rotation % 180 !== 0;
                         return (
                           <div
                             key={page.id}
@@ -774,16 +778,22 @@ function PdfDocumentModal({
                             <button
                               type="button"
                               onClick={() => toggleSelect(page.id)}
-                              className="relative flex items-center justify-center rounded-md bg-white border border-divider/60 overflow-hidden aspect-[3/4] w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                              aria-label={t('pdfEdit.pageSelectAria', { page: index + 1 })}
+                              aria-pressed={selected}
+                              className="relative block rounded-md bg-white border border-divider/60 overflow-hidden aspect-[3/4] w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
                               {page.thumbUrl && (
-                                <img
-                                  src={page.thumbUrl}
-                                  alt=""
-                                  draggable={false}
-                                  className="max-w-full max-h-full object-contain transition-transform"
-                                  style={page.rotation ? { transform: `rotate(${page.rotation}deg)` } : undefined}
-                                />
+                                <span className="absolute inset-0 flex items-center justify-center [container-type:size]">
+                                  <img
+                                    src={page.thumbUrl}
+                                    alt=""
+                                    draggable={false}
+                                    className={`object-contain transition-transform ${
+                                      quarterTurn ? 'max-w-[100cqh] max-h-[100cqw] shrink-0' : 'max-w-full max-h-full'
+                                    }`}
+                                    style={page.rotation ? { transform: `rotate(${page.rotation}deg)` } : undefined}
+                                  />
+                                </span>
                               )}
                             </button>
 
@@ -827,43 +837,6 @@ function PdfDocumentModal({
                       className="hidden"
                       onChange={(e) => void handleAddPdfFiles(e)}
                     />
-
-                    {extractLoss && <Callout tone="warning">{t('pdfEdit.extractLoss')}</Callout>}
-                    {selectedIds.size > 0 && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider bg-track/50 px-3 py-2">
-                        <span className="text-small font-medium text-pn tabular-nums">
-                          {t('pdfEdit.selectedCount', { count: selectedIds.size })}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Button
-                            icon={<Scissors aria-hidden="true" />}
-                            onClick={() => void handleExtractSelected()}
-                            disabled={busy}
-                          >
-                            {t('pdfEdit.extractSelected')}
-                          </Button>
-                          <Button
-                            icon={<ArrowClockwise aria-hidden="true" />}
-                            onClick={rotateSelected}
-                            disabled={busy}
-                          >
-                            {t('pdfEdit.rotate')}
-                          </Button>
-                          <Button
-                            action="remove"
-                            onClick={removeSelected}
-                            disabled={busy}
-                          />
-                          <Button
-                            icon={<ArrowCounterClockwise aria-hidden="true" />}
-                            onClick={() => setSelectedIds(new Set())}
-                            disabled={busy}
-                          >
-                            {t('editor:doodle.clear')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -992,45 +965,86 @@ function PdfDocumentModal({
             )}
           </div>
 
+          {/* Keep the grid usable even if translated actions or a warning wrap onto more lines. */}
           {tab !== 'images' && (
-            <ModalFooter bar>
-              <Button action="cancel" onClick={safeClose} disabled={busyText !== null} />
-              <Button
-                icon={<Download aria-hidden="true" />}
-                onClick={() => void handleOutput('download')}
-                disabled={!canDownloadCurrent}
-              >
-                {t('common:updateToast.download')}
-              </Button>
-              {canReplace ? (
-                <>
-                  <Button
-                    icon={<Copy aria-hidden="true" />}
-                    onClick={() => void handleOutput('copy')}
-                    disabled={!canSavePagesOrCompress}
-                  >
-                    {t('pdfEdit.saveCopy')}
-                  </Button>
+            <div className="shrink-0 max-h-[max(52%,calc(100%_-_10rem))] [@media(max-height:300px)]:max-h-[max(52%,calc(100%_-_5rem))] overflow-y-auto">
+              {tab === 'pages' && !loading && !loadError && selectedIds.size > 0 && (
+                <div className={`border-t border-divider bg-surface-2 space-y-2 ${short ? 'px-3 py-1' : 'px-6 py-2.5'}`}>
+                  {extractLoss && <Callout tone="warning">{t('pdfEdit.extractLoss')}</Callout>}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="flex-1 min-w-min text-small font-medium text-pn tabular-nums">
+                      {t('pdfEdit.selectedCount', { count: selectedIds.size })}
+                    </span>
+                    <div className={`flex flex-wrap items-center gap-1.5 ${short ? '[&>button]:px-2' : ''}`}>
+                      <Button
+                        icon={<Scissors aria-hidden="true" />}
+                        onClick={() => void handleExtractSelected()}
+                        disabled={busy}
+                      >
+                        {t('pdfEdit.extractSelected')}
+                      </Button>
+                      <Button
+                        icon={<ArrowClockwise aria-hidden="true" />}
+                        onClick={rotateSelected}
+                        disabled={busy}
+                      >
+                        {t('pdfEdit.rotate')}
+                      </Button>
+                      <Button
+                        action="remove"
+                        onClick={removeSelected}
+                        disabled={busy}
+                      />
+                      <Button
+                        icon={<ArrowCounterClockwise aria-hidden="true" />}
+                        onClick={() => setSelectedIds(new Set())}
+                        disabled={busy}
+                      >
+                        {t('editor:doodle.clear')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <ModalFooter bar compact={short}>
+                <Button action="cancel" onClick={safeClose} disabled={busyText !== null} />
+                <Button
+                  icon={<Download aria-hidden="true" />}
+                  onClick={() => void handleOutput('download')}
+                  disabled={!canDownloadCurrent}
+                >
+                  {t('common:updateToast.download')}
+                </Button>
+                {canReplace ? (
+                  <>
+                    <Button
+                      icon={<Copy aria-hidden="true" />}
+                      onClick={() => void handleOutput('copy')}
+                      disabled={!canSavePagesOrCompress}
+                    >
+                      {t('pdfEdit.saveCopy')}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      icon={<Check aria-hidden="true" />}
+                      onClick={() => void handleOutput('replace')}
+                      disabled={!canSavePagesOrCompress || formLoss}
+                    >
+                      {t('editor:find.replace')}
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     variant="primary"
                     icon={<Check aria-hidden="true" />}
-                    onClick={() => void handleOutput('replace')}
-                    disabled={!canSavePagesOrCompress || formLoss}
+                    onClick={() => void handleOutput('copy')}
+                    disabled={!canSavePagesOrCompress}
                   >
-                    {t('editor:find.replace')}
+                    {isMerge ? t('pdfEdit.savePdf') : t('pdfEdit.saveCopy')}
                   </Button>
-                </>
-              ) : (
-                <Button
-                  variant="primary"
-                  icon={<Check aria-hidden="true" />}
-                  onClick={() => void handleOutput('copy')}
-                  disabled={!canSavePagesOrCompress}
-                >
-                  {isMerge ? t('pdfEdit.savePdf') : t('pdfEdit.saveCopy')}
-                </Button>
-              )}
-            </ModalFooter>
+                )}
+              </ModalFooter>
+            </div>
           )}
         </div>
       )}

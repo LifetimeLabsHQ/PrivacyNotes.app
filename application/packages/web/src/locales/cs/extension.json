@@ -6,6 +6,7 @@
     "commandSaveNote": "Uložit stránku jako poznámku",
     "commandLock": "Zamknout trezor",
     "commandGenerate": "Vygenerovat heslo a zkopírovat ho",
+    "commandNinja": "Otevřít rychlý přístup Ninja",
     "commandSaveBookmark": "Uložit stránku jako záložku",
     "commandSaveTabs": "Uložit otevřené karty jako záložky",
     "commandNewNote": "Napsat novou poznámku",
@@ -37,13 +38,13 @@
   "connect": {
     "title": "Připojit tento prohlížeč",
     "step1": "Otevři PrivacyNotes na tomto počítači nebo use.privacynotes.app.",
-    "step2": "Otevři Nastavení > Aplikace a pluginy > Rozšíření prohlížeče a zvol Vytvořit kód.",
+    "step2": "Otevři Nastavení > Prohlížeč a zvol Vytvořit kód.",
     "step3": "Vlož kód sem.",
     "codeLabel": "Kód z aplikace",
     "paste": "Vložit",
     "connect": "Připojit",
     "badCode": "Tento kód není úplný. Zkopíruj ho z aplikace znovu.",
-    "usedCode": "Tento kód je už použitý nebo starší než 10 minut. Vytvoř v aplikaci nový. Připojené prohlížeče najdeš v Nastavení > Aplikace a pluginy > Rozšíření prohlížeče.",
+    "usedCode": "Tento kód už někdo použil nebo je starší než 10 minut. Vytvoř v aplikaci nový. Připojené prohlížeče najdeš v Nastavení > Prohlížeč.",
     "offline": "Nelze se spojit s PrivacyNotes. Zkontroluj připojení a zkus to znovu.",
     "connected": "Připojeno",
     "connectedClips": "Ukládání stránek je připravené.",
@@ -68,9 +69,16 @@
     "pick": "Vybrat",
     "pickParts": "Vybrat části",
     "pickHelp": "Vyber části, které chceš zachovat v pořadí na stránce.",
+    "pickHint": "Kliknutím vyber části, které chceš zachovat. Kliknutím uvnitř vybrané části vynecháš jen daný úsek.",
+    "pickCounts": "Slov: {{words}} · obrázků: {{pictures}}",
+    "pickTooBig": "Výběr je moc velký. Před uložením některou část odeber.",
+    "pickUnavailable": "Na této kartě se nepodařilo spustit výběr částí stránky.",
     "capture": "Zachytit",
     "screenshot": "Zachytit oblast",
     "cropHelp": "Přetažením vyber část obrázku, kterou chceš uložit.",
+    "shotDrag": "Přetažením vyber část, kterou chceš zachovat.",
+    "shotWhole": "Celá viditelná část stránky",
+    "shotSaved": "Snímek obrazovky byl uložen.",
     "cropUnavailable": "Tuto kartu se nepodařilo zachytit. Otevři rozšíření přímo na stránce a zkus to znovu.",
     "pageChanged": "Stránka se změnila. Otevři znovu ukládání stránky.",
     "selection": "Výběr",
@@ -238,6 +246,9 @@
     "label": "Uložit stránku nebo Trezor",
     "clip": "Uložit stránku"
   },
+  "header": {
+    "popOut": "Otevřít v novém okně"
+  },
   "notice": {
     "clearsIn": "Vymaže se za {{seconds}} s",
     "copyFailed": "Nepodařilo se zkopírovat",
@@ -257,6 +268,7 @@
     "goesOutOnline": "Odešle se, až budeš online"
   },
   "fill": {
+    "filled": "Vyplněno",
     "notFilled": "Nevyplněno",
     "couldNot": "Nepodařilo se vyplnit",
     "nothing": "Na této stránce není přihlašovací pole",
@@ -388,5 +400,10 @@
     "saveButton_few": "Uložit {{count}} karty",
     "collapsed_one": "Sloučena {{count}} duplicitní otevřená karta",
     "collapsed_few": "Sloučeny {{count}} duplicitní otevřené karty"
+  },
+  "palette": {
+    "placeholder": "Hledat v Trezoru nebo spustit akci...",
+    "actionCross": "Zablokováno. Tento formulář odesílá tvoje přihlašovací údaje na jiný web.",
+    "noAlias": "Nejdřív v generátoru nastav e-mailový alias."
   }
 }

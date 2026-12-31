@@ -13,6 +13,7 @@ import type { Connection } from '../../src/connection';
 import { deriveProof } from '../../src/proof';
 import { unlock } from '../../src/logins';
 import { startEnrollment } from '../../src/biometric';
+import { closePopupSurface } from '../../src/popout';
 
 export function BiometricView({ connection, onDone }: { connection: Connection; onDone: (on: boolean) => void }) {
   const { t } = useTranslation('extension');
@@ -35,7 +36,13 @@ export function BiometricView({ connection, onDone }: { connection: Connection; 
       return;
     }
     const ok = await startEnrollment(proof, connection);
-    if (import.meta.env.FIREFOX) return window.close();
+    if (import.meta.env.FIREFOX) {
+      if (closePopupSurface()) return;
+      setBusy(false);
+      if (!ok) return setError(t('biometric.failed'));
+      onDone(false);
+      return;
+    }
     setBusy(false);
     if (!ok) return setError(t('biometric.failed'));
     onDone(true);

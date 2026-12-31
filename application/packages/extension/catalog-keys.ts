@@ -175,6 +175,14 @@ export const BORROWED_KEYS: readonly string[] = [
   'stats:wellness.pixels.nextYear',
   // Inline autofill menu reused labels.
   'autofill:badgePasskey',
+  'autofill:forThisSite',
   'common:quickSwitcher.ninjaLockedTitle',
+  'common:quickSwitcher.jumpTo',
+  'common:quickSwitcher.move',
+  'common:quickSwitcher.open',
+  'common:quickSwitcher.close',
+  'common:state.noResults',
+  'security:connectedAccounts.continueProvider',
+  'settings:ninjaGuide.actions.keys.open',
   'security:phoneAutofill.toggleLabel',
 ];

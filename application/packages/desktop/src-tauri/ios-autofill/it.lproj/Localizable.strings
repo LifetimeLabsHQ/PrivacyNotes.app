@@ -12,7 +12,7 @@
 "phraseSuspendedTitle" = "Compilazione automatica in pausa";
 "phraseSuspendedBody" = "Apri PrivacyNotes per completare il cambio della frase di recupero e riattivare la compilazione automatica.";
 "notSetUpTitle" = "Configura in PrivacyNotes";
-"notSetUpBody" = "Apri PrivacyNotes > Impostazioni > Questo dispositivo > Compilazione automatica sul telefono per attivare Compilazione automatica sul telefono.";
+"notSetUpBody" = "Per attivare la compilazione automatica, apri PrivacyNotes > Impostazioni > Compilazione automatica sul telefono.";
 "unencryptedPage" = "Pagina HTTP non cifrata. Cerca per compilare un accesso o un codice.";
 "forThisSite" = "Per questo sito";
 "allMatches" = "Tutti i risultati";
@@ -46,7 +46,7 @@
 "pinAppConfirmBody" = "Associa il certificato di firma di {{package}} a \"{{name}}\" così verrà riconosciuta automaticamente la prossima volta.";
 "pinAppConfirmButton" = "Compila e collega app";
 "configTitle" = "Compilazione automatica PrivacyNotes";
-"configBody" = "Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes > Impostazioni > Questo dispositivo > Compilazione automatica sul telefono.";
+"configBody" = "Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes > Impostazioni > Compilazione automatica sul telefono.";
 "biometricPromptReason" = "Sblocca PrivacyNotes per compilare le tue credenziali";
 "cxpExportAccountSub" = "Accessi e passkey salvati";
 "cxpExportTitle" = "Esportare in {{app}}?";

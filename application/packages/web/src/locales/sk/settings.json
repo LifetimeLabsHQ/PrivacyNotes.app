@@ -420,15 +420,17 @@
     "lineSpacingTitle": "Riadkovanie",
     "noteColorsTitle": "Farby priečinkov a značiek",
     "noteColorsPickerTitle": "Pre všetky priečinky a značky",
-    "noteColorsDesc": "Ako poznámka ukazuje farbu svojho priečinka alebo značky: celá poznámka, iba jej ikona, alebo vôbec.",
+    "noteColorsDesc": "Ako poznámka ukazuje farbu svojho priečinka alebo značky: celá poznámka, iba jej ikona, alebo vôbec. Farba vybraná priamo pre poznámku alebo šablónu vždy vyplní celé jej pozadie.",
     "noteColorsExampleTitle": "Víkend v Lisabone",
     "noteColorsExampleFolder": "Cestovanie, zelený priečinok",
     "noteColorsAccent": "Iba ikona",
     "noteColorsOff": "Vypnuté",
     "checkboxesTitle": "Zaškrtávacie políčka",
     "taskConfettiTitle": "Špeciálne efekty po zaškrtnutí",
-    "taskConfettiDesc": "Prehrá efekt, keď zaškrtneš políčko. Zaškrtni ľubovoľné nižšie pre ukážku a pridanie do svojho výberu.",
+    "taskConfettiDesc": "Po zaškrtnutí políčka sa prehrá efekt.",
     "checkboxEffects": {
+      "pickerHint": "Zaškrtni niektorý efekt nižšie. Prehrá sa ukážka a efekt sa pridá do tvojho výberu.",
+      "noneSelected": "Nie je vybratý žiadny efekt. Zaškrtni niektorý nižšie a prehrá sa.",
       "random": "Náhodné (všetky)",
       "searchPlaceholder": "Filtrovať efekty…",
       "filterLabel": "Kategórie efektov",
@@ -692,6 +694,7 @@
     },
     "spacesTitle": "Priestory",
     "spacesDesc": "Rozdeľ svoju knižnicu na samostatné priestory a zobrazuj vždy iba jeden z nich.",
+    "spacesTabShared": "Zdieľané a licencie",
     "lineSpacingDesc": "Medzera medzi riadkami a odsekmi pri písaní.",
     "lineSpacingTight": "Tesné",
     "resetDefaults": "Obnoviť predvolené",
@@ -1093,7 +1096,7 @@
     "localOnlyNotes_few": "{{count}} poznámky na tomto zariadení"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: ak chceš používať túto online funkciu, zapni synchronizáciu v časti Nastavenia > Účet a synchronizácia > Možnosti synchronizácie.",
+    "body": "{{feature}}: ak chceš používať túto online funkciu, zapni synchronizáciu v časti Nastavenia > ID & Sync.",
     "cta": "Prejsť na ID & Sync",
     "features": {
       "multiDevice": "Správa viacerých zariadení",

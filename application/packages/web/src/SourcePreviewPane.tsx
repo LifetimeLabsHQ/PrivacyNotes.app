@@ -1,38 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { diffChars } from 'diff';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { Editor, type EditorHandle } from './Editor';
 import { collapseMediaGaps, fixEmptyTaskItems } from './editorExtensions';
 import { OutlinePanel } from './OutlinePanel';
 import { firstBlockDirection } from './editorDirection';
 import { diffMiddle } from './sourceSurface/diffMiddle';
+import { sourceChanges, type Edit } from './sourceSurface/sourceChanges';
 import { editDelay } from './useDebouncedMarkdownSave';
 import { useCornerPanels, useStickyPillFocusClearance } from './useEditorPanels';
 import { useElementHeight } from './useElementSize';
 import { createPreviewFollow, type PreviewFollow } from './viewSwitchAnchor';
 import type { HeadingSizes, NoteFontOverride } from './noteFont';
 
-type Edit = NonNullable<ReturnType<typeof diffMiddle>>;
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
 
-// A formatting command can wrap the very words being edited in source.
-// Split a replacement into smaller edits around any unchanged text.
-function previewChanges(base: string, edit: Edit): Edit[] {
-  if (!edit.insert || edit.from === edit.to) return [edit];
-  const runs = diffChars(base.slice(edit.from, edit.to), edit.insert, { maxEditLength: 1000, timeout: 50 });
-  if (!runs) return [edit];
-  const edits: Edit[] = [];
-  let at = edit.from;
-  for (const run of runs) {
-    if (run.added || run.removed) {
-      const last = edits.at(-1);
-      const change = last?.to === at ? last : { from: at, to: at, insert: '' };
-      if (change !== last) edits.push(change);
-      if (run.added) change.insert += run.value;
-      else change.to += run.value.length;
-    }
-    if (!run.added) at += run.value.length;
-  }
-  return edits;
+function expandToWord(base: string, text: string, edit: Edit): Edit {
+  let { from, to } = edit;
+  while (from > 0 && WORD_CHAR.test(base[from - 1]!)) from--;
+  while (to < base.length && WORD_CHAR.test(base[to]!)) to++;
+  return { from, to, insert: text.slice(from, to + text.length - base.length) };
 }
 
 // Both columns can edit the last shared text before either timer fires.
@@ -43,8 +29,33 @@ function combineEdits(base: string, source: string, preview: string): string {
   const a = diffMiddle(base, source);
   const b = diffMiddle(base, preview);
   if (!a || !b) return preview;
-  const edits = a.to <= b.from || b.to <= a.from ? [a, b]
-    : [...previewChanges(base, a), ...previewChanges(base, b)];
+  const separated =
+    (a.to < b.from && /\s/.test(base.slice(a.to, b.from))) ||
+    (b.to < a.from && /\s/.test(base.slice(b.to, a.from)));
+  let edits: Edit[];
+  if (separated) edits = [a, b];
+  else {
+    const typed = sourceChanges(base, expandToWord(base, source, a));
+    const previewEdits = sourceChanges(base, expandToWord(base, preview, b));
+    const isDelete = (t: Edit) => t.from < t.to && !t.insert;
+    let i = 0;
+    let droppedAny = false;
+    // Keep explicit source edits where Markdown serialization rewrites
+    // the same characters. Insertions on either boundary wrap kept or
+    // replaced text, but never wrap a pure deletion.
+    const kept: Edit[] = [];
+    for (const edit of previewEdits) {
+      while (i < typed.length && (isDelete(typed[i]!) ? typed[i]!.to < edit.from : typed[i]!.to <= edit.from)) i++;
+      const t = typed[i];
+      const ok = !t || (isDelete(t) ? edit.to < t.from : edit.to <= t.from);
+      if (ok) kept.push(edit);
+      else droppedAny = true;
+    }
+    const other = droppedAny
+      ? kept.filter((edit) => edit.from !== edit.to || !typed.some((t) => edit.from >= t.from && edit.from <= t.to))
+      : kept;
+    edits = [...typed, ...other];
+  }
   let result = '';
   let at = 0;
   let last: Edit | undefined;
@@ -88,6 +99,7 @@ export function SourcePreviewPane({
   text,
   caretLine = null,
   lineNumbers = false,
+  leadingLines = 0,
   pane,
   first = false,
   findPill,
@@ -103,9 +115,9 @@ export function SourcePreviewPane({
   headingSizes,
 }: {
   text: string;
-  /** An edit in the preview, as Markdown: the caller writes it into the text.
-   *  Absent, the preview is read only (a read-only note). */
-  onEdit?: (markdown: string) => void;
+  /** A file can return the preview text it will send back after restoring
+   *  front matter and line endings. Without this callback the preview is read only. */
+  onEdit?: (markdown: string) => string | void;
   /** The preview editor's handle: its `flushPendingSave` sends an edit still
    *  in the save delay to `onEdit` now (vim's `:w` and quits). */
   editorRef?: Ref<EditorHandle>;
@@ -116,6 +128,8 @@ export function SourcePreviewPane({
   caretLine?: number | null;
   /** Number each block with the line it starts on (lineNumbers.ts). */
   lineNumbers?: boolean;
+  /** Hidden front matter offsets the numbers without entering the editable body. */
+  leadingLines?: number;
   pane: HTMLElement | null;
   /** The preview takes the start side (swapped), the text the end. A CSS
    *  order, so a swap moves the column and keeps its editor. */
@@ -181,8 +195,8 @@ export function SourcePreviewPane({
     // A save may beat the redraw, including a blur or unmount flush.
     const pending = pendingDraw.current;
     const next = pending ? combineEdits(shownRef.current, pending.text, markdown) : markdown;
-    remember(handleRef.current?.getEditor?.() ?? null, next, next !== markdown);
-    onEdit?.(next);
+    const shown = onEdit?.(next) ?? next;
+    remember(handleRef.current?.getEditor?.() ?? null, shown, next !== markdown);
   }, [onEdit, remember]);
 
   // Follow the text: on a scroll of the pane, and when either side changes
@@ -286,7 +300,7 @@ export function SourcePreviewPane({
           noteFont={noteFont}
           headingSizes={headingSizes}
           onReady={setEditor}
-          lineNumbers={lineNumbers ? { text: shownText, caretLine } : false}
+          lineNumbers={lineNumbers ? { text: '\n'.repeat(leadingLines) + shownText, caretLine } : false}
         />
       </div>
     </div>

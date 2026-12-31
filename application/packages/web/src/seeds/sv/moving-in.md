@@ -7,7 +7,7 @@ title: Flytten
 
 Du kan ta med dig fyra sorters saker: anteckningar, dagboksinlägg, bokmärken och lösenord.
 
-Öppna **Inställningar > Säkerhetskopiering och lagring** och välj **Importera från en annan app**.
+Öppna **Inställningar > Överföring** och välj **Importera**.
 
 ## Vad du kan ta med
 
@@ -41,7 +41,7 @@ Ett dagboksinlägg rymmer mer än text. Ovanför skrivytan sitter mätvärdena: 
 ## Bokmärken
 
 - [ ] Exportera din webbläsares bokmärken som en `.html`-fil
-- [ ] Importera den filen: **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app > Webbläsarbokmärken**
+- [ ] Importera filen under **Inställningar > Överföring > Importera > Webbläsarbokmärken**
 
 Du kan också klistra in en länk i en tom anteckning. Titeln och webbplatsikonen kommer av sig själva: [privacynotes.app/sv/help/import/browser-bookmarks](https://privacynotes.app/sv/help/import/browser-bookmarks)
 

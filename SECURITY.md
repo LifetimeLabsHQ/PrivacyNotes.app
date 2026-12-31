@@ -19,7 +19,7 @@ The server is Supabase (Postgres + Row Level Security) in Zurich. New pictures a
 - For an account that keeps its notes and files in storage of its own, how to reach that storage, encrypted like the settings. Never that storage's secret key or password, which stays on each device.
 - Nonces and timestamps required to sync and resolve order.
 - Sizes of the encrypted blobs (a row in a database has a size).
-- For Shared Spaces: public sharing device keys and labels, pending new-device approval requests, and Space membership roles with wrapped Space keys sealed to each approved device's public key.
+- For Shared Spaces: public sharing keys (derived per vault on current apps, or per device on older builds), an encrypted per-account Shared Space state blob, Space membership roles, pending invites (and legacy pending new-device approval requests on older builds), and wrapped Space keys sealed to each member's sharing public key.
 
 It does not store: titles, body text, tags, or anything derived from them. Phrase-flow users sign up with anonymous Supabase auth - no email, no name, no identifier tied to who they are. OAuth users (Google, Apple, GitHub) have an identity from the provider attached to their session; see the OAuth section below for what that does and does not mean.
 
@@ -85,7 +85,7 @@ What we explicitly do not collect or persist on accounts: user-agent strings, ge
 
 The content security policies enforce both, and [VERIFY.md](VERIFY.md#tier-1-one-minute-no-tools) shows how to read them yourself.
 
-**Plugins run their compiled code in one worker.** The optional plugins of Settings > Apps & plugins > Manage plugins run their WebAssembly in a single worker. Its policy blocks JavaScript `eval` and network connections. On the web it can import scripts only from the app's own assets. The app's pages and its other workers allow no WebAssembly, except in the Linux app, whose web view does not enforce that rule ([THREAT_MODEL.md](THREAT_MODEL.md#plugins)).
+**Plugins run their compiled code in one worker.** The optional plugins of Settings > Plugins run their WebAssembly in a single worker. Its policy blocks JavaScript `eval` and network connections. On the web it can import scripts only from the app's own assets. The app's pages and its other workers allow no WebAssembly, except in the Linux app, whose web view does not enforce that rule ([THREAT_MODEL.md](THREAT_MODEL.md#plugins)).
 
 On IP addresses: Cloudflare and Supabase transiently process them at the network layer for routing and abuse prevention, and our rate limits use them, some only as the keyed hashes listed above. We do not write IPs into user records or associate them with content.
 
@@ -101,7 +101,7 @@ At OAuth signup you choose the most consequential setting in the product. **Cust
 
 **A known weakness.** Retrieving a custodial phrase needs a fresh eligible session in the minutes after sign-in, capped to a limited number of new sessions a day per account, and when two-factor sign-in is on a code from the last few minutes, but no signature from your phrase, because a new device does not hold a signing key yet. An older copied session token is refused, whereas without two-factor sign-in a fresh sign-in by someone who can sign in to your provider account (such as from a copied browser profile still signed in there) can still fetch the phrase. Details are in [THREAT_MODEL.md](THREAT_MODEL.md#custodial-keep-it-simple).
 
-**You can change your mind in either direction** from Settings > Account & sync > Key custody, effective immediately. Leaving deletes our copy, though a host backup can hold it for up to seven days, and asks you to retype three of your recovery words first. Returning uploads it again, only from an explicit settings choice. Both directions need an eligible account session and a signature from your own account key, with a fresh authenticator code when two-factor sign-in is on, so a stolen session alone can neither plant a phrase nor remove one. The cost of that choice: the phrase can reach our server from any signed-in device, not only at sign-up.
+**You can change your mind in either direction** from Settings > Account > Key custody, effective immediately. Leaving deletes our copy, though a host backup can hold it for up to seven days, and asks you to retype three of your recovery words first. Returning uploads it again, only from an explicit settings choice. Both directions need an eligible account session and a signature from your own account key, with a fresh authenticator code when two-factor sign-in is on, so a stolen session alone can neither plant a phrase nor remove one. The cost of that choice: the phrase can reach our server from any signed-in device, not only at sign-up.
 
 **Why offer it at all:** for many people the realistic alternative is not a stricter notes app but a plaintext one. If you came for the guarantee the rest of this document describes, use the phrase flow.
 
@@ -111,7 +111,7 @@ Optional two-factor sign-in asks for a code from your authenticator before a new
 
 Setup requires you to save the reusable 2FA backup key outside PrivacyNotes and confirm the saved copy. To replace a lost authenticator, add that key to another authenticator app. It restores codes, not a lost phrase or provider account. If both the authenticator and the backup key are lost, we cannot restore server access; notes already unlocked on a device stay readable and exportable.
 
-Settings > Account & sync > Connected accounts manages which providers can sign in. Connecting an account keeps custody unchanged. A custodial account cannot disconnect its last provider until another is connected or it switches to self-custody.
+Settings > Account > Accounts manages which providers can sign in. Connecting an account keeps custody unchanged. A custodial account cannot disconnect its last provider until another is connected or it switches to self-custody.
 
 ## What we trust
 
@@ -123,7 +123,7 @@ Settings > Account & sync > Connected accounts manages which providers can sign 
 
 - **A compromised device.** Code running on your machine, or a person at your unlocked device, reads your notes, as with any app that encrypts on your device. Your notes are encrypted on your device, also at rest, but in a browser, and in the apps on some computers, a full copy of the app's storage can be opened unless the app lock is on, and a short PIN only slows that down. OS disk encryption and a screen lock remain the real protection for a lost or stolen machine. What a copy holds in each mode is in [THREAT_MODEL.md](THREAT_MODEL.md#local-storage-at-rest).
 - **An older sign-in QR opened through your camera app.** Your browser's history can keep that link, which contains your phrase: delete the entry. The current QR is no link, and only the app's own scanner reads it, but a camera app can still offer to search the web for its text; do not tap that ([THREAT_MODEL.md](THREAT_MODEL.md#qr-sign-in-and-phrase-handoff)).
-- **Someone who can add a fingerprint or face, or use Windows Hello.** In the apps for Apple devices and Android, biometric unlock opens only with the fingerprints and faces enrolled when you set it up. Windows Hello accepts any fingerprint or face it has, and its PIN, and on a PC without a TPM security chip it keeps its key in software. An older enrollment that is not bound to the device's hardware or a passkey is only a gate against people nearby. Settings > Privacy & security > App lock shows which kind each device has ([THREAT_MODEL.md](THREAT_MODEL.md#local-phrase-at-rest-biometric-and-pin-wrapping)).
+- **Someone who can add a fingerprint or face, or use Windows Hello.** In the apps for Apple devices and Android, biometric unlock opens only with the fingerprints and faces enrolled when you set it up. Windows Hello accepts any fingerprint or face it has, and its PIN, and on a PC without a TPM security chip it keeps its key in software. An older enrollment that is not bound to the device's hardware or a passkey is only a gate against people nearby. Settings > Security > Lock shows which kind each device has ([THREAT_MODEL.md](THREAT_MODEL.md#local-phrase-at-rest-biometric-and-pin-wrapping)).
 - **You losing your recovery phrase, under self-custody.** There is no reset, on purpose: a recoverable phrase would be a backdoor, and custodial mode is that backdoor offered openly, by name.
 - **Social engineering.** Nobody from PrivacyNotes will ever ask for your phrase.
 - **Denial of service** against our infrastructure providers.

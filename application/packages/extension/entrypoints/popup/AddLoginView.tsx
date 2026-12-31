@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, parseTotpScan, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
 import { INBOX_CUSTOM_FIELD_LIMITS, INBOX_LOGINEDIT_LIMITS, isAppBoundLogin, spaceLoginFingerprint, type AutofillSpace, type LoginCopyEntry } from '@notes/shared/extension';
-import { Calendar, Globe, Key, Lock, NotePencil, Scan, Shield, SignIn, Tag, User } from '@web/icons';
+import { Calendar, Globe, Key, Lock, NotePencil, Scan, Shield, SignIn, Stack, Tag, User } from '@web/icons';
 import { Button } from '@web/ui/Button';
 import { Checkbox } from '@web/ui/Checkbox';
 import { DeleteButton } from '@web/ui/DeleteButton';
@@ -648,9 +648,12 @@ export function AddLoginView({ url, oauth = false, logins, spaces, pro, organize
           void decodeAndApplyQr(file);
         }}
       >
-        {folderSelected ? <p className="text-small text-pn-muted">{t('logins.folderSpace')}</p> : (
-          <SpaceSelect spaces={choices} value={spaceId} disabled={busy || done}
-            onChange={id => { setSpaceId(id); setConfirmed(false); }} />
+        {folderSelected ? <p className="text-small text-pn-muted">{t('logins.folderSpace')}</p> : choices.length > 1 && (
+          <div>
+            <FieldLabel icon={<Stack />} htmlFor="pn-login-space">{t('shell:spaces.label')}</FieldLabel>
+            <SpaceSelect id="pn-login-space" spaces={choices} value={spaceId} disabled={busy || done}
+              onChange={id => { setSpaceId(id); setConfirmed(false); }} />
+          </div>
         )}
         {destination?.shared && (
           <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}

@@ -171,6 +171,8 @@
     "deleteRow": "Odstrániť riadok",
     "deleteColumn": "Odstrániť stĺpec",
     "deleteTable": "Odstrániť tabuľku",
+    "openSheet": "Otvoriť ako hárok",
+    "sheetButton": "Hárok",
     "insertFormula": "Vložiť vzorec",
     "formulaNoMatch": "Žiadne zodpovedajúce vzorce",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "Konštanta tau",
       "PHI": "Zlatý rez"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "Ovládanie hárka",
+    "clearFill": "Vymazať farbu bunky",
+    "selectedCell": "Vybraná bunka",
+    "formulaBarLabel": "Riadok vzorcov",
+    "formulaBarPlaceholder": "Zadaj hodnotu alebo =SUM(B2:B7)",
+    "dimensions": "Riadky: {{rows}} · Stĺpce: {{cols}}",
+    "addRow": "Pridať riadok",
+    "warnSoft": "Veľký hárok (počet riadkov: {{rows}}) môže spomaliť úpravy tejto poznámky v zobrazení dokumentu.",
+    "warnHigh": "Veľmi veľký hárok (počet riadkov: {{rows}}, {{share}} % z limitu synchronizácie 1 MB). Zváž presunutie časti obsahu do druhej poznámky.",
+    "warnLimit": "Prekročený limit synchronizácie 1 MB. Poznámka zostane iba na tomto zariadení, kým ju neskrátiš alebo nerozdelíš."
   },
   "find": {
     "previous": "Predchádzajúci výskyt",

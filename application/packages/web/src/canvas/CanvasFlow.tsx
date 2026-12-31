@@ -37,7 +37,7 @@ import { CANVAS_EDGE_TYPES, type CanvasFlowEdge } from './SmartEdge';
 import { CanvasToolbar, type SpatialCardOption } from './CanvasToolbar';
 import { makeId, storedEdgeToFlow, storedNodeToFlow } from './flowConvert';
 import { useCanvasBoardActions, useCanvasNodeActions } from './useCanvasActions';
-import { useCanvasFlowHandlers } from './useCanvasFlowHandlers';
+import { useCanvasFlowHandlers, useCanvasSelection } from './useCanvasFlowHandlers';
 
 const SAVE_DEBOUNCE_MS = 500;
 const MAX_UNDO_STEPS = 50;
@@ -133,6 +133,15 @@ function CanvasFlowInner({
   const docStateRef = useRef(docState);
   docStateRef.current = docState;
   const doc = docState.doc;
+  const collapsedSet = useMemo(() => new Set(doc?.collapsedIds ?? []), [doc?.collapsedIds]);
+  const mindLayout = useMemo(() => {
+    if (!doc || doc.kind !== 'mindmap' || !doc.mindTree) return null;
+    return layoutMindTree(doc.mindTree, collapsedSet);
+  }, [doc, collapsedSet]);
+
+  // Ephemeral UI-only states (never written to doc JSON)
+  const [selectedNodeIds, setSelectedNodeIds] = useCanvasSelection(mindLayout?.nodes ?? doc?.nodes);
+  const [selectedEdgeIds, setSelectedEdgeIds] = useCanvasSelection(doc?.edges);
 
   const activeIdRef = useRef(noteId);
   const latestBodyRef = useRef(body);
@@ -197,7 +206,7 @@ function CanvasFlowInner({
       docStateRef.current = next;
       setDocState(next);
     }
-  }, [noteId, body, runFlush]);
+  }, [noteId, body, runFlush, setSelectedNodeIds, setSelectedEdgeIds]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -265,9 +274,6 @@ function CanvasFlowInner({
     scheduleSave(next);
   }, [readOnly, scheduleSave]);
 
-  // Ephemeral UI-only states (never written to doc JSON)
-  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
-  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toolMode, setToolMode] = useState<'pan' | 'lasso'>('pan');
   const [showMiniMap, setShowMiniMap] = useState(() =>
@@ -371,14 +377,7 @@ function CanvasFlowInner({
     return () => {
       if (commandsRef.current) commandsRef.current = null;
     };
-  }, [commandsRef, applyDocUpdate, commitActiveDraftSync]);
-
-  // Derived Mind Map layout & Flow nodes/edges
-  const collapsedSet = useMemo(() => new Set(doc?.collapsedIds ?? []), [doc?.collapsedIds]);
-  const mindLayout = useMemo(() => {
-    if (!doc || doc.kind !== 'mindmap' || !doc.mindTree) return null;
-    return layoutMindTree(doc.mindTree, collapsedSet);
-  }, [doc, collapsedSet]);
+  }, [commandsRef, applyDocUpdate, commitActiveDraftSync, setSelectedNodeIds, setSelectedEdgeIds]);
 
   const selectedNodeSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   const selectedEdgeSet = useMemo(() => new Set(selectedEdgeIds), [selectedEdgeIds]);
@@ -511,7 +510,7 @@ function CanvasFlowInner({
       setSelectedNodeIds(pastedIds);
       setSelectedEdgeIds([]);
     }
-  }, [applyDocUpdate, readOnly, pinProtected]);
+  }, [applyDocUpdate, readOnly, pinProtected, setSelectedNodeIds, setSelectedEdgeIds]);
 
   const {
     deleteByIds, patchEdgeData, addSpatialNodeAt, alignSelected, wrapSelectedInGroup,

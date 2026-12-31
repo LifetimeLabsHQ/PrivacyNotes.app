@@ -1,8 +1,7 @@
 import { BIP39_WORDS, generateTotpCode, isSignInProvider, parseTotpInput, totpSecondsRemaining } from '@notes/shared';
 import type { CardCopyEntry, IdentityCopyEntry, LoginCopyEntry } from '@notes/shared/extension';
-import { generateFrom, generateUsername, parseAliasDomain, parseAliasEmail, usernameOptions, type PwGen } from '@web/passwordGen';
+import { generateUsername } from '@web/passwordGen';
 import { SIGN_IN_NAMES } from '@web/loginExtras';
-import { passwordCharClass } from '@web/PasswordText';
 import { groupTotpCode } from '@web/TotpRing';
 import { readConnection } from '../connection';
 import { entryDraftHash } from '../draft';
@@ -10,6 +9,7 @@ import { displayHost, faviconOf, letterOf } from '../favicon';
 import { isInsecureHttp, originOf, secure } from '../fill/choose';
 import { hasCardFillValues, hasIdentityFillValues } from '../fill/types';
 import { startI18n, t, uiDir } from '../i18n';
+import { aliasOptions, colorizePassword, generateCandidatePassword } from '../inlineGen';
 import { computeListRect } from '../inlinePos';
 import {
   MAX_INLINE_LOGINS,
@@ -22,11 +22,10 @@ import {
   type InlineLoginItem,
   type InlinePasskeyItem,
   type InlineTotpItem,
-  type PasswordSegment,
 } from '../inlineTypes';
 import { inlineSpaces } from '../loginSpaces';
 import { readLastFill } from '../lastFill';
-import { allEntries, proHint, watchUnlock } from '../logins';
+import { allEntries, watchUnlock } from '../logins';
 import { getSiteWarning } from '../lookalike';
 import { byName, equivalentSiteOf, loginMatchTier, loginsOf, loginUsernames, matchedUsername, matchLogins, SAME_SITE_TIER } from '../match';
 import { matchingConditionalPasskeys } from '../passkeyConditional';
@@ -36,17 +35,7 @@ import { isDomainExcluded } from '../notifyDecision';
 import { readShortcuts, withKeys } from '../shortcuts';
 import { armGuardIfShifted, clearInlineTab, clearWarning, randomHex, sendHost, tabs, type TabState } from './state';
 
-/** Convert a generated password into character-class segments matching PasswordText.tsx. */
-function colorizePassword(pw: string): PasswordSegment[] {
-  const out: PasswordSegment[] = [];
-  for (const ch of pw) {
-    const cls = passwordCharClass(ch);
-    const prev = out[out.length - 1];
-    if (prev && prev.cls === cls) prev.text += ch;
-    else out.push({ text: ch, cls });
-  }
-  return out;
-}
+export { aliasOptions, generateCandidatePassword };
 
 async function labelsForList(): Promise<InlineListLabels> {
   await startI18n();
@@ -163,20 +152,6 @@ export async function matchingLoginsForTab(tabUrl: string, frameUrl: string, fil
     }
   }
   return combined.slice(0, MAX_INLINE_LOGINS);
-}
-
-export function aliasOptions(gen: PwGen, synced: { aliasEmail?: string; aliasDomain?: string } | null) {
-  const aliasEmail = gen.aliasEmail || synced?.aliasEmail || '';
-  const aliasDomain = gen.aliasDomain || synced?.aliasDomain || '';
-  if (gen.aliasStyle === 'plus' ? !parseAliasEmail(aliasEmail) : !parseAliasDomain(aliasDomain)) return null;
-  return { ...usernameOptions(gen), kind: 'alias' as const, aliasEmail, aliasDomain };
-}
-
-export async function generateCandidatePassword(): Promise<string> {
-  const [{ pwGen }, pro] = await Promise.all([readPrefs(), proHint()]);
-  const effective = pwGen.mode === 'passphrase' && !pro ? { ...pwGen, mode: 'password' as const } : pwGen;
-  // Inline new-password field always generates a strong password (or passphrase if chosen on Pro).
-  return generateFrom(effective, BIP39_WORDS);
 }
 
 export function fieldChoices(login: LoginCopyEntry, state: TabState) {

@@ -171,6 +171,8 @@
     "deleteRow": "刪除列",
     "deleteColumn": "刪除欄",
     "deleteTable": "刪除表格",
+    "openSheet": "以試算表開啟",
+    "sheetButton": "工作表",
     "insertFormula": "插入公式",
     "formulaNoMatch": "沒有符合的公式",
     "formula": {
@@ -195,6 +197,18 @@
       "TAU": "圓周率的兩倍",
       "PHI": "黃金比例"
     }
+  },
+  "sheet": {
+    "toolbarLabel": "試算表控制項",
+    "clearFill": "清除儲存格顏色",
+    "selectedCell": "選取的儲存格",
+    "formulaBarLabel": "公式列",
+    "formulaBarPlaceholder": "輸入值或 =SUM(B2:B7)",
+    "dimensions": "{{rows}} 列 × {{cols}} 欄",
+    "addRow": "新增列",
+    "warnSoft": "這張工作表較大（{{rows}} 列），在文件檢視中編輯這則筆記時可能會變慢。",
+    "warnHigh": "這張工作表很大（{{rows}} 列，已達 1 MB 同步上限的 {{share}}%）。建議將部分內容拆到另一則筆記。",
+    "warnLimit": "已超過 1 MB 的同步上限。縮減或拆分這則筆記前，筆記只會留在這台裝置上。"
   },
   "find": {
     "previous": "上一個符合項目",

@@ -16,7 +16,7 @@
     <string name="pn_af_phrase_suspended_title">التعبئة التلقائية متوقفة مؤقتًا</string>
     <string name="pn_af_phrase_suspended_body">افتح PrivacyNotes لإكمال تغيير عبارة الاسترداد وإعادة تشغيل التعبئة التلقائية.</string>
     <string name="pn_af_not_set_up_title">الإعداد في PrivacyNotes</string>
-    <string name="pn_af_not_set_up_body">افتح PrivacyNotes &gt; الإعدادات &gt; هذا الجهاز &gt; التعبئة التلقائية على الهاتف لتشغيل التعبئة التلقائية على الهاتف.</string>
+    <string name="pn_af_not_set_up_body">افتح PrivacyNotes &gt; الإعدادات &gt; التعبئة التلقائية على الهاتف لتشغيل التعبئة التلقائية على الهاتف.</string>
     <string name="pn_af_unencrypted_page">صفحة HTTP غير مشفّرة. ابحث لتعبئة بيانات تسجيل دخول أو رمز.</string>
     <string name="pn_af_for_this_site">لهذا الموقع</string>
     <string name="pn_af_all_matches">كل النتائج المطابقة</string>
@@ -50,7 +50,7 @@
     <string name="pn_af_pin_app_confirm_body">ثبّت شهادة التوقيع الخاصة بالتطبيق {{package}} مع «{{name}}» لتتم المطابقة تلقائيًا في المرة القادمة.</string>
     <string name="pn_af_pin_app_confirm_button">تعبئة وربط التطبيق</string>
     <string name="pn_af_config_title">التعبئة التلقائية لـ PrivacyNotes</string>
-    <string name="pn_af_config_body">أدر التعبئة التلقائية على الهاتف والفتح البيومتري واقتراحات لوحة المفاتيح من داخل PrivacyNotes &gt; الإعدادات &gt; هذا الجهاز &gt; التعبئة التلقائية على الهاتف.</string>
+    <string name="pn_af_config_body">أدر التعبئة التلقائية على الهاتف والفتح البيومتري واقتراحات لوحة المفاتيح من داخل PrivacyNotes &gt; الإعدادات &gt; التعبئة التلقائية على الهاتف.</string>
     <string name="pn_af_biometric_prompt_reason">افتح قفل PrivacyNotes لتعبئة بيانات الاعتماد</string>
     <string name="pn_af_cxp_export_account_sub">بيانات تسجيل الدخول ومفاتيح المرور المحفوظة</string>
     <string name="pn_af_cxp_export_title">التصدير إلى {{app}}؟</string>

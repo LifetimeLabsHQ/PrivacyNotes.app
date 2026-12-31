@@ -84,7 +84,7 @@
     "appRestart": "Po restarcie aplikacji"
   },
   "pinInfo": {
-    "body": "Gdy ta opcja jest włączona, ten element prosi o PIN przed otwarciem, chyba że wpisano PIN w czasie ustawionym w Ustawienia > Prywatność i bezpieczeństwo > Blokada aplikacji (5 minut, jeśli tego nie zmienisz). Używaj jej do swoich najbardziej wrażliwych elementów."
+    "body": "Gdy włączysz tę opcję, otwarcie elementu będzie wymagało PIN-u, chyba że od ostatniego wpisania PIN-u nie minął jeszcze czas ustawiony w menu Ustawienia > Bezpieczeństwo > Blokada (domyślnie 5 minut). Używaj tej opcji do ochrony najbardziej wrażliwych danych."
   },
   "removePinDialog": {
     "introWithBio": "Wpisz obecny PIN, aby potwierdzić usunięcie. Odblokowanie biometryczne pozostanie aktywne, ale Twoim jedynym zapasowym sposobem będzie fraza odzyskiwania.",
@@ -246,8 +246,8 @@
     "pinLabel": "PIN PrivacyNotes",
     "passcodeLabel": "Kod dostępu PrivacyNotes",
     "demoCallout": "Zaloguj się na prawdziwe konto, aby korzystać z Autouzupełniania na telefonie.",
-    "pinPromptEnable": "Wpisz PIN ustawiony w PrivacyNotes w sekcji Ustawienia > Prywatność i bezpieczeństwo > PIN.",
-    "passcodePromptEnable": "Wpisz kod dostępu ustawiony w PrivacyNotes w sekcji Ustawienia > Prywatność i bezpieczeństwo > PIN.",
+    "pinPromptEnable": "Wpisz PIN ustawiony w PrivacyNotes w menu Ustawienia > Bezpieczeństwo > PIN.",
+    "passcodePromptEnable": "Wpisz kod dostępu ustawiony w PrivacyNotes w menu Ustawienia > Bezpieczeństwo > PIN.",
     "pinPromptRestore": "Wpisz swój nowy PIN, aby przywrócić awaryjne odblokowanie PIN-em dla autouzupełniania.",
     "passcodePromptRestore": "Wpisz swój nowy kod dostępu, aby przywrócić awaryjne odblokowanie kodem dostępu dla autouzupełniania.",
     "pinPromptBio": "Wpisz swój PIN, aby włączyć odblokowanie biometryczne dla autouzupełniania.",
@@ -321,7 +321,7 @@
   },
   "appLock": {
     "phraseNotSaved": "To urządzenie nie mogło zapisać twojej frazy odzyskiwania, więc nic nie zostało zmienione. Spróbuj ponownie.",
-    "phraseInMemoryOnly": "Ta przeglądarka nie mogła ochronić twojej frazy odzyskiwania, więc nie jest ona zapisana na tym urządzeniu. Odświeżenie lub zamknięcie tej karty wyloguje cię, więc miej frazę odzyskiwania pod ręką. Aby utrzymać tu sesję, włącz blokadę aplikacji w Ustawienia > Prywatność i bezpieczeństwo > Blokada aplikacji.",
+    "phraseInMemoryOnly": "Ta przeglądarka nie mogła zabezpieczyć twojej frazy odzyskiwania, więc fraza nie została zapisana na tym urządzeniu. Odświeżenie lub zamknięcie tej karty wyloguje cię, więc miej frazę pod ręką. Aby utrzymać tu sesję, włącz blokadę aplikacji w menu Ustawienia > Bezpieczeństwo > Blokada.",
     "untrustedSignIn": "Nie zaufano temu urządzeniu, więc twoje logowanie nie jest na nim zapisane. Zamknięcie lub odświeżenie aplikacji wyloguje cię, więc miej frazę odzyskiwania pod ręką.",
     "presenceGateRemoved": "Odblokowanie odciskiem palca lub twarzą jest wyłączone: ta przeglądarka przechowywała jego klucz obok twojej frazy odzyskiwania. Twój PIN lub kod dostępu nadal odblokowuje aplikację."
   },
@@ -558,7 +558,7 @@
     "backupWarning": "To ten sam klucz, który zawiera kod QR. Możesz wpisać go ręcznie lub użyć go do odzyskania kodów w razie utraty dostępu do aplikacji uwierzytelniającej. Przechowuj go w bezpiecznym miejscu poza PrivacyNotes.",
     "savedAcknowledgment": "Klucz zapasowy jest zapisany.",
     "confirmBackup": "Wpisz ponownie klucz zapasowy z poprzedniego kroku, a potem kod z aplikacji.",
-    "disconnectsConnections": "Włączenie 2FA odłącza rozszerzenie przeglądarki i wiersz poleceń. Połącz rozszerzenie ponownie w Ustawienia > Aplikacje i wtyczki > Rozszerzenie przeglądarki, a wiersz poleceń w Ustawienia > Aplikacje i wtyczki > CLI.",
+    "disconnectsConnections": "Włączenie 2FA odłącza rozszerzenie przeglądarki i wiersz poleceń. Połącz rozszerzenie ponownie w menu Ustawienia > Przeglądarka, a wiersz poleceń w menu Ustawienia > CLI.",
     "codeLabel": "Kod z aplikacji",
     "cancelSetup": "Anuluj",
     "enabled": "2FA jest włączone",
@@ -577,8 +577,7 @@
   },
   "accountTabs": {
     "overview": "Przegląd",
-    "keyCustody": "Zarządzanie kluczem",
-    "accounts": "Konta"
+    "keyCustody": "Zarządzanie kluczem"
   },
   "demoTeaser": {
     "accounts": "Utwórz konto, aby połączyć Google, Apple lub GitHub ze swoim sejfem.",
@@ -588,7 +587,7 @@
   },
   "phraseChange": {
     "lengthGroup": "Długość frazy",
-    "lengthLater": "Długość albo samą frazę możesz zmienić później w Ustawienia > Prywatność i bezpieczeństwo > Fraza.",
+    "lengthLater": "Długość frazy lub samą frazę możesz później zmienić w menu Ustawienia > Bezpieczeństwo > Fraza.",
     "badgeMargin": "Dodatkowy zapas",
     "rowWrite": "Zapisywanie",
     "write12": "Szybko przepiszesz ją ręcznie.",
@@ -640,7 +639,7 @@
     "doneTitle": "Twoje konto używa teraz nowej frazy",
     "doneBackground": "Starsze dane są w tle szyfrowane ponownie.",
     "doneConnect": "Połącz ponownie przeglądarki i wiersz poleceń.",
-    "doneDevices": "Sprawdź w Ustawienia > Konto i synchronizacja > „Zarejestrowane urządzenia”, czy nie ma tam nieznanego urządzenia.",
+    "doneDevices": "Sprawdź w menu Ustawienia > Konto > „Zarejestrowane urządzenia”, czy rozpoznajesz wszystkie urządzenia.",
     "doneTwoFactor": "2FA jest wyłączone. Włącz je, aby osoba, która pozna tę frazę, potrzebowała też Twojego telefonu.",
     "unknownTitle": "Odpowiedź nie dotarła",
     "unknownBody": "Zmiana mogła się już wykonać. Sprawdź ponownie, zanim zamkniesz to okno.",
@@ -654,10 +653,10 @@
     "failedTwoFactor": "Kod 2FA nie został przyjęty. Spróbuj ponownie.",
     "failedKeyRing": "To urządzenie nie ma kluczy wcześniejszej frazy. Wprowadź zmianę na urządzeniu, które je ma.",
     "failedBiometric": "Odcisk palca lub twarz to jedyna blokada tego urządzenia. Potwierdź je, aby wprowadzić zmianę.",
-    "failedCannotBind": "Odcisk palca lub twarz to jedyna blokada tego urządzenia, a na tym urządzeniu nie może ona ochronić nowej frazy. Najpierw ustaw PIN lub kod dostępu w Ustawienia > Prywatność i bezpieczeństwo > PIN, a potem wprowadź zmianę.",
+    "failedCannotBind": "Jedyną blokadą na tym urządzeniu jest odcisk palca lub rozpoznawanie twarzy. Tutaj ta blokada nie może zabezpieczyć nowej frazy. Najpierw ustaw PIN lub kod dostępu w menu Ustawienia > Bezpieczeństwo > PIN, a potem zmień frazę.",
     "failedUnsynced": "Niektóre ustawienia na tym urządzeniu nie są jeszcze zsynchronizowane. Poczekaj chwilę i spróbuj ponownie.",
     "failedStorageMoved": "W międzyczasie na innym urządzeniu zmieniły się ustawienia Twojej własnej pamięci. Spróbuj ponownie.",
-    "failedStorageUnreadable": "To urządzenie nie może otworzyć ustawień Twojej własnej pamięci, więc nie może zmienić frazy. Wprowadź zmianę na urządzeniu, które może je otworzyć, albo jeśli żadne nie może, usuń je w Ustawienia > Kopia zapasowa i pamięć > Miejsce w pamięci > Własna pamięć.",
+    "failedStorageUnreadable": "To urządzenie nie może otworzyć ustawień Twojej własnej pamięci, więc nie może zmienić frazy. Zmień ją na urządzeniu, które może otworzyć te ustawienia. Jeśli żadne nie może, usuń je w menu Ustawienia > Pamięć > Własna pamięć.",
     "failedOffline": "Serwer nie mógł teraz przyjąć zmiany. Sprawdź połączenie i spróbuj ponownie.",
     "signInPasskeysReset_one": "Twój passkey do logowania przestanie działać. Dodaj go ponownie po zmianie.",
     "signInPasskeysReset_few": "Twoje {{count}} passkey do logowania przestaną działać. Dodaj je ponownie po zmianie.",

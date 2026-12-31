@@ -10,6 +10,7 @@ import type { DoodleExportFormat, DoodleExportOptions } from '../doodle/exportDo
 import type { NoteImageExportFormat } from '../exportImage';
 import { BracketsSquare, Export, EXPORT_GLYPHS, LinkSimple } from '../icons';
 import { shortcutNoun } from '../noteShortcut';
+import { hasMarkdownTable } from '../spreadsheet/spreadsheetLayout';
 import type { PageNumbersSetting } from '../pageNumbers';
 import { isUuid } from '../uuid';
 import {
@@ -43,7 +44,7 @@ function FormatTile({
     >
       <span className="shrink-0 text-accent">{icon}</span>
       <span className="min-w-0 leading-tight">
-        <span className="block truncate font-medium text-pn">{label}</span>
+        <span className="block hyphens-auto [overflow-wrap:anywhere] font-medium text-pn max-sm:tracking-tight">{label}</span>
         <span className="block truncate font-mono text-meta text-pn-muted"><bdi dir="ltr">{ext}</bdi></span>
       </span>
     </button>
@@ -60,10 +61,13 @@ export function ShareMenu({
   triggerHidden,
   fallbackAnchorRef,
   selected,
+  liveBody = selected.body,
   exportSingleMarkdown,
   exportSingleHtml,
   exportSingleImage,
   exportSingleDocx,
+  exportSingleXlsx,
+  exportSingleCsv,
   printNote,
   handleBurnShare,
   exportDrawing,
@@ -86,10 +90,13 @@ export function ShareMenu({
    *  corner, and the panel opened on top of the header there. */
   fallbackAnchorRef: RefObject<HTMLElement | null>;
   selected: LocalNote;
+  liveBody?: string;
   exportSingleMarkdown: (n: LocalNote) => Promise<void> | void;
   exportSingleHtml: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
   exportSingleImage?: (n: LocalNote, format: NoteImageExportFormat, titleOnly?: boolean) => Promise<void> | void;
   exportSingleDocx?: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
+  exportSingleXlsx?: (n: LocalNote) => Promise<void> | void;
+  exportSingleCsv?: (n: LocalNote) => Promise<void> | void;
   printNote: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
   handleBurnShare?: (n: LocalNote) => Promise<void> | void;
   /** A drawing's ways out, in place of the text formats and burn. */
@@ -125,6 +132,7 @@ export function ShareMenu({
   const exportCanvasOrDoodle =
     selected.type === 'canvas' ? exportCanvas : selected.type === 'doodle' ? exportDoodle : undefined;
   const exportGraphic = selected.type === 'drawing' ? exportDrawing : exportCanvasOrDoodle;
+  const hasTable = open && !exportGraphic && (Boolean(exportSingleXlsx) || Boolean(exportSingleCsv)) && hasMarkdownTable(liveBody ?? '');
 
   return (
     <>
@@ -342,6 +350,28 @@ export function ShareMenu({
                     onClick={() => {
                       onClose();
                       void exportSingleDocx(selected, titleOnly);
+                    }}
+                  />
+                )}
+                {hasTable && exportSingleXlsx && (
+                  <FormatTile
+                    icon={<EXPORT_GLYPHS.xlsx aria-hidden="true" />}
+                    label={t('shell:fileTypes.spreadsheet')}
+                    ext=".xlsx"
+                    onClick={() => {
+                      onClose();
+                      void exportSingleXlsx(selected);
+                    }}
+                  />
+                )}
+                {hasTable && exportSingleCsv && (
+                  <FormatTile
+                    icon={<EXPORT_GLYPHS.csv aria-hidden="true" />}
+                    label={t('share.formatCsv')}
+                    ext=".csv"
+                    onClick={() => {
+                      onClose();
+                      void exportSingleCsv(selected);
                     }}
                   />
                 )}

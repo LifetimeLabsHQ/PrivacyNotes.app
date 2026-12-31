@@ -10,7 +10,7 @@
  * version can write to the server: when the release floor
  * (`minVersion` in packages/desktop/update-policy.json) is at or above it.
  * A test fails a switch set before that, and
- * `pnpm health` and the floor step of /changelog-publish ask for the flip
+ * `pnpm health` and the floor step of /changelog ask for the flip
  * until it is made. Web builds update themselves and need no wait.
  *
  * A type added once the floor had passed TYPE_GUARD_VERSION (Duration,

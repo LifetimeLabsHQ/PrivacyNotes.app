@@ -394,15 +394,17 @@
     "lineSpacingTitle": "Regelafstand",
     "noteColorsTitle": "Map- en tagkleuren",
     "noteColorsPickerTitle": "Voor alle mappen en tags",
-    "noteColorsDesc": "Hoe een notitie de kleur van haar map of tag toont: de hele notitie, alleen het pictogram of helemaal niet.",
+    "noteColorsDesc": "Hoe een notitie de kleur van haar map of tag toont: de hele notitie, alleen het pictogram of helemaal niet. Een kleur die je rechtstreeks voor een notitie of sjabloon kiest, vult altijd de hele achtergrond.",
     "noteColorsExampleTitle": "Weekend in Lissabon",
     "noteColorsExampleFolder": "Reizen, een groene map",
     "noteColorsAccent": "Alleen pictogram",
     "noteColorsOff": "Uit",
     "checkboxesTitle": "Selectievakjes",
     "taskConfettiTitle": "Speciale effecten bij afvinken",
-    "taskConfettiDesc": "Speel een effect af wanneer je een vakje afvinkt. Vink er hieronder een paar aan voor een voorbeeld en om ze aan je mix toe te voegen.",
+    "taskConfettiDesc": "Speel een effect af als je een vakje aanvinkt.",
     "checkboxEffects": {
+      "pickerHint": "Vink hieronder een effect aan om het te bekijken en aan je mix toe te voegen.",
+      "noneSelected": "Geen effecten geselecteerd. Vink hieronder een effect aan om het af te spelen.",
       "random": "Willekeurig (alle)",
       "searchPlaceholder": "Effecten filteren...",
       "filterLabel": "Effectcategorieën",
@@ -666,6 +668,7 @@
     },
     "spacesTitle": "Ruimtes",
     "spacesDesc": "Splits je bibliotheek in aparte ruimtes en toon er één tegelijk.",
+    "spacesTabShared": "Gedeeld & plekken",
     "lineSpacingDesc": "De ruimte tussen regels en alinea's tijdens het schrijven.",
     "lineSpacingTight": "Krap",
     "resetDefaults": "Standaardwaarden herstellen",
@@ -1030,7 +1033,7 @@
     "localOnlyNotes_one": "{{count}} notitie op dit apparaat"
   },
   "localOnlyNotice": {
-    "body": "{{feature}}: zet de synchronisatie aan in Instellingen > Account & synchronisatie > Synchronisatie-opties om deze online functie te gebruiken.",
+    "body": "{{feature}}: zet de synchronisatie aan in Instellingen > ID & Sync om deze online functie te gebruiken.",
     "cta": "Ga naar ID & Sync",
     "features": {
       "multiDevice": "Beheer van meerdere apparaten",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { CaretDown, Check } from './icons';
 import { isTime, minutesOf, timeFromMinutes } from './schedule';
 import { formatDuration } from './scheduleText';
@@ -9,6 +9,8 @@ import { NO_TEXT_ASSIST } from './formFields';
 import { isTouchOnly } from './touchOnly';
 import { detectDeviceOs } from './deviceFingerprint';
 import { Popover } from './ui';
+import { moveMenuFocus } from './ui/misc';
+import { isImeComposing } from './imeComposing';
 
 /** iPhone and iPad draw the time as a wheel that reports every step. */
 const IOS_WHEEL = typeof navigator !== 'undefined' && ['iPhone', 'iPad'].includes(detectDeviceOs());
@@ -49,12 +51,16 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const listId = useId();
   const native = isTouchOnly();
   const ref = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const scrollTargetRef = useRef<HTMLButtonElement>(null);
   const picking = useRef(false);
+  const suppressNextFocus = useRef(false);
   const commitRef = useRef<(raw: string | null) => void>(() => {});
 
   const commitRaw = (raw: string | null) => {
@@ -66,7 +72,6 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
       : raw.trim() === '' ? (clearable ? null : undefined) : parseTimeLabel(raw) ?? undefined;
     if (next !== undefined && next !== (value ?? null)) onCommit(next);
   };
-  const commit = () => commitRaw(draft);
   commitRef.current = commitRaw;
 
   // The picker's own change event fires once a time is picked; React's
@@ -100,16 +105,26 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
     const center = () => {
       const list = listRef.current;
       const el = scrollTargetRef.current;
-      if (list && el) list.scrollTop = Math.max(0, el.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2);
+      if (!list || !el) return;
+      if (cursor === null) list.scrollTop = Math.max(0, el.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2);
+      else el.scrollIntoView?.({ block: 'nearest' });
     };
     const raf = requestAnimationFrame(center);
     return () => cancelAnimationFrame(raf);
-  }, [open]);
+  }, [open, cursor]);
+
+  function closeList() {
+    if (popoverRef.current?.contains(document.activeElement)) {
+      suppressNextFocus.current = true;
+    }
+    setCursor(null);
+    setOpen(false);
+  }
 
   function pickSlot(slot: string) {
     setDraft(null);
     onDraft?.(null);
-    setOpen(false);
+    closeList();
     if (slot !== (value ?? null)) onCommit(slot);
     // The synchronous blur still sees the draft from before this click.
     picking.current = true;
@@ -123,23 +138,31 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
       const raw = e.target.value;
       setDraft(raw);
-      setOpen(false);
+      closeList();
       onDraft?.((native ? nativeTimeCommit(raw, false) : parseTimeLabel(raw)) ?? null);
     },
-    onBlur: () => {
-      if (!picking.current) commit();
-      setOpen(false);
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      const next = e.relatedTarget as Node | null;
+      if (next && (wrapRef.current?.contains(next) || popoverRef.current?.contains(next))) return;
+      if (!picking.current) commitRaw(draft);
+      closeList();
     },
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      e.stopPropagation();
+      if (isImeComposing(e)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
-        commit();
-        setOpen(false);
-      } else if (!native && e.key === 'ArrowDown' && !open) {
+        commitRaw(cursor === null ? draft : HALF_HOUR_SLOTS[cursor]!);
+        closeList();
+      } else if (!native && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
-        setOpen(true);
+        if (!open) setOpen(true);
+        else {
+          const from = cursor ?? minutesOf(anchorTime) / 30;
+          const next = e.key === 'ArrowDown' ? Math.floor(from) + 1 : Math.ceil(from) - 1;
+          setCursor(Math.max(0, Math.min(HALF_HOUR_SLOTS.length - 1, next)));
+        }
       }
-      e.stopPropagation();
     },
     className,
   };
@@ -153,12 +176,17 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
   const activeTime = parsedDraft ?? (value && isTime(value) ? value : null);
   const hasStart = !!durationFrom && isTime(durationFrom);
   const anchorTime = activeTime ?? (hasStart ? durationFrom : '09:00');
-  const nearestSlot = HALF_HOUR_SLOTS[Math.min(47, Math.floor(minutesOf(anchorTime) / 30))];
+  const activeSlot = cursor ?? HALF_HOUR_SLOTS.indexOf(activeTime ?? '');
+  const scrollTarget = cursor ?? Math.floor(minutesOf(anchorTime) / 30);
 
   return (
     <span ref={wrapRef} className="relative inline-flex items-center">
       <input
         type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open && activeSlot >= 0 ? `${listId}-${activeSlot}` : undefined}
         inputMode="text"
         autoComplete="off"
         {...NO_TEXT_ASSIST}
@@ -166,6 +194,10 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
         placeholder="--:--"
         onFocus={(e) => {
           e.currentTarget.select();
+          if (suppressNextFocus.current) {
+            suppressNextFocus.current = false;
+            return;
+          }
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
@@ -176,21 +208,23 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
       <Popover
         open={open}
         anchorRef={wrapRef}
-        onClose={() => setOpen(false)}
+        panelRef={popoverRef}
+        onClose={closeList}
         align="start"
         label={label}
         className={hasStart ? 'z-[70] w-48 !p-1 !overflow-hidden' : 'z-[70] w-32 !p-1 !overflow-hidden'}
       >
-        <div ref={listRef} role="listbox" aria-label={label} className="relative max-h-56 overflow-y-auto overscroll-contain flex flex-col gap-0.5">
-          {HALF_HOUR_SLOTS.map((slot) => {
-            const selected = activeTime === slot;
-            const isScrollTarget = slot === nearestSlot;
+        <div ref={listRef} id={listId} role="listbox" aria-label={label} onKeyDown={moveMenuFocus}
+          className="relative max-h-56 overflow-y-auto overscroll-contain flex flex-col gap-0.5">
+          {HALF_HOUR_SLOTS.map((slot, index) => {
+            const selected = activeSlot === index;
             const delta = hasStart ? (minutesOf(slot) - minutesOf(durationFrom!) + 1440) % 1440 : 0;
             const hint = hasStart && delta > 0 && delta <= 720 ? formatDuration(durationFrom, slot) : '';
             return (
               <button
                 key={slot}
-                ref={isScrollTarget ? scrollTargetRef : undefined}
+                id={`${listId}-${index}`}
+                ref={index === scrollTarget ? scrollTargetRef : undefined}
                 type="button"
                 role="option"
                 aria-selected={selected}

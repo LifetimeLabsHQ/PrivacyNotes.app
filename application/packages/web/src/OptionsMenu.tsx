@@ -12,7 +12,8 @@ import { usePopoverPosition } from './usePopoverPosition';
 import { CaretRight } from './icons';
 import { ProBadge } from './proMark';
 import { isTouchOnly } from './touchOnly';
-import { Kbd, PhoneSheet } from './ui/misc';
+import { Kbd, moveMenuFocus, PhoneSheet } from './ui/misc';
+import { keepTabInside, useWindowFocus } from './ui/Modal';
 
 export { ProBadge };
 
@@ -76,33 +77,16 @@ export function OptionsMenu({
   // A hidden popover ignores focus. Position updates after it becomes
   // visible must not reset the user's scroll or arrow-key selection.
   const ready = isPhone || pos !== null;
+  useWindowFocus(ref, !isPhone && ready);
   useEffect(() => {
     const menu = ref.current;
     if (!ready || !menu) return;
     menu.scrollTop = 0;
-    if (menu.contains(document.activeElement)) return;
+    if (document.activeElement !== menu && menu.contains(document.activeElement)) return;
     const pressed = focusPressed && menu.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
     if (pressed) pressed.focus();
     else menu.focus({ preventScroll: true });
   }, [view, isPhone, ready, focusPressed]);
-
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    const items = Array.from(
-      ref.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled], [data-close-button])') ?? [],
-    );
-    if (items.length === 0) return;
-    e.preventDefault();
-    const i = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      e.key === 'Home' ? 0
-        : e.key === 'End' ? items.length - 1
-          : e.key === 'ArrowDown' ? (i + 1) % items.length
-            : i <= 0 ? items.length - 1 : i - 1;
-    items[next]?.focus();
-  }
-
 
   if (isPhone) {
     return (
@@ -112,7 +96,7 @@ export function OptionsMenu({
         label={label}
         title={picker && view !== 'quick' ? label : undefined}
         panelRef={ref}
-        panelProps={{ 'data-pn-options-menu': '', 'data-tasks-picker': picker, tabIndex: -1, onKeyDown }}
+        panelProps={{ 'data-pn-options-menu': '', 'data-tasks-picker': picker, tabIndex: -1, onKeyDown: moveMenuFocus }}
         bodyKey={view}
         bodyClassName="divide-y divide-divider"
         footer={footer}
@@ -130,7 +114,10 @@ export function OptionsMenu({
       data-tasks-picker={picker}
       tabIndex={-1}
       aria-label={label}
-      onKeyDown={onKeyDown}
+      onKeyDown={(e) => {
+        keepTabInside(e, ref.current);
+        moveMenuFocus(e);
+      }}
       className={`fixed z-50 ${className} max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] ${footer ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain divide-y divide-divider'} rounded-xl border border-divider bg-surface-2 shadow-lg outline-none`}
       style={{
         top: pos?.top ?? 0,

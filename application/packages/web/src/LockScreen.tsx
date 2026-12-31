@@ -33,6 +33,7 @@ import { inNativeShell } from './appShell';
 import {
   recordPinFailure,
   clearPinFailures,
+  duressCredentialStamp,
   getPinLockoutState,
   hasDuressPin,
   hasPin,
@@ -43,7 +44,8 @@ import {
   verifyPin,
   verifyWithDuress,
 } from './pin';
-import { hasPendingPhraseChange } from './authStorage';
+import { currentOwner, hasPendingPhraseChange } from './authStorage';
+import type { DuressWipeContext } from './duressWipe';
 import { detectPlatform, isLinuxNative } from './devices';
 import { Brand } from './Brand';
 import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen';
@@ -87,7 +89,7 @@ type Props = {
    * on the lock screen. Signs out and removes local PrivacyNotes data with no
    * confirmation or notice.
    */
-  onDuress?: () => Promise<boolean | void>;
+  onDuress?: (context?: DuressWipeContext) => Promise<boolean | void>;
 };
 
 type View = 'main' | 'phrase' | 'recover';
@@ -527,7 +529,7 @@ function PinUnlock({
   onForgotPin: () => void;
   onWrapUpgraded?: (blob: PinWrapBlob, replaced: ReplacedPinWrap) => void;
   onPendingPhraseChange?: Props['onPendingPhraseChange'];
-  onDuress?: () => Promise<boolean | void>;
+  onDuress?: (context?: DuressWipeContext) => Promise<boolean | void>;
 }) {
   const { t } = useTranslation('security');
   // The key store did not open this device's sealed wrap (pinWrapSeal.ts).
@@ -588,26 +590,44 @@ function PinUnlock({
 
     if (onVerified) {
       const stamp = pinCredentialStamp();
+      const duressStamp = duressCredentialStamp();
+      const ownerAtStart = currentOwner();
       const checked = onDuress
         ? await verifyWithDuress(pin, () => verifyPin(pin))
         : { duress: false as const, main: await verifyPin(pin) };
-      if (checked.duress) {
-        if ((await onDuress!()) !== false) {
-          clearPinFailures();
-          return;
-        }
-      } else if (pinCredentialStamp() !== stamp) {
+      if (pinCredentialStamp() !== stamp || currentOwner() !== ownerAtStart) {
         if (alive.current) {
           setBusy(false);
           setValue('');
           inputRef.current?.clear();
         }
         return;
+      }
+      if (checked.duress) {
+        if (duressCredentialStamp() !== duressStamp) {
+          if (alive.current) {
+            setBusy(false);
+            setValue('');
+            inputRef.current?.clear();
+          }
+          return;
+        }
+        if ((await onDuress!({ expectedOwner: ownerAtStart, expectedCredentialStamp: stamp, expectedDuressStamp: duressStamp })) !== false) {
+          clearPinFailures();
+          return;
+        }
       } else if (checked.main.valid) {
         if (!alive.current) return;
         clearPinFailures();
         void import('./phoneFillCopy').then((m) => m.stageUnlockedPinForFill(pin)).catch(() => {});
         onVerified();
+        return;
+      } else if (duressCredentialStamp() !== duressStamp) {
+        if (alive.current) {
+          setBusy(false);
+          setValue('');
+          inputRef.current?.clear();
+        }
         return;
       }
       failed();
@@ -616,11 +636,31 @@ function PinUnlock({
     }
 
     const stamp = pinWrapStamp();
+    const duressStamp = duressCredentialStamp();
+    const ownerAtStart = currentOwner();
     const checked = onDuress
       ? await verifyWithDuress(pin, () => unwrapPhraseWithPin(pin, onWrapUpgraded), { sequential: isLinuxNative() })
       : { duress: false as const, main: await unwrapPhraseWithPin(pin, onWrapUpgraded) };
+    // The wrap or account owner changed during the derivation (another tab
+    // changed the secret or switched accounts): open nothing and trigger no wipe.
+    if (pinWrapStamp() !== stamp || currentOwner() !== ownerAtStart) {
+      if (alive.current) {
+        setBusy(false);
+        setValue('');
+        inputRef.current?.clear();
+      }
+      return;
+    }
     if (checked.duress) {
-      if ((await onDuress!()) !== false) {
+      if (duressCredentialStamp() !== duressStamp) {
+        if (alive.current) {
+          setBusy(false);
+          setValue('');
+          inputRef.current?.clear();
+        }
+        return;
+      }
+      if ((await onDuress!({ expectedOwner: ownerAtStart, expectedWrapStamp: stamp, expectedDuressStamp: duressStamp })) !== false) {
         clearPinFailures();
         return;
       }
@@ -629,9 +669,7 @@ function PinUnlock({
       return;
     }
     let phrase = checked.main;
-    // The wrap was replaced during the derivation (another tab changed the
-    // secret): the answer opens nothing and counts for nothing.
-    if (pinWrapStamp() !== stamp) {
+    if (!phrase && duressCredentialStamp() !== duressStamp) {
       if (alive.current) {
         setBusy(false);
         setValue('');

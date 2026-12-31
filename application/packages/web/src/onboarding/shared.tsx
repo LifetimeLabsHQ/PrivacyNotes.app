@@ -41,7 +41,7 @@ export const OAUTH_META: Record<OAuthProvider, {
 export const PhraseLengthChoice = lazy(() => import('../security/PhraseLengthChoice').then((m) => ({ default: m.PhraseLengthChoice })));
 
 /** A sign-up option: a checkbox with a bold label and one line under it. */
-function OptionCheckbox({ checked, onChange, label, description, tone, disabled }: {
+function OptionCheckbox({ checked, onChange, label, description, tone, disabled, card = true }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
@@ -49,10 +49,11 @@ function OptionCheckbox({ checked, onChange, label, description, tone, disabled 
   /** A line that names a risk (warning) or a safe state (success). */
   tone?: 'warning' | 'success';
   disabled?: boolean;
+  card?: boolean;
 }) {
   return (
     <Checkbox
-      card
+      card={card}
       checked={checked}
       disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
@@ -71,19 +72,22 @@ export function TrustDeviceCheckbox({
   onTrustDeviceChange,
   disabled,
   description,
+  compact = false,
 }: {
   trustDevice: boolean;
   onTrustDeviceChange: (v: boolean) => void;
   disabled?: boolean;
   description?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation('auth');
   return (
     <OptionCheckbox
+      card={!compact}
       checked={trustDevice}
       onChange={onTrustDeviceChange}
       label={t('trustDevice.label')}
-      description={description ?? t('trustDevice.description')}
+      description={description ?? t(isInstalledApp() ? 'trustDevice.descriptionApp' : 'trustDevice.description')}
       disabled={disabled}
     />
   );

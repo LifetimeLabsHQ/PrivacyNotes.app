@@ -122,7 +122,7 @@ export function VimFooterToggle({
   const { t } = useTranslation('editor');
   const label = checked ? t('vim.door.toggleOff') : t('vim.door.toggleOn');
   return (
-    <HoverLabel label={label} pro={pro} position="above-end">
+    <HoverLabel label={label} pro={pro} position="above-end" className="flex">
       <button
         type="button"
         aria-pressed={checked}

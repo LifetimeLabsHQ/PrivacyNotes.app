@@ -16,12 +16,15 @@ import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
  */
 export function SelectionCountStrip({
   selectedCount,
+  visibleSelectedCount = selectedCount,
   totalCount,
   label,
   onSelectAll,
   onDeselectAll,
 }: {
   selectedCount: number;
+  /** Filters preserve checked rows. The toggle only describes the current results. */
+  visibleSelectedCount?: number;
   totalCount: number;
   /** Optional custom count phrase (e.g. Files' "N of M files selected"). */
   label?: string;
@@ -29,13 +32,16 @@ export function SelectionCountStrip({
   onDeselectAll: () => void;
 }) {
   const { t } = useTranslation('notes');
-  const allSelected = selectedCount >= totalCount;
+  const allSelected = visibleSelectedCount === totalCount;
+  const hidden = selectedCount - visibleSelectedCount;
 
   return (
     <div className="shrink-0 px-4 py-2 [@media(hover:none)]:py-0 [@media(hover:none)]:min-h-11 border-b border-divider bg-accent/5 dark:bg-accent/10 flex items-center justify-between gap-2 text-compact">
       <span className="flex items-center gap-2 [@media(hover:none)]:gap-0.5 min-w-0">
         <span className="font-medium text-pn-soft tabular-nums truncate">
-          {label ?? t('selection.countOf', { selected: selectedCount, total: totalCount })}
+          {hidden > 0
+            ? t('selection.withHidden', { selected: selectedCount, hidden })
+            : label ?? t('selection.countOf', { selected: selectedCount, total: totalCount })}
         </span>
         <HoverLabel label={t('selection.deselectAll')} position="below">
           <button
