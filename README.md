@@ -179,13 +179,13 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 180 people have opened an issue, and 893 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 183 people have opened an issue, and 910 reports are now fixed or built.
 
 <p align="center">
-<a href="https://github.com/tech2-user" title="tech2-user, 120 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
-<a href="https://github.com/harishbewe" title="harishbewe, 63 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
-<a href="https://github.com/amirhafez69" title="amirhafez69, 48 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
-<a href="https://github.com/hall9989" title="hall9989, 42 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
+<a href="https://github.com/tech2-user" title="tech2-user, 121 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
+<a href="https://github.com/harishbewe" title="harishbewe, 64 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
+<a href="https://github.com/amirhafez69" title="amirhafez69, 51 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
+<a href="https://github.com/hall9989" title="hall9989, 44 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
 <a href="https://github.com/snogglefromp" title="snogglefromp, 42 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
 <a href="https://github.com/scamidge" title="scamidge, 35 shipped"><img src="https://github.com/scamidge.png?size=112" width="56" height="56" alt="scamidge"></a>
 <a href="https://github.com/MrJarvisHere" title="MrJarvisHere, 34 shipped"><img src="https://github.com/MrJarvisHere.png?size=112" width="56" height="56" alt="MrJarvisHere"></a>
@@ -195,8 +195,8 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/LTR26" title="LTR26, 18 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/mburr" title="mburr, 17 shipped"><img src="https://github.com/mburr.png?size=112" width="56" height="56" alt="mburr"></a>
 <a href="https://github.com/laulaugaby" title="laulaugaby, 16 shipped"><img src="https://github.com/laulaugaby.png?size=112" width="56" height="56" alt="laulaugaby"></a>
+<a href="https://github.com/les-incompetent" title="les-incompetent, 15 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
 <a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 15 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
-<a href="https://github.com/les-incompetent" title="les-incompetent, 14 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
 <a href="https://github.com/grub-basket" title="grub-basket, 13 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
 <a href="https://github.com/modeselektor22" title="modeselektor22, 12 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
 <a href="https://github.com/deftly1970" title="deftly1970, 11 shipped"><img src="https://github.com/deftly1970.png?size=112" width="56" height="56" alt="deftly1970"></a>
@@ -211,6 +211,7 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/MaudMan" title="MaudMan, 8 shipped"><img src="https://github.com/MaudMan.png?size=112" width="56" height="56" alt="MaudMan"></a>
 <a href="https://github.com/Alexander182182" title="Alexander182182, 7 shipped"><img src="https://github.com/Alexander182182.png?size=112" width="56" height="56" alt="Alexander182182"></a>
 <a href="https://github.com/gijs-epping" title="gijs-epping, 6 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
+<a href="https://github.com/stevesbrain" title="stevesbrain, 6 shipped"><img src="https://github.com/stevesbrain.png?size=112" width="56" height="56" alt="stevesbrain"></a>
 <a href="https://github.com/iplayball" title="iplayball, 6 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
 <a href="https://github.com/mr-ukrist" title="mr-ukrist, 6 shipped"><img src="https://github.com/mr-ukrist.png?size=112" width="56" height="56" alt="mr-ukrist"></a>
 <a href="https://github.com/minamfg" title="minamfg, 5 shipped"><img src="https://github.com/minamfg.png?size=112" width="56" height="56" alt="minamfg"></a>
@@ -227,10 +228,10 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/Xarcell" title="Xarcell, 3 shipped"><img src="https://github.com/Xarcell.png?size=112" width="56" height="56" alt="Xarcell"></a>
 <a href="https://github.com/tactfuljeer" title="tactfuljeer, 3 shipped"><img src="https://github.com/tactfuljeer.png?size=112" width="56" height="56" alt="tactfuljeer"></a>
 <a href="https://github.com/YasinKsmG" title="YasinKsmG, 3 shipped"><img src="https://github.com/YasinKsmG.png?size=112" width="56" height="56" alt="YasinKsmG"></a>
+<a href="https://github.com/a4s8" title="a4s8, 3 shipped"><img src="https://github.com/a4s8.png?size=112" width="56" height="56" alt="a4s8"></a>
 <a href="https://github.com/jntnlima" title="jntnlima, 3 shipped"><img src="https://github.com/jntnlima.png?size=112" width="56" height="56" alt="jntnlima"></a>
 <a href="https://github.com/jrcacd" title="jrcacd, 3 shipped"><img src="https://github.com/jrcacd.png?size=112" width="56" height="56" alt="jrcacd"></a>
 <a href="https://github.com/stepoviy-hub" title="stepoviy-hub, 3 shipped"><img src="https://github.com/stepoviy-hub.png?size=112" width="56" height="56" alt="stepoviy-hub"></a>
-<a href="https://github.com/stevesbrain" title="stevesbrain, 3 shipped"><img src="https://github.com/stevesbrain.png?size=112" width="56" height="56" alt="stevesbrain"></a>
 <a href="https://github.com/adrcotfas" title="adrcotfas, 3 shipped"><img src="https://github.com/adrcotfas.png?size=112" width="56" height="56" alt="adrcotfas"></a>
 <a href="https://github.com/ameetjeeva" title="ameetjeeva, 3 shipped"><img src="https://github.com/ameetjeeva.png?size=112" width="56" height="56" alt="ameetjeeva"></a>
 <a href="https://github.com/clouderadaze" title="clouderadaze, 3 shipped"><img src="https://github.com/clouderadaze.png?size=112" width="56" height="56" alt="clouderadaze"></a>
