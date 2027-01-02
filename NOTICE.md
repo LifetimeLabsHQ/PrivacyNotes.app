@@ -17,7 +17,7 @@ They are in this repository because the applications do not build without them, 
 The files that carry them:
 
 ```
-assets/icon.svg
+assets/icon.png, assets/logo-light.png, assets/logo-dark.png
 application/packages/web/icon/
 application/packages/web/public/marketing/brand/
 application/packages/web/public/    favicon.ico, favicon.svg, favicon-16.png,

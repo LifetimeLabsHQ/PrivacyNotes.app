@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-  <img src="assets/logo-light.svg" alt="PrivacyNotes" width="380">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+  <img src="assets/logo-light.png" alt="PrivacyNotes" width="380">
 </picture>
 <br><br>
 
@@ -254,9 +254,9 @@ This repository is **AGPL-3.0**. Read it, audit it, build it, fork it. If you ru
 
 The name PrivacyNotes, the wordmark and the icon are not part of that grant. A fork needs its own name.
 
-<img src="assets/icon.svg" alt="The PrivacyNotes app icon" width="64" height="64">
+<img src="assets/icon.png" alt="The PrivacyNotes app icon" width="64" height="64">
 
-Writing about PrivacyNotes? The square app icon is [`assets/icon.svg`](assets/icon.svg), and the full brand kit, with lockups and usage rules, is at [privacynotes.app/brand](https://privacynotes.app/brand). [NOTICE.md](NOTICE.md) says what the license grant does not cover.
+Writing about PrivacyNotes? The square app icon is [`assets/icon.png`](assets/icon.png), and the full brand kit, with lockups and usage rules, is at [privacynotes.app/brand](https://privacynotes.app/brand). [NOTICE.md](NOTICE.md) says what the license grant does not cover.
 
 A note on the earlier MIT releases of the encryption files is in [`crypto/README.md`](crypto/README.md).
 
